@@ -29,7 +29,7 @@ test('stops for a pending terrain block and resumes when it loads', async ({ pag
       break;
     }
   }
-  expect(target).toBeDefined();
+  if (target === undefined) throw new Error('No route block found beyond the prefetch window');
   let release = () => {};
   const gate = new Promise<void>((resolve) => {
     release = resolve;

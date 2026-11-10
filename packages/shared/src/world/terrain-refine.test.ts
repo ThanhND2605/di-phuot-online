@@ -145,7 +145,6 @@ describe('buildRefinedTerrainTileMesh', () => {
     for (let row = 0; row < 33; row += 1) {
       for (let col = 0; col < 33; col += 1) {
         const original = all.find(([x, , z]) => x === col * 16 && z === -row * 16);
-        expect(original).toBeDefined();
         if (original === undefined) throw new Error('Original grid vertex was removed');
         expectHeight(original[1], expectedHeight(Math.abs(row * 16 - 256)));
       }
