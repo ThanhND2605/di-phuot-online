@@ -49,7 +49,8 @@
 - Format: `pnpm format`
 - Build: `pnpm build`
 - Supabase local: `supabase start` · reset DB: `supabase db reset` · tạo migration: `supabase migration new <tên>`
-- **Kiểm tra đầy đủ trước khi commit:** `pnpm lint && pnpm typecheck && pnpm test && pnpm build`
+- Kiểm tra lách test: `pnpm check:integrity` (= `bash scripts/check-integrity.sh main`)
+- **Kiểm tra đầy đủ trước khi commit:** `pnpm check:integrity && pnpm lint && pnpm typecheck && pnpm test && pnpm build`
 
 ## 2. Vai trò
 
@@ -68,9 +69,10 @@
 4. Trình bày kế hoạch dạng danh sách (task, file liên quan, tiêu chí hoàn thành) và chờ người dùng đồng ý nếu thay đổi lớn (schema DB, API công khai, kiến trúc).
 
 ### Bước 2: Giao task cho Codex
-Dùng `/codex:rescue` (task dài thì thêm `--background`). Mỗi lần giao phải theo mẫu:
+Dùng `/codex:rescue --model <…> --effort <…>` theo tầng ở mục 8 (task dài thì thêm `--background`). Mỗi lần giao phải theo mẫu:
 
 ```
+TẦNG: <M1/M2/M3>, lý do: <một dòng>
 TASK: <mục tiêu một câu>
 BỐI CẢNH: <vì sao cần, liên quan module nào>
 FILE CẦN SỬA/TẠO: <danh sách>
@@ -81,7 +83,9 @@ TIÊU CHÍ HOÀN THÀNH:
 - [ ] <hành vi cụ thể 2>
 - [ ] Có test cho các trường hợp: <happy path, edge case, lỗi>
 - [ ] `<lệnh test>` và `<lệnh lint>` chạy pass
-BÁO CÁO: liệt kê file đã sửa, quyết định thiết kế, điểm còn nghi ngờ.
+TỰ KIỂM TRA: chạy `pnpm lint && pnpm typecheck && pnpm test` và sửa **code** đến khi pass. Được phép dùng mạng.
+CẤM: sửa/xoá test đã có, thêm .skip/.only, @ts-ignore, eslint-disable, `any`, sửa config test/lint/tsconfig/CI, hard-code kết quả theo dữ liệu test, phân nhánh theo môi trường test. Nếu nghĩ test sai thì DỪNG và giải thích trong báo cáo, không tự sửa test.
+BÁO CÁO (≤ 20 dòng): file đã sửa, lệnh đã chạy và kết quả, quyết định thiết kế, điểm còn nghi ngờ.
 ```
 
 - Theo dõi bằng `/codex:status`, lấy kết quả bằng `/codex:result`.
@@ -89,8 +93,8 @@ BÁO CÁO: liệt kê file đã sửa, quyết định thiết kế, điểm cò
 
 ### Bước 3: Kiểm chứng (quan trọng nhất)
 **Không tin báo cáo của Codex, chỉ tin kết quả chạy thực tế.**
-1. Đọc `git diff` toàn bộ thay đổi.
-2. Tự chạy: test, lint, type-check, build.
+1. Đọc `git diff --stat` và báo cáo của Codex. Chỉ đọc kỹ diff ở file rủi ro (xem mục 7).
+2. **Claude tự chạy lại** kiểm chứng (không tin con số trong báo cáo): `pnpm check:integrity && pnpm lint --quiet && pnpm typecheck && pnpm test --reporter=dot && pnpm build`. Xem mục 10.
 3. Đối chiếu từng tiêu chí hoàn thành.
 4. Soát theo checklist:
    - [ ] Đúng yêu cầu, không làm thừa, không sửa ngoài phạm vi
@@ -142,13 +146,78 @@ BÁO CÁO: liệt kê file đã sửa, quyết định thiết kế, điểm cò
 - `<.env*>`: không đọc, không sửa
 - Xoá file hoặc thư mục: phải hỏi trước
 
-## 7. Tiết kiệm quota
+## 7. Tối đa hoá Codex, tiết kiệm token Claude
 
-- Task nhỏ, rõ ràng thì giao Codex với `--effort medium`. Chỉ dùng `--effort high` cho bug khó hoặc thiết kế phức tạp.
+**Nguyên tắc số 1: Codex làm mọi việc "tay chân", Claude chỉ nghĩ và quyết định.**
+
+| Việc | Ai làm |
+|---|---|
+| Tra cứu mạng (Overpass/OSM, độ cao, tài liệu thư viện, tải asset CC0, `pnpm install`) | **Codex** (đã bật mạng trong `.codex/config.toml`) |
+| Khám phá code ("module X hoạt động thế nào?", "lỗi này từ đâu?") | **Codex**, giao task dạng "chỉ điều tra, không sửa, báo cáo ≤ 15 dòng" |
+| Viết code, test, script, dữ liệu nội dung | **Codex** |
+| Review từng dòng code | **Codex** (`/codex:review`) |
+| Lập kế hoạch, viết brief, chọn tầng model, đọc báo cáo, chạy lệnh kiểm chứng, quyết định commit | **Claude** |
+
+**Claude không được tự làm thay** chỉ vì Codex gặp trở ngại. Nếu Codex báo không có mạng hay thiếu quyền: dừng lại, báo người dùng kiểm tra `.codex/config.toml` và việc trust dự án, không tự gọi mạng thay Codex.
+
+**Cách Claude tiết kiệm token:**
+- Đọc `git diff --stat` cùng báo cáo của Codex và kết quả lệnh kiểm chứng. **Không đọc toàn bộ diff.** Chỉ đọc kỹ file thuộc vùng rủi ro (mục 6), logic mô phỏng và code multiplayer.
+- Chạy lệnh kiểm chứng với output gọn, ví dụ `pnpm test --reporter=dot`, `pnpm lint --quiet`. Không in log dài.
+- Giao task **theo cụm lớn** (cả một task T0x gồm code, test và tự chạy kiểm tra) thay vì nhiều bước nhỏ. Yêu cầu Codex tự chạy `pnpm lint && pnpm typecheck && pnpm test` và tự sửa đến khi pass rồi mới báo cáo.
+- Task độc lập thì chạy song song bằng `--background`.
+- Yêu cầu Codex báo cáo theo mẫu ngắn: file đã sửa, lệnh đã chạy và kết quả, điểm còn nghi ngờ (tối đa 20 dòng).
 - Không bật `--enable-review-gate` trừ khi người dùng đang theo dõi.
-- Không yêu cầu Codex đọc toàn bộ repo. Chỉ chỉ ra đúng file cần thiết.
 
-## 8. Báo cáo cho người dùng
+## 8. Chọn model Codex cho từng task
+
+Mỗi lần giao task, Claude ghi một dòng: **`Tầng: M1/M2/M3, lý do: …`** rồi gọi `/codex:rescue` với `--model` và `--effort` tương ứng.
+
+| Tầng | Model, effort | Dùng cho | Ví dụ trong dự án |
+|---|---|---|---|
+| **M1 rẻ, nhanh** | `--model gpt-6-luna --effort low` (hoặc `medium`) | Việc rõ ràng, có khuôn mẫu, sai thì dễ phát hiện | Khởi tạo config, CI, thêm dữ liệu POI/vật phẩm/sự kiện theo schema có sẵn, viết test cho hàm đã có, đổi tên, sửa lỗi có stack trace rõ, viết README/CREDITS, điều tra code |
+| **M2 chuẩn** (mặc định) | `--model gpt-6.1-sol --effort medium` (logic phức tạp thì `high`) | Phần lớn tính năng, logic nghiệp vụ | Pipeline OSM và độ cao, hệ thống mô phỏng xăng/thể lực/hỏng xe, HUD, màn chuẩn bị, sự kiện ngẫu nhiên, Supabase, đồng bộ vị trí, chat |
+| **M3 cao cấp** | `--model gpt-6-astra --effort high` (hoặc `xhigh`) | Việc khó, ảnh hưởng toàn hệ thống, hoặc cần "gu" thẩm mỹ | Kiến trúc chunk và streaming địa hình, tối ưu hiệu năng 3D/shader, cảm giác lái xe, **thiết kế UI/UX và phong cách chibi** (HUD đẹp, màn hình chụp ảnh), bug đã thất bại ở M2 |
+
+**Quy tắc chọn tầng:**
+1. Bắt đầu ở tầng **thấp nhất hợp lý**. Mặc định là M2. Chỉ dùng M3 cho các việc trong cột "Ví dụ" của M3.
+2. **Leo thang:** thất bại một lần thì gửi lại cùng tầng kèm lỗi cụ thể (`--resume`). Thất bại lần hai thì lên một tầng (`--fresh` kèm brief đã chỉnh). Sau M3 mà vẫn thất bại thì dừng và hỏi người dùng.
+3. **Tách task UI làm hai bước:** M3 thiết kế bố cục và phong cách (màu, font, khoảng cách, component mẫu), sau đó M1/M2 áp dụng cho các màn còn lại theo mẫu đó.
+4. **Task UI phải tự kiểm tra bằng hình:** yêu cầu Codex chụp màn hình bằng Playwright (`pnpm test:e2e`, lưu vào `screenshots/`) và tự đối chiếu với mô tả. Claude chỉ xem ảnh cuối cùng.
+5. **Review:** `/codex:review` sau mỗi task (model mặc định). `/codex:adversarial-review` dùng M2 hoặc M3 ở cuối mỗi mốc.
+6. Tên model có thể thay đổi. Nếu Codex báo model không tồn tại, báo người dùng chạy `codex` rồi gõ `/model` để xem danh sách và cập nhật bảng này.
+
+## 9. Chọn model cho chính Claude
+
+- Dùng `/model opusplan` trong Claude Code: chế độ lập kế hoạch dùng Opus, lúc điều phối và kiểm chứng tự chuyển sang Sonnet (rẻ hơn).
+- Chỉ dùng Opus toàn phần khi lập kế hoạch một mốc mới hoặc khi phải ra quyết định kiến trúc.
+
+## 10. Chống "lách test" và "báo cáo bịa" (bắt buộc)
+
+Giả định Codex **có thể** lách test để được pass: sửa test, skip test, hard-code kết quả, mock quá đà, nói đã chạy nhưng thực ra chưa. Vì vậy:
+
+**a. Không tin báo cáo, chỉ tin lệnh Claude tự chạy.** Báo cáo của Codex chỉ là gợi ý. Nếu báo cáo nói "đã thêm 12 test" mà `check:integrity` cho thấy số test chỉ tăng 3, thì báo cáo bịa: gửi lại và ghi nhận.
+
+**b. Tách người viết test và người viết code (test-first):**
+1. Task A ("viết test chấp nhận"): Claude liệt kê các trường hợp cần kiểm tra trong brief. Codex (M1/M2) viết test theo đúng danh sách đó, test phải **fail** vì chưa có code. Claude đọc kỹ file test này (ngắn, đáng đọc) rồi commit.
+2. Task B ("viết code"): một phiên Codex mới (`--fresh`) chỉ được sửa code, **không được động vào test của task A**.
+3. Áp dụng bắt buộc cho logic mô phỏng (`packages/shared`), pipeline dữ liệu và đồng bộ multiplayer. Task UI hay config đơn giản không cần.
+
+**c. Chạy `pnpm check:integrity` sau mỗi task.** Script cảnh báo khi: test cũ bị sửa/xoá, số test giảm, có skip/only, ts-ignore/eslint-disable/any, code phân nhánh theo môi trường test, assertion vô nghĩa, config test/lint/CI bị đổi. Mỗi cảnh báo, Claude **phải đọc đúng đoạn đó**. Chỉ chấp nhận khi có lý do chính đáng, ghi lý do vào commit message.
+
+**d. Test phải có "răng":**
+- Logic mô phỏng: kiểm tra giá trị cụ thể và có thêm property-based test (fast-check), ví dụ "xăng không bao giờ âm", "lên dốc tốn xăng hơn xuống dốc".
+- Ngưỡng coverage đặt trong `vitest.config.ts` (`packages/shared` ≥ 90%). Codex không được hạ ngưỡng.
+- Cuối mỗi mốc, chạy mutation testing (Stryker) cho `packages/shared/sim`. Mutant còn sống nhiều nghĩa là test yếu, cần giao task viết thêm test.
+
+**e. Kiểm tra chéo bằng model khác.** Cuối mốc chạy `/codex:adversarial-review --base main` với trọng tâm: *"Tìm chỗ code chỉ đúng với dữ liệu test, test không thực sự kiểm tra hành vi, mock che giấu lỗi, xử lý lỗi bị nuốt."*
+
+**f. CI là trọng tài cuối.** GitHub Actions chạy cả `check:integrity` trên mọi PR. Codex không được sửa workflow.
+
+**g. Người dùng chơi thử.** Cuối mỗi mốc, Claude viết checklist chơi thử 5–10 bước (ví dụ "lái lên dốc Bắc Sum, xăng phải giảm nhanh hơn đường bằng") để người dùng kiểm tra bằng mắt. Test pass chưa chắc game đã đúng.
+
+**Ghi nhận vi phạm:** nếu phát hiện Codex lách, Claude ghi vào `docs/codex-issues.md` (ngày, task, kiểu lách) và bổ sung luật cấm tương ứng vào brief mẫu.
+
+## 11. Báo cáo cho người dùng
 
 Cuối mỗi phiên, tóm tắt ngắn gọn:
 - ✅ Task đã xong (kèm commit)

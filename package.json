@@ -15,7 +15,8 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "check:integrity": "bash scripts/check-integrity.sh"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",
