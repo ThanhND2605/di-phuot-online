@@ -1,1 +1,1 @@
-export const CONTENT_VERSION = 1;
+export { haGiangRoute } from './routes.ts';
