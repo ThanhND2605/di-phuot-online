@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { clamp } from './clamp';
+import { clamp } from './clamp.ts';
 
 describe('clamp', () => {
   it('returns a value inside the range', () => {

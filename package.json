@@ -7,6 +7,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "data:route": "pnpm --filter @phuot/scripts data:route",
     "dev": "turbo run dev",
     "build": "turbo run build",
     "test": "turbo run test",

@@ -6,3 +6,4 @@ coverage
 node_modules
 playwright-report
 test-results
+packages/content/routes/*.json
