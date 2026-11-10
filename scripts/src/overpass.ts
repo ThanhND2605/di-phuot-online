@@ -26,6 +26,7 @@ interface FetchOptions {
   sleep?: (ms: number) => Promise<void>;
   maxAttempts?: number;
   baseDelayMs?: number;
+  timeoutMs?: number;
   log?: (msg: string) => void;
 }
 
@@ -66,7 +67,7 @@ function isOsmWay(value: unknown): value is OsmWay {
   );
 }
 
-function extractWays(body: unknown, log?: (msg: string) => void): OsmWay[] {
+export function parseOverpassWays(body: unknown, log?: (msg: string) => void): OsmWay[] {
   if (!isRecord(body) || !Array.isArray(body.elements)) {
     throw new Error('Overpass JSON has no elements array');
   }
@@ -90,6 +91,8 @@ export async function fetchOverpassWays(
     options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const maxAttempts = options.maxAttempts ?? 6;
   const baseDelayMs = options.baseDelayMs ?? 5000;
+  // The server-side query limit is 180 seconds; allow time for transfer and decoding too.
+  const timeoutMs = options.timeoutMs ?? 200_000;
   if (endpoints.length === 0) throw new Error('Overpass endpoints must not be empty');
   if (!Number.isInteger(maxAttempts) || maxAttempts < 1) {
     throw new Error('Overpass maxAttempts must be a positive integer');
@@ -97,11 +100,16 @@ export async function fetchOverpassWays(
   if (!Number.isFinite(baseDelayMs) || baseDelayMs < 0) {
     throw new Error('Overpass baseDelayMs must be nonnegative');
   }
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    throw new Error('Overpass timeoutMs must be positive');
+  }
 
   const failures: string[] = [];
   for (let i = 0; i < maxAttempts; i++) {
     const endpoint = endpoints[i % endpoints.length];
     if (endpoint === undefined) throw new Error('Overpass endpoint missing');
+    // Keep one deadline for both connection and response body consumption.
+    const signal = AbortSignal.timeout(timeoutMs);
     try {
       const response = await fetchImpl(endpoint, {
         method: 'POST',
@@ -110,6 +118,7 @@ export async function fetchOverpassWays(
           'User-Agent': 'phuot-chibi-route-script/0.1',
         },
         body: new URLSearchParams({ data: query }).toString(),
+        signal,
       });
       if (!response.ok) {
         const reason = `HTTP ${response.status} from ${endpoint}`;
@@ -119,10 +128,14 @@ export async function fetchOverpassWays(
         throw new Error(reason);
       }
       // Public instances sometimes return capacity messages as HTML with HTTP 200.
-      return extractWays(await response.json(), options.log);
+      return parseOverpassWays(await response.json(), options.log);
     } catch (error) {
       if (error instanceof NonRetryableError) throw error;
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = signal.aborted
+        ? `timeout after ${timeoutMs}ms`
+        : error instanceof Error
+          ? error.message
+          : String(error);
       failures.push(`Attempt ${i + 1} (${endpoint}): ${reason}`);
       options.log?.(failures[failures.length - 1] ?? reason);
       if (i + 1 < maxAttempts) await sleep(baseDelayMs * 2 ** i);

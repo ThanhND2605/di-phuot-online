@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { LatLon } from '@phuot/shared';
@@ -126,6 +126,8 @@ describe('elevation sampler', () => {
 });
 
 describe('Terrarium tile download cache', () => {
+  const validPng = PNG.sync.write(new PNG({ width: TILE_SIZE, height: TILE_SIZE }));
+  const smallPng = PNG.sync.write(new PNG({ width: 2, height: 2 }));
   const tempDirs: string[] = [];
   afterEach(async () => {
     await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
@@ -139,7 +141,7 @@ describe('Terrarium tile download cache', () => {
 
   it('downloads once, stores the bytes, then reads the cache', async () => {
     const dir = await cacheDir();
-    const bytes = Buffer.from([1, 2, 3]);
+    const bytes = validPng;
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response(bytes));
     expect(await fetchTerrariumTile(12, 3246, 1775, { cacheDir: dir, fetchImpl })).toEqual(bytes);
     expect(await readFile(join(dir, '12', '3246', '1775.png'))).toEqual(bytes);
@@ -155,12 +157,12 @@ describe('Terrarium tile download cache', () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
-      .mockResolvedValueOnce(new Response(Buffer.from([9])));
+      .mockResolvedValueOnce(new Response(validPng));
     const sleep = vi.fn(async (ms: number) => {
       void ms;
     });
     expect(await fetchTerrariumTile(1, 1, 0, { cacheDir: dir, fetchImpl, sleep })).toEqual(
-      Buffer.from([9]),
+      validPng,
     );
     expect(fetchImpl).toHaveBeenCalledTimes(2);
     expect(sleep.mock.calls).toEqual([[1000]]);
@@ -171,12 +173,12 @@ describe('Terrarium tile download cache', () => {
     const fetchImpl = vi
       .fn<typeof fetch>()
       .mockRejectedValueOnce(new Error('offline'))
-      .mockResolvedValueOnce(new Response(Buffer.from([7])));
+      .mockResolvedValueOnce(new Response(validPng));
     const sleep = vi.fn(async (ms: number) => {
       void ms;
     });
     expect(await fetchTerrariumTile(1, 1, 0, { cacheDir: dir, fetchImpl, sleep })).toEqual(
-      Buffer.from([7]),
+      validPng,
     );
     expect(sleep.mock.calls).toEqual([[1000]]);
   });
@@ -192,5 +194,71 @@ describe('Terrarium tile download cache', () => {
     );
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it('retries invalid PNG bytes without caching them', async () => {
+    const dir = await cacheDir();
+    const path = join(dir, '1', '1', '0.png');
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(Buffer.from('not a PNG')))
+      .mockResolvedValueOnce(new Response(validPng));
+    const sleep = vi.fn(async () => {
+      await expect(readFile(path)).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+    expect(await fetchTerrariumTile(1, 1, 0, { cacheDir: dir, fetchImpl, sleep })).toEqual(
+      validPng,
+    );
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(await readFile(path)).toEqual(validPng);
+  });
+
+  it('rejects wrong-size PNGs without caching them', async () => {
+    const dir = await cacheDir();
+    const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async () => new Response(smallPng));
+    await expect(
+      fetchTerrariumTile(1, 1, 0, { cacheDir: dir, fetchImpl, sleep: async () => {} }),
+    ).rejects.toThrow('256x256');
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    await expect(readFile(join(dir, '1', '1', '0.png'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('removes a corrupt cached tile and downloads a valid replacement', async () => {
+    const dir = await cacheDir();
+    const path = join(dir, '1', '1', '0.png');
+    await mkdir(join(dir, '1', '1'), { recursive: true });
+    await writeFile(path, Buffer.from('broken'));
+    const log = vi.fn();
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response(validPng));
+    expect(await fetchTerrariumTile(1, 1, 0, { cacheDir: dir, fetchImpl, log })).toEqual(validPng);
+    expect(await readFile(path)).toEqual(validPng);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('Discarded invalid'));
+  });
+
+  it('retries a stalled fetch after its deadline', async () => {
+    const dir = await cacheDir();
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce(
+        (_url, init) =>
+          new Promise<Response>((_, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), {
+              once: true,
+            });
+          }),
+      )
+      .mockResolvedValueOnce(new Response(validPng));
+    const log = vi.fn();
+    expect(
+      await fetchTerrariumTile(1, 1, 0, {
+        cacheDir: dir,
+        fetchImpl,
+        timeoutMs: 20,
+        sleep: async () => {},
+        log,
+      }),
+    ).toEqual(validPng);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('timeout after 20ms'));
   });
 });

@@ -66,7 +66,18 @@ export interface FetchTerrariumTileOptions {
   fetchImpl?: typeof fetch;
   maxAttempts?: number;
   sleep?: (ms: number) => Promise<void>;
+  timeoutMs?: number;
+  log?: (msg: string) => void;
 }
+
+function validateTile(buffer: Buffer): void {
+  const tile = decodeTerrariumPng(buffer);
+  if (tile.width !== TILE_SIZE || tile.height !== TILE_SIZE) {
+    throw new Error(`Terrarium tile must be ${TILE_SIZE}x${TILE_SIZE}`);
+  }
+}
+
+class NonRetryableTileError extends Error {}
 
 export async function fetchTerrariumTile(
   z: number,
@@ -78,9 +89,23 @@ export async function fetchTerrariumTile(
   if (!Number.isInteger(maxAttempts) || maxAttempts < 1) {
     throw new RangeError('maxAttempts must be a positive integer');
   }
+  const timeoutMs = options.timeoutMs ?? 30_000;
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    throw new RangeError('timeoutMs must be positive');
+  }
   const tilePath = join(options.cacheDir, String(z), String(x), `${y}.png`);
   try {
-    return await readFile(tilePath);
+    const cached = await readFile(tilePath);
+    try {
+      validateTile(cached);
+      return cached;
+    } catch (error) {
+      // A bad cached tile would otherwise fail on every subsequent route run.
+      await unlink(tilePath).catch((unlinkError: unknown) => {
+        if ((unlinkError as NodeJS.ErrnoException).code !== 'ENOENT') throw unlinkError;
+      });
+      options.log?.(`Discarded invalid Terrarium cache ${tilePath}: ${String(error)}`);
+    }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
@@ -93,28 +118,29 @@ export async function fetchTerrariumTile(
     .replace('{y}', String(y));
   let buffer: Buffer | undefined;
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    let response: Response;
+    // The same signal bounds the fetch and body read for each attempt.
+    const signal = AbortSignal.timeout(timeoutMs);
     try {
-      response = await fetchImpl(url, {
+      const response = await fetchImpl(url, {
         headers: { 'User-Agent': 'phuot-chibi-route-script/0.1' },
+        signal,
       });
-    } catch (error) {
-      if (attempt === maxAttempts - 1) throw error;
-      await sleep(1000 * 2 ** attempt);
-      continue;
-    }
-    if (!response.ok) {
-      const error = new Error(`Terrarium tile request failed: HTTP ${response.status}`);
-      if (response.status >= 400 && response.status < 500 && response.status !== 429) throw error;
-      if (attempt === maxAttempts - 1) throw error;
-      await sleep(1000 * 2 ** attempt);
-      continue;
-    }
-    try {
+      if (!response.ok) {
+        const error = new Error(`Terrarium tile request failed: HTTP ${response.status}`);
+        if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+          throw new NonRetryableTileError(error.message);
+        }
+        throw error;
+      }
       buffer = Buffer.from(await response.arrayBuffer());
+      // Only complete 256x256 PNGs may enter the reusable cache.
+      validateTile(buffer);
       break;
     } catch (error) {
-      if (attempt === maxAttempts - 1) throw error;
+      if (error instanceof NonRetryableTileError) throw error;
+      const reason = signal.aborted ? `timeout after ${timeoutMs}ms` : String(error);
+      options.log?.(`Terrarium attempt ${attempt + 1}: ${reason}`);
+      if (attempt === maxAttempts - 1) throw new Error(`Terrarium tile request failed: ${reason}`);
       await sleep(1000 * 2 ** attempt);
     }
   }

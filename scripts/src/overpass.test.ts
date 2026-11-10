@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { buildRoadNetworkQuery, fetchOverpassWays } from './overpass.ts';
+import { buildRoadNetworkQuery, fetchOverpassWays, parseOverpassWays } from './overpass.ts';
 
 const way = {
   type: 'way',
@@ -14,6 +14,41 @@ const way = {
 const success = () => new Response(JSON.stringify({ elements: [way] }), { status: 200 });
 
 describe('Overpass client', () => {
+  it('parses only valid ways from an unknown response', () => {
+    const log = vi.fn();
+    expect(
+      parseOverpassWays({ elements: [way, { ...way, nodes: [1] }, { type: 'node' }] }, log),
+    ).toEqual([way]);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('2'));
+    expect(() => parseOverpassWays({ elements: 'bad' })).toThrow('elements array');
+  });
+
+  it('retries a stalled fetch at the next endpoint and reports exhausted timeouts', async () => {
+    const stalled = (_url: string | URL | Request, init?: RequestInit): Promise<Response> =>
+      new Promise((_, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true });
+      });
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce(stalled)
+      .mockResolvedValueOnce(success());
+    const options = {
+      fetchImpl,
+      endpoints: ['https://one.test', 'https://two.test'],
+      timeoutMs: 20,
+      sleep: async () => {},
+    };
+    expect(await fetchOverpassWays('query', options)).toEqual([way]);
+    expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual(options.endpoints);
+    await expect(
+      fetchOverpassWays('query', {
+        ...options,
+        fetchImpl: vi.fn<typeof fetch>().mockImplementation(stalled),
+        maxAttempts: 2,
+      }),
+    ).rejects.toThrow('timeout after 20ms');
+  });
+
   it('builds the complete road query with the correct bbox order', () => {
     const query = buildRoadNetworkQuery({ south: 22, west: 104, north: 24, east: 106 });
     expect(query).toContain('(22,104,24,106)');
