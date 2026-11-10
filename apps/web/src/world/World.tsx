@@ -1,95 +1,184 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
+import { MAX_STEP_S, routeFrameAt, sampleRouteAt, stepRide } from '@phuot/shared';
+import type { MotorbikeParams, RideContext, RideState, Route } from '@phuot/shared';
+import type { Camera, Scene as ThreeScene } from 'three';
 import { t } from '../i18n';
+import { RideKeyboard } from '../ride/input';
+import { RiderModel } from '../ride/RiderModel';
+import { ChaseCamera } from '../ride/ChaseCamera';
 import { loadWorld } from './loader';
 import { RoadStreamer, TerrainStreamer } from './streamers';
 import { FlyCamera } from './FlyCamera';
 import { FpsMeter } from './FpsMeter';
 import type { WorldStats } from './FpsMeter';
+import { TERRAIN_CARVE } from './terrain-config';
 
-type Stats = WorldStats & { initialized: boolean };
-type Data = Awaited<ReturnType<typeof loadWorld>>;
+type Stats = WorldStats & { initialized: boolean; speedKmh: number };
+type Data = Awaited<ReturnType<typeof loadWorld>> & { params: MotorbikeParams };
+
+class RideSession {
+  readonly keyboard = new RideKeyboard();
+  readonly model = new RiderModel();
+  readonly chase: ChaseCamera;
+  state: RideState;
+  private context: RideContext;
+  private route: Route;
+
+  constructor(route: Route, params: MotorbikeParams) {
+    this.route = route;
+    this.chase = new ChaseCamera(params.maxSpeedMps);
+    const km = Number(new URLSearchParams(window.location.search).get('km') ?? 0);
+    this.state = {
+      distM: Number.isFinite(km) ? Math.max(0, Math.min(route.lengthM, km * 1000)) : 0,
+      lateralM: 0,
+      speedMps: 0,
+      leanRad: 0,
+    };
+    this.context = {
+      dtS: 0,
+      grade: 0,
+      curvaturePerM: 0,
+      routeLengthM: route.lengthM,
+      roadHalfWidthM: TERRAIN_CARVE.halfWidthM - 0.6,
+      params,
+    };
+  }
+
+  propose(dtS: number) {
+    const frame = routeFrameAt(this.route.points, this.state.distM);
+    this.context.dtS = Math.min(dtS, MAX_STEP_S);
+    this.context.grade = frame.grade;
+    this.context.curvaturePerM = frame.curvaturePerM;
+    return stepRide(this.state, this.keyboard.update(this.context.dtS), this.context);
+  }
+
+  draw(camera: Camera, dtS: number, terrain: TerrainStreamer) {
+    const point = sampleRouteAt(this.route.points, this.state.distM);
+    const frame = routeFrameAt(this.route.points, this.state.distM);
+    this.model.update(this.state, point, frame.grade);
+    this.chase.update(
+      camera,
+      dtS,
+      this.state,
+      this.route,
+      this.model.group.position,
+      terrain.group,
+    );
+  }
+
+  dispose() {
+    this.keyboard.dispose();
+    this.model.dispose();
+  }
+}
+
+// Keep simulation orchestration outside React; components only mount and draw the runtime.
+class WorldRuntime {
+  readonly roads: RoadStreamer;
+  readonly terrain: TerrainStreamer;
+  readonly fly: FlyCamera | undefined;
+  readonly ride: RideSession | undefined;
+  private initialized = false;
+  private areaReady = false;
+  private failed = false;
+  private loggedError = false;
+  private elapsed = 0;
+  private frames = 0;
+
+  constructor(data: Data, scene: ThreeScene) {
+    this.roads = new RoadStreamer(data.route);
+    this.terrain = new TerrainStreamer(data.route, data.index);
+    if (new URLSearchParams(window.location.search).get('fly') === '1') {
+      this.fly = new FlyCamera(data.route);
+      window.addEventListener('keydown', this.fly.key);
+    } else {
+      this.ride = new RideSession(data.route, data.params);
+      scene.add(this.ride.model.group);
+    }
+    scene.add(this.roads.group, this.terrain.group);
+  }
+
+  update(camera: Camera, dt: number, report: (stats: Stats) => void) {
+    const nextRide = this.ride?.propose(dt);
+    const distM = this.ride?.state.distM ?? this.fly?.distM ?? 0;
+    // Check the proposed step before moving so even a slow fetch cannot be flown into.
+    const nextDistM = nextRide?.distM ?? this.fly?.nextDistance(dt) ?? distM;
+    const roadReady = this.roads.update(nextDistM);
+    const terrainReady = this.terrain.update(distM, nextDistM + 400);
+    const failed = Boolean(this.terrain.error);
+    if (failed && !this.loggedError) {
+      console.error('Terrain streaming failed', this.terrain.error);
+      this.loggedError = true;
+    }
+    const areaReady = roadReady && terrainReady && !failed;
+    const changed = areaReady !== this.areaReady || failed !== this.failed;
+    this.areaReady = areaReady;
+    this.failed = failed;
+    this.initialized ||= areaReady;
+    if (this.ride && nextRide) {
+      // Freeze the entire state while streaming; retaining speed avoids repeated hill starts.
+      // Discard waiting time, so loading cannot cause a catch-up jump when the chunk arrives.
+      if (areaReady) this.ride.state = nextRide;
+      this.ride.draw(camera, Math.min(dt, MAX_STEP_S), this.terrain);
+    } else {
+      this.fly?.update(camera, dt, areaReady);
+    }
+    this.elapsed += dt;
+    this.frames++;
+    if (this.elapsed >= 1 || changed) {
+      report({
+        fps: Math.round(this.frames / this.elapsed),
+        km: (this.ride?.state.distM ?? this.fly?.distM ?? 0) / 1000,
+        speedKmh: Math.round((this.ride?.state.speedMps ?? 0) * 3.6),
+        roads: this.roads.meshes.size,
+        tiles: this.terrain.meshes.size,
+        ready: this.areaReady,
+        initialized: this.initialized,
+        failed,
+      });
+      this.elapsed = 0;
+      this.frames = 0;
+    }
+  }
+
+  dispose(scene: ThreeScene) {
+    if (this.fly) window.removeEventListener('keydown', this.fly.key);
+    if (this.ride) {
+      scene.remove(this.ride.model.group);
+      this.ride.dispose();
+    }
+    scene.remove(this.roads.group, this.terrain.group);
+    this.roads.dispose();
+    this.terrain.dispose();
+  }
+}
+
 function Scene({ data, report }: { data: Data; report: (stats: Stats) => void }) {
   const { scene } = useThree();
-  const runtime = useRef<{
-    roads: RoadStreamer;
-    terrain: TerrainStreamer;
-    fly: FlyCamera;
-    initialized: boolean;
-    areaReady: boolean;
-    failed: boolean;
-    loggedError: boolean;
-    elapsed: number;
-    frames: number;
-  } | null>(null);
+  const runtime = useRef<WorldRuntime | null>(null);
   useEffect(() => {
-    const roads = new RoadStreamer(data.route);
-    const terrain = new TerrainStreamer(data.route, data.index);
-    const fly = new FlyCamera(data.route);
-    runtime.current = {
-      roads,
-      terrain,
-      fly,
-      initialized: false,
-      areaReady: false,
-      failed: false,
-      loggedError: false,
-      elapsed: 0,
-      frames: 0,
-    };
-    scene.add(roads.group, terrain.group);
-    window.addEventListener('keydown', fly.key);
+    const current = new WorldRuntime(data, scene);
+    runtime.current = current;
     return () => {
-      window.removeEventListener('keydown', fly.key);
-      scene.remove(roads.group, terrain.group);
-      roads.dispose();
-      terrain.dispose();
+      current.dispose(scene);
       runtime.current = null;
     };
   }, [data, scene]);
   useFrame(({ camera }, dt) => {
-    const r = runtime.current;
-    if (!r) return;
-    // Check the proposed step before moving so even a slow fetch cannot be flown into.
-    const nextDistM = r.fly.nextDistance(dt);
-    const roadReady = r.roads.update(nextDistM);
-    const terrainReady = r.terrain.update(r.fly.distM, nextDistM + 400);
-    const failed = Boolean(r.terrain.error);
-    if (failed && !r.loggedError) {
-      console.error('Terrain streaming failed', r.terrain.error);
-      r.loggedError = true;
-    }
-    const areaReady = roadReady && terrainReady && !failed;
-    const changed = areaReady !== r.areaReady || failed !== r.failed;
-    r.areaReady = areaReady;
-    r.failed = failed;
-    r.initialized ||= areaReady;
-    r.fly.update(camera, dt, areaReady);
-    r.elapsed += dt;
-    r.frames++;
-    if (r.elapsed >= 1 || changed) {
-      report({
-        fps: Math.round(r.frames / r.elapsed),
-        km: r.fly.distM / 1000,
-        roads: r.roads.meshes.size,
-        tiles: r.terrain.meshes.size,
-        ready: r.areaReady,
-        initialized: r.initialized,
-        failed: Boolean(r.terrain.error),
-      });
-      r.elapsed = 0;
-      r.frames = 0;
-    }
+    runtime.current?.update(camera, dt, report);
   });
   return null;
 }
 
 export function World() {
+  const fly = new URLSearchParams(window.location.search).get('fly') === '1';
   const [data, setData] = useState<Data>();
   const [stats, setStats] = useState<Stats>({
     initialized: false,
     fps: 0,
     km: 0,
+    speedKmh: 0,
     roads: 0,
     tiles: 0,
     ready: false,
@@ -97,9 +186,10 @@ export function World() {
   });
   useEffect(() => {
     let active = true;
-    void loadWorld()
-      .then((loaded) => {
-        if (active) setData(loaded);
+    // Keep content lazy, as loadWorld does, instead of pulling the full route into the entry bundle.
+    void Promise.all([loadWorld(), import('@phuot/content')])
+      .then(([loaded, content]) => {
+        if (active) setData({ ...loaded, params: content.defaultMotorbike });
       })
       .catch((error: unknown) => {
         if (active) {
@@ -112,7 +202,11 @@ export function World() {
     };
   }, []);
   return (
-    <div className="h-full w-full" data-world-ready={stats.ready && !stats.failed}>
+    <div
+      className="h-full w-full"
+      data-world-ready={stats.ready && !stats.failed}
+      data-ride-speed={stats.speedKmh}
+    >
       <Canvas dpr={[1, 1.5]} camera={{ near: 0.5, far: 2500, fov: 65 }} gl={{ antialias: true }}>
         <color attach="background" args={['#d7e9ed']} />
         <fog attach="fog" args={['#d7e9ed', 700, 1500]} />
@@ -120,7 +214,7 @@ export function World() {
         <directionalLight position={[-300, 800, 200]} intensity={1.5} />
         {data && <Scene data={data} report={setStats} />}
       </Canvas>
-      <FpsMeter stats={stats} />
+      <FpsMeter stats={stats} rideSpeedKmh={fly ? undefined : stats.speedKmh} />
       {stats.initialized && !stats.ready && !stats.failed && (
         <p
           role="status"
