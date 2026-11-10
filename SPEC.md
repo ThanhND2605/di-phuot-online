@@ -99,7 +99,7 @@ Các hệ số đặt trong `packages/content/difficulty.ts`, không viết cứ
 ## 10. Lộ trình MVP (2 tuần)
 
 ### Mốc 1, ngày 1–4: Nền móng và lái được xe
-- [ ] **T01 Khởi tạo monorepo.** pnpm + Turborepo, `apps/web` (Vite + React + R3F + Tailwind), `packages/shared`, `packages/content`; ESLint, Prettier, Vitest, Playwright; các script `dev/test/lint/typecheck/build/format`. *Xong khi:* `pnpm lint && pnpm typecheck && pnpm test && pnpm build` pass, trang web hiện một khối 3D xoay.
+- [x] **T01 Khởi tạo monorepo.** pnpm + Turborepo, `apps/web` (Vite + React + R3F + Tailwind), `packages/shared`, `packages/content`; ESLint, Prettier, Vitest, Playwright; các script `dev/test/lint/typecheck/build/format`. *Xong khi:* `pnpm lint && pnpm typecheck && pnpm test && pnpm build` pass, trang web hiện một khối 3D xoay.
 - [ ] **T02 CI.** GitHub Actions chạy lint, typecheck, test, build cho mỗi PR.
 - [ ] **T03 Pipeline dữ liệu đường.** Viết `scripts/fetch-route` và `fetch-elevation` cùng lệnh `pnpm data:route`, xuất `ha-giang.json` có Zod schema. *Xong khi:* file JSON hợp lệ, tổng chiều dài thật ≈ 150–190 km, có unit test cho hàm chuyển tọa độ và đơn giản hoá đường.
 - [ ] **T04 Dựng đường và địa hình theo chunk.** Ribbon road và heightmap từ dữ liệu thật, cơ chế tải và giải phóng chunk. *Xong khi:* bay camera dọc tuyến không bị giật, vẫn đạt 60fps trên laptop tầm trung.
