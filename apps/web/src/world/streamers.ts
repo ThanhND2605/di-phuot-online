@@ -1,0 +1,174 @@
+import {
+  blockCoordOf,
+  blockKey,
+  buildRoadRibbon,
+  chunkRange,
+  chunksInRange,
+  ROUTE_CHUNK_LENGTH_M,
+  sampleRouteAt,
+  tileKey,
+  tilesWithinRadius,
+  TERRAIN_TILE_SIZE_M,
+} from '@phuot/shared';
+import type { MeshData, Route, TerrainIndex } from '@phuot/shared';
+import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial } from 'three';
+import { TerrainCache } from './loader';
+
+function createMesh(data: MeshData, material: MeshLambertMaterial) {
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(data.positions, 3));
+  geometry.setAttribute('normal', new BufferAttribute(data.normals, 3));
+  geometry.setIndex(new BufferAttribute(data.indices, 1));
+  const mesh = new Mesh(geometry, material);
+  // The GPU receives small local coordinates; Three computes the camera-relative transform.
+  mesh.position.set(data.anchor.x, data.anchor.y, data.anchor.z);
+  return mesh;
+}
+
+class MeshStream {
+  readonly group = new Group();
+  readonly meshes = new Map<string, Mesh<BufferGeometry, MeshLambertMaterial>>();
+  readonly material: MeshLambertMaterial;
+  constructor(material: MeshLambertMaterial) {
+    this.material = material;
+  }
+  prune(wanted: Set<string>) {
+    for (const [key, mesh] of this.meshes) {
+      if (wanted.has(key)) continue;
+      this.group.remove(mesh);
+      mesh.geometry.dispose();
+      this.meshes.delete(key);
+    }
+  }
+  add(key: string, data: MeshData) {
+    const mesh = createMesh(data, this.material);
+    this.meshes.set(key, mesh);
+    this.group.add(mesh);
+  }
+  dispose() {
+    this.prune(new Set());
+    this.material.dispose();
+  }
+}
+
+export class RoadStreamer extends MeshStream {
+  private route: Route;
+  constructor(route: Route) {
+    super(new MeshLambertMaterial({ color: '#a59b8f' }));
+    this.route = route;
+  }
+  update(distM: number) {
+    const wanted = chunksInRange(distM, 1500, this.route.lengthM);
+    this.prune(new Set(wanted.map(String)));
+    wanted.sort(
+      (a, b) =>
+        Math.abs((a + 0.5) * ROUTE_CHUNK_LENGTH_M - distM) -
+        Math.abs((b + 0.5) * ROUTE_CHUNK_LENGTH_M - distM),
+    );
+    let budget = 2;
+    for (const index of wanted) {
+      if (this.meshes.has(String(index))) continue;
+      if (budget-- <= 0) break;
+      const range = chunkRange(index, this.route.lengthM);
+      this.add(
+        String(index),
+        buildRoadRibbon(this.route.points, range.fromDistM, range.toDistM, {
+          halfWidthM: 3.5,
+          liftM: 0.15,
+        }),
+      );
+    }
+    return this.meshes.size === wanted.length;
+  }
+}
+
+export class TerrainStreamer extends MeshStream {
+  private cache = new TerrainCache();
+  private blocks: Set<string>;
+  private worker: Worker;
+  private pending = new Set<string>();
+  private completed = new Map<string, MeshData>();
+  private workerError: unknown;
+  private route: Route;
+  constructor(route: Route, index: TerrainIndex) {
+    super(new MeshLambertMaterial({ color: '#b6ca92' }));
+    this.route = route;
+    this.blocks = new Set(index.blocks);
+    // Carving/refinement runs off the render thread to keep streaming frames responsive.
+    this.worker = new Worker(new URL('./terrain.worker.ts', import.meta.url), { type: 'module' });
+    this.worker.postMessage({ points: route.points });
+    this.worker.onmessage = (
+      event: MessageEvent<{ key: string; mesh?: MeshData; error?: string }>,
+    ) => {
+      if (event.data.error) this.workerError = event.data.error;
+      if (event.data.mesh) this.completed.set(event.data.key, event.data.mesh);
+      this.pending.delete(event.data.key);
+    };
+    this.worker.onerror = (event) => {
+      this.workerError = event.message;
+    };
+  }
+  get error() {
+    return this.cache.error || this.workerError;
+  }
+  update(distM: number) {
+    const point = sampleRouteAt(this.route.points, distM);
+    const wanted = tilesWithinRadius(point, 1500).filter((coord) =>
+      this.blocks.has(blockKey(blockCoordOf(coord))),
+    );
+    wanted.sort(
+      (a, b) =>
+        Math.hypot(
+          (a.ix + 0.5) * TERRAIN_TILE_SIZE_M - point.x,
+          (a.iy + 0.5) * TERRAIN_TILE_SIZE_M - point.y,
+        ) -
+        Math.hypot(
+          (b.ix + 0.5) * TERRAIN_TILE_SIZE_M - point.x,
+          (b.iy + 0.5) * TERRAIN_TILE_SIZE_M - point.y,
+        ),
+    );
+    this.prune(new Set(wanted.map(tileKey)));
+    for (const key of this.completed.keys()) {
+      if (!wanted.some((coord) => tileKey(coord) === key)) this.completed.delete(key);
+    }
+    let budget = 2;
+    let ready = true;
+    for (const coord of wanted) {
+      const key = tileKey(coord);
+      if (this.meshes.has(key)) continue;
+      const block = blockKey(blockCoordOf(coord));
+      const data = this.cache.get(block);
+      if (!data) {
+        this.cache.request(block);
+        ready = false;
+        continue;
+      }
+      const tile = data.get(key);
+      // Packs contain only corridor tiles; an absent record is intentionally outside coverage.
+      if (!tile) continue;
+      if (budget <= 0) {
+        ready = false;
+        continue;
+      }
+      budget--;
+      const mesh = this.completed.get(key);
+      if (mesh) {
+        this.add(key, mesh);
+        this.completed.delete(key);
+      } else {
+        ready = false;
+        if (!this.pending.has(key) && this.pending.size + this.completed.size < 2) {
+          this.pending.add(key);
+          this.worker.postMessage({ key, tile });
+        }
+      }
+    }
+    return ready;
+  }
+  override dispose() {
+    this.worker.terminate();
+    this.completed.clear();
+    this.cache.dispose();
+    super.dispose();
+  }
+}

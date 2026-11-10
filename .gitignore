@@ -9,3 +9,5 @@ test-results
 .DS_Store
 scripts/.cache
 .codex/
+
+screenshots/
