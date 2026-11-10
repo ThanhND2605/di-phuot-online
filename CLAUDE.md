@@ -43,6 +43,7 @@
 - Cài đặt: `pnpm install`
 - Chạy dev: `pnpm dev`
 - Tạo lại dữ liệu cung đường: `pnpm data:route` (chỉ chạy khi đổi cung đường; kết quả commit vào `packages/content`)
+- Tạo lại dữ liệu địa hình: `pnpm data:terrain` (chạy sau `data:route`; kết quả commit vào `packages/content/terrain`)
 - Test unit: `pnpm test`
 - Test e2e: `pnpm test:e2e`
 - Lint / type-check: `pnpm lint && pnpm typecheck`
@@ -94,7 +95,7 @@ BÁO CÁO (≤ 20 dòng): file đã sửa, lệnh đã chạy và kết quả, q
 ### Bước 3: Kiểm chứng (quan trọng nhất)
 **Không tin báo cáo của Codex, chỉ tin kết quả chạy thực tế.**
 1. Đọc `git diff --stat` và báo cáo của Codex. Chỉ đọc kỹ diff ở file rủi ro (xem mục 7).
-2. **Claude tự chạy lại** kiểm chứng (không tin con số trong báo cáo): `pnpm check:integrity && pnpm lint --quiet && pnpm typecheck && pnpm test --reporter=dot && pnpm build`. Xem mục 10.
+2. **Claude tự chạy lại** kiểm chứng (không tin con số trong báo cáo): `pnpm check:integrity && pnpm run lint --output-logs=errors-only && pnpm typecheck && pnpm run test --output-logs=errors-only && pnpm build`. Xem mục 10. (Lint/test chạy qua Turbo nên phải dùng `pnpm run` và cờ của Turbo; `--quiet`, `--reporter=dot` không được Turbo nhận.)
 3. Đối chiếu từng tiêu chí hoàn thành.
 4. Soát theo checklist:
    - [ ] Đúng yêu cầu, không làm thừa, không sửa ngoài phạm vi
@@ -141,6 +142,7 @@ BÁO CÁO (≤ 20 dòng): file đã sửa, lệnh đã chạy và kết quả, q
 - `supabase/migrations/`: thay đổi schema DB phải hỏi trước
 - `.github/workflows/`: CI
 - `packages/content/routes/*.json`: chỉ tạo lại bằng `pnpm data:route`, không sửa tay
+- `packages/content/terrain/**`: chỉ tạo lại bằng `pnpm data:terrain`, không sửa tay
 - `assets/`: không sửa hay ghi đè file GLB, ảnh, âm thanh. Chỉ thêm khi được giao.
 - Thêm dependency mới (đặc biệt thư viện 3D hay vật lý): phải hỏi trước
 - `<.env*>`: không đọc, không sửa
