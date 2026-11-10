@@ -4,6 +4,7 @@ export const vi = {
   'world.km': 'km',
   'world.roads': 'Đoạn đường',
   'world.tiles': 'Ô địa hình',
+  'world.loadingTerrain': 'Đang tải địa hình…',
   'world.ready': 'Đang bay',
   'world.error': 'Không tải được dữ liệu — hãy tải lại trang',
   'world.controls': '+ / − tốc độ · Space dừng / tiếp tục',

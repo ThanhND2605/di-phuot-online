@@ -79,7 +79,10 @@ export class RoadStreamer extends MeshStream {
         }),
       );
     }
-    return this.meshes.size === wanted.length;
+    // Cover 400 m behind and 800 m ahead, including the terrain lookahead footprint.
+    return chunksInRange(distM + 200, 600, this.route.lengthM).every((index) =>
+      this.meshes.has(String(index)),
+    );
   }
 }
 
@@ -112,21 +115,27 @@ export class TerrainStreamer extends MeshStream {
   get error() {
     return this.cache.error || this.workerError;
   }
-  update(distM: number) {
+  update(distM: number, aheadDistM = distM + 400) {
     const point = sampleRouteAt(this.route.points, distM);
     const wanted = tilesWithinRadius(point, 1500).filter((coord) =>
       this.blocks.has(blockKey(blockCoordOf(coord))),
     );
+    // Require the nearby view and 400 m along the route, while prefetching the wider window.
+    const ahead = sampleRouteAt(this.route.points, aheadDistM);
+    const required = new Set(
+      [...tilesWithinRadius(point, 400), ...tilesWithinRadius(ahead, 400)].map(tileKey),
+    );
     wanted.sort(
       (a, b) =>
+        Number(required.has(tileKey(b))) - Number(required.has(tileKey(a))) ||
         Math.hypot(
           (a.ix + 0.5) * TERRAIN_TILE_SIZE_M - point.x,
           (a.iy + 0.5) * TERRAIN_TILE_SIZE_M - point.y,
         ) -
-        Math.hypot(
-          (b.ix + 0.5) * TERRAIN_TILE_SIZE_M - point.x,
-          (b.iy + 0.5) * TERRAIN_TILE_SIZE_M - point.y,
-        ),
+          Math.hypot(
+            (b.ix + 0.5) * TERRAIN_TILE_SIZE_M - point.x,
+            (b.iy + 0.5) * TERRAIN_TILE_SIZE_M - point.y,
+          ),
     );
     this.prune(new Set(wanted.map(tileKey)));
     for (const key of this.completed.keys()) {
@@ -141,14 +150,14 @@ export class TerrainStreamer extends MeshStream {
       const data = this.cache.get(block);
       if (!data) {
         this.cache.request(block);
-        ready = false;
+        if (required.has(key)) ready = false;
         continue;
       }
       const tile = data.get(key);
       // Packs contain only corridor tiles; an absent record is intentionally outside coverage.
       if (!tile) continue;
       if (budget <= 0) {
-        ready = false;
+        if (required.has(key)) ready = false;
         continue;
       }
       budget--;
@@ -157,7 +166,7 @@ export class TerrainStreamer extends MeshStream {
         this.add(key, mesh);
         this.completed.delete(key);
       } else {
-        ready = false;
+        if (required.has(key)) ready = false;
         if (!this.pending.has(key) && this.pending.size + this.completed.size < 2) {
           this.pending.add(key);
           this.worker.postMessage({ key, tile });

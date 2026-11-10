@@ -28,9 +28,13 @@ export class FlyCamera {
     if (event.key === '+' || event.key === '=') this.speed = Math.min(300, this.speed + 10);
     if (event.key === '-') this.speed = Math.max(0, this.speed - 10);
   };
+  nextDistance(dt: number) {
+    return this.paused
+      ? this.distM
+      : Math.min(this.route.lengthM, this.distM + this.speed * Math.min(dt, 0.1));
+  }
   update(camera: Camera, dt: number, ready: boolean) {
-    if (ready && !this.paused)
-      this.distM = Math.min(this.route.lengthM, this.distM + this.speed * Math.min(dt, 0.1));
+    if (ready) this.distM = this.nextDistance(dt);
     const p = sampleRouteAt(this.route.points, this.distM);
     const ahead = sampleRouteAt(this.route.points, this.distM + 60);
     camera.position.set(p.x, p.elevM + 12, -p.y);

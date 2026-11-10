@@ -6,6 +6,7 @@ export const en: Record<keyof typeof vi, string> = {
   'world.km': 'km',
   'world.roads': 'Road chunks',
   'world.tiles': 'Terrain tiles',
+  'world.loadingTerrain': 'Loading terrain…',
   'world.ready': 'Flying',
   'world.error': 'Unable to load data — reload the page',
   'world.controls': '+ / − speed · Space pause / resume',
