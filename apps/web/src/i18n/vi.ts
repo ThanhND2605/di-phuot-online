@@ -8,6 +8,10 @@ export const vi = {
   'world.ready': 'Đang bay',
   'world.error': 'Không tải được dữ liệu — hãy tải lại trang',
   'world.controls': '+ / − tốc độ · Space dừng / tiếp tục',
+  'ride.ready': 'Đang chạy',
+  'ride.stopped': 'Đang dừng',
+  'ride.controls': 'W/↑ ga · S/↓ phanh · A/D lái',
+  'ride.speedUnit': 'km/h',
   'world.attribution': '© OpenStreetMap contributors',
   'app.loading': 'Đang tải...',
 } as const;

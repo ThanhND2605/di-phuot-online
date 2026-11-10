@@ -50,9 +50,13 @@ export {
   chunksInRange,
 } from './world/route-sampling.ts';
 export type { RoutePointLike, RouteSample } from './world/route-sampling.ts';
+export { ROUTE_FRAME_WINDOW_M, routeFrameAt } from './world/route-frame.ts';
+export type { RouteFrame } from './world/route-frame.ts';
 export { buildRoadRibbon } from './world/road-ribbon.ts';
 export type { MeshData } from './world/road-ribbon.ts';
 export { buildTerrainTileMesh } from './world/terrain-mesh.ts';
 export type { RoadCarveOptions } from './world/terrain-mesh.ts';
 export { buildRefinedTerrainTileMesh } from './world/terrain-refine.ts';
 export type { RefineOptions } from './world/terrain-refine.ts';
+export { stepRide, SPEED_SCALE, MAX_STEP_S } from './ride/motorbike.ts';
+export type { RideState, RideInput, RideContext, MotorbikeParams } from './ride/motorbike.ts';

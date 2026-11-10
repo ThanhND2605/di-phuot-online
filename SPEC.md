@@ -103,7 +103,7 @@ Các hệ số đặt trong `packages/content/difficulty.ts`, không viết cứ
 - [x] **T02 CI.** GitHub Actions chạy lint, typecheck, test, build cho mỗi PR.
 - [x] **T03 Pipeline dữ liệu đường.** Viết `scripts/fetch-route` và `fetch-elevation` cùng lệnh `pnpm data:route`, xuất `ha-giang.json` có Zod schema. *Xong khi:* file JSON hợp lệ, tổng chiều dài thật ≈ 150–190 km, có unit test cho hàm chuyển tọa độ và đơn giản hoá đường.
 - [x] **T04 Dựng đường và địa hình theo chunk.** Gồm cả lấy lưới độ cao hành lang ~2 km quanh đường (chuyển từ T03). Ribbon road và heightmap từ dữ liệu thật, cơ chế tải và giải phóng chunk. *Xong khi:* bay camera dọc tuyến không bị giật, vẫn đạt 60fps trên laptop tầm trung.
-- [ ] **T05 Điều khiển xe máy.** Logic chuyển động trên spline nằm trong `shared` (có test), xe và nhân vật placeholder, xe nghiêng khi vào cua, camera bám theo. *Xong khi:* lái được từ km 0 đến km 10 bằng bàn phím.
+- [x] **T05 Điều khiển xe máy.** Logic chuyển động trên spline nằm trong `shared` (có test), xe và nhân vật placeholder, xe nghiêng khi vào cua, camera bám theo. *Xong khi:* lái được từ km 0 đến km 10 bằng bàn phím.
 
 ### Mốc 2, ngày 5–9: Mô phỏng và nội dung
 - [ ] **T06 Hệ thống mô phỏng.** Xăng, thể lực, đói, tình trạng xe, thời gian, tiền, 3 mức độ khó, viết thành hàm thuần. *Xong khi:* coverage của `packages/shared/sim` ≥ 90%.

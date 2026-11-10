@@ -48,7 +48,7 @@ test('stops for a pending terrain block and resumes when it loads', async ({ pag
     await route.continue();
   });
   try {
-    await page.goto(`/?km=${startM / 1000}&speed=300`);
+    await page.goto(`/?fly=1&km=${startM / 1000}&speed=300`);
     await expect(page.locator('[data-world-ready="true"]')).toBeVisible({ timeout: 30_000 });
     armed = true;
     await expect.poll(() => held, { timeout: 25_000 }).toBe(true);
@@ -95,7 +95,7 @@ test('reports a failed block once and stops retrying after three attempts', asyn
       await route.continue();
     }
   });
-  await page.goto('/?km=109.5&speed=300');
+  await page.goto('/?fly=1&km=109.5&speed=300');
   await expect(page.getByRole('status')).toHaveText(vi['world.error'], { timeout: 30_000 });
   await expect.poll(() => attempts, { timeout: 15_000 }).toBe(3);
   const stoppedKm = await page.getByTestId('km').textContent();
