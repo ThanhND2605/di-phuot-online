@@ -50,6 +50,8 @@ export {
   chunksInRange,
 } from './world/route-sampling.ts';
 export type { RoutePointLike, RouteSample } from './world/route-sampling.ts';
+export { ROUTE_FRAME_WINDOW_M, routeFrameAt } from './world/route-frame.ts';
+export type { RouteFrame } from './world/route-frame.ts';
 export { buildRoadRibbon } from './world/road-ribbon.ts';
 export type { MeshData } from './world/road-ribbon.ts';
 export { buildTerrainTileMesh } from './world/terrain-mesh.ts';
