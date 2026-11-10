@@ -36,7 +36,7 @@ Chuẩn bị (chọn độ khó, xếp balo, kiểm tra xe)
 | 9 | Mèo Vạc | Đích | Tổng kết hành trình |
 
 - Dữ liệu tọa độ và hình dạng đường: lấy từ OSM bằng script, không nhập tay.
-- **Nén thời gian và khoảng cách:** tham số `WORLD_SCALE` (mặc định 1:4) và `TIME_SCALE`, để cả cung đường mất khoảng 60–90 phút chơi. Có "đi nhanh" giữa hai điểm dừng đã mở khóa.
+- **Nén thời gian và khoảng cách:** hình học đường và độ cao giữ tỷ lệ thật 1:1 (để nhận ra các khúc cua tay áo). Nén bằng `SPEED_SCALE` (mặc định ×3: đồng hồ hiện tốc độ thật, xe di chuyển nhanh hơn) và `TIME_SCALE`, để cả cung đường mất khoảng 60–90 phút chơi. Có "đi nhanh" giữa hai điểm dừng đã mở khóa.
 
 ## 4. Hệ thống mô phỏng (logic thuần trong `packages/shared`)
 
@@ -92,7 +92,7 @@ Các hệ số đặt trong `packages/content/difficulty.ts`, không viết cứ
 
 1. `scripts/fetch-route`: lấy các đoạn đường QL4C từ Overpass, nối thành một polyline, đơn giản hoá bằng Douglas-Peucker.
 2. `scripts/fetch-elevation`: lấy độ cao từ AWS Terrain Tiles cho đường và một hành lang rộng khoảng 2 km quanh đường.
-3. Chuyển tọa độ lat/lon sang mét theo hệ tọa độ cục bộ, rồi áp `WORLD_SCALE`.
+3. Chuyển tọa độ lat/lon sang mét theo hệ tọa độ cục bộ (tỷ lệ 1:1, không thu nhỏ).
 4. Xuất `packages/content/routes/ha-giang.json`: điểm đường, độ cao, mốc km, các POI.
 5. Client chia tuyến thành chunk khoảng 500 m. Mỗi chunk dựng mặt đường (ribbon mesh), địa hình heightmap và cảnh vật bằng instancing với seed cố định. Chỉ giữ các chunk trong khoảng ±1.5 km quanh người chơi.
 
@@ -102,7 +102,7 @@ Các hệ số đặt trong `packages/content/difficulty.ts`, không viết cứ
 - [x] **T01 Khởi tạo monorepo.** pnpm + Turborepo, `apps/web` (Vite + React + R3F + Tailwind), `packages/shared`, `packages/content`; ESLint, Prettier, Vitest, Playwright; các script `dev/test/lint/typecheck/build/format`. *Xong khi:* `pnpm lint && pnpm typecheck && pnpm test && pnpm build` pass, trang web hiện một khối 3D xoay.
 - [x] **T02 CI.** GitHub Actions chạy lint, typecheck, test, build cho mỗi PR.
 - [x] **T03 Pipeline dữ liệu đường.** Viết `scripts/fetch-route` và `fetch-elevation` cùng lệnh `pnpm data:route`, xuất `ha-giang.json` có Zod schema. *Xong khi:* file JSON hợp lệ, tổng chiều dài thật ≈ 150–190 km, có unit test cho hàm chuyển tọa độ và đơn giản hoá đường.
-- [ ] **T04 Dựng đường và địa hình theo chunk.** Gồm cả lấy lưới độ cao hành lang ~2 km quanh đường (chuyển từ T03). Ribbon road và heightmap từ dữ liệu thật, cơ chế tải và giải phóng chunk. *Xong khi:* bay camera dọc tuyến không bị giật, vẫn đạt 60fps trên laptop tầm trung.
+- [~] **T04 Dựng đường và địa hình theo chunk.** Gồm cả lấy lưới độ cao hành lang ~2 km quanh đường (chuyển từ T03). Ribbon road và heightmap từ dữ liệu thật, cơ chế tải và giải phóng chunk. *Xong khi:* bay camera dọc tuyến không bị giật, vẫn đạt 60fps trên laptop tầm trung.
 - [ ] **T05 Điều khiển xe máy.** Logic chuyển động trên spline nằm trong `shared` (có test), xe và nhân vật placeholder, xe nghiêng khi vào cua, camera bám theo. *Xong khi:* lái được từ km 0 đến km 10 bằng bàn phím.
 
 ### Mốc 2, ngày 5–9: Mô phỏng và nội dung
