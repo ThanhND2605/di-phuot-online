@@ -1,6 +1,6 @@
-import { buildTerrainTileMesh } from '@phuot/shared';
+import { buildRefinedTerrainTileMesh } from '@phuot/shared';
 import type { RoutePointLike, TerrainTile } from '@phuot/shared';
-import { refineTerrain } from './refineTerrain';
+import { TERRAIN_CARVE } from './terrain-config';
 
 let points: readonly RoutePointLike[] = [];
 self.onmessage = (
@@ -10,9 +10,10 @@ self.onmessage = (
   const { key, tile } = event.data;
   if (!tile || key === undefined) return;
   try {
-    const mesh = refineTerrain(
-      buildTerrainTileMesh(tile, { points, halfWidthM: 3.5, shoulderM: 4, blendM: 24, sinkM: 0.3 }),
-      points,
+    const mesh = buildRefinedTerrainTileMesh(
+      tile,
+      { points, ...TERRAIN_CARVE },
+      { refineRadiusM: 64, maxDepth: 2 },
     );
     self.postMessage(
       { key, mesh },

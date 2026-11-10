@@ -9,7 +9,7 @@ const assets = import.meta.glob<string>('../../../../packages/content/terrain/ha
 export async function loadWorld() {
   // Keep the large route and index outside the entry bundle without adding a dependency.
   const [route, index] = await Promise.all([
-    import('../../../../packages/content/src/routes'),
+    import('@phuot/content'),
     import('../../../../packages/content/terrain/ha-giang/index.json'),
   ]);
   return { route: route.haGiangRoute, index: parseTerrainIndex(index.default) };

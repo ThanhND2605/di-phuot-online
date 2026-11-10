@@ -54,3 +54,5 @@ export { buildRoadRibbon } from './world/road-ribbon.ts';
 export type { MeshData } from './world/road-ribbon.ts';
 export { buildTerrainTileMesh } from './world/terrain-mesh.ts';
 export type { RoadCarveOptions } from './world/terrain-mesh.ts';
+export { buildRefinedTerrainTileMesh } from './world/terrain-refine.ts';
+export type { RefineOptions } from './world/terrain-refine.ts';

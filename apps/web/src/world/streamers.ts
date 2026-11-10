@@ -12,6 +12,7 @@ import {
 } from '@phuot/shared';
 import type { MeshData, Route, TerrainIndex } from '@phuot/shared';
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial } from 'three';
+import { TERRAIN_CARVE } from './terrain-config';
 import { TerrainCache } from './loader';
 
 function createMesh(data: MeshData, material: MeshLambertMaterial) {
@@ -73,7 +74,7 @@ export class RoadStreamer extends MeshStream {
       this.add(
         String(index),
         buildRoadRibbon(this.route.points, range.fromDistM, range.toDistM, {
-          halfWidthM: 3.5,
+          halfWidthM: TERRAIN_CARVE.halfWidthM,
           liftM: 0.15,
         }),
       );

@@ -13,6 +13,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@phuot/content": "workspace:^",
     "@phuot/shared": "workspace:*",
     "@react-three/fiber": "^9.0.0",
     "react": "^19.0.0",
