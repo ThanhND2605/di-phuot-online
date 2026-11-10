@@ -16,3 +16,27 @@ export {
   parseRoute,
 } from './route/schema.ts';
 export type { Route, RoutePoint, RouteStop, StopKind } from './route/schema.ts';
+export {
+  TERRAIN_TILE_SIZE_M,
+  TERRAIN_GRID_SIZE,
+  TERRAIN_GRID_STEP_M,
+  TERRAIN_BLOCK_TILES,
+  tileKey,
+  tileCoordAt,
+  tileOrigin,
+  tileGridPoint,
+  corridorTiles,
+  heightToDm,
+  dmToHeight,
+  sampleTileHeightM,
+  blockCoordOf,
+  blockKey,
+  tilesWithinRadius,
+} from './terrain/tiles.ts';
+export type { TileCoord, TerrainTile } from './terrain/tiles.ts';
+export {
+  TERRAIN_PACK_MAGIC,
+  TERRAIN_PACK_VERSION,
+  encodeTerrainPack,
+  decodeTerrainPack,
+} from './terrain/pack.ts';
