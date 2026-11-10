@@ -1,0 +1,8 @@
+*.md
+pnpm-lock.yaml
+dist
+coverage
+.turbo
+node_modules
+playwright-report
+test-results
