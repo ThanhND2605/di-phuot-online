@@ -12,7 +12,12 @@ export interface MeshData {
   indices: Uint32Array;
 }
 
-function cornerFrameAt(points: readonly RoutePointLike[], point: RoutePointLike, maxScale: number) {
+function cornerFrameAt(
+  points: readonly RoutePointLike[],
+  point: RoutePointLike,
+  maxScale: number,
+  halfWidth: number,
+) {
   const upper = routeUpperBound(points, point.distM);
   const atCorner = routePointAt(points, Math.max(0, upper - 1)).distM === point.distM;
   let before = upper - 1;
@@ -45,7 +50,38 @@ function cornerFrameAt(points: readonly RoutePointLike[], point: RoutePointLike,
   const dx = length > 1e-12 ? (u.x + v.x) / length : u.x;
   const dy = length > 1e-12 ? (u.y + v.y) / length : u.y;
   // Hairpins approach an infinite miter; cap the extension to keep the ribbon bounded.
-  const scale = Math.min(maxScale, 1 / Math.max(1e-12, dx * u.x + dy * u.y));
+  // Reserve space on both sides of short connectors. Propagate the bound to
+  // their neighbouring stations too: shortening only the miter leaves the
+  // two incident boundary segments crossing farther back along the branches.
+  let reach = Infinity;
+  const station = Math.max(0, upper - 1);
+  for (let i = Math.max(1, station - 1); i <= Math.min(points.length - 1, station + 2); i++) {
+    const p = routePointAt(points, i - 1);
+    const q = routePointAt(points, i);
+    const span = Math.hypot(q.x - p.x, q.y - p.y);
+    if (span > 0) {
+      let bend = 0;
+      for (const j of [i - 1, i]) {
+        if (j === 0 || j === points.length - 1) continue;
+        const prev = routePointAt(points, j - 1),
+          at = routePointAt(points, j),
+          next = routePointAt(points, j + 1);
+        const ux = at.x - prev.x,
+          uy = at.y - prev.y;
+        const vx = next.x - at.x,
+          vy = next.y - at.y;
+        const norm = Math.hypot(ux, uy) * Math.hypot(vx, vy);
+        if (norm > 0)
+          bend = Math.max(
+            bend,
+            Math.min(1, Math.sqrt(Math.max(0, 1 - (ux * vx + uy * vy) / norm))),
+          );
+      }
+      // Collinear densification must not narrow a straight road.
+      if (bend > 1e-6) reach = Math.min(reach, (span * 0.45) / (halfWidth * bend));
+    }
+  }
+  const scale = Math.min(reach, maxScale, 1 / Math.max(1e-12, dx * u.x + dy * u.y));
   const slope = (u.slope + v.slope) / 2;
   const norm = Math.hypot(slope, 1);
   return {
@@ -57,13 +93,18 @@ function cornerFrameAt(points: readonly RoutePointLike[], point: RoutePointLike,
   };
 }
 
-function frameAt(points: readonly RoutePointLike[], point: RoutePointLike, maxScale: number) {
+function frameAt(
+  points: readonly RoutePointLike[],
+  point: RoutePointLike,
+  maxScale: number,
+  halfWidth: number,
+) {
   const upper = routeUpperBound(points, point.distM);
   const a = routePointAt(points, upper - 1);
-  if (a.distM === point.distM) return cornerFrameAt(points, a, maxScale);
+  if (a.distM === point.distM) return cornerFrameAt(points, a, maxScale, halfWidth);
   const b = routePointAt(points, upper);
-  const start = cornerFrameAt(points, a, maxScale);
-  const end = cornerFrameAt(points, b, maxScale);
+  const start = cornerFrameAt(points, a, maxScale, halfWidth);
+  const end = cornerFrameAt(points, b, maxScale, halfWidth);
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const startSign = -dy * start.x + dx * start.y < 0 ? -1 : 1;
@@ -131,7 +172,7 @@ export function buildRoadRibbon(
   const indices = new Uint32Array((pairs - 1) * 6);
   const writePair = (point: RoutePointLike, pair: number) => {
     // Always use full-route neighbours, including at a chunk boundary.
-    const frame = frameAt(points, point, maxScale);
+    const frame = frameAt(points, point, maxScale, options.halfWidthM);
     for (let side = 0; side < 2; side += 1) {
       const sign = side === 0 ? 1 : -1;
       const index = pair * 6 + side * 3;

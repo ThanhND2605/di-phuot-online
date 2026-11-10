@@ -50,13 +50,14 @@ export function buildRefinedTerrainTileMesh(
   const positions = new Float32Array(stride * stride * 3);
   const uvs = new Float32Array(stride * stride * 2);
   const indices = new Uint32Array((size - 1) ** 2 * 6 * 4 ** refine.maxDepth);
-  const vertices = new Map<number, number>();
+  const vertices = new Int32Array(stride * stride).fill(-1);
+  const proximity = new Uint8Array(stride * stride);
   let count = 0;
   let indexCount = 0;
   const raw = (col: number, row: number) => (tile.heightsDm[row * size + col] ?? 0) / 10;
   const emit = (key: number) => {
-    const existing = vertices.get(key);
-    if (existing !== undefined) return existing;
+    const existing = vertices[key];
+    if (existing !== undefined && existing >= 0) return existing;
     const x = key % stride;
     const y = Math.floor(key / stride);
     const col = Math.min(size - 2, Math.floor(x / scale));
@@ -74,18 +75,24 @@ export function buildRefinedTerrainTileMesh(
     const index = count++;
     positions.set([px, carver.height(origin.x + px, origin.y + py, height), -py], index * 3);
     uvs.set([px / TERRAIN_TILE_SIZE_M, py / TERRAIN_TILE_SIZE_M], index * 2);
-    vertices.set(key, index);
+    vertices[key] = index;
     return index;
   };
   // Preserve base ordering, including vertices outside the refinement corridor.
   for (let row = 0; row < size; row++)
     for (let col = 0; col < size; col++) emit(row * scale * stride + col * scale);
-  const near = (key: number) =>
-    carver.near(
+  // Midpoints recur across adjacent triangles and refinement levels.
+  const near = (key: number) => {
+    const cached = proximity[key];
+    if (cached) return cached === 2;
+    const result = carver.near(
       origin.x + ((key % stride) * step) / scale,
       origin.y + (Math.floor(key / stride) * step) / scale,
       radius,
     );
+    proximity[key] = result ? 2 : 1;
+    return result;
+  };
   const boundary = (a: number, b: number) => {
     const ax = a % stride,
       bx = b % stride,
