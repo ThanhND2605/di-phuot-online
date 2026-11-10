@@ -85,6 +85,9 @@ async function main(): Promise<void> {
   const routed = routeThroughWaypoints(graph, config.waypoints, {
     maxSnapM: config.maxWaypointSnapM,
   });
+  if (routed.removedNodeCount > 0) {
+    log(`Removed loops: ${routed.removedNodeCount} nodes | ${routed.removedLengthM.toFixed(1)} m`);
+  }
   const preferredPercent = (100 * routed.preferredLengthM) / routed.lengthM;
   log(`Road: ${(routed.lengthM / 1000).toFixed(1)} km; QL4C: ${preferredPercent.toFixed(1)}%`);
   if (preferredPercent < 85) log('WARNING: less than 85% of road length is on QL4C');

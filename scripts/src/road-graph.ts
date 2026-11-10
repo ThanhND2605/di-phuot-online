@@ -139,32 +139,10 @@ export function shortestPath(graph: RoadGraph, from: number, to: number): number
   return null;
 }
 
-export function routeThroughWaypoints(
+function measurePath(
   graph: RoadGraph,
-  waypoints: Array<LatLon & { name: string }>,
-  options: { maxSnapM: number },
-): { path: LatLon[]; nodeIds: number[]; lengthM: number; preferredLengthM: number } {
-  if (waypoints.length < 2) throw new Error('At least two waypoints are required');
-  const snapped = waypoints.map((point) => {
-    const nearest = nearestNode(graph, point);
-    if (nearest.distanceM > options.maxSnapM) {
-      throw new Error(
-        `Waypoint ${point.name} is ${nearest.distanceM.toFixed(0)} m from the road graph`,
-      );
-    }
-    return nearest.nodeId;
-  });
-  const nodeIds: number[] = [];
-  for (let i = 1; i < snapped.length; i++) {
-    const from = snapped[i - 1];
-    const to = snapped[i];
-    if (from === undefined || to === undefined) continue;
-    const segment = shortestPath(graph, from, to);
-    if (segment === null) {
-      throw new Error(`No road path between ${waypoints[i - 1]?.name} and ${waypoints[i]?.name}`);
-    }
-    nodeIds.push(...(i === 1 ? segment : segment.slice(1)));
-  }
+  nodeIds: number[],
+): { lengthM: number; preferredLengthM: number } {
   let lengthM = 0;
   let preferredLengthM = 0;
   for (let i = 1; i < nodeIds.length; i++) {
@@ -181,10 +159,68 @@ export function routeThroughWaypoints(
     lengthM += edge.lengthM;
     if (edge.preferred) preferredLengthM += edge.lengthM;
   }
+  return { lengthM, preferredLengthM };
+}
+
+export function routeThroughWaypoints(
+  graph: RoadGraph,
+  waypoints: Array<LatLon & { name: string }>,
+  options: { maxSnapM: number },
+): {
+  path: LatLon[];
+  nodeIds: number[];
+  lengthM: number;
+  preferredLengthM: number;
+  removedNodeCount: number;
+  removedLengthM: number;
+} {
+  if (waypoints.length < 2) throw new Error('At least two waypoints are required');
+  const snapped = waypoints.map((point) => {
+    const nearest = nearestNode(graph, point);
+    if (nearest.distanceM > options.maxSnapM) {
+      throw new Error(
+        `Waypoint ${point.name} is ${nearest.distanceM.toFixed(0)} m from the road graph`,
+      );
+    }
+    return nearest.nodeId;
+  });
+  let nodeIds: number[] = [];
+  for (let i = 1; i < snapped.length; i++) {
+    const from = snapped[i - 1];
+    const to = snapped[i];
+    if (from === undefined || to === undefined) continue;
+    const segment = shortestPath(graph, from, to);
+    if (segment === null) {
+      throw new Error(`No road path between ${waypoints[i - 1]?.name} and ${waypoints[i]?.name}`);
+    }
+    nodeIds.push(...(i === 1 ? segment : segment.slice(1)));
+  }
+  const originalLengthM = measurePath(graph, nodeIds).lengthM;
+  const originalNodeCount = nodeIds.length;
+  const positions = new Map<number, number>();
+  const simpleNodeIds: number[] = [];
+  // Waypoints guide the route. Snapping one onto a dead-end spur creates a backtrack.
+  // Each node is pushed and removed at most once, so loop removal is O(n).
+  for (const nodeId of nodeIds) {
+    const position = positions.get(nodeId);
+    if (position === undefined) {
+      positions.set(nodeId, simpleNodeIds.length);
+      simpleNodeIds.push(nodeId);
+    } else {
+      for (let i = position + 1; i < simpleNodeIds.length; i++) {
+        positions.delete(simpleNodeIds[i]!);
+      }
+      simpleNodeIds.length = position + 1;
+    }
+  }
+  nodeIds = simpleNodeIds;
+  const { lengthM, preferredLengthM } = measurePath(graph, nodeIds);
+  const removedNodeCount = originalNodeCount - nodeIds.length;
+  const removedLengthM = originalLengthM - lengthM;
   const path = nodeIds.map((id) => {
     const position = graph.nodes.get(id);
     if (position === undefined) throw new Error(`Missing node ${id}`);
     return position;
   });
-  return { path, nodeIds, lengthM, preferredLengthM };
+  return { path, nodeIds, lengthM, preferredLengthM, removedNodeCount, removedLengthM };
 }
