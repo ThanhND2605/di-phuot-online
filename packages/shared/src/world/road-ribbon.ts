@@ -12,7 +12,7 @@ export interface MeshData {
   indices: Uint32Array;
 }
 
-function frameAt(points: readonly RoutePointLike[], point: RoutePointLike, maxScale: number) {
+function cornerFrameAt(points: readonly RoutePointLike[], point: RoutePointLike, maxScale: number) {
   const upper = routeUpperBound(points, point.distM);
   const atCorner = routePointAt(points, Math.max(0, upper - 1)).distM === point.distM;
   let before = upper - 1;
@@ -55,6 +55,39 @@ function frameAt(points: readonly RoutePointLike[], point: RoutePointLike, maxSc
     ny: 1 / norm,
     nz: (dy * slope) / norm,
   };
+}
+
+function frameAt(points: readonly RoutePointLike[], point: RoutePointLike, maxScale: number) {
+  const upper = routeUpperBound(points, point.distM);
+  const a = routePointAt(points, upper - 1);
+  if (a.distM === point.distM) return cornerFrameAt(points, a, maxScale);
+  const b = routePointAt(points, upper);
+  const start = cornerFrameAt(points, a, maxScale);
+  const end = cornerFrameAt(points, b, maxScale);
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const startSign = -dy * start.x + dx * start.y < 0 ? -1 : 1;
+  const endSign = -dy * end.x + dx * end.y < 0 ? -1 : 1;
+  const t = (point.distM - a.distM) / (b.distM - a.distM);
+  // Slice the full-route ribbon, including its interpolated miter offsets. Using
+  // a segment normal here creates a fold when a corner is centimetres from a seam.
+  const nx = start.nx + t * (end.nx - start.nx);
+  const ny = start.ny + t * (end.ny - start.ny);
+  const nz = start.nz + t * (end.nz - start.nz);
+  const length = Math.hypot(nx, ny, nz);
+  return {
+    x: start.x * startSign * (1 - t) + end.x * endSign * t,
+    y: start.y * startSign * (1 - t) + end.y * endSign * t,
+    nx: nx / length,
+    ny: ny / length,
+    nz: nz / length,
+  };
+}
+
+function componentAt(values: Float32Array, index: number): number {
+  const value = values[index];
+  if (value === undefined) throw new RangeError('missing ribbon component');
+  return value;
 }
 
 export function buildRoadRibbon(
@@ -123,7 +156,23 @@ export function buildRoadRibbon(
   writePair(last, pair);
   for (let i = 0; i < pairs - 1; i += 1) {
     const a = i * 2;
-    indices.set([a, a + 1, a + 2, a + 1, a + 3, a + 2], i * 6);
+    const center = (pair: number, axis: number) =>
+      (componentAt(positions, pair * 6 + axis) + componentAt(positions, pair * 6 + 3 + axis)) / 2;
+    const dx = center(i + 1, 0) - center(i, 0);
+    const dz = center(i + 1, 2) - center(i, 2);
+    const reversed = (pair: number) => {
+      const offsetX = componentAt(positions, pair * 6) - center(pair, 0);
+      const offsetZ = componentAt(positions, pair * 6 + 2) - center(pair, 2);
+      return offsetX * dz - offsetZ * dx < 0;
+    };
+    // At an exact retraced U-turn the shared pair's left/right roles reverse.
+    // Reconnect by geometric side for each segment, avoiding a bow-tie quad;
+    // changing triangle winding alone would leave the overlapping geometry.
+    const left = a + (reversed(i) ? 1 : 0);
+    const right = a + (reversed(i) ? 0 : 1);
+    const nextLeft = a + 2 + (reversed(i + 1) ? 1 : 0);
+    const nextRight = a + 2 + (reversed(i + 1) ? 0 : 1);
+    indices.set([left, right, nextLeft, right, nextRight, nextLeft], i * 6);
   }
   return { anchor, positions, normals, uvs, indices };
 }
