@@ -40,3 +40,5 @@ export {
   encodeTerrainPack,
   decodeTerrainPack,
 } from './terrain/pack.ts';
+export { parseTerrainIndex } from './terrain/index-schema.ts';
+export type { TerrainIndex } from './terrain/index-schema.ts';
