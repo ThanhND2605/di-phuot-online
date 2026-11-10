@@ -18,12 +18,18 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history so check:integrity can find the merge-base with the PR's target branch.
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '26'
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
+      - name: Integrity check (test tampering)
+        if: github.event_name == 'pull_request'
+        run: bash scripts/check-integrity.sh origin/${{ github.base_ref }}
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
