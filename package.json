@@ -16,7 +16,8 @@
     "typecheck": "turbo run typecheck",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check:integrity": "bash scripts/check-integrity.sh"
+    "check:integrity": "bash scripts/check-integrity.sh",
+    "data:terrain": "pnpm --filter @phuot/scripts data:terrain"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

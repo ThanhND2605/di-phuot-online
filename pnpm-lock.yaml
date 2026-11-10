@@ -41,6 +41,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@phuot/content':
+        specifier: workspace:^
+        version: link:../../packages/content
       '@phuot/shared':
         specifier: workspace:*
         version: link:../../packages/shared
