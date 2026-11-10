@@ -12,7 +12,7 @@ for (const location of [
     });
     page.on('pageerror', (error) => errors.push(error.message));
     const start = Date.now();
-    await page.goto(`/?km=${location.km}`);
+    await page.goto(`/?fly=1&km=${location.km}`);
     await expect(page.locator('[data-world-ready="true"]')).toBeVisible({ timeout: 30_000 });
     console.log(`${location.name} world-ready: ${Date.now() - start} ms`);
     await expect(page.getByTestId('fps')).toHaveText(/^[1-9]\d*$/);
