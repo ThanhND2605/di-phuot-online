@@ -42,3 +42,15 @@ export {
 } from './terrain/pack.ts';
 export { parseTerrainIndex } from './terrain/index-schema.ts';
 export type { TerrainIndex } from './terrain/index-schema.ts';
+export {
+  ROUTE_CHUNK_LENGTH_M,
+  sampleRouteAt,
+  chunkCount,
+  chunkRange,
+  chunksInRange,
+} from './world/route-sampling.ts';
+export type { RoutePointLike, RouteSample } from './world/route-sampling.ts';
+export { buildRoadRibbon } from './world/road-ribbon.ts';
+export type { MeshData } from './world/road-ribbon.ts';
+export { buildTerrainTileMesh } from './world/terrain-mesh.ts';
+export type { RoadCarveOptions } from './world/terrain-mesh.ts';
