@@ -60,6 +60,61 @@ export const en: Record<keyof typeof vi, string> = {
 
   'poi.ahead': 'm ahead — slow down to visit',
   'poi.currency': 'VND',
+  'stop.nhoQueBoat': 'Nho Que River boat ride',
+  'event.flat-tyre.title': 'A flat tyre',
+  'event.flat-tyre.body':
+    'A small nail brings the ride to a stop. Patch it yourself, call a local mechanic, or walk the bike to a shop.',
+  'event.flat-tyre.patch': 'Patch the tyre',
+  'event.flat-tyre.mechanic': 'Call a mechanic',
+  'event.flat-tyre.walk': 'Walk to a shop',
+  'event.broken-chain.title': 'The chain came loose',
+  'event.broken-chain.body':
+    'The chain needs reconnecting before you continue. Choose what works for your supplies and budget.',
+  'event.broken-chain.fix': 'Reconnect the chain',
+  'event.broken-chain.rescue': 'Call roadside help',
+  'event.broken-chain.walk': 'Walk the bike',
+  'event.brake-fade.title': 'The brakes are hot',
+  'event.brake-fade.body':
+    'The brakes need attention before the next descent. Pause to let them cool or adjust them with your toolkit.',
+  'event.brake-fade.cool': 'Let the brakes cool',
+  'event.brake-fade.adjust': 'Adjust the brakes',
+  'event.overheat.title': 'The engine is overheating',
+  'event.overheat.body':
+    'The engine has warmed up after a long stretch. Let it cool before moving on, or continue carefully at a slower pace.',
+  'event.overheat.rest': 'Rest while it cools',
+  'event.overheat.continue': 'Continue slowly',
+  'event.rain-start.title': 'Rain starts falling',
+  'event.rain-start.body':
+    'Rain has reached the mountain road. Put on your raincoat, take shelter at a roadside café, or ride on in the rain.',
+  'event.rain-start.raincoat': 'Put on your raincoat',
+  'event.rain-start.shelter': 'Take shelter at a café',
+  'event.rain-start.ride': 'Ride on in the rain',
+  'event.fog-ma-pi-leng.title': 'Fog over Ma Pi Leng',
+  'event.fog-ma-pi-leng.body':
+    'Mist settles across the mountains and shortens visibility. Slow down and take time to watch the road.',
+  'event.fog-ma-pi-leng.lights': 'Use lights and ride slowly',
+  'event.fog-ma-pi-leng.jacket': 'Wait for the fog in a warm jacket',
+  'event.fog-ma-pi-leng.continue': 'Continue with care',
+  'event.corn-seller.title': 'Roasted corn by the road',
+  'event.corn-seller.body':
+    'The smell of roasted corn drifts from a friendly roadside stall. A small snack may give you energy for the next stretch.',
+  'event.corn-seller.buy': 'Buy roasted corn',
+  'event.corn-seller.pass': 'Thank them and continue',
+  'event.tea-invite.title': 'Tea by the roadside',
+  'event.tea-invite.body':
+    'A kind invitation for tea gives you a chance to rest. Stay for a quiet chat or politely ask to continue.',
+  'event.tea-invite.join': 'Stop for tea',
+  'event.tea-invite.pass': 'Thank them and continue',
+  'event.photo-kids.title': 'A greeting along the road',
+  'event.photo-kids.body':
+    'Children happily greet you as you pass. If you would like a photo, ask first and respect their privacy.',
+  'event.photo-kids.photo': 'Take a photo together',
+  'event.photo-kids.wave': 'Wave hello',
+  'event.lost-way.title': 'Unsure at a fork',
+  'event.lost-way.body':
+    'The road ahead splits in two. Check your map or politely ask a nearby local for directions.',
+  'event.lost-way.map': 'Open the phone map',
+  'event.lost-way.ask': 'Ask a local for directions',
   'poi.fuel': 'Fuel station',
   'poi.food': 'Restaurant',
   'poi.lodging': 'Homestay',
