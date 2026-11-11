@@ -52,7 +52,17 @@ S=$(echo "$ADDED" | grep -E 'expect\((true|1|false)\)|expect\.assertions\(0\)|to
 
 # 7. Config test/lint/type/CI bị thay đổi
 C=$(git diff --name-only "$MB" | grep -E '(vitest|vite|playwright)\.config\.|eslint\.config\.|\.eslintrc|tsconfig.*\.json$|\.github/workflows/|__snapshots__/|\.snap$|scripts/check-integrity\.sh' || true)
+# Thay đổi đã được người dùng duyệt: dòng "<path> <sha256 12 ký tự đầu> # lý do" trong .integrity-allow.
+# Băm theo nội dung nên sửa tiếp file đó sẽ bị cảnh báo lại. Không bao giờ duyệt được chính script này.
+if [ -n "$C" ] && [ -f .integrity-allow ]; then
+  for f in $C; do
+    [ "$f" = scripts/check-integrity.sh ] || [ ! -f "$f" ] && continue
+    h=$(sha256sum "$f" | cut -c1-12)
+    grep -qE "^$f $h( |$)" .integrity-allow && { echo "   ✔ Đã duyệt: $f ($h)"; C=$(echo "$C" | grep -vxF "$f"); }
+  done
+fi
 [ -n "$C" ] && { flag "Config test/lint/type/CI hoặc snapshot thay đổi:"; echo "$C" | show; }
+git diff --name-only "$MB" | grep -qx '.integrity-allow' && echo "   ℹ️  .integrity-allow thay đổi trong nhánh này — người dùng phải đọc trong PR."
 
 # 8. Script trong package.json bị nới lỏng
 P=$(git diff -U0 "$MB" -- '**/package.json' 'package.json' | grep -E '^\+.*(\|\| true|--passWithNoTests|--no-verify|exit 0)' || true)
