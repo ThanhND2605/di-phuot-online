@@ -204,7 +204,7 @@ Giả định Codex **có thể** lách test để được pass: sửa test, sk
 2. Task B ("viết code"): một phiên Codex mới (`--fresh`) chỉ được sửa code, **không được động vào test của task A**.
 3. Áp dụng bắt buộc cho logic mô phỏng (`packages/shared`), pipeline dữ liệu và đồng bộ multiplayer. Task UI hay config đơn giản không cần.
 
-**c. Chạy `pnpm check:integrity` sau mỗi task.** Script cảnh báo khi: test cũ bị sửa/xoá, số test giảm, có skip/only, ts-ignore/eslint-disable/any, code phân nhánh theo môi trường test, assertion vô nghĩa, config test/lint/CI bị đổi. Mỗi cảnh báo, Claude **phải đọc đúng đoạn đó**. Chỉ chấp nhận khi có lý do chính đáng, ghi lý do vào commit message.
+**c. Chạy `pnpm check:integrity` sau mỗi task.** Script cảnh báo khi: test cũ bị sửa/xoá, số test giảm, có skip/only, ts-ignore/eslint-disable/any, code phân nhánh theo môi trường test, assertion vô nghĩa, config test/lint/CI bị đổi. Mỗi cảnh báo, Claude **phải đọc đúng đoạn đó**. Chỉ chấp nhận khi có lý do chính đáng, ghi lý do vào commit message. Thay đổi config đã được người dùng cho phép thì ghi vào `.integrity-allow` (đường dẫn + 12 ký tự đầu sha256 của nội dung + lý do) để CI không chặn; chỉ Claude/người dùng sửa file này, Codex bị cấm.
 
 **d. Test phải có "răng":**
 - Logic mô phỏng: kiểm tra giá trị cụ thể và có thêm property-based test (fast-check), ví dụ "xăng không bao giờ âm", "lên dốc tốn xăng hơn xuống dốc".
