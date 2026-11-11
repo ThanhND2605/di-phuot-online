@@ -242,11 +242,15 @@ export class SimSession {
     this.publish(this.ride);
   }
 
-  private finish(result: SimResult): string {
+  private finish(
+    result: SimResult,
+    prevDistM = this.ride.distM,
+    prevWeather = this.weather,
+    simEvents: SimEvent[] = [],
+  ): string {
     if (!result.ok) return result.reason;
-    const prevWeather = this.weather;
     this.state = result.state;
-    this.schedule(this.ride.distM, prevWeather);
+    this.schedule(prevDistM, prevWeather, simEvents);
     this.limits = rideLimits(this.state);
     this.params = applyRideLimits(this.baseParams, this.limits);
     this.publish(this.ride);
@@ -294,6 +298,8 @@ export class SimSession {
     if (!this.menu || 'osmId' in this.menu) return 'unavailable';
     const next = nextStop(this.route.stops, this.menu.distM);
     if (!next) return 'unavailable';
+    const prevDistM = this.ride.distM;
+    const prevWeather = this.weatherAt();
     const result = fastTravel(
       this.state,
       this.ride.distM,
@@ -309,7 +315,7 @@ export class SimSession {
       .concat(result.events.map((event) => ({ event, clockMin: result.state.clockMin })))
       .slice(-5);
     this.menu = undefined;
-    this.finish(result);
+    this.finish(result, prevDistM, prevWeather, result.events);
     return result.interrupted ? 'interrupted' : 'success';
   }
 

@@ -68,12 +68,13 @@ test('corn choice pays and feeds; modal pauses and traps focus on mobile', async
   await expect(dialog).toContainText(vi['event.corn-seller.title']);
   const cash = await value(page, 'money');
   const satiety = await value(page, 'satiety');
-  const clock = await value(page, 'clock');
+  const clock = await world(page).getAttribute('data-sim-clock-exact');
+  expect(clock).not.toBeNull();
   await page.keyboard.press('Escape');
   await page.keyboard.down('KeyW');
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(1500);
   await page.keyboard.up('KeyW');
-  expect(await value(page, 'clock')).toBe(clock);
+  await expect(world(page)).toHaveAttribute('data-sim-clock-exact', clock!);
   await expect(dialog).toBeVisible();
   await page.screenshot({ path: 'screenshots/t10-event.png' });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -87,6 +88,11 @@ test('corn choice pays and feeds; modal pauses and traps focus on mobile', async
   await expect(dialog).toBeHidden();
   expect(await value(page, 'money')).toBe(cash - 20000);
   expect(await value(page, 'satiety')).toBeCloseTo(Math.min(100, satiety + 20), 0);
+  const resumedClock = await value(page, 'clock-exact');
+  await page.keyboard.down('KeyW');
+  await page.waitForTimeout(3000);
+  await page.keyboard.up('KeyW');
+  expect(await value(page, 'clock-exact')).toBeGreaterThan(resumedClock);
 });
 test('flat tyre requires kit and mechanic charges 150000', async ({ page }) => {
   await ready(page, '?event=flat-tyre');

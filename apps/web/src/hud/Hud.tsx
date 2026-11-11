@@ -39,6 +39,7 @@ export function SimTelemetry({
         simFuel: s.sim.fuelL.toFixed(2),
         simStamina: s.sim.stamina.toFixed(1),
         simClock: String(Math.floor(s.sim.clockMin)),
+        simClockExact: s.sim.clockMin.toFixed(3),
         simMaxSpeed: Number.isFinite(s.limits.maxSpeedKmh) ? String(s.limits.maxSpeedKmh) : 'inf',
       });
     };

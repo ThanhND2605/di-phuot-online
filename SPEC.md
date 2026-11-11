@@ -110,7 +110,7 @@ Các hệ số đặt trong `packages/content/difficulty.ts`, không viết cứ
 - [x] **T07 HUD.** Đồng hồ tốc độ, xăng, thể lực, giờ trong game, km, mini-map MapLibre có chấm vị trí người chơi.
 - [x] **T08 POI và điểm dừng.** 9 điểm dừng ở mục 3, cùng cây xăng, quán ăn, homestay, tiệm sửa xe. Đến gần thì hiện menu tương tác. Có "đi nhanh" giữa các điểm đã mở khóa.
 - [x] **T09 Màn chuẩn bị.** Chọn độ khó, xếp balo (giới hạn thể tích và cân nặng), kiểm tra xe, ngân sách.
-- [ ] **T10 Sự kiện ngẫu nhiên.** Thủng săm, mưa, sương mù Mã Pí Lèng, gặp người địa phương. Đồ trong balo quyết định lựa chọn có sẵn khi gặp sự kiện. Sự kiện định nghĩa bằng dữ liệu.
+- [x] **T10 Sự kiện ngẫu nhiên.** Thủng săm, mưa, sương mù Mã Pí Lèng, gặp người địa phương. Đồ trong balo quyết định lựa chọn có sẵn khi gặp sự kiện. Sự kiện định nghĩa bằng dữ liệu.
 - [ ] **T11 Cảnh vật.** Núi đá, ruộng bậc thang, cây, nhà dọc đường bằng instancing, cùng 3 model địa danh. Bầu trời ngày/đêm và hiệu ứng mưa.
 
 ### Mốc 3, ngày 10–12: Chụp ảnh và lưu tiến độ
