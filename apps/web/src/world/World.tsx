@@ -1,6 +1,12 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
-import { MAX_STEP_S, routeFrameAt, sampleRouteAt, stepRide } from '@phuot/shared';
+import {
+  MAX_STEP_S,
+  ReadinessFrontier,
+  routeFrameAt,
+  sampleRouteAt,
+  stepRide,
+} from '@phuot/shared';
 import type { MotorbikeParams, RideContext, RideState, Route } from '@phuot/shared';
 import type { Camera, Scene as ThreeScene } from 'three';
 import { t } from '../i18n';
@@ -81,6 +87,7 @@ class WorldRuntime {
   readonly ride: RideSession | undefined;
   private initialized = false;
   private areaReady = false;
+  private readinessFrontier = new ReadinessFrontier();
   private failed = false;
   private loggedError = false;
   private elapsed = 0;
@@ -104,14 +111,16 @@ class WorldRuntime {
     const distM = this.ride?.state.distM ?? this.fly?.distM ?? 0;
     // Check the proposed step before moving so even a slow fetch cannot be flown into.
     const nextDistM = nextRide?.distM ?? this.fly?.nextDistance(dt) ?? distM;
-    const roadReady = this.roads.update(nextDistM);
-    const terrainReady = this.terrain.update(distM, nextDistM + 400);
+    const requiredDistM = this.readinessFrontier.require(nextDistM);
+    const roadReady = this.roads.update(requiredDistM);
+    const terrainReady = this.terrain.update(distM, requiredDistM + 400);
     const failed = Boolean(this.terrain.error);
     if (failed && !this.loggedError) {
       console.error('Terrain streaming failed', this.terrain.error);
       this.loggedError = true;
     }
     const areaReady = roadReady && terrainReady && !failed;
+    this.readinessFrontier.resolve(areaReady);
     const changed = areaReady !== this.areaReady || failed !== this.failed;
     this.areaReady = areaReady;
     this.failed = failed;
