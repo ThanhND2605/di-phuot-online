@@ -90,7 +90,8 @@ test('preparation pauses riding, budgets correctly, starts and uses backpack', a
   );
   await expect(page.getByTestId('bag-water').locator('output')).toHaveText('1');
   await page.screenshot({ path: 'screenshots/t09-backpack.png' });
-  await page.keyboard.press('Tab');
+  // Tab moves focus inside the open backpack (keyboard access); Escape closes it.
+  await page.keyboard.press('Escape');
   await expect(bag).toBeHidden();
   await page.getByRole('button', { name: vi['prep.bag'], exact: false }).click();
   await expect(bag).toBeVisible();
