@@ -101,3 +101,4 @@ export {
   repairAtShop,
 } from './sim/bike.ts';
 export { stepSim, createInitialState } from './sim/step.ts';
+export { ReadinessFrontier } from './world/readiness-frontier.ts';
