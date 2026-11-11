@@ -1,9 +1,16 @@
+import type { SimSession } from '../ride/sim-session';
+import type { Poi, RouteStop } from '@phuot/shared';
 import { create } from 'zustand';
 import type { DifficultyId, RideLimits, SimEvent, SimState } from '@phuot/shared';
 
 export type TimedSimEvent = { event: SimEvent; clockMin: number };
 
 export interface GameSnapshot {
+  session: SimSession;
+  upcomingPoi: Poi | undefined;
+  nearbyPoi: Poi | undefined;
+  nearbyStop: RouteStop | undefined;
+  menu: Poi | RouteStop | undefined;
   sim: SimState;
   difficultyId: DifficultyId;
   speedKmh: number;

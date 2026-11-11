@@ -1,4 +1,17 @@
+export { upcomingPoi } from './poi/upcoming.ts';
 export { clamp } from './math/clamp.ts';
+export { POI_KINDS, PoiSchema, PoiFileSchema, parsePoiFile } from './poi/schema.ts';
+export type { PoiKind, Poi, PoiFile } from './poi/schema.ts';
+export {
+  nearestPoi,
+  stopAt,
+  nextStop,
+  buyMeal,
+  stayOvernight,
+  restBreak,
+  fastTravel,
+} from './poi/logic.ts';
+export type { AlongRoute, MealItem, FastTravelResult } from './poi/logic.ts';
 export { EARTH_RADIUS_M, createLocalProjection, haversineDistance } from './geo/projection.ts';
 export type { LatLon, Vec2 } from './geo/projection.ts';
 export {

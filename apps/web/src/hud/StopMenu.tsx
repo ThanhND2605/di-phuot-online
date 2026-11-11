@@ -1,0 +1,247 @@
+import { useEffect, useRef, useState } from 'react';
+import { nextStop, SIM_CONSTANTS } from '@phuot/shared';
+import type { Poi, RouteStop } from '@phuot/shared';
+import { t } from '../i18n';
+import type { MessageKey } from '../i18n';
+import { useGameStore } from '../state/game-store';
+
+export const money = (value: number) =>
+  `${new Intl.NumberFormat('vi-VN').format(value)} ${t('poi.currency')}`;
+const mealKeys: Record<string, MessageKey> = {
+  'com-pho': 'poi.com-pho',
+  'thang-co': 'poi.thang-co',
+  'chao-au-tau': 'poi.chao-au-tau',
+  tra: 'poi.tra',
+};
+const results: Record<string, MessageKey> = {
+  success: 'poi.success',
+  insufficientFunds: 'poi.insufficientFunds',
+  tankFull: 'poi.tankFull',
+  notFaulted: 'poi.notFaulted',
+  notAllowed: 'poi.notAllowed',
+  bikeFaulted: 'poi.bikeFaulted',
+  exhausted: 'poi.exhausted',
+  insufficientFuel: 'poi.insufficientFuel',
+  interrupted: 'poi.interrupted',
+  unavailable: 'poi.unavailable',
+  backward: 'poi.unavailable',
+};
+export function placeName(place: Poi | RouteStop) {
+  return (
+    place.name ||
+    `${t('osmId' in place ? `poi.${place.kind}` : 'poi.stop')} · ${t('world.km')} ${(place.distM / 1000).toFixed(1)}`
+  );
+}
+
+export function StopMenu() {
+  const snapshot = useGameStore();
+  const [toast, setToast] = useState<{ text: string }>();
+  const dialog = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const menu = snapshot?.menu;
+  useEffect(() => {
+    if (!menu) return;
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialog.current?.focus();
+    return () => opener.current?.focus();
+  }, [menu]);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(undefined), 3500);
+    return () => clearTimeout(timer);
+  }, [toast]);
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      const s = useGameStore.getState();
+      if (!s || event.repeat) return;
+      if (event.code === 'Escape' && s.menu) {
+        event.preventDefault();
+        s.session.closeMenu();
+      }
+      if (
+        event.code === 'KeyE' &&
+        !s.menu &&
+        !(
+          event.target instanceof HTMLElement &&
+          /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)
+        )
+      ) {
+        const target = s.nearbyPoi ?? s.nearbyStop;
+        if (target) {
+          event.preventDefault();
+          s.session.openMenu(target);
+        }
+      }
+      if (event.code === 'Tab' && s.menu && dialog.current) {
+        const buttons = Array.from(
+          dialog.current.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'),
+        );
+        const first = buttons[0];
+        const last = buttons.at(-1);
+        if (
+          event.shiftKey &&
+          (document.activeElement === first || document.activeElement === dialog.current)
+        ) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
+  if (!snapshot) return null;
+  const { session, nearbyPoi, nearbyStop, speedKmh, sim } = snapshot;
+  const { economy } = session.content;
+  const act = (action: () => string, success: MessageKey = 'poi.success') => {
+    const result = action();
+    setToast({ text: t(result === 'success' ? success : (results[result] ?? 'poi.unavailable')) });
+  };
+  const next = menu && !('osmId' in menu) ? nextStop(session.route.stops, menu.distM) : undefined;
+  const travelBlockedReason: MessageKey | undefined = !session.difficulty.fastTravel
+    ? 'poi.notAllowed'
+    : sim.faults.length > 0
+      ? 'poi.bikeFaulted'
+      : sim.stamina <= 0
+        ? 'poi.exhausted'
+        : undefined;
+  return (
+    <>
+      {!menu && (
+        <div className="poi-prompts">
+          {speedKmh < 15 &&
+            [nearbyPoi, nearbyStop].map(
+              (place) =>
+                place && (
+                  <button
+                    className="hud-panel poi-button"
+                    key={place.id}
+                    onClick={() => session.openMenu(place)}
+                  >
+                    {t('poi.prompt')} {placeName(place)}
+                  </button>
+                ),
+            )}
+          {sim.fuelL === 0 && (
+            <button
+              className="hud-panel poi-button"
+              onClick={() => act(() => session.callRescue(), 'poi.refueled')}
+            >
+              {t('poi.rescue')} ({money(economy.rescueFuelVnd)})
+            </button>
+          )}
+        </div>
+      )}
+      {menu && (
+        <div className="poi-backdrop">
+          <div
+            className="hud-panel poi-menu"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="poi-title"
+            tabIndex={-1}
+            ref={dialog}
+          >
+            <div className="poi-heading">
+              <h2 id="poi-title">{placeName(menu)}</h2>
+              <button className="poi-button" onClick={() => session.closeMenu()}>
+                {t('poi.close')}
+              </button>
+            </div>
+            <p>
+              {t('poi.wallet')}: {money(sim.moneyVnd)}
+            </p>
+            {'osmId' in menu ? (
+              <>
+                {menu.kind === 'fuel' && (
+                  <>
+                    <p>
+                      {money(economy.fuelPricePerL)} / {t('hud.liter')}
+                    </p>
+                    <button
+                      className="poi-button"
+                      onClick={() => act(() => session.refuel(SIM_CONSTANTS.tankL), 'poi.refueled')}
+                    >
+                      {t('poi.fill')}
+                    </button>
+                    <button
+                      className="poi-button"
+                      onClick={() => act(() => session.refuel(1), 'poi.refueled')}
+                    >
+                      {t('poi.oneLiter')}
+                    </button>
+                  </>
+                )}
+                {menu.kind === 'food' &&
+                  economy.meals.map((meal) => (
+                    <button
+                      className="poi-button"
+                      key={meal.id}
+                      onClick={() => act(() => session.buyMeal(meal.id), 'poi.ate')}
+                    >
+                      {t(mealKeys[meal.id] ?? 'poi.food')}{' '}
+                      {meal.specialty && (
+                        <span className="poi-specialty">{t('poi.specialty')}</span>
+                      )}
+                      <small>{money(meal.priceVnd)}</small>
+                    </button>
+                  ))}
+                {menu.kind === 'lodging' && (
+                  <button
+                    className="poi-button"
+                    onClick={() => act(() => session.stayOvernight(), 'poi.slept')}
+                  >
+                    {t('poi.sleep')} · {money(economy.lodgingPerNightVnd)}
+                  </button>
+                )}
+                {menu.kind === 'repair' &&
+                  (sim.faults.length ? (
+                    sim.faults.map((fault) => (
+                      <button
+                        className="poi-button"
+                        key={fault}
+                        onClick={() => act(() => session.repair(fault), 'poi.repaired')}
+                      >
+                        {t(`poi.${fault}`)} · {money(economy.repairPriceVnd[fault])}
+                      </button>
+                    ))
+                  ) : (
+                    <p>{t('poi.notFaulted')}</p>
+                  ))}
+              </>
+            ) : (
+              <>
+                <button
+                  className="poi-button"
+                  onClick={() => act(() => session.rest(), 'poi.rested')}
+                >
+                  {t('poi.rest')} · {economy.scenicRestMinutes} {t('poi.minutes')}
+                </button>
+                {next && (
+                  <>
+                    <button
+                      className="poi-button"
+                      disabled={travelBlockedReason !== undefined}
+                      onClick={() => act(() => session.fastTravel())}
+                    >
+                      {t('poi.travel')} {placeName(next)}
+                    </button>
+                    {travelBlockedReason && <p>{t(travelBlockedReason)}</p>}
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+      {toast && (
+        <div className="hud-toast poi-toast" role="status">
+          {toast.text}
+        </div>
+      )}
+    </>
+  );
+}

@@ -7,6 +7,7 @@ import { useGameStore } from '../state/game-store';
 import { FpsMeter } from '../world/FpsMeter';
 import type { WorldStats } from '../world/FpsMeter';
 import { MiniMap } from './MiniMap';
+import { StopMenu, money, placeName } from './StopMenu';
 import './hud.css';
 
 // Preserve the original world element for existing consumers without subscribing World.
@@ -23,6 +24,7 @@ export function SimTelemetry({
       const s = useGameStore.getState();
       if (!s || !target.current) return;
       Object.assign(target.current.dataset, {
+        simMoney: String(s.sim.moneyVnd),
         simFuel: s.sim.fuelL.toFixed(2),
         simStamina: s.sim.stamina.toFixed(1),
         simClock: String(Math.floor(s.sim.clockMin)),
@@ -185,6 +187,27 @@ function Vision() {
   ) : null;
 }
 
+function UpcomingPoi() {
+  const poi = useGameStore((s) => s?.upcomingPoi);
+  const km = useGameStore((s) => s?.km ?? 0);
+  if (!poi) return null;
+  const icons = { fuel: '⛽', food: '🍜', lodging: '🛏', repair: '🔧' };
+  return (
+    <p className="hud-upcoming hud-panel" data-testid="hud-upcoming">
+      {icons[poi.kind]} {placeName(poi)} · {Math.ceil(poi.distM - km * 1000)} {t('poi.ahead')}
+    </p>
+  );
+}
+
+function Wallet() {
+  const value = useGameStore((s) => s?.sim.moneyVnd);
+  return (
+    <strong data-testid="hud-money">
+      {t('poi.wallet')}: {value === undefined ? '—' : money(value)}
+    </strong>
+  );
+}
+
 export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   return (
     <div className="hud">
@@ -199,17 +222,20 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
         <>
           <Clock />
           <Alerts />
+          <UpcomingPoi />
         </>
       )}
       <Speed stats={stats} fly={fly} />
       {!fly && (
         <section className="hud-resources hud-panel" aria-label={t('hud.resources')}>
+          <Wallet />
           <ResourceBar resource="fuelL" icon="⛽" label="hud.fuel" />
           <ResourceBar resource="stamina" icon="ϟ" label="hud.stamina" />
           <ResourceBar resource="satiety" icon="🍙" label="hud.satiety" />
           <ResourceBar resource="hydration" icon="💧" label="hud.hydration" />
         </section>
       )}
+      {!fly && <StopMenu />}
       <footer className="hud-footer">
         <span>{t(fly ? 'world.controls' : 'ride.controls')}</span>
         <FpsMeter stats={stats} />

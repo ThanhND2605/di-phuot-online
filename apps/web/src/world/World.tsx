@@ -24,12 +24,19 @@ import { RiderModel } from '../ride/RiderModel';
 import { ChaseCamera } from '../ride/ChaseCamera';
 import { loadWorld } from './loader';
 import { RoadStreamer, TerrainStreamer } from './streamers';
+import { PoiMarkers } from './PoiMarkers';
 import { FlyCamera } from './FlyCamera';
 import type { WorldStats } from './FpsMeter';
 import { TERRAIN_CARVE } from './terrain-config';
 
-type Stats = WorldStats & { initialized: boolean; speedKmh: number };
+type Stats = WorldStats & {
+  initialized: boolean;
+  speedKmh: number;
+  markers: number;
+  drawCalls: number;
+};
 type Data = Awaited<ReturnType<typeof loadWorld>> & {
+  content: Pick<typeof import('@phuot/content'), 'economy' | 'haGiangPois'>;
   params: MotorbikeParams;
   difficulties: Record<DifficultyId, DifficultyParams>;
 };
@@ -43,7 +50,12 @@ class RideSession {
   private context: RideContext;
   private route: Route;
 
-  constructor(route: Route, params: MotorbikeParams, difficulties: Data['difficulties']) {
+  constructor(
+    route: Route,
+    params: MotorbikeParams,
+    difficulties: Data['difficulties'],
+    content: Data['content'],
+  ) {
     this.route = route;
     this.chase = new ChaseCamera(params.maxSpeedMps);
     const km = Number(new URLSearchParams(window.location.search).get('km') ?? 0);
@@ -58,6 +70,8 @@ class RideSession {
       difficulties,
       new URLSearchParams(window.location.search),
       this.state,
+      content,
+      route,
     );
     this.context = {
       dtS: 0,
@@ -70,6 +84,10 @@ class RideSession {
   }
 
   propose(dtS: number) {
+    if (this.sim.menu) {
+      this.keyboard.release();
+      return this.state;
+    }
     const frame = routeFrameAt(this.route.points, this.state.distM);
     this.context.dtS = Math.min(dtS, MAX_STEP_S);
     this.context.grade = frame.grade;
@@ -115,6 +133,7 @@ class RideSession {
 
 // Keep simulation orchestration outside React; components only mount and draw the runtime.
 class WorldRuntime {
+  readonly markers: PoiMarkers;
   readonly roads: RoadStreamer;
   readonly terrain: TerrainStreamer;
   readonly fly: FlyCamera | undefined;
@@ -128,19 +147,21 @@ class WorldRuntime {
   private frames = 0;
 
   constructor(data: Data, scene: ThreeScene) {
+    this.markers = new PoiMarkers(data.route, data.content.haGiangPois.pois);
+    scene.add(this.markers.group);
     this.roads = new RoadStreamer(data.route);
     this.terrain = new TerrainStreamer(data.route, data.index);
     if (new URLSearchParams(window.location.search).get('fly') === '1') {
       this.fly = new FlyCamera(data.route);
       window.addEventListener('keydown', this.fly.key);
     } else {
-      this.ride = new RideSession(data.route, data.params, data.difficulties);
+      this.ride = new RideSession(data.route, data.params, data.difficulties, data.content);
       scene.add(this.ride.model.group);
     }
     scene.add(this.roads.group, this.terrain.group);
   }
 
-  update(camera: Camera, dt: number, report: (stats: Stats) => void) {
+  update(camera: Camera, dt: number, report: (stats: Stats) => void, drawCalls: number) {
     const nextRide = this.ride?.propose(dt);
     const distM = this.ride?.state.distM ?? this.fly?.distM ?? 0;
     // Check the proposed step before moving so even a slow fetch cannot be flown into.
@@ -167,10 +188,13 @@ class WorldRuntime {
     } else {
       this.fly?.update(camera, dt, areaReady);
     }
+    this.markers.update(distM, camera, this.terrain.group);
     this.elapsed += dt;
     this.frames++;
     if (this.elapsed >= 1 || changed) {
       report({
+        markers: this.markers.count,
+        drawCalls,
         fps: Math.round(this.frames / this.elapsed),
         km: (this.ride?.state.distM ?? this.fly?.distM ?? 0) / 1000,
         speedKmh: Math.round((this.ride?.state.speedMps ?? 0) * 3.6),
@@ -192,6 +216,8 @@ class WorldRuntime {
       this.ride.dispose();
     }
     scene.remove(this.roads.group, this.terrain.group);
+    scene.remove(this.markers.group);
+    this.markers.dispose();
     this.roads.dispose();
     this.terrain.dispose();
   }
@@ -208,8 +234,8 @@ function Scene({ data, report }: { data: Data; report: (stats: Stats) => void })
       runtime.current = null;
     };
   }, [data, scene]);
-  useFrame(({ camera }, dt) => {
-    runtime.current?.update(camera, dt, report);
+  useFrame(({ camera, gl }, dt) => {
+    runtime.current?.update(camera, dt, report, gl.info.render.calls);
   });
   return null;
 }
@@ -219,6 +245,8 @@ export function World() {
   const fly = new URLSearchParams(window.location.search).get('fly') === '1';
   const [data, setData] = useState<Data>();
   const [stats, setStats] = useState<Stats>({
+    markers: 0,
+    drawCalls: 0,
     initialized: false,
     fps: 0,
     km: 0,
@@ -236,6 +264,7 @@ export function World() {
         if (active)
           setData({
             ...loaded,
+            content,
             params: content.defaultMotorbike,
             difficulties: content.difficulties,
           });
@@ -254,6 +283,8 @@ export function World() {
     <div
       className="h-full w-full"
       data-world-ready={stats.ready && !stats.failed}
+      data-poi-markers={stats.markers}
+      data-draw-calls={stats.drawCalls}
       data-ride-speed={stats.speedKmh}
       ref={worldRef}
     >

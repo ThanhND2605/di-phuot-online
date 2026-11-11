@@ -1,0 +1,1730 @@
+{
+  "schemaVersion": 1,
+  "routeId": "ha-giang",
+  "generatedAt": "2026-11-11T08:31:48.021Z",
+  "attribution": [
+    "© OpenStreetMap contributors"
+  ],
+  "pois": [
+    {
+      "id": "food-node-7132497088",
+      "osmId": "node/7132497088",
+      "kind": "food",
+      "name": "2 Cô lùn quán",
+      "lat": 22.8232904,
+      "lon": 104.9834473,
+      "distM": 0,
+      "offsetM": 12.39926862230681
+    },
+    {
+      "id": "fuel-node-4307028589",
+      "osmId": "node/4307028589",
+      "kind": "fuel",
+      "name": "PV oil",
+      "lat": 22.8216076,
+      "lon": 104.9847709,
+      "distM": 0,
+      "offsetM": 224.78770134011856
+    },
+    {
+      "id": "lodging-node-5407132250",
+      "osmId": "node/5407132250",
+      "kind": "lodging",
+      "name": "huy hoan hotel",
+      "lat": 22.8232583,
+      "lon": 104.9833399,
+      "distM": 0,
+      "offsetM": 23.79090878669661
+    },
+    {
+      "id": "food-node-7040343585",
+      "osmId": "node/7040343585",
+      "kind": "food",
+      "name": "Com Gia Dinh",
+      "lat": 22.8248248,
+      "lon": 104.9838758,
+      "distM": 173.59163505578096,
+      "offsetM": 2.8737963035320084
+    },
+    {
+      "id": "lodging-node-14221598302",
+      "osmId": "node/14221598302",
+      "kind": "lodging",
+      "name": "De la mont",
+      "lat": 22.8261209,
+      "lon": 104.9841179,
+      "distM": 318.8844147810524,
+      "offsetM": 9.375292511442554
+    },
+    {
+      "id": "food-node-5797987653",
+      "osmId": "node/5797987653",
+      "kind": "food",
+      "name": "Quán Truck Nién",
+      "lat": 22.8264136,
+      "lon": 104.9841273,
+      "distM": 351.5099003055959,
+      "offsetM": 10.424330445049415
+    },
+    {
+      "id": "food-node-5407132527",
+      "osmId": "node/5407132527",
+      "kind": "food",
+      "name": "Kings coffee",
+      "lat": 22.8286112,
+      "lon": 104.9857353,
+      "distM": 593.0150829124399,
+      "offsetM": 183.56367033047522
+    },
+    {
+      "id": "repair-node-5392359921",
+      "osmId": "node/5392359921",
+      "kind": "repair",
+      "name": "",
+      "lat": 22.8288374,
+      "lon": 104.9857165,
+      "distM": 611.4,
+      "offsetM": 182.70877275730658
+    },
+    {
+      "id": "lodging-node-14221598301",
+      "osmId": "node/14221598301",
+      "kind": "lodging",
+      "name": "Yen Bien",
+      "lat": 22.8292759,
+      "lon": 104.9836224,
+      "distM": 680.6727350091403,
+      "offsetM": 26.581910301490144
+    },
+    {
+      "id": "food-node-6508597364",
+      "osmId": "node/6508597364",
+      "kind": "food",
+      "name": "Ong Vàng",
+      "lat": 22.8295968,
+      "lon": 104.984414,
+      "distM": 695.6581933176246,
+      "offsetM": 60.768998182090385
+    },
+    {
+      "id": "food-node-4652423500",
+      "osmId": "node/4652423500",
+      "kind": "food",
+      "name": "bún cua ốc cá",
+      "lat": 22.8302645,
+      "lon": 104.9831568,
+      "distM": 807.8768915691843,
+      "offsetM": 36.75435368207785
+    },
+    {
+      "id": "lodging-node-7040346486",
+      "osmId": "node/7040346486",
+      "kind": "lodging",
+      "name": "Ha Giang Discovery Hostel",
+      "lat": 22.8307747,
+      "lon": 104.9832708,
+      "distM": 852.5882429447615,
+      "offsetM": 5.383269318924074
+    },
+    {
+      "id": "food-node-4515045291",
+      "osmId": "node/4515045291",
+      "kind": "food",
+      "name": "Nhà Hàng Sơn Thuỷ",
+      "lat": 22.832804,
+      "lon": 104.9834972,
+      "distM": 1064.893153300166,
+      "offsetM": 35.7573424498105
+    },
+    {
+      "id": "food-node-4515107289",
+      "osmId": "node/4515107289",
+      "kind": "food",
+      "name": "Golden BBQ Buffet",
+      "lat": 22.8354264,
+      "lon": 104.9820145,
+      "distM": 1418.899951448137,
+      "offsetM": 22.34786673873884
+    },
+    {
+      "id": "lodging-node-14045213901",
+      "osmId": "node/14045213901",
+      "kind": "lodging",
+      "name": "Lotus hostel",
+      "lat": 22.8412739,
+      "lon": 104.9796584,
+      "distM": 2460.7554494863275,
+      "offsetM": 63.06154324670449
+    },
+    {
+      "id": "fuel-node-4513619084",
+      "osmId": "node/4513619084",
+      "kind": "fuel",
+      "name": "Petrolimex",
+      "lat": 22.8413024,
+      "lon": 104.9951925,
+      "distM": 4328.508211886562,
+      "offsetM": 280.58505247787963
+    },
+    {
+      "id": "fuel-way-1341143406",
+      "osmId": "way/1341143406",
+      "kind": "fuel",
+      "name": "Petrolimex Quang Trung",
+      "lat": 22.8458246,
+      "lon": 105.0082711,
+      "distM": 5775.714258335736,
+      "offsetM": 91.61757957908814
+    },
+    {
+      "id": "lodging-node-4216399394",
+      "osmId": "node/4216399394",
+      "kind": "lodging",
+      "name": "Truong Xuan Ecolodge",
+      "lat": 22.848851,
+      "lon": 105.0102607,
+      "distM": 6154.301362299601,
+      "offsetM": 34.78274534474354
+    },
+    {
+      "id": "lodging-node-7043593840",
+      "osmId": "node/7043593840",
+      "kind": "lodging",
+      "name": "Green Hill Hostel & Tour",
+      "lat": 22.8507812,
+      "lon": 105.0117605,
+      "distM": 6418.388155654287,
+      "offsetM": 27.97856509639508
+    },
+    {
+      "id": "lodging-node-12335965901",
+      "osmId": "node/12335965901",
+      "kind": "lodging",
+      "name": "Flipside Adventures Vietnama",
+      "lat": 22.8701685,
+      "lon": 105.0081302,
+      "distM": 8883.99501687362,
+      "offsetM": 59.16670347442978
+    },
+    {
+      "id": "repair-node-13063406484",
+      "osmId": "node/13063406484",
+      "kind": "repair",
+      "name": "Sua Xe",
+      "lat": 22.8762061,
+      "lon": 105.0013965,
+      "distM": 9846.611222064717,
+      "offsetM": 1.4821123588040794
+    },
+    {
+      "id": "food-node-3282296188",
+      "osmId": "node/3282296188",
+      "kind": "food",
+      "name": "",
+      "lat": 22.8818896,
+      "lon": 104.9983963,
+      "distM": 10568.689980020472,
+      "offsetM": 7.730991181363425
+    },
+    {
+      "id": "lodging-node-11581283670",
+      "osmId": "node/11581283670",
+      "kind": "lodging",
+      "name": "",
+      "lat": 22.888418,
+      "lon": 104.9896132,
+      "distM": 11805.627959713627,
+      "offsetM": 25.86958146343523
+    },
+    {
+      "id": "fuel-way-1343760330",
+      "osmId": "way/1343760330",
+      "kind": "fuel",
+      "name": "PV Oil",
+      "lat": 22.9009865,
+      "lon": 104.9642076,
+      "distM": 14862.76014438807,
+      "offsetM": 21.6210475515527
+    },
+    {
+      "id": "fuel-node-4427110291",
+      "osmId": "node/4427110291",
+      "kind": "fuel",
+      "name": "",
+      "lat": 22.9579205,
+      "lon": 104.9492316,
+      "distM": 23787.159796714688,
+      "offsetM": 19.70594292509337
+    },
+    {
+      "id": "food-node-5839531385",
+      "osmId": "node/5839531385",
+      "kind": "food",
+      "name": "Cafe Tran",
+      "lat": 22.9592569,
+      "lon": 104.9485696,
+      "distM": 23951.35459956586,
+      "offsetM": 7.847196338223612
+    },
+    {
+      "id": "food-node-5388518823",
+      "osmId": "node/5388518823",
+      "kind": "food",
+      "name": "",
+      "lat": 22.9808835,
+      "lon": 104.9400171,
+      "distM": 26731.758898966687,
+      "offsetM": 7.908974925196266
+    },
+    {
+      "id": "food-node-13327808368",
+      "osmId": "node/13327808368",
+      "kind": "food",
+      "name": "",
+      "lat": 22.9886261,
+      "lon": 104.9371013,
+      "distM": 28356.061499833257,
+      "offsetM": 16.866021148841927
+    },
+    {
+      "id": "food-node-13327848007",
+      "osmId": "node/13327848007",
+      "kind": "food",
+      "name": "",
+      "lat": 22.9929592,
+      "lon": 104.9376507,
+      "distM": 29603.9359032658,
+      "offsetM": 13.230080186584576
+    },
+    {
+      "id": "food-node-6950556785",
+      "osmId": "node/6950556785",
+      "kind": "food",
+      "name": "",
+      "lat": 22.9924006,
+      "lon": 104.9303699,
+      "distM": 31102.349546859576,
+      "offsetM": 19.030586560600433
+    },
+    {
+      "id": "food-node-14213327901",
+      "osmId": "node/14213327901",
+      "kind": "food",
+      "name": "Mountain Coffee",
+      "lat": 22.9945137,
+      "lon": 104.9445159,
+      "distM": 33209.268468963855,
+      "offsetM": 7.261535101005311
+    },
+    {
+      "id": "food-node-13327833708",
+      "osmId": "node/13327833708",
+      "kind": "food",
+      "name": "",
+      "lat": 23.0106175,
+      "lon": 104.9545495,
+      "distM": 36748.5,
+      "offsetM": 257.8563196668436
+    },
+    {
+      "id": "repair-node-14221468801",
+      "osmId": "node/14221468801",
+      "kind": "repair",
+      "name": "",
+      "lat": 23.0127496,
+      "lon": 104.959998,
+      "distM": 37266.24120320446,
+      "offsetM": 17.51353091647129
+    },
+    {
+      "id": "fuel-node-12450368523",
+      "osmId": "node/12450368523",
+      "kind": "fuel",
+      "name": "Petrolimex",
+      "lat": 23.0148241,
+      "lon": 104.9611942,
+      "distM": 37541.11789499299,
+      "offsetM": 22.085819179391144
+    },
+    {
+      "id": "food-node-4755685021",
+      "osmId": "node/4755685021",
+      "kind": "food",
+      "name": "Dô Nhung - Com Phò Bún",
+      "lat": 23.0188523,
+      "lon": 104.9642622,
+      "distM": 38091.35319594196,
+      "offsetM": 19.026098983818418
+    },
+    {
+      "id": "repair-node-14221466401",
+      "osmId": "node/14221466401",
+      "kind": "repair",
+      "name": "",
+      "lat": 23.0259608,
+      "lon": 104.968194,
+      "distM": 38976.06391569952,
+      "offsetM": 20.274839874780888
+    },
+    {
+      "id": "lodging-node-14221423201",
+      "osmId": "node/14221423201",
+      "kind": "lodging",
+      "name": "Bó y homestay",
+      "lat": 23.0366942,
+      "lon": 104.9871206,
+      "distM": 41455.54002886889,
+      "offsetM": 11.320203479774648
+    },
+    {
+      "id": "food-node-5566014721",
+      "osmId": "node/5566014721",
+      "kind": "food",
+      "name": "Cong Ty Co Phan Thao Duoc Cao Nguyen - Kapl herbes",
+      "lat": 23.0492692,
+      "lon": 104.9931017,
+      "distM": 44529.6,
+      "offsetM": 32.19267319622681
+    },
+    {
+      "id": "food-node-14213364301",
+      "osmId": "node/14213364301",
+      "kind": "food",
+      "name": "",
+      "lat": 23.0515149,
+      "lon": 104.9927936,
+      "distM": 44820.71009579892,
+      "offsetM": 15.328554943463159
+    },
+    {
+      "id": "food-node-6477111012",
+      "osmId": "node/6477111012",
+      "kind": "food",
+      "name": "Sinh tố Kem",
+      "lat": 23.0581598,
+      "lon": 104.9971822,
+      "distM": 46230.133714102085,
+      "offsetM": 23.80116492848756
+    },
+    {
+      "id": "food-node-6397451926",
+      "osmId": "node/6397451926",
+      "kind": "food",
+      "name": "Minh Hóa",
+      "lat": 23.0647813,
+      "lon": 104.9914429,
+      "distM": 47782.372701934946,
+      "offsetM": 11.632250817291947
+    },
+    {
+      "id": "lodging-node-3282237851",
+      "osmId": "node/3282237851",
+      "kind": "lodging",
+      "name": "Nui Doi Nha Nghi",
+      "lat": 23.0650236,
+      "lon": 104.9925767,
+      "distM": 47901.049331911105,
+      "offsetM": 2.5466421997920934
+    },
+    {
+      "id": "food-node-6059191585",
+      "osmId": "node/6059191585",
+      "kind": "food",
+      "name": "Highlands Coffee",
+      "lat": 23.0650875,
+      "lon": 104.9926144,
+      "distM": 47906.64773050824,
+      "offsetM": 3.277602629802334
+    },
+    {
+      "id": "food-node-6057950187",
+      "osmId": "node/6057950187",
+      "kind": "food",
+      "name": "Hay Cafe",
+      "lat": 23.0653952,
+      "lon": 104.9939778,
+      "distM": 48050.45633594584,
+      "offsetM": 0.8948182292890161
+    },
+    {
+      "id": "food-node-5470238124",
+      "osmId": "node/5470238124",
+      "kind": "food",
+      "name": "Huy Lùn",
+      "lat": 23.065751,
+      "lon": 104.9953641,
+      "distM": 48197.86579620892,
+      "offsetM": 4.622163778477059
+    },
+    {
+      "id": "repair-node-14213406201",
+      "osmId": "node/14213406201",
+      "kind": "repair",
+      "name": "",
+      "lat": 23.0659666,
+      "lon": 104.9958229,
+      "distM": 48249.314803899986,
+      "offsetM": 6.729040357789284
+    },
+    {
+      "id": "lodging-node-6057979286",
+      "osmId": "node/6057979286",
+      "kind": "lodging",
+      "name": "Nha Nghi Minh Cuong",
+      "lat": 23.0666417,
+      "lon": 104.9965484,
+      "distM": 48354.71820268315,
+      "offsetM": 0.6117828520607921
+    },
+    {
+      "id": "food-node-14213406401",
+      "osmId": "node/14213406401",
+      "kind": "food",
+      "name": "",
+      "lat": 23.0652258,
+      "lon": 105.0028506,
+      "distM": 49114.37053116153,
+      "offsetM": 20.446476355380103
+    },
+    {
+      "id": "fuel-node-4378226790",
+      "osmId": "node/4378226790",
+      "kind": "fuel",
+      "name": "Petrolimex",
+      "lat": 23.0646312,
+      "lon": 105.0044537,
+      "distM": 49301.00347968994,
+      "offsetM": 11.619430847802601
+    },
+    {
+      "id": "food-node-14221330202",
+      "osmId": "node/14221330202",
+      "kind": "food",
+      "name": "",
+      "lat": 23.0648361,
+      "lon": 105.0047462,
+      "distM": 49316.412360266804,
+      "offsetM": 22.740391599841615
+    },
+    {
+      "id": "lodging-node-5237643643",
+      "osmId": "node/5237643643",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.0640188,
+      "lon": 105.0062199,
+      "distM": 49491.47553811707,
+      "offsetM": 22.07137144315728
+    },
+    {
+      "id": "food-node-14221324103",
+      "osmId": "node/14221324103",
+      "kind": "food",
+      "name": "",
+      "lat": 23.0641478,
+      "lon": 105.0068845,
+      "distM": 49552.10976964933,
+      "offsetM": 19.5820023686384
+    },
+    {
+      "id": "lodging-node-14221324102",
+      "osmId": "node/14221324102",
+      "kind": "lodging",
+      "name": "Luxury motel",
+      "lat": 23.062434,
+      "lon": 105.0086029,
+      "distM": 49803.462194604595,
+      "offsetM": 14.50931532393507
+    },
+    {
+      "id": "food-node-13003577693",
+      "osmId": "node/13003577693",
+      "kind": "food",
+      "name": "",
+      "lat": 23.06198,
+      "lon": 105.0087942,
+      "distM": 49856.57757801154,
+      "offsetM": 4.0214198455115575
+    },
+    {
+      "id": "food-node-14221325601",
+      "osmId": "node/14221325601",
+      "kind": "food",
+      "name": "Nang coffee",
+      "lat": 23.0550682,
+      "lon": 105.0203059,
+      "distM": 51307.46878580187,
+      "offsetM": 18.474664880435522
+    },
+    {
+      "id": "repair-node-14221324201",
+      "osmId": "node/14221324201",
+      "kind": "repair",
+      "name": "",
+      "lat": 23.0534271,
+      "lon": 105.0234099,
+      "distM": 51898.70738677972,
+      "offsetM": 16.41891958626173
+    },
+    {
+      "id": "food-node-14213640001",
+      "osmId": "node/14213640001",
+      "kind": "food",
+      "name": "VVIP Coffee",
+      "lat": 23.0533288,
+      "lon": 105.0269071,
+      "distM": 53179.94709735805,
+      "offsetM": 17.834116350990474
+    },
+    {
+      "id": "food-node-14213640301",
+      "osmId": "node/14213640301",
+      "kind": "food",
+      "name": "",
+      "lat": 23.0515197,
+      "lon": 105.0282198,
+      "distM": 53425.301878351434,
+      "offsetM": 22.155364793889827
+    },
+    {
+      "id": "fuel-way-1346291306",
+      "osmId": "way/1346291306",
+      "kind": "fuel",
+      "name": "PV Oil",
+      "lat": 23.0652874,
+      "lon": 105.0338902,
+      "distM": 57062.054010295644,
+      "offsetM": 20.784423088413114
+    },
+    {
+      "id": "food-node-6953210885",
+      "osmId": "node/6953210885",
+      "kind": "food",
+      "name": "",
+      "lat": 23.0675685,
+      "lon": 105.034594,
+      "distM": 57328.0406003529,
+      "offsetM": 11.751694567802096
+    },
+    {
+      "id": "food-node-6390098085",
+      "osmId": "node/6390098085",
+      "kind": "food",
+      "name": "Muong Homestay and Restaurant",
+      "lat": 23.069391,
+      "lon": 105.0350919,
+      "distM": 57543.11524199555,
+      "offsetM": 17.684131491937055
+    },
+    {
+      "id": "food-node-14221311201",
+      "osmId": "node/14221311201",
+      "kind": "food",
+      "name": "",
+      "lat": 23.0837301,
+      "lon": 105.0362249,
+      "distM": 59293.25421567239,
+      "offsetM": 27.742052534869227
+    },
+    {
+      "id": "repair-node-14221311101",
+      "osmId": "node/14221311101",
+      "kind": "repair",
+      "name": "",
+      "lat": 23.084349,
+      "lon": 105.0360006,
+      "distM": 59358.15383300041,
+      "offsetM": 37.562065993813036
+    },
+    {
+      "id": "food-node-14324682901",
+      "osmId": "node/14324682901",
+      "kind": "food",
+      "name": "Cơm Cầu Cán Tỷ",
+      "lat": 23.0839863,
+      "lon": 105.0375074,
+      "distM": 59492.544091647214,
+      "offsetM": 41.725309411345634
+    },
+    {
+      "id": "fuel-manual-bach-dich",
+      "osmId": "manual/bach-dich",
+      "kind": "fuel",
+      "name": "Điểm tiếp xăng bổ sung Bạch Đích",
+      "lat": 23.1714716,
+      "lon": 105.0539034,
+      "distM": 79319.8,
+      "offsetM": 46.887776380747084
+    },
+    {
+      "id": "food-node-4752606622",
+      "osmId": "node/4752606622",
+      "kind": "food",
+      "name": "",
+      "lat": 23.1709165,
+      "lon": 105.0543297,
+      "distM": 79363.48329121662,
+      "offsetM": 2.240545099775445
+    },
+    {
+      "id": "food-node-5649121667",
+      "osmId": "node/5649121667",
+      "kind": "food",
+      "name": "",
+      "lat": 23.1674149,
+      "lon": 105.054953,
+      "distM": 79907.34466281073,
+      "offsetM": 19.493694785436674
+    },
+    {
+      "id": "repair-node-5472735822",
+      "osmId": "node/5472735822",
+      "kind": "repair",
+      "name": "",
+      "lat": 23.1671724,
+      "lon": 105.0573651,
+      "distM": 80279.7115864921,
+      "offsetM": 11.290461042798501
+    },
+    {
+      "id": "repair-node-14213737201",
+      "osmId": "node/14213737201",
+      "kind": "repair",
+      "name": "",
+      "lat": 23.1183101,
+      "lon": 105.0831751,
+      "distM": 88654.9,
+      "offsetM": 258.87621580675204
+    },
+    {
+      "id": "food-node-3108026985",
+      "osmId": "node/3108026985",
+      "kind": "food",
+      "name": "",
+      "lat": 23.1216932,
+      "lon": 105.0926253,
+      "distM": 89619.16999832104,
+      "offsetM": 28.246109726823832
+    },
+    {
+      "id": "lodging-node-6404138785",
+      "osmId": "node/6404138785",
+      "kind": "lodging",
+      "name": "Nhà Nghi Homestay",
+      "lat": 23.1206416,
+      "lon": 105.0973805,
+      "distM": 90133.05927799937,
+      "offsetM": 17.63296548344536
+    },
+    {
+      "id": "lodging-node-6672864185",
+      "osmId": "node/6672864185",
+      "kind": "lodging",
+      "name": "Huang Vu Homestay",
+      "lat": 23.1208627,
+      "lon": 105.1041611,
+      "distM": 90897.7,
+      "offsetM": 41.86763362740471
+    },
+    {
+      "id": "food-node-14213759601",
+      "osmId": "node/14213759601",
+      "kind": "food",
+      "name": "",
+      "lat": 23.1252828,
+      "lon": 105.1187564,
+      "distM": 93073.3,
+      "offsetM": 29.064724396208497
+    },
+    {
+      "id": "lodging-node-14221205801",
+      "osmId": "node/14221205801",
+      "kind": "lodging",
+      "name": "Kien thao",
+      "lat": 23.1236719,
+      "lon": 105.1274277,
+      "distM": 95520.94421582455,
+      "offsetM": 20.349710725679937
+    },
+    {
+      "id": "food-node-6665211185",
+      "osmId": "node/6665211185",
+      "kind": "food",
+      "name": "Thực Đơn",
+      "lat": 23.1228822,
+      "lon": 105.1282245,
+      "distM": 95531.07292997542,
+      "offsetM": 99.13834272554928
+    },
+    {
+      "id": "food-node-4287009091",
+      "osmId": "node/4287009091",
+      "kind": "food",
+      "name": "Hoa Quynh Coffee and sandwich",
+      "lat": 23.1200564,
+      "lon": 105.1372401,
+      "distM": 96855.4,
+      "offsetM": 228.00831955319617
+    },
+    {
+      "id": "lodging-node-3816706442",
+      "osmId": "node/3816706442",
+      "kind": "lodging",
+      "name": "Na Ma",
+      "lat": 23.1199682,
+      "lon": 105.1380824,
+      "distM": 96920.70227339597,
+      "offsetM": 188.8649218278153
+    },
+    {
+      "id": "repair-node-4518954221",
+      "osmId": "node/4518954221",
+      "kind": "repair",
+      "name": "Honda Đức Hải",
+      "lat": 23.1194064,
+      "lon": 105.1394762,
+      "distM": 96990.8,
+      "offsetM": 196.8466727585515
+    },
+    {
+      "id": "food-node-4518954201",
+      "osmId": "node/4518954201",
+      "kind": "food",
+      "name": "Mun Cafe",
+      "lat": 23.1192902,
+      "lon": 105.1398723,
+      "distM": 97030.4413259607,
+      "offsetM": 205.052220323324
+    },
+    {
+      "id": "food-node-12293211601",
+      "osmId": "node/12293211601",
+      "kind": "food",
+      "name": "Phó Thang",
+      "lat": 23.1188617,
+      "lon": 105.1408035,
+      "distM": 97130.61711427926,
+      "offsetM": 241.65164177113633
+    },
+    {
+      "id": "lodging-node-4518954194",
+      "osmId": "node/4518954194",
+      "kind": "lodging",
+      "name": "Motel Hai Son",
+      "lat": 23.1190334,
+      "lon": 105.1411266,
+      "distM": 97161.33751800383,
+      "offsetM": 218.9229136102118
+    },
+    {
+      "id": "lodging-node-5711391321",
+      "osmId": "node/5711391321",
+      "kind": "lodging",
+      "name": "Cao nguyen motel",
+      "lat": 23.1183279,
+      "lon": 105.1418501,
+      "distM": 97263.27290796475,
+      "offsetM": 287.45005272476277
+    },
+    {
+      "id": "food-node-4519116687",
+      "osmId": "node/4519116687",
+      "kind": "food",
+      "name": "",
+      "lat": 23.1183015,
+      "lon": 105.1440127,
+      "distM": 97426.1,
+      "offsetM": 259.72998150865595
+    },
+    {
+      "id": "lodging-node-4754425422",
+      "osmId": "node/4754425422",
+      "kind": "lodging",
+      "name": "Nha nghi tro binh dan Homestay",
+      "lat": 23.1196301,
+      "lon": 105.144073,
+      "distM": 97428.98861547634,
+      "offsetM": 112.86273534295209
+    },
+    {
+      "id": "lodging-node-14221202101",
+      "osmId": "node/14221202101",
+      "kind": "lodging",
+      "name": "Homestay villas",
+      "lat": 23.1240813,
+      "lon": 105.1662054,
+      "distM": 100063.3,
+      "offsetM": 154.15498839474338
+    },
+    {
+      "id": "fuel-way-1346291451",
+      "osmId": "way/1346291451",
+      "kind": "fuel",
+      "name": "PV Oil",
+      "lat": 23.1254462,
+      "lon": 105.162751,
+      "distM": 100370.95338621171,
+      "offsetM": 19.160877570204757
+    },
+    {
+      "id": "repair-node-13063414986",
+      "osmId": "node/13063414986",
+      "kind": "repair",
+      "name": "Sua Xe",
+      "lat": 23.1319981,
+      "lon": 105.1688368,
+      "distM": 101809.53521685979,
+      "offsetM": 0.8056110288113907
+    },
+    {
+      "id": "lodging-node-13063398684",
+      "osmId": "node/13063398684",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.1310602,
+      "lon": 105.1701916,
+      "distM": 101815.62000471127,
+      "offsetM": 174.35554013588055
+    },
+    {
+      "id": "repair-node-13063412139",
+      "osmId": "node/13063412139",
+      "kind": "repair",
+      "name": "Sua Xe",
+      "lat": 23.1643648,
+      "lon": 105.1869385,
+      "distM": 107456.14968435768,
+      "offsetM": 7.698019360193782
+    },
+    {
+      "id": "food-node-13063632332",
+      "osmId": "node/13063632332",
+      "kind": "food",
+      "name": "Tam Giác Mach",
+      "lat": 23.169393,
+      "lon": 105.1944391,
+      "distM": 108711.9,
+      "offsetM": 44.294325977928175
+    },
+    {
+      "id": "fuel-node-12406910282",
+      "osmId": "node/12406910282",
+      "kind": "fuel",
+      "name": "Petrolimex",
+      "lat": 23.1813639,
+      "lon": 105.1982672,
+      "distM": 110576.38028955864,
+      "offsetM": 15.833981627688377
+    },
+    {
+      "id": "repair-node-13063432829",
+      "osmId": "node/13063432829",
+      "kind": "repair",
+      "name": "Sua Xe",
+      "lat": 23.1857406,
+      "lon": 105.1966949,
+      "distM": 111110.83183184873,
+      "offsetM": 5.260090843642273
+    },
+    {
+      "id": "repair-node-14218356901",
+      "osmId": "node/14218356901",
+      "kind": "repair",
+      "name": "",
+      "lat": 23.1890573,
+      "lon": 105.1962911,
+      "distM": 111486.45638483395,
+      "offsetM": 19.396585106340776
+    },
+    {
+      "id": "food-node-14218357001",
+      "osmId": "node/14218357001",
+      "kind": "food",
+      "name": "",
+      "lat": 23.1907901,
+      "lon": 105.1943505,
+      "distM": 111758.2492392949,
+      "offsetM": 17.23500051382725
+    },
+    {
+      "id": "lodging-node-13332811653",
+      "osmId": "node/13332811653",
+      "kind": "lodging",
+      "name": "Nha nghỉ thu thuỷ",
+      "lat": 23.1947702,
+      "lon": 105.1914002,
+      "distM": 112299.51654781855,
+      "offsetM": 4.638246606211568
+    },
+    {
+      "id": "repair-node-13063440426",
+      "osmId": "node/13063440426",
+      "kind": "repair",
+      "name": "Sua Xe",
+      "lat": 23.1959221,
+      "lon": 105.1912507,
+      "distM": 112432.38984011905,
+      "offsetM": 1.3781085209154034
+    },
+    {
+      "id": "food-node-14218362701",
+      "osmId": "node/14218362701",
+      "kind": "food",
+      "name": "",
+      "lat": 23.2099648,
+      "lon": 105.1952536,
+      "distM": 115536.86773554461,
+      "offsetM": 18.59909094088409
+    },
+    {
+      "id": "repair-node-13063440427",
+      "osmId": "node/13063440427",
+      "kind": "repair",
+      "name": "Sua Xe",
+      "lat": 23.2203824,
+      "lon": 105.1970007,
+      "distM": 116856.1946253705,
+      "offsetM": 8.750582883610528
+    },
+    {
+      "id": "lodging-node-13063404472",
+      "osmId": "node/13063404472",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.2272364,
+      "lon": 105.2007837,
+      "distM": 118841.00589005665,
+      "offsetM": 30.77943268465968
+    },
+    {
+      "id": "repair-node-13063413148",
+      "osmId": "node/13063413148",
+      "kind": "repair",
+      "name": "Sua Xe",
+      "lat": 23.226959,
+      "lon": 105.2016253,
+      "distM": 118927.8505313568,
+      "offsetM": 1.1736053049795936
+    },
+    {
+      "id": "repair-node-13063432830",
+      "osmId": "node/13063432830",
+      "kind": "repair",
+      "name": "Sua Xe",
+      "lat": 23.2315512,
+      "lon": 105.2121032,
+      "distM": 120187.18703346608,
+      "offsetM": 0.5257315323283768
+    },
+    {
+      "id": "lodging-node-4568296890",
+      "osmId": "node/4568296890",
+      "kind": "lodging",
+      "name": "homestay",
+      "lat": 23.2316385,
+      "lon": 105.2133247,
+      "distM": 120319.16781791936,
+      "offsetM": 13.767100846822572
+    },
+    {
+      "id": "repair-node-13063413149",
+      "osmId": "node/13063413149",
+      "kind": "repair",
+      "name": "Sua Xe",
+      "lat": 23.2320048,
+      "lon": 105.2157252,
+      "distM": 120567.54751603356,
+      "offsetM": 2.2648351614348154
+    },
+    {
+      "id": "lodging-node-12686645711",
+      "osmId": "node/12686645711",
+      "kind": "lodging",
+      "name": "Local Gong Van Homestay",
+      "lat": 23.2524565,
+      "lon": 105.2412206,
+      "distM": 125100.7751655505,
+      "offsetM": 9.069882610648898
+    },
+    {
+      "id": "lodging-node-13063414988",
+      "osmId": "node/13063414988",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.2624053,
+      "lon": 105.2506639,
+      "distM": 126972.92748545,
+      "offsetM": 119.72231835119398
+    },
+    {
+      "id": "food-node-6512533685",
+      "osmId": "node/6512533685",
+      "kind": "food",
+      "name": "Tach Ma Restaurant",
+      "lat": 23.2625084,
+      "lon": 105.2523075,
+      "distM": 127074.83842484173,
+      "offsetM": 0.33073758856157126
+    },
+    {
+      "id": "lodging-node-13063398685",
+      "osmId": "node/13063398685",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.2617002,
+      "lon": 105.2531428,
+      "distM": 127200.49668738623,
+      "offsetM": 3.2696078526482992
+    },
+    {
+      "id": "lodging-node-4693419190",
+      "osmId": "node/4693419190",
+      "kind": "lodging",
+      "name": "Nhà nghỉ Hoa Đá",
+      "lat": 23.2604718,
+      "lon": 105.2636126,
+      "distM": 128506.90192564687,
+      "offsetM": 15.806873341967357
+    },
+    {
+      "id": "food-node-14318165601",
+      "osmId": "node/14318165601",
+      "kind": "food",
+      "name": "Restaurant & coffe hmong",
+      "lat": 23.2554119,
+      "lon": 105.2626474,
+      "distM": 129248.94902045075,
+      "offsetM": 157.8990615052599
+    },
+    {
+      "id": "lodging-node-6648498085",
+      "osmId": "node/6648498085",
+      "kind": "lodging",
+      "name": "dính di",
+      "lat": 23.2513252,
+      "lon": 105.2650336,
+      "distM": 129544.01797365441,
+      "offsetM": 193.21323914769349
+    },
+    {
+      "id": "food-node-14218598501",
+      "osmId": "node/14218598501",
+      "kind": "food",
+      "name": "",
+      "lat": 23.2528667,
+      "lon": 105.2656715,
+      "distM": 129555.2814370388,
+      "offsetM": 10.106496018240584
+    },
+    {
+      "id": "repair-node-13063422698",
+      "osmId": "node/13063422698",
+      "kind": "repair",
+      "name": "Sua Xe",
+      "lat": 23.2567502,
+      "lon": 105.294593,
+      "distM": 133317.76383165916,
+      "offsetM": 8.420315603052105
+    },
+    {
+      "id": "repair-node-12446089209",
+      "osmId": "node/12446089209",
+      "kind": "repair",
+      "name": "Chien Motor",
+      "lat": 23.2715828,
+      "lon": 105.3215221,
+      "distM": 137157.25950181033,
+      "offsetM": 15.080309555721108
+    },
+    {
+      "id": "food-node-11593135021",
+      "osmId": "node/11593135021",
+      "kind": "food",
+      "name": "Foody House",
+      "lat": 23.2762065,
+      "lon": 105.3405342,
+      "distM": 140487.73756936085,
+      "offsetM": 15.215796301361044
+    },
+    {
+      "id": "lodging-node-12303098801",
+      "osmId": "node/12303098801",
+      "kind": "lodging",
+      "name": "Golden hotel",
+      "lat": 23.277635,
+      "lon": 105.34081,
+      "distM": 140543.4,
+      "offsetM": 155.48332164850308
+    },
+    {
+      "id": "lodging-node-13063441407",
+      "osmId": "node/13063441407",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.2769218,
+      "lon": 105.3462689,
+      "distM": 141125.76413267796,
+      "offsetM": 0.5784160250306288
+    },
+    {
+      "id": "lodging-node-6842449085",
+      "osmId": "node/6842449085",
+      "kind": "lodging",
+      "name": "Van chien",
+      "lat": 23.2768797,
+      "lon": 105.3486337,
+      "distM": 141447.33775427492,
+      "offsetM": 1.2016695237490562
+    },
+    {
+      "id": "lodging-node-13065027717",
+      "osmId": "node/13065027717",
+      "kind": "lodging",
+      "name": "CiCi",
+      "lat": 23.278368,
+      "lon": 105.3483957,
+      "distM": 141556.1,
+      "offsetM": 79.60512500463962
+    },
+    {
+      "id": "lodging-node-6535207986",
+      "osmId": "node/6535207986",
+      "kind": "lodging",
+      "name": "Huyen Tuyen homestay",
+      "lat": 23.2780065,
+      "lon": 105.3502643,
+      "distM": 141811.29256652648,
+      "offsetM": 9.521412158273248
+    },
+    {
+      "id": "lodging-node-13063427987",
+      "osmId": "node/13063427987",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.2775493,
+      "lon": 105.3514166,
+      "distM": 141942.74905138204,
+      "offsetM": 2.2870307442008855
+    },
+    {
+      "id": "lodging-node-13063441102",
+      "osmId": "node/13063441102",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.2774587,
+      "lon": 105.3544619,
+      "distM": 142262.11516829758,
+      "offsetM": 1.666396463758113
+    },
+    {
+      "id": "food-node-6512533885",
+      "osmId": "node/6512533885",
+      "kind": "food",
+      "name": "very good pancakes and fried rice",
+      "lat": 23.2771274,
+      "lon": 105.355436,
+      "distM": 142368.55010660808,
+      "offsetM": 0.18884715112374573
+    },
+    {
+      "id": "lodging-node-12351506494",
+      "osmId": "node/12351506494",
+      "kind": "lodging",
+      "name": "Friendly Hotel",
+      "lat": 23.2769441,
+      "lon": 105.3557722,
+      "distM": 142407.97308952827,
+      "offsetM": 6.8834220063068
+    },
+    {
+      "id": "repair-node-7085645185",
+      "osmId": "node/7085645185",
+      "kind": "repair",
+      "name": "Duc do",
+      "lat": 23.2770194,
+      "lon": 105.3560192,
+      "distM": 142428.59196149991,
+      "offsetM": 10.032030522112844
+    },
+    {
+      "id": "fuel-way-854540030",
+      "osmId": "way/854540030",
+      "kind": "fuel",
+      "name": "Petrolimex",
+      "lat": 23.2767077,
+      "lon": 105.356895,
+      "distM": 142521.09209321483,
+      "offsetM": 17.454489180251002
+    },
+    {
+      "id": "lodging-node-13063427988",
+      "osmId": "node/13063427988",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.2768688,
+      "lon": 105.3569753,
+      "distM": 142532.77590612002,
+      "offsetM": 1.57068069520176
+    },
+    {
+      "id": "lodging-node-13063402484",
+      "osmId": "node/13063402484",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.2770343,
+      "lon": 105.3580703,
+      "distM": 142646.75312465004,
+      "offsetM": 1.9048628853876395
+    },
+    {
+      "id": "repair-node-5265551321",
+      "osmId": "node/5265551321",
+      "kind": "repair",
+      "name": "",
+      "lat": 23.2771828,
+      "lon": 105.3585127,
+      "distM": 142695.2649149738,
+      "offsetM": 13.421138681322605
+    },
+    {
+      "id": "lodging-node-7046504193",
+      "osmId": "node/7046504193",
+      "kind": "lodging",
+      "name": "Hoang Van Hotel",
+      "lat": 23.2774793,
+      "lon": 105.3591854,
+      "distM": 142775.59621368352,
+      "offsetM": 18.222312098334314
+    },
+    {
+      "id": "food-node-12291803901",
+      "osmId": "node/12291803901",
+      "kind": "food",
+      "name": "Green Karst",
+      "lat": 23.2773871,
+      "lon": 105.3592842,
+      "distM": 142779.89410233084,
+      "offsetM": 4.46836166368495
+    },
+    {
+      "id": "food-node-6056212385",
+      "osmId": "node/6056212385",
+      "kind": "food",
+      "name": "Hmong Coffee",
+      "lat": 23.2779789,
+      "lon": 105.3604844,
+      "distM": 142918.46839571025,
+      "offsetM": 7.839906770280558
+    },
+    {
+      "id": "lodging-node-13366349202",
+      "osmId": "node/13366349202",
+      "kind": "lodging",
+      "name": "Thai Tinh",
+      "lat": 23.2782124,
+      "lon": 105.3613034,
+      "distM": 143004.02021891647,
+      "offsetM": 10.699998962780201
+    },
+    {
+      "id": "food-node-5255129822",
+      "osmId": "node/5255129822",
+      "kind": "food",
+      "name": "Bò Thào Duoc",
+      "lat": 23.2788279,
+      "lon": 105.3615177,
+      "distM": 143028.21362530618,
+      "offsetM": 78.37973409194097
+    },
+    {
+      "id": "lodging-way-854829788",
+      "osmId": "way/854829788",
+      "kind": "lodging",
+      "name": "Hoa Cương",
+      "lat": 23.2785482,
+      "lon": 105.3630462,
+      "distM": 143174.3148504492,
+      "offsetM": 45.42794328649594
+    },
+    {
+      "id": "food-way-854829787",
+      "osmId": "way/854829787",
+      "kind": "food",
+      "name": "Hoa Cương",
+      "lat": 23.278267,
+      "lon": 105.3632349,
+      "distM": 143186.89961460908,
+      "offsetM": 23.29103313083949
+    },
+    {
+      "id": "lodging-node-6444451486",
+      "osmId": "node/6444451486",
+      "kind": "lodging",
+      "name": "Nui da xanh",
+      "lat": 23.2764903,
+      "lon": 105.3645444,
+      "distM": 143416.03888666735,
+      "offsetM": 18.920083164490887
+    },
+    {
+      "id": "food-node-6397451922",
+      "osmId": "node/6397451922",
+      "kind": "food",
+      "name": "Bong",
+      "lat": 23.2772213,
+      "lon": 105.3651015,
+      "distM": 143460.99363994357,
+      "offsetM": 76.39149527945294
+    },
+    {
+      "id": "lodging-node-13063370397",
+      "osmId": "node/13063370397",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.2763805,
+      "lon": 105.3672089,
+      "distM": 143682.83969589756,
+      "offsetM": 2.088325636277796
+    },
+    {
+      "id": "lodging-node-13063408168",
+      "osmId": "node/13063408168",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.2762984,
+      "lon": 105.3684117,
+      "distM": 143806.64402876425,
+      "offsetM": 2.009016441038513
+    },
+    {
+      "id": "lodging-node-4861147021",
+      "osmId": "node/4861147021",
+      "kind": "lodging",
+      "name": "Dong Van H'Mong Homestay",
+      "lat": 23.2737246,
+      "lon": 105.3699052,
+      "distM": 144002.87630807803,
+      "offsetM": 267.585721758922
+    },
+    {
+      "id": "lodging-node-13063422700",
+      "osmId": "node/13063422700",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.2758654,
+      "lon": 105.3719759,
+      "distM": 144176.3703827509,
+      "offsetM": 3.0406776229847474
+    },
+    {
+      "id": "lodging-node-13063419098",
+      "osmId": "node/13063419098",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.2750447,
+      "lon": 105.3735326,
+      "distM": 144375.93889559514,
+      "offsetM": 2.1142236964918397
+    },
+    {
+      "id": "lodging-node-13069210638",
+      "osmId": "node/13069210638",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.2731142,
+      "lon": 105.3741852,
+      "distM": 144588.5,
+      "offsetM": 117.83065610298107
+    },
+    {
+      "id": "fuel-node-12406893792",
+      "osmId": "node/12406893792",
+      "kind": "fuel",
+      "name": "Petrolimex",
+      "lat": 23.2739397,
+      "lon": 105.3751076,
+      "distM": 144599.97876675674,
+      "offsetM": 12.17718601955051
+    },
+    {
+      "id": "lodging-node-13069196572",
+      "osmId": "node/13069196572",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.2726886,
+      "lon": 105.3749309,
+      "distM": 144798.5,
+      "offsetM": 37.90263438300252
+    },
+    {
+      "id": "lodging-node-11056518106",
+      "osmId": "node/11056518106",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.2705842,
+      "lon": 105.3762632,
+      "distM": 145078.1,
+      "offsetM": 14.071316271787543
+    },
+    {
+      "id": "food-node-14218823801",
+      "osmId": "node/14218823801",
+      "kind": "food",
+      "name": "",
+      "lat": 23.2497098,
+      "lon": 105.3935029,
+      "distM": 151065.11710688684,
+      "offsetM": 50.54238250336823
+    },
+    {
+      "id": "lodging-node-6984612887",
+      "osmId": "node/6984612887",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.2430179,
+      "lon": 105.4093083,
+      "distM": 153785.1715996572,
+      "offsetM": 6.564366979500626
+    },
+    {
+      "id": "repair-node-13069194321",
+      "osmId": "node/13069194321",
+      "kind": "repair",
+      "name": "Sua Xe",
+      "lat": 23.2429006,
+      "lon": 105.4096876,
+      "distM": 153816.65871474321,
+      "offsetM": 17.36790940303725
+    },
+    {
+      "id": "food-node-4524182893",
+      "osmId": "node/4524182893",
+      "kind": "food",
+      "name": "",
+      "lat": 23.2407996,
+      "lon": 105.411998,
+      "distM": 154161.8661080533,
+      "offsetM": 16.84244029191621
+    },
+    {
+      "id": "food-node-6854772385",
+      "osmId": "node/6854772385",
+      "kind": "food",
+      "name": "",
+      "lat": 23.2304265,
+      "lon": 105.4141448,
+      "distM": 156465.7169786056,
+      "offsetM": 6.1210455799110095
+    },
+    {
+      "id": "food-node-12321827672",
+      "osmId": "node/12321827672",
+      "kind": "food",
+      "name": "Panorama restaurant and hostel",
+      "lat": 23.2269905,
+      "lon": 105.4179202,
+      "distM": 157414.64110500223,
+      "offsetM": 9.327361275415145
+    },
+    {
+      "id": "lodging-node-5621729821",
+      "osmId": "node/5621729821",
+      "kind": "lodging",
+      "name": "Little Yen's homestay",
+      "lat": 23.2067363,
+      "lon": 105.4166695,
+      "distM": 159994.80314968122,
+      "offsetM": 93.7610246523061
+    },
+    {
+      "id": "lodging-node-13069298642",
+      "osmId": "node/13069298642",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.2053343,
+      "lon": 105.4162301,
+      "distM": 160145.95206548122,
+      "offsetM": 120.61788489570083
+    },
+    {
+      "id": "lodging-node-14219188604",
+      "osmId": "node/14219188604",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.2019759,
+      "lon": 105.4115199,
+      "distM": 160710.48625338482,
+      "offsetM": 40.41409211562061
+    },
+    {
+      "id": "lodging-node-7000657985",
+      "osmId": "node/7000657985",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.1883734,
+      "lon": 105.4105207,
+      "distM": 162258.31678353107,
+      "offsetM": 2.8243059815405798
+    },
+    {
+      "id": "lodging-node-14219203402",
+      "osmId": "node/14219203402",
+      "kind": "lodging",
+      "name": "Homestay",
+      "lat": 23.1764262,
+      "lon": 105.4117752,
+      "distM": 163613.22723492453,
+      "offsetM": 17.69483371220173
+    },
+    {
+      "id": "fuel-node-6427014585",
+      "osmId": "node/6427014585",
+      "kind": "fuel",
+      "name": "Petrolimex",
+      "lat": 23.175006,
+      "lon": 105.4115116,
+      "distM": 163771.34571471374,
+      "offsetM": 22.793543608075005
+    },
+    {
+      "id": "food-node-14219203302",
+      "osmId": "node/14219203302",
+      "kind": "food",
+      "name": "",
+      "lat": 23.1711237,
+      "lon": 105.4101499,
+      "distM": 164223.94204961884,
+      "offsetM": 12.465118375987783
+    },
+    {
+      "id": "lodging-node-14219203901",
+      "osmId": "node/14219203901",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.1703497,
+      "lon": 105.4096354,
+      "distM": 164323.07581471142,
+      "offsetM": 5.9413643198346255
+    },
+    {
+      "id": "food-node-14219203802",
+      "osmId": "node/14219203802",
+      "kind": "food",
+      "name": "",
+      "lat": 23.1693521,
+      "lon": 105.4093847,
+      "distM": 164436.01254586727,
+      "offsetM": 9.329656191196479
+    },
+    {
+      "id": "lodging-node-4466699296",
+      "osmId": "node/4466699296",
+      "kind": "lodging",
+      "name": "Nhà trọ Chúng Pủa",
+      "lat": 23.167458,
+      "lon": 105.41121,
+      "distM": 164622.7248625358,
+      "offsetM": 195.699975435477
+    },
+    {
+      "id": "repair-node-6634628885",
+      "osmId": "node/6634628885",
+      "kind": "repair",
+      "name": "yamaha",
+      "lat": 23.1656089,
+      "lon": 105.4095856,
+      "distM": 164860.04191161305,
+      "offsetM": 1.7433460530548002
+    },
+    {
+      "id": "food-node-13519720340",
+      "osmId": "node/13519720340",
+      "kind": "food",
+      "name": "Phúc Lộc Quán",
+      "lat": 23.1652066,
+      "lon": 105.409838,
+      "distM": 164910.99855841958,
+      "offsetM": 10.679868603884625
+    },
+    {
+      "id": "lodging-node-4820171021",
+      "osmId": "node/4820171021",
+      "kind": "lodging",
+      "name": "Mai Dao Hotel",
+      "lat": 23.1645878,
+      "lon": 105.409776,
+      "distM": 164974.756467287,
+      "offsetM": 16.91179402307277
+    },
+    {
+      "id": "food-node-5164311557",
+      "osmId": "node/5164311557",
+      "kind": "food",
+      "name": "Photutrang",
+      "lat": 23.163993,
+      "lon": 105.409563,
+      "distM": 165045.9,
+      "offsetM": 37.35717895560402
+    },
+    {
+      "id": "lodging-node-6480928290",
+      "osmId": "node/6480928290",
+      "kind": "lodging",
+      "name": "Giac Xua Guesthouse",
+      "lat": 23.1623623,
+      "lon": 105.4119307,
+      "distM": 165164.6,
+      "offsetM": 162.38589922341527
+    },
+    {
+      "id": "food-node-5840877616",
+      "osmId": "node/5840877616",
+      "kind": "food",
+      "name": "Mrs Tuyen",
+      "lat": 23.1632057,
+      "lon": 105.4091727,
+      "distM": 165311.6546412914,
+      "offsetM": 54.46399936661078
+    },
+    {
+      "id": "lodging-node-13371066201",
+      "osmId": "node/13371066201",
+      "kind": "lodging",
+      "name": "Snow hôtel.",
+      "lat": 23.1625966,
+      "lon": 105.4090235,
+      "distM": 165345.873846535,
+      "offsetM": 5.90893014037883
+    },
+    {
+      "id": "lodging-node-13519670108",
+      "osmId": "node/13519670108",
+      "kind": "lodging",
+      "name": "Tien Dat",
+      "lat": 23.1624705,
+      "lon": 105.4077455,
+      "distM": 165476.47601286302,
+      "offsetM": 12.918682596685175
+    },
+    {
+      "id": "food-node-14219203403",
+      "osmId": "node/14219203403",
+      "kind": "food",
+      "name": "",
+      "lat": 23.162383,
+      "lon": 105.4075415,
+      "distM": 165499.60132173324,
+      "offsetM": 7.156492916739009
+    },
+    {
+      "id": "lodging-node-13339459728",
+      "osmId": "node/13339459728",
+      "kind": "lodging",
+      "name": "",
+      "lat": 23.163895,
+      "lon": 105.4050102,
+      "distM": 165625.8,
+      "offsetM": 236.79361237701397
+    }
+  ]
+}
