@@ -19,6 +19,8 @@ const results: Record<string, MessageKey> = {
   tankFull: 'poi.tankFull',
   notFaulted: 'poi.notFaulted',
   notAllowed: 'poi.notAllowed',
+  bikeFaulted: 'poi.bikeFaulted',
+  exhausted: 'poi.exhausted',
   insufficientFuel: 'poi.insufficientFuel',
   interrupted: 'poi.interrupted',
   unavailable: 'poi.unavailable',
@@ -99,6 +101,13 @@ export function StopMenu() {
     setToast({ text: t(result === 'success' ? success : (results[result] ?? 'poi.unavailable')) });
   };
   const next = menu && !('osmId' in menu) ? nextStop(session.route.stops, menu.distM) : undefined;
+  const travelBlockedReason: MessageKey | undefined = !session.difficulty.fastTravel
+    ? 'poi.notAllowed'
+    : sim.faults.length > 0
+      ? 'poi.bikeFaulted'
+      : sim.stamina <= 0
+        ? 'poi.exhausted'
+        : undefined;
   return (
     <>
       {!menu && (
@@ -215,12 +224,12 @@ export function StopMenu() {
                   <>
                     <button
                       className="poi-button"
-                      disabled={!session.difficulty.fastTravel}
+                      disabled={travelBlockedReason !== undefined}
                       onClick={() => act(() => session.fastTravel())}
                     >
                       {t('poi.travel')} {placeName(next)}
                     </button>
-                    {!session.difficulty.fastTravel && <p>{t('poi.notAllowed')}</p>}
+                    {travelBlockedReason && <p>{t(travelBlockedReason)}</p>}
                   </>
                 )}
               </>

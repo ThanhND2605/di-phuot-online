@@ -31,6 +31,8 @@ export const en: Record<keyof typeof vi, string> = {
   'poi.tankFull': 'Tank is full.',
   'poi.notFaulted': 'No faults to repair.',
   'poi.notAllowed': 'Fast travel is disabled on Real difficulty.',
+  'poi.bikeFaulted': 'Bike damaged — repair it first',
+  'poi.exhausted': 'Exhausted — rest first',
   'poi.insufficientFuel': 'Not enough fuel to reach the next stop.',
   'poi.interrupted': 'Trip interrupted. Check your bike and stamina.',
   'poi.unavailable': 'Unavailable here.',

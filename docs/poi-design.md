@@ -41,9 +41,10 @@ Bất biến: `pois` sắp xếp theo `distM` tăng dần, `id` không trùng, `
 - **Mở khóa và đi nhanh:** đang đứng ở điểm dừng S (trong 200 m) thì được đi nhanh tới điểm dừng kế tiếp sau S. Không đi lùi.
 - `fastTravel(state, fromM, toM, points, difficulty, { speedKmh = 40, stepM = 250 })`:
   - `difficulty.fastTravel = false` → `{ ok: false, reason: 'notAllowed' }`; `toM ≤ fromM` → `'backward'`.
+  - Sau `notAllowed` / `backward`, kiểm tra trước khi mô phỏng và trước `insufficientFuel`: `state.faults` không rỗng → `{ ok: false, reason: 'bikeFaulted' }`; `stamina ≤ 0` → `{ ok: false, reason: 'exhausted' }`. State không đổi; nếu vừa hỏng xe vừa kiệt sức thì ưu tiên `bikeFaulted`.
   - Mô phỏng như đã chạy: chia quãng thành bước `stepM` (bước cuối ngắn hơn), mỗi bước gọi `stepSim` với `activity 'riding'`, `speedKmh`, `distanceM` = bước, `realDtS = bước / (speedKmh / 3.6) / TIME_SCALE`, `grade` = độ dốc trung bình của bước theo `elevM` của tuyến, `brake 0`, `roadRoughness 0`, không mưa, `loadKg` truyền vào (mặc định 0).
   - Kiểm tra trước: nếu `fuelCanRunOut` và tổng xăng ước tính (`fuelUsedL` từng bước) > `fuelL` → `'insufficientFuel'`, state không đổi.
-  - Dừng sớm ngay sau bước sinh event `breakdown`, `outOfFuel` hoặc `exhausted`: trả `{ ok: true, state, arrivedM, events, interrupted: true }`. Bình thường `arrivedM = toM`, `interrupted: false`.
+  - Dừng sớm ngay sau bước sinh event `breakdown`, `outOfFuel` hoặc `exhausted`: trả `{ ok: true, state, arrivedM, events, interrupted: true }`. Bình thường `arrivedM = toM`, `interrupted: false`. Gọi lại sau `breakdown` / `exhausted` bị chặn bởi `bikeFaulted` / `exhausted` tương ứng cho tới khi sửa hết lỗi / hồi thể lực.
 - Hành động tại POI (dùng lại `spend`, `eat`, `refuel`, `repairAtShop`, `stepSim`):
   - `buyMeal(state, item)`: trả tiền rồi ăn; thiếu tiền → `insufficientFunds`, state không đổi.
   - `stayOvernight(state, priceVnd, difficulty, wakeMinuteOfDay = 360)`: trả tiền rồi `stepSim` ngủ (`activity 'sleeping'`, distance 0) đúng `minutesUntil(clockMin, wake)` phút game.
@@ -69,6 +70,7 @@ Bất biến: `pois` sắp xếp theo `distM` tăng dần, `id` không trùng, `
 
 - Đến gần POI (`nearestPoi`) hoặc điểm dừng (`stopAt`) và tốc độ < 15 km/h: hiện gợi ý "Nhấn E để ghé <tên>".
 - Nhấn E: dừng xe, mở menu theo loại (đổ xăng / thực đơn / ngủ homestay / sửa xe; điểm dừng chính: nghỉ chân 30 phút, đi nhanh tới điểm kế tiếp). Esc hoặc nút Đóng để tiếp tục.
+- Nút đi nhanh bị khóa và hiện lý do theo thứ tự ưu tiên: độ khó Thật, xe đang hỏng (sửa trước), kiệt sức (nghỉ trước); mọi lý do qua i18n Việt / Anh.
 - Hết xăng giữa đường: nút "Gọi người tiếp xăng" (`callRescue`).
 - Mini-map: chấm nhỏ cho POI theo loại.
 - Phong cách theo HUD T07; mọi chữ qua i18n.

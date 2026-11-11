@@ -103,7 +103,10 @@ export function restBreak(
 
 export type FastTravelResult =
   | { ok: true; state: SimState; arrivedM: number; events: SimEvent[]; interrupted: boolean }
-  | { ok: false; reason: 'notAllowed' | 'backward' | 'insufficientFuel' };
+  | {
+      ok: false;
+      reason: 'notAllowed' | 'backward' | 'bikeFaulted' | 'exhausted' | 'insufficientFuel';
+    };
 
 export function fastTravel(
   state: SimState,
@@ -115,6 +118,8 @@ export function fastTravel(
 ): FastTravelResult {
   if (!difficulty.fastTravel) return { ok: false, reason: 'notAllowed' };
   if (toM <= fromM) return { ok: false, reason: 'backward' };
+  if (state.faults.length > 0) return { ok: false, reason: 'bikeFaulted' };
+  if (state.stamina <= 0) return { ok: false, reason: 'exhausted' };
   requireRange('fromM', fromM);
   requireRange('toM', toM);
   const { speedKmh = TRAVEL_SPEED_KMH, stepM = TRAVEL_STEP_M, loadKg = 0 } = opts ?? {};

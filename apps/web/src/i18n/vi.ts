@@ -29,6 +29,8 @@ export const vi = {
   'poi.tankFull': 'Bình xăng đã đầy.',
   'poi.notFaulted': 'Xe không có lỗi cần sửa.',
   'poi.notAllowed': 'Độ khó Thật không cho phép đi nhanh.',
+  'poi.bikeFaulted': 'Xe đang hỏng — sửa trước đã',
+  'poi.exhausted': 'Kiệt sức — nghỉ trước đã',
   'poi.insufficientFuel': 'Không đủ xăng để đi tới điểm kế tiếp.',
   'poi.interrupted': 'Chuyến đi bị gián đoạn, hãy kiểm tra xe và thể lực.',
   'poi.unavailable': 'Không thể thực hiện tại đây.',

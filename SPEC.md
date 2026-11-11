@@ -108,7 +108,7 @@ Các hệ số đặt trong `packages/content/difficulty.ts`, không viết cứ
 ### Mốc 2, ngày 5–9: Mô phỏng và nội dung
 - [x] **T06 Hệ thống mô phỏng.** Xăng, thể lực, đói, tình trạng xe, thời gian, tiền, 3 mức độ khó, viết thành hàm thuần. *Xong khi:* coverage của `packages/shared/sim` ≥ 90%.
 - [x] **T07 HUD.** Đồng hồ tốc độ, xăng, thể lực, giờ trong game, km, mini-map MapLibre có chấm vị trí người chơi.
-- [ ] **T08 POI và điểm dừng.** 9 điểm dừng ở mục 3, cùng cây xăng, quán ăn, homestay, tiệm sửa xe. Đến gần thì hiện menu tương tác. Có "đi nhanh" giữa các điểm đã mở khóa.
+- [x] **T08 POI và điểm dừng.** 9 điểm dừng ở mục 3, cùng cây xăng, quán ăn, homestay, tiệm sửa xe. Đến gần thì hiện menu tương tác. Có "đi nhanh" giữa các điểm đã mở khóa.
 - [ ] **T09 Màn chuẩn bị.** Chọn độ khó, xếp balo (giới hạn thể tích và cân nặng), kiểm tra xe, ngân sách.
 - [ ] **T10 Sự kiện ngẫu nhiên.** Thủng săm, mưa, sương mù Mã Pí Lèng, gặp người địa phương. Đồ trong balo quyết định lựa chọn có sẵn khi gặp sự kiện. Sự kiện định nghĩa bằng dữ liệu.
 - [ ] **T11 Cảnh vật.** Núi đá, ruộng bậc thang, cây, nhà dọc đường bằng instancing, cùng 3 model địa danh. Bầu trời ngày/đêm và hiệu ứng mưa.
