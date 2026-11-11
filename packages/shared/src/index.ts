@@ -140,3 +140,13 @@ export type {
   FinalizePrepResult,
   UseItemResult,
 } from './prep/types.ts';
+export { EventDefsSchema, parseEventDefs, ForecastSchema, parseForecast } from './events/schema.ts';
+export type {
+  Trigger,
+  Effect,
+  Choice,
+  EventDef,
+  Weather,
+  EventState,
+  Forecast,
+} from './events/schema.ts';
