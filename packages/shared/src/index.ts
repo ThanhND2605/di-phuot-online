@@ -116,3 +116,27 @@ export {
 } from './sim/bike.ts';
 export { stepSim, createInitialState } from './sim/step.ts';
 export { ReadinessFrontier } from './world/readiness-frontier.ts';
+export {
+  packTotals,
+  addItem,
+  removeItem,
+  rentalCondition,
+  maintenanceCost,
+  effectiveDifficulty,
+  finalizePrep,
+  useItem,
+  hasItem,
+} from './prep/logic.ts';
+export type {
+  ItemId,
+  ItemDef,
+  Inventory,
+  PackLimits,
+  BikeOption,
+  MaintenancePrices,
+  PackTotals,
+  AddItemResult,
+  FinalizePrepInput,
+  FinalizePrepResult,
+  UseItemResult,
+} from './prep/types.ts';

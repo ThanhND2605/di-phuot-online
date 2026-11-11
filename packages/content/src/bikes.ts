@@ -1,3 +1,4 @@
+import type { BikeOption } from '@phuot/shared';
 import { z } from '../../shared/node_modules/zod';
 
 import { defaultMotorbike } from './motorbike.ts';
@@ -26,7 +27,7 @@ const bikeSchema = z
   .strict();
 
 export const bikesSchema = z.array(bikeSchema);
-export type BikeContent = z.infer<typeof bikeSchema>;
+export type BikeContent = BikeOption;
 
 export const bikes = bikesSchema.parse([
   {
@@ -50,4 +51,4 @@ export const bikes = bikesSchema.parse([
     fuelMul: 1.35,
     wearMul: 0.7,
   },
-]);
+] satisfies BikeOption[]) as BikeOption[];

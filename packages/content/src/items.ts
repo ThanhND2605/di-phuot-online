@@ -1,3 +1,4 @@
+import type { ItemDef } from '@phuot/shared';
 import { z } from '../../shared/node_modules/zod';
 
 const itemSchema = z
@@ -12,7 +13,7 @@ const itemSchema = z
   .strict();
 
 export const itemsSchema = z.array(itemSchema);
-export type ItemContent = z.infer<typeof itemSchema>;
+export type ItemContent = ItemDef;
 
 export const items = itemsSchema.parse([
   { id: 'raincoat', priceVnd: 60_000, volumeL: 2, weightKg: 0.5, maxCount: 1, consumable: false },
@@ -39,6 +40,6 @@ export const items = itemsSchema.parse([
     consumable: false,
   },
   { id: 'camera', priceVnd: 0, volumeL: 1, weightKg: 0.8, maxCount: 1, consumable: false },
-]);
+] satisfies ItemDef[]) as ItemDef[];
 
 export const packLimits = { volumeL: 40, weightKg: 15 } as const;
