@@ -33,6 +33,7 @@ export function MiniMap() {
     if (!host) return;
     let disposed = false;
     let failed = false;
+    let loaded = false;
     let map: LibreMap | undefined;
     let marker: Marker | undefined;
     let network: Worker | undefined;
@@ -136,9 +137,14 @@ export function MiniMap() {
           // Attach the error listener before starting any style or tile requests.
           style: undefined,
         });
-        map.on('error', fail);
+        map.on('error', () => {
+          // Keep this listener after load to consume recoverable resource errors without
+          // MapLibre logging them or stopping the route and player position updates.
+          if (!loaded) fail();
+        });
         map.on('load', () => {
           if (disposed || failed || !map) return;
+          loaded = true;
           try {
             map.addSource('hud-route', {
               type: 'geojson',
