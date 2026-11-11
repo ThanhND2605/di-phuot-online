@@ -150,3 +150,7 @@ export type {
   EventState,
   Forecast,
 } from './events/schema.ts';
+export { seededWeather, forecastWeather } from './events/weather.ts';
+export { availableChoices, applyChoice } from './events/apply.ts';
+export type { ChoiceLock, AvailableChoice, ApplyChoiceResult } from './events/apply.ts';
+export { initEventState, nextEvent } from './events/scheduler.ts';
