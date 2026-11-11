@@ -8,7 +8,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "data:terrain": "node src/data-terrain.ts"
+    "data:terrain": "node src/data-terrain.ts",
+    "data:poi": "node src/data-poi.ts"
   },
   "dependencies": {
     "@phuot/shared": "workspace:^",

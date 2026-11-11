@@ -85,6 +85,14 @@ export async function fetchOverpassWays(
   query: string,
   options: FetchOptions = {},
 ): Promise<OsmWay[]> {
+  return fetchOverpass(query, (body) => parseOverpassWays(body, options.log), options);
+}
+
+export async function fetchOverpass<T>(
+  query: string,
+  parse: (body: unknown) => T,
+  options: FetchOptions = {},
+): Promise<T> {
   const endpoints = options.endpoints ?? DEFAULT_OVERPASS_ENDPOINTS;
   const fetchImpl = options.fetchImpl ?? fetch;
   const sleep =
@@ -128,7 +136,7 @@ export async function fetchOverpassWays(
         throw new Error(reason);
       }
       // Public instances sometimes return capacity messages as HTML with HTTP 200.
-      return parseOverpassWays(await response.json(), options.log);
+      return parse(await response.json());
     } catch (error) {
       if (error instanceof NonRetryableError) throw error;
       const reason = signal.aborted
