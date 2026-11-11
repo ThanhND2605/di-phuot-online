@@ -3,6 +3,22 @@ import type { FaultId, MealItem } from '@phuot/shared';
 
 const priceVnd = z.number().int().positive();
 
+export const maintenanceVndSchema = z
+  .object({
+    tyre: z.number().int().nonnegative(),
+    brake: z.number().int().nonnegative(),
+    chain: z.number().int().nonnegative(),
+    oil: z.number().int().nonnegative(),
+  })
+  .strict();
+
+export const maintenanceVnd = maintenanceVndSchema.parse({
+  tyre: 80_000,
+  brake: 60_000,
+  chain: 70_000,
+  oil: 100_000,
+});
+
 const mealSchema = z
   .object({
     id: z.string().min(1),
