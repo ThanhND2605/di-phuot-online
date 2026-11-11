@@ -22,7 +22,16 @@ test('accelerates, leans with steering and brakes using the arrow keys', async (
   await expect(page.getByText(vi['ride.controls'], { exact: true })).toBeVisible();
   const startKm = Number(await page.getByTestId('km').textContent());
   await page.keyboard.down('ArrowUp');
-  await page.waitForTimeout(8000);
+  // Simulated time is capped per frame (MAX_STEP_S), so slow CI GPUs cover less distance per
+  // wall-clock second; wait for the outcome instead of a fixed duration.
+  await expect
+    .poll(async () => Number(await page.getByTestId('km').textContent()) - startKm, {
+      timeout: 40_000,
+    })
+    .toBeGreaterThan(0.1);
+  await expect
+    .poll(async () => Number(await world.getAttribute('data-ride-speed')), { timeout: 20_000 })
+    .toBeGreaterThan(20);
   const drivenKm = Number(await page.getByTestId('km').textContent()) - startKm;
   const speed = Number(await world.getAttribute('data-ride-speed'));
   await page.screenshot({ path: 'screenshots/t05-ride.png' });

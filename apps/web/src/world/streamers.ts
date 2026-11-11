@@ -160,14 +160,17 @@ export class TerrainStreamer extends MeshStream {
         if (required.has(key)) ready = false;
         continue;
       }
-      budget--;
       const mesh = this.completed.get(key);
       if (mesh) {
+        budget--;
         this.add(key, mesh);
         this.completed.delete(key);
       } else {
         if (required.has(key)) ready = false;
         if (!this.pending.has(key) && this.pending.size + this.completed.size < 2) {
+          // Waiting work must not spend the frame budget: completed lower-priority
+          // tiles need to drain even when the worker queue is full.
+          budget--;
           this.pending.add(key);
           this.worker.postMessage({ key, tile });
         }
