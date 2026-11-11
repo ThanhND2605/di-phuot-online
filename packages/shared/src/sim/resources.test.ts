@@ -234,6 +234,17 @@ describe('money', () => {
     expect(callRescue(before, 11)).toEqual({ ok: false, reason: 'insufficientFunds' });
     expect(before.moneyVnd).toBe(10);
   });
+  it('splitting a purchase into tiny pieces never yields free fuel', () => {
+    let current = state({ fuelL: 0, moneyVnd: 1 });
+    for (let i = 0; i < 1000; i++) {
+      const result = refuel(current, 0.00001, 25_000);
+      if (!result.ok) break;
+      expect(result.state.moneyVnd).toBeLessThan(current.moneyVnd);
+      current = result.state;
+    }
+    expect(current.moneyVnd).toBe(0);
+    expect(current.fuelL).toBeLessThanOrEqual(0.00001);
+  });
   it('money remains a nonnegative integer after transactions', () => {
     fc.assert(
       fc.property(

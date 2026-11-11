@@ -104,7 +104,9 @@ export function refuel(state: SimState, liters: number, pricePerL: number): SimR
   if (state.fuelL === SIM_CONSTANTS.tankL) return { ok: false, reason: 'tankFull' };
   const bought = Math.min(liters, SIM_CONSTANTS.tankL - state.fuelL, state.moneyVnd / pricePerL);
   if (bought === 0) return { ok: false, reason: 'insufficientFunds' };
-  const cost = Math.min(state.moneyVnd, Math.round(bought * pricePerL));
+  // Round up so splitting a purchase into tiny pieces can never yield free fuel; the epsilon
+  // keeps float noise (0.1 * 30000) from charging an extra đồng.
+  const cost = Math.min(state.moneyVnd, Math.ceil(bought * pricePerL - 1e-9));
   return {
     ok: true,
     state: {

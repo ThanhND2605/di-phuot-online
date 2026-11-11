@@ -129,7 +129,7 @@ Sửa:
 ## Tiền
 
 - `spend(state, amount)`: `amount` nguyên ≥ 0; thiếu tiền → `insufficientFunds`.
-- `refuel(state, liters, pricePerL)`: mua `min(liters, tankL − fuelL, moneyVnd / pricePerL)` lít, trả `min(moneyVnd, round(lít × giá))`. Bình đầy → `tankFull`. Không đủ tiền mua chút nào → `insufficientFunds`.
+- `refuel(state, liters, pricePerL)`: mua `min(liters, tankL − fuelL, moneyVnd / pricePerL)` lít, trả `min(moneyVnd, ceil(lít × giá))` (làm tròn lên để chia nhỏ giao dịch không bao giờ được xăng miễn phí). Bình đầy → `tankFull`. Không đủ tiền mua chút nào → `insufficientFunds`.
 - `callRescue(state, priceVnd)`: đủ tiền thì +1 L (kẹp bình), trừ tiền; không thì `insufficientFunds`.
 
 ## Bước mô phỏng
