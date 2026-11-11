@@ -1,3 +1,4 @@
+import { fetchWeather } from '../lib/weather';
 import { useEffect, useRef, useState } from 'react';
 import { bikes, difficulties, items, packLimits, maintenanceVnd } from '@phuot/content';
 import {
@@ -24,6 +25,8 @@ export function PrepScreen() {
   const [bikeId, setBikeId] = useState('wave');
   const [maintain, setMaintain] = useState<PartId[]>([]);
   const [inventory, setInventory] = useState<Inventory>({});
+  const [realWeather, setRealWeather] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [reason, setReason] = useState<MessageKey>();
   useEffect(() => {
     if (s?.preparing) heading.current?.focus({ preventScroll: true });
@@ -38,7 +41,7 @@ export function PrepScreen() {
   };
   const remaining =
     difficulties[difficulty].startMoneyVnd - costs.rental - costs.maintenance - costs.goods;
-  const start = () => {
+  const start = async () => {
     const result = finalizePrep({
       difficulty: difficulties[difficulty],
       seed: s.seed,
@@ -50,8 +53,15 @@ export function PrepScreen() {
       limits: packLimits,
       maintenancePrices: maintenanceVnd,
     });
-    if (result.ok) s.session.startPrepared(result);
-    else setReason(`prep.${result.reason}`);
+    if (result.ok) {
+      if (realWeather) {
+        setLoading(true);
+        const forecast = await fetchWeather();
+        s.session.setForecast(forecast, forecast ? 'used' : 'fallback');
+        setLoading(false);
+      }
+      s.session.startPrepared(result);
+    } else setReason(`prep.${result.reason}`);
   };
   return (
     <div className="prep-backdrop">
@@ -94,7 +104,7 @@ export function PrepScreen() {
               key={key}
               className="poi-button"
               aria-current={step === i ? 'step' : undefined}
-              disabled={i > step}
+              disabled={i > step || loading}
               onClick={() => {
                 setStep(i);
                 setReason(undefined);
@@ -220,6 +230,16 @@ export function PrepScreen() {
           )}
           {step === 3 && (
             <>
+              <label className="weather-toggle">
+                <input
+                  type="checkbox"
+                  checked={realWeather}
+                  disabled={loading}
+                  onChange={(event) => setRealWeather(event.target.checked)}
+                />
+                {t('weather.toggle')}
+              </label>
+              {loading && <p role="status">{t('weather.loading')}</p>}
               <div className="prep-receipt">
                 {(Object.keys(costs) as (keyof typeof costs)[]).map((key) => (
                   <p key={key}>
@@ -252,7 +272,7 @@ export function PrepScreen() {
         <footer>
           <button
             className="poi-button"
-            disabled={step === 0}
+            disabled={step === 0 || loading}
             onClick={() => {
               setStep(step - 1);
               setReason(undefined);
@@ -262,9 +282,9 @@ export function PrepScreen() {
           </button>
           <button
             className="poi-button prep-primary"
-            disabled={step === 3 && remaining < 0}
+            disabled={loading || (step === 3 && remaining < 0)}
             onClick={() => {
-              if (step === 3) start();
+              if (step === 3) void start();
               else {
                 setStep(step + 1);
                 setReason(undefined);
