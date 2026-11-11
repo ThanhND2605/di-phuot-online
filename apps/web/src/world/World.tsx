@@ -7,31 +7,43 @@ import {
   sampleRouteAt,
   stepRide,
 } from '@phuot/shared';
-import type { MotorbikeParams, RideContext, RideState, Route } from '@phuot/shared';
+import type {
+  DifficultyId,
+  DifficultyParams,
+  MotorbikeParams,
+  RideContext,
+  RideState,
+  Route,
+} from '@phuot/shared';
 import type { Camera, Scene as ThreeScene } from 'three';
 import { t } from '../i18n';
 import { RideKeyboard } from '../ride/input';
+import { SimSession } from '../ride/sim-session';
+import { Hud, SimTelemetry } from '../hud/Hud';
 import { RiderModel } from '../ride/RiderModel';
 import { ChaseCamera } from '../ride/ChaseCamera';
 import { loadWorld } from './loader';
 import { RoadStreamer, TerrainStreamer } from './streamers';
 import { FlyCamera } from './FlyCamera';
-import { FpsMeter } from './FpsMeter';
 import type { WorldStats } from './FpsMeter';
 import { TERRAIN_CARVE } from './terrain-config';
 
 type Stats = WorldStats & { initialized: boolean; speedKmh: number };
-type Data = Awaited<ReturnType<typeof loadWorld>> & { params: MotorbikeParams };
+type Data = Awaited<ReturnType<typeof loadWorld>> & {
+  params: MotorbikeParams;
+  difficulties: Record<DifficultyId, DifficultyParams>;
+};
 
 class RideSession {
   readonly keyboard = new RideKeyboard();
   readonly model = new RiderModel();
   readonly chase: ChaseCamera;
   state: RideState;
+  readonly sim: SimSession;
   private context: RideContext;
   private route: Route;
 
-  constructor(route: Route, params: MotorbikeParams) {
+  constructor(route: Route, params: MotorbikeParams, difficulties: Data['difficulties']) {
     this.route = route;
     this.chase = new ChaseCamera(params.maxSpeedMps);
     const km = Number(new URLSearchParams(window.location.search).get('km') ?? 0);
@@ -41,13 +53,19 @@ class RideSession {
       speedMps: 0,
       leanRad: 0,
     };
+    this.sim = new SimSession(
+      params,
+      difficulties,
+      new URLSearchParams(window.location.search),
+      this.state,
+    );
     this.context = {
       dtS: 0,
       grade: 0,
       curvaturePerM: 0,
       routeLengthM: route.lengthM,
       roadHalfWidthM: TERRAIN_CARVE.halfWidthM - 0.6,
-      params,
+      params: this.sim.params,
     };
   }
 
@@ -56,7 +74,23 @@ class RideSession {
     this.context.dtS = Math.min(dtS, MAX_STEP_S);
     this.context.grade = frame.grade;
     this.context.curvaturePerM = frame.curvaturePerM;
-    return stepRide(this.state, this.keyboard.update(this.context.dtS), this.context);
+    this.context.params = this.sim.params;
+    return stepRide(
+      this.state,
+      this.sim.steering(this.keyboard.update(this.context.dtS)),
+      this.context,
+    );
+  }
+
+  commit(next: RideState) {
+    this.sim.commit(
+      this.state,
+      next,
+      this.context.dtS,
+      this.context.grade,
+      this.keyboard.input.brake,
+    );
+    this.state = next;
   }
 
   draw(camera: Camera, dtS: number, terrain: TerrainStreamer) {
@@ -100,7 +134,7 @@ class WorldRuntime {
       this.fly = new FlyCamera(data.route);
       window.addEventListener('keydown', this.fly.key);
     } else {
-      this.ride = new RideSession(data.route, data.params);
+      this.ride = new RideSession(data.route, data.params, data.difficulties);
       scene.add(this.ride.model.group);
     }
     scene.add(this.roads.group, this.terrain.group);
@@ -128,7 +162,7 @@ class WorldRuntime {
     if (this.ride && nextRide) {
       // Freeze the entire state while streaming; retaining speed avoids repeated hill starts.
       // Discard waiting time, so loading cannot cause a catch-up jump when the chunk arrives.
-      if (areaReady) this.ride.state = nextRide;
+      if (areaReady) this.ride.commit(nextRide);
       this.ride.draw(camera, Math.min(dt, MAX_STEP_S), this.terrain);
     } else {
       this.fly?.update(camera, dt, areaReady);
@@ -181,6 +215,7 @@ function Scene({ data, report }: { data: Data; report: (stats: Stats) => void })
 }
 
 export function World() {
+  const worldRef = useRef<HTMLDivElement>(null);
   const fly = new URLSearchParams(window.location.search).get('fly') === '1';
   const [data, setData] = useState<Data>();
   const [stats, setStats] = useState<Stats>({
@@ -198,7 +233,12 @@ export function World() {
     // Keep content lazy, as loadWorld does, instead of pulling the full route into the entry bundle.
     void Promise.all([loadWorld(), import('@phuot/content')])
       .then(([loaded, content]) => {
-        if (active) setData({ ...loaded, params: content.defaultMotorbike });
+        if (active)
+          setData({
+            ...loaded,
+            params: content.defaultMotorbike,
+            difficulties: content.difficulties,
+          });
       })
       .catch((error: unknown) => {
         if (active) {
@@ -215,6 +255,7 @@ export function World() {
       className="h-full w-full"
       data-world-ready={stats.ready && !stats.failed}
       data-ride-speed={stats.speedKmh}
+      ref={worldRef}
     >
       <Canvas dpr={[1, 1.5]} camera={{ near: 0.5, far: 2500, fov: 65 }} gl={{ antialias: true }}>
         <color attach="background" args={['#d7e9ed']} />
@@ -223,7 +264,8 @@ export function World() {
         <directionalLight position={[-300, 800, 200]} intensity={1.5} />
         {data && <Scene data={data} report={setStats} />}
       </Canvas>
-      <FpsMeter stats={stats} rideSpeedKmh={fly ? undefined : stats.speedKmh} />
+      <SimTelemetry target={worldRef} fly={fly} />
+      <Hud stats={stats} fly={fly} />
       {stats.initialized && !stats.ready && !stats.failed && (
         <p
           role="status"
@@ -232,9 +274,6 @@ export function World() {
           {t('world.loadingTerrain')}
         </p>
       )}
-      <p className="absolute bottom-3 right-5 rounded bg-white/75 px-3 py-1 text-xs text-slate-700">
-        {t('world.attribution')}
-      </p>
     </div>
   );
 }

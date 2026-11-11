@@ -60,6 +60,7 @@ export { buildRefinedTerrainTileMesh } from './world/terrain-refine.ts';
 export type { RefineOptions } from './world/terrain-refine.ts';
 export { stepRide, SPEED_SCALE, MAX_STEP_S } from './ride/motorbike.ts';
 export type { RideState, RideInput, RideContext, MotorbikeParams } from './ride/motorbike.ts';
+export { applyRideLimits, shakeSteer, simInputFromRide } from './ride/sim-bridge.ts';
 export {
   TIME_SCALE,
   SIM_CONSTANTS,
