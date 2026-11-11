@@ -19,13 +19,12 @@ import type { Camera, Scene as ThreeScene } from 'three';
 import { t } from '../i18n';
 import { RideKeyboard } from '../ride/input';
 import { SimSession } from '../ride/sim-session';
-import { useGameStore } from '../state/game-store';
+import { Hud, SimTelemetry } from '../hud/Hud';
 import { RiderModel } from '../ride/RiderModel';
 import { ChaseCamera } from '../ride/ChaseCamera';
 import { loadWorld } from './loader';
 import { RoadStreamer, TerrainStreamer } from './streamers';
 import { FlyCamera } from './FlyCamera';
-import { FpsMeter } from './FpsMeter';
 import type { WorldStats } from './FpsMeter';
 import { TERRAIN_CARVE } from './terrain-config';
 
@@ -216,7 +215,7 @@ function Scene({ data, report }: { data: Data; report: (stats: Stats) => void })
 }
 
 export function World() {
-  const snapshot = useGameStore();
+  const worldRef = useRef<HTMLDivElement>(null);
   const fly = new URLSearchParams(window.location.search).get('fly') === '1';
   const [data, setData] = useState<Data>();
   const [stats, setStats] = useState<Stats>({
@@ -256,16 +255,7 @@ export function World() {
       className="h-full w-full"
       data-world-ready={stats.ready && !stats.failed}
       data-ride-speed={stats.speedKmh}
-      data-sim-fuel={fly ? undefined : snapshot?.sim.fuelL.toFixed(2)}
-      data-sim-stamina={fly ? undefined : snapshot?.sim.stamina.toFixed(1)}
-      data-sim-clock={fly || !snapshot ? undefined : Math.floor(snapshot.sim.clockMin)}
-      data-sim-max-speed={
-        fly || !snapshot
-          ? undefined
-          : Number.isFinite(snapshot.limits.maxSpeedKmh)
-            ? snapshot.limits.maxSpeedKmh
-            : 'inf'
-      }
+      ref={worldRef}
     >
       <Canvas dpr={[1, 1.5]} camera={{ near: 0.5, far: 2500, fov: 65 }} gl={{ antialias: true }}>
         <color attach="background" args={['#d7e9ed']} />
@@ -274,7 +264,8 @@ export function World() {
         <directionalLight position={[-300, 800, 200]} intensity={1.5} />
         {data && <Scene data={data} report={setStats} />}
       </Canvas>
-      <FpsMeter stats={stats} rideSpeedKmh={fly ? undefined : stats.speedKmh} />
+      <SimTelemetry target={worldRef} fly={fly} />
+      <Hud stats={stats} fly={fly} />
       {stats.initialized && !stats.ready && !stats.failed && (
         <p
           role="status"
@@ -283,9 +274,6 @@ export function World() {
           {t('world.loadingTerrain')}
         </p>
       )}
-      <p className="absolute bottom-3 right-5 rounded bg-white/75 px-3 py-1 text-xs text-slate-700">
-        {t('world.attribution')}
-      </p>
     </div>
   );
 }

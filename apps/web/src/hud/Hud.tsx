@@ -1,0 +1,226 @@
+import { useEffect } from 'react';
+import type { RefObject } from 'react';
+import { isNight, SIM_CONSTANTS, timeOfDay, weekday } from '@phuot/shared';
+import { t } from '../i18n';
+import type { MessageKey } from '../i18n';
+import { useGameStore } from '../state/game-store';
+import { FpsMeter } from '../world/FpsMeter';
+import type { WorldStats } from '../world/FpsMeter';
+import './hud.css';
+
+// Preserve the original world element for existing consumers without subscribing World.
+export function SimTelemetry({
+  target,
+  fly,
+}: {
+  target: RefObject<HTMLDivElement | null>;
+  fly: boolean;
+}) {
+  useEffect(() => {
+    if (fly) return;
+    const update = () => {
+      const s = useGameStore.getState();
+      if (!s || !target.current) return;
+      Object.assign(target.current.dataset, {
+        simFuel: s.sim.fuelL.toFixed(2),
+        simStamina: s.sim.stamina.toFixed(1),
+        simClock: String(Math.floor(s.sim.clockMin)),
+        simMaxSpeed: Number.isFinite(s.limits.maxSpeedKmh) ? String(s.limits.maxSpeedKmh) : 'inf',
+      });
+    };
+    update();
+    return useGameStore.subscribe(update);
+  }, [target, fly]);
+  return null;
+}
+
+function Clock() {
+  const clock = useGameStore((s) => (s ? Math.floor(s.sim.clockMin) : undefined));
+  const startWeekday = useGameStore((s) => s?.sim.startWeekday ?? 0);
+  if (clock === undefined) return null;
+  const { hour, minute } = timeOfDay(clock);
+  const days: MessageKey[] = [
+    'hud.sun',
+    'hud.mon',
+    'hud.tue',
+    'hud.wed',
+    'hud.thu',
+    'hud.fri',
+    'hud.sat',
+  ];
+  const night = isNight(clock);
+  return (
+    <section className="hud-clock hud-panel" aria-label={t('hud.time')}>
+      <span className="hud-sun" aria-label={t(night ? 'hud.night' : 'hud.day')}>
+        {night ? '☾' : '☀'}
+      </span>
+      <div>
+        <strong data-testid="hud-clock">
+          {String(hour).padStart(2, '0')}:{String(minute).padStart(2, '0')}
+        </strong>
+        <small>
+          {t(days[weekday({ clockMin: clock, startWeekday })]!)} ·{' '}
+          {t(night ? 'hud.night' : 'hud.day')}
+        </small>
+      </div>
+    </section>
+  );
+}
+
+function Speed({ stats, fly }: { stats: WorldStats; fly: boolean }) {
+  const speed = useGameStore((s) => Math.round(s?.speedKmh ?? 0));
+  const km = useGameStore((s) => (s?.km ?? 0).toFixed(2));
+  const limit = useGameStore((s) => s?.limits.maxSpeedKmh ?? Infinity);
+  const pushing = useGameStore((s) => s?.sim.fuelL === 0);
+  return (
+    <section className="hud-speed hud-panel" aria-label={t('hud.speed')}>
+      <div className="hud-dial">
+        <svg viewBox="0 0 200 130" aria-hidden="true">
+          <path className="dial-track" d="M 25 110 A 78 78 0 1 1 175 110" pathLength="100" />
+          <path
+            className="dial-fill"
+            d="M 25 110 A 78 78 0 1 1 175 110"
+            pathLength="100"
+            strokeDasharray={`${Math.min(speed / 100, 1) * 100} 100`}
+          />
+        </svg>
+        <div className="hud-speed-value">
+          <strong data-testid="hud-speed">{fly ? '—' : speed}</strong>
+          <small>{t('ride.speedUnit')}</small>
+        </div>
+      </div>
+      <div className="hud-distance">
+        <span data-testid="km">{fly ? stats.km.toFixed(2) : km}</span> {t('world.km')}
+      </div>
+      {Number.isFinite(limit) && !fly && (
+        <p className="hud-limit">
+          {t(pushing ? 'hud.push' : 'hud.limit')} {limit} {t('ride.speedUnit')}
+        </p>
+      )}
+    </section>
+  );
+}
+
+type Resource = 'fuelL' | 'stamina' | 'satiety' | 'hydration';
+function ResourceBar({
+  resource,
+  icon,
+  label,
+}: {
+  resource: Resource;
+  icon: string;
+  label: MessageKey;
+}) {
+  const value = useGameStore((s) => s?.sim[resource]);
+  const fuel = resource === 'fuelL';
+  const max = fuel ? SIM_CONSTANTS.tankL : 100;
+  const percent = ((value ?? 0) / max) * 100;
+  const danger =
+    value !== undefined && (fuel ? percent < 15 : resource === 'stamina' && value < 30);
+  return (
+    <div className={`hud-resource ${resource}${danger ? ' hud-danger' : ''}`}>
+      <span className="hud-icon" aria-hidden="true">
+        {icon}
+      </span>
+      <div className="hud-resource-body">
+        <div className="hud-resource-label">
+          <span>{t(label)}</span>
+          <strong>
+            <span data-testid={`hud-${resource}`}>
+              {value === undefined ? '—' : value.toFixed(fuel ? 2 : 1)}
+            </span>{' '}
+            {t(fuel ? 'hud.liter' : 'hud.percent')}
+          </strong>
+        </div>
+        <div
+          className="hud-track"
+          role="progressbar"
+          aria-label={t(label)}
+          aria-valuemin={0}
+          aria-valuemax={max}
+          aria-valuenow={value}
+        >
+          <span style={{ width: `${percent}%` }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Alerts() {
+  const events = useGameStore((s) => s?.recentEvents);
+  const fuelEmpty = useGameStore((s) => s?.sim.fuelL === 0);
+  const exhausted = useGameStore((s) => s?.sim.stamina === 0);
+  const faults = useGameStore((s) => s?.sim.faults.join(','));
+  const latest = events?.at(-1)?.event;
+  const key = fuelEmpty
+    ? 'hud.outOfFuel'
+    : exhausted
+      ? 'hud.exhausted'
+      : faults
+        ? 'hud.breakdown'
+        : latest
+          ? (`hud.${latest.type}` as const)
+          : undefined;
+  return (
+    <div className="hud-alerts" role="status" aria-live="polite">
+      {key && (
+        <div className="hud-toast">
+          <span aria-hidden="true">⚠</span> <span>{t(key)}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Vision() {
+  const blur = useGameStore((s) => s?.limits.visionBlur ?? 0);
+  return blur > 0 ? (
+    <div
+      className="hud-vision"
+      aria-hidden="true"
+      style={{ opacity: blur, backdropFilter: `blur(${blur * 8}px)` }}
+    />
+  ) : null;
+}
+
+export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
+  return (
+    <div className="hud">
+      {!fly && <Vision />}
+      <header className="hud-map-area">
+        <h1>
+          {t('app.title')} <span aria-hidden="true">✿</span>
+        </h1>
+        <div className="hud-map hud-panel" data-testid="minimap-slot" aria-label={t('hud.map')}>
+          <span aria-hidden="true">⌁</span>
+          <strong>{t('hud.map')}</strong>
+          <small>{t('hud.mapSoon')}</small>
+        </div>
+      </header>
+      {!fly && (
+        <>
+          <Clock />
+          <Alerts />
+        </>
+      )}
+      <Speed stats={stats} fly={fly} />
+      {!fly && (
+        <section className="hud-resources hud-panel" aria-label={t('hud.resources')}>
+          <ResourceBar resource="fuelL" icon="⛽" label="hud.fuel" />
+          <ResourceBar resource="stamina" icon="ϟ" label="hud.stamina" />
+          <ResourceBar resource="satiety" icon="🍙" label="hud.satiety" />
+          <ResourceBar resource="hydration" icon="💧" label="hud.hydration" />
+        </section>
+      )}
+      <footer className="hud-footer">
+        <span>{t(fly ? 'world.controls' : 'ride.controls')}</span>
+        <FpsMeter stats={stats} />
+        <span>{t('world.attribution')}</span>
+      </footer>
+      <div className="hud-world-status" role="status">
+        {stats.failed ? t('world.error') : !stats.ready ? t('app.loading') : ''}
+      </div>
+    </div>
+  );
+}
