@@ -193,6 +193,7 @@ export class SimSession {
       next.distM,
       this.route.points,
       this.difficulty,
+      { loadKg: packTotals(this.inventory, items).weightKg },
     );
     if (!result.ok) return result.reason;
     this.ride.distM = result.arrivedM;

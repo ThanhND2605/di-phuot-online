@@ -13,7 +13,30 @@ export function BackpackPanel() {
     const key = (e: KeyboardEvent) => {
       const current = useGameStore.getState();
       if (!current || current.preparing || current.menu) return;
-      if (e.code === 'Tab' || (e.code === 'Escape' && current.backpack)) {
+      if (current.backpack && e.code === 'Escape') {
+        e.preventDefault();
+        if (!e.repeat) current.session.toggleBackpack();
+      } else if (current.backpack && e.code === 'Tab') {
+        e.preventDefault();
+        const controls = Array.from(
+          dialog.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [],
+        );
+        const index = controls.findIndex((control) => control === document.activeElement);
+        const next =
+          index < 0 ? (e.shiftKey ? controls.length - 1 : 0) : index + (e.shiftKey ? -1 : 1);
+        controls[(next + controls.length) % controls.length]?.focus();
+      } else if (
+        e.code === 'Tab' &&
+        !e.defaultPrevented &&
+        !document.querySelector('[role="dialog"], dialog[open]') &&
+        !(
+          e.target instanceof HTMLElement &&
+          (e.target.isContentEditable ||
+            e.target.closest(
+              'input, button, textarea, select, a[href], summary, [tabindex]:not(canvas)',
+            ))
+        )
+      ) {
         e.preventDefault();
         if (!e.repeat) current.session.toggleBackpack();
       }
@@ -23,7 +46,7 @@ export function BackpackPanel() {
   }, []);
   useEffect(() => {
     if (s?.backpack) {
-      dialog.current?.focus();
+      dialog.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
       const opener = button.current;
       return () => opener?.focus();
     }

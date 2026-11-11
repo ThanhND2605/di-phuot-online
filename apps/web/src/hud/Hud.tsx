@@ -211,6 +211,7 @@ function Wallet() {
 }
 
 export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
+  const preparing = useGameStore((s) => s?.preparing);
   const paused = useGameStore((s) => s?.preparing || s?.backpack);
   return (
     <div className="hud">
@@ -225,13 +226,13 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
         <>
           <Clock />
           <Alerts />
-          <UpcomingPoi />
+          {!preparing && <UpcomingPoi />}
         </>
       )}
       <Speed stats={stats} fly={fly} />
       {!fly && (
         <section className="hud-resources hud-panel" aria-label={t('hud.resources')}>
-          <Wallet />
+          {!preparing && <Wallet />}
           <ResourceBar resource="fuelL" icon="⛽" label="hud.fuel" />
           <ResourceBar resource="stamina" icon="ϟ" label="hud.stamina" />
           <ResourceBar resource="satiety" icon="🍙" label="hud.satiety" />
