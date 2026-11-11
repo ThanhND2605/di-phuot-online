@@ -9,9 +9,10 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --coverage"
   },
   "devDependencies": {
+    "@vitest/coverage-v8": "^4.1.12",
     "fast-check": "^4.10.2",
     "typescript": "6.0.2",
     "vitest": "^4.0.0"

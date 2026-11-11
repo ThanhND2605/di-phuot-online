@@ -60,3 +60,22 @@ export { buildRefinedTerrainTileMesh } from './world/terrain-refine.ts';
 export type { RefineOptions } from './world/terrain-refine.ts';
 export { stepRide, SPEED_SCALE, MAX_STEP_S } from './ride/motorbike.ts';
 export type { RideState, RideInput, RideContext, MotorbikeParams } from './ride/motorbike.ts';
+export {
+  TIME_SCALE,
+  SIM_CONSTANTS,
+  DifficultyParamsSchema,
+  parseDifficultyParams,
+} from './sim/types.ts';
+export type {
+  Activity,
+  PartId,
+  FaultId,
+  DifficultyId,
+  BikeCondition,
+  SimState,
+  SimInput,
+  DifficultyParams,
+  SimEvent,
+  RideLimits,
+  SimResult,
+} from './sim/types.ts';
