@@ -1,3 +1,6 @@
+import { bikes, items } from '@phuot/content';
+import { hasItem, packTotals, useItem as consumeItem } from '@phuot/shared';
+import type { Inventory, ItemId, FinalizePrepResult } from '@phuot/shared';
 import type { economy, haGiangPois } from '@phuot/content';
 import {
   buyMeal,
@@ -37,6 +40,13 @@ import { useGameStore } from '../state/game-store';
 import type { TimedSimEvent } from '../state/game-store';
 
 export class SimSession {
+  preparing: boolean;
+  backpack = false;
+  inventory: Inventory = {};
+  readonly seed: number;
+  get paused() {
+    return this.preparing || this.backpack || Boolean(this.menu);
+  }
   menu: Poi | RouteStop | undefined;
   private ride: RideState;
   readonly content: { economy: typeof economy; haGiangPois: typeof haGiangPois };
@@ -44,8 +54,8 @@ export class SimSession {
   state: SimState;
   limits: RideLimits;
   params: MotorbikeParams;
-  readonly difficulty: DifficultyParams;
-  private readonly baseParams: MotorbikeParams;
+  difficulty: DifficultyParams;
+  private baseParams: MotorbikeParams;
   private elapsedS = 0;
   private sincePublishS = 0;
   private recentEvents: TimedSimEvent[] = [];
@@ -65,8 +75,16 @@ export class SimSession {
     this.baseParams = baseParams;
     const id = query.get('difficulty');
     this.difficulty = difficulties[id === 'relaxed' || id === 'real' ? id : 'phuot'];
-    const seed = Number(query.get('seed') ?? 1);
+    this.preparing = !(
+      ['km', 'fuel', 'difficulty', 'seed', 'fly'].some((key) => query.has(key)) ||
+      query.get('skipPrep') === '1'
+    );
+    const seed = Number(
+      query.get('seed') ?? (this.preparing ? crypto.getRandomValues(new Uint32Array(1))[0] : 1),
+    );
+    this.seed = Number.isSafeInteger(seed) ? seed : 1;
     this.state = createInitialState(this.difficulty, Number.isSafeInteger(seed) ? seed : 1, 6);
+    this.state.moneyVnd -= bikes.find((bike) => bike.id === 'wave')!.rentalVnd;
     // Play-test override, like ?km=, for quickly trying the out-of-fuel behavior.
     const fuel = query.get('fuel');
     if (fuel !== null && fuel.trim() !== '' && Number.isFinite(Number(fuel))) {
@@ -77,8 +95,33 @@ export class SimSession {
     this.publish(ride);
   }
 
+  startPrepared(result: Extract<FinalizePrepResult, { ok: true }>) {
+    if (!this.preparing) return;
+    this.state = result.state;
+    this.inventory = result.inventory;
+    this.difficulty = result.difficulty;
+    this.baseParams = result.params;
+    this.preparing = false;
+    this.finish({ ok: true, state: this.state });
+  }
+
+  toggleBackpack() {
+    if (this.preparing || this.menu) return;
+    this.backpack = !this.backpack;
+    this.ride.speedMps = 0;
+    this.publish(this.ride);
+  }
+
+  consume(id: ItemId) {
+    if (!this.backpack) return 'notInBag';
+    const result = consumeItem(this.state, this.inventory, id);
+    if (!result.ok) return result.reason;
+    this.inventory = result.inventory;
+    return this.finish(result);
+  }
+
   openMenu(target: Poi | RouteStop) {
-    if (this.menu || this.ride.speedMps * 3.6 >= 15) return;
+    if (this.paused || this.ride.speedMps * 3.6 >= 15) return;
     const valid =
       'osmId' in target
         ? nearestPoi(this.content.haGiangPois.pois, this.ride.distM, 120)
@@ -150,6 +193,7 @@ export class SimSession {
       next.distM,
       this.route.points,
       this.difficulty,
+      { loadKg: packTotals(this.inventory, items).weightKg },
     );
     if (!result.ok) return result.reason;
     this.ride.distM = result.arrivedM;
@@ -175,7 +219,7 @@ export class SimSession {
   }
 
   commit(prev: RideState, next: RideState, dtS: number, grade: number, brake: number) {
-    if (this.menu) return;
+    if (this.paused) return;
     this.ride = next;
     const result = stepSim(
       this.state,
@@ -188,8 +232,8 @@ export class SimSession {
         brake,
         roadRoughness: 0,
         raining: false,
-        hasRaincoat: false,
-        loadKg: 0,
+        hasRaincoat: hasItem(this.inventory, 'raincoat'),
+        loadKg: packTotals(this.inventory, items).weightKg,
       }),
       this.difficulty,
     );
@@ -211,6 +255,10 @@ export class SimSession {
     useGameStore.setState(
       {
         session: this,
+        preparing: this.preparing,
+        backpack: this.backpack,
+        inventory: this.inventory,
+        seed: this.seed,
         nearbyPoi: nearestPoi(this.content.haGiangPois.pois, ride.distM, 120),
         upcomingPoi: upcomingPoi(this.content.haGiangPois.pois, ride.distM),
         nearbyStop: stopAt(this.route.stops, ride.distM),

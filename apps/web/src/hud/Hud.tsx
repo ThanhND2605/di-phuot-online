@@ -1,3 +1,4 @@
+import { BackpackPanel } from './BackpackPanel';
 import { useEffect } from 'react';
 import type { RefObject } from 'react';
 import { isNight, SIM_CONSTANTS, timeOfDay, weekday } from '@phuot/shared';
@@ -24,6 +25,7 @@ export function SimTelemetry({
       const s = useGameStore.getState();
       if (!s || !target.current) return;
       Object.assign(target.current.dataset, {
+        simHydration: String(s.sim.hydration),
         simMoney: String(s.sim.moneyVnd),
         simFuel: s.sim.fuelL.toFixed(2),
         simStamina: s.sim.stamina.toFixed(1),
@@ -209,6 +211,8 @@ function Wallet() {
 }
 
 export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
+  const preparing = useGameStore((s) => s?.preparing);
+  const paused = useGameStore((s) => s?.preparing || s?.backpack);
   return (
     <div className="hud">
       {!fly && <Vision />}
@@ -222,20 +226,21 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
         <>
           <Clock />
           <Alerts />
-          <UpcomingPoi />
+          {!preparing && <UpcomingPoi />}
         </>
       )}
       <Speed stats={stats} fly={fly} />
       {!fly && (
         <section className="hud-resources hud-panel" aria-label={t('hud.resources')}>
-          <Wallet />
+          {!preparing && <Wallet />}
           <ResourceBar resource="fuelL" icon="⛽" label="hud.fuel" />
           <ResourceBar resource="stamina" icon="ϟ" label="hud.stamina" />
           <ResourceBar resource="satiety" icon="🍙" label="hud.satiety" />
           <ResourceBar resource="hydration" icon="💧" label="hud.hydration" />
         </section>
       )}
-      {!fly && <StopMenu />}
+      {!fly && !paused && <StopMenu />}
+      {!fly && <BackpackPanel />}
       <footer className="hud-footer">
         <span>{t(fly ? 'world.controls' : 'ride.controls')}</span>
         <FpsMeter stats={stats} />
