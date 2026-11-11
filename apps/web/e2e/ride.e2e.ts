@@ -91,7 +91,8 @@ test('rides from km 0 to km 10 and waits for missing terrain without losing spee
     await request.continue();
   });
   try {
-    await page.goto('/');
+    // Plain "/" opens the T09 preparation screen; ?km=0 starts riding at the same place.
+    await page.goto('/?km=0');
     const world = page.locator('[data-ride-speed]');
     await expect(world).toHaveAttribute('data-world-ready', 'true', { timeout: 30_000 });
     await expect(page.getByTestId('km')).toHaveText('0.00');
