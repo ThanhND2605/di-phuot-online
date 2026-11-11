@@ -30,6 +30,7 @@ import { TERRAIN_CARVE } from './terrain-config';
 
 type Stats = WorldStats & { initialized: boolean; speedKmh: number };
 type Data = Awaited<ReturnType<typeof loadWorld>> & {
+  content: Pick<typeof import('@phuot/content'), 'economy' | 'haGiangPois'>;
   params: MotorbikeParams;
   difficulties: Record<DifficultyId, DifficultyParams>;
 };
@@ -43,7 +44,12 @@ class RideSession {
   private context: RideContext;
   private route: Route;
 
-  constructor(route: Route, params: MotorbikeParams, difficulties: Data['difficulties']) {
+  constructor(
+    route: Route,
+    params: MotorbikeParams,
+    difficulties: Data['difficulties'],
+    content: Data['content'],
+  ) {
     this.route = route;
     this.chase = new ChaseCamera(params.maxSpeedMps);
     const km = Number(new URLSearchParams(window.location.search).get('km') ?? 0);
@@ -58,6 +64,8 @@ class RideSession {
       difficulties,
       new URLSearchParams(window.location.search),
       this.state,
+      content,
+      route,
     );
     this.context = {
       dtS: 0,
@@ -70,6 +78,10 @@ class RideSession {
   }
 
   propose(dtS: number) {
+    if (this.sim.menu) {
+      this.keyboard.release();
+      return this.state;
+    }
     const frame = routeFrameAt(this.route.points, this.state.distM);
     this.context.dtS = Math.min(dtS, MAX_STEP_S);
     this.context.grade = frame.grade;
@@ -134,7 +146,7 @@ class WorldRuntime {
       this.fly = new FlyCamera(data.route);
       window.addEventListener('keydown', this.fly.key);
     } else {
-      this.ride = new RideSession(data.route, data.params, data.difficulties);
+      this.ride = new RideSession(data.route, data.params, data.difficulties, data.content);
       scene.add(this.ride.model.group);
     }
     scene.add(this.roads.group, this.terrain.group);
@@ -236,6 +248,7 @@ export function World() {
         if (active)
           setData({
             ...loaded,
+            content,
             params: content.defaultMotorbike,
             difficulties: content.difficulties,
           });

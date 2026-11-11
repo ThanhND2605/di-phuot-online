@@ -1,3 +1,4 @@
+import { useGameStore } from '../state/game-store';
 import type { RideInput } from '@phuot/shared';
 
 const controls = new Set([
@@ -23,6 +24,10 @@ export class RideKeyboard {
   }
 
   private keyDown = (event: KeyboardEvent) => {
+    if (useGameStore.getState()?.menu) {
+      this.release();
+      return;
+    }
     if (!controls.has(event.code)) return;
     if (
       event.target instanceof HTMLElement &&
@@ -39,7 +44,7 @@ export class RideKeyboard {
     this.pressed.delete(event.code);
   };
 
-  private release = () => {
+  release = () => {
     // A lost keyup must never leave the throttle held after switching windows.
     this.pressed.clear();
     this.input.throttle = this.input.brake = this.input.steer = 0;

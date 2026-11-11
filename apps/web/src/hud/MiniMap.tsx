@@ -58,7 +58,7 @@ export function MiniMap() {
       import('@phuot/content'),
       import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'),
     ])
-      .then(([libre, , { haGiangRoute }, worker]) => {
+      .then(([libre, , { haGiangRoute, haGiangPois }, worker]) => {
         const projection = createLocalProjection(haGiangRoute.origin);
         const coordinates = (): [number, number] => {
           const point = projection.toLatLon(sampleRouteAt(haGiangRoute.points, km * 1000));
@@ -171,6 +171,38 @@ export function MiniMap() {
               layout: { 'line-join': 'round', 'line-cap': 'round' },
               paint: { 'line-color': '#d9855b', 'line-width': 4 },
             });
+            map.addSource('hud-pois', {
+              type: 'geojson',
+              data: {
+                type: 'FeatureCollection',
+                features: haGiangPois.pois.map((poi) => ({
+                  type: 'Feature',
+                  properties: { kind: poi.kind },
+                  geometry: { type: 'Point', coordinates: [poi.lon, poi.lat] },
+                })),
+              },
+            });
+            map.addLayer({
+              id: 'hud-pois',
+              type: 'circle',
+              source: 'hud-pois',
+              paint: {
+                'circle-radius': 3,
+                'circle-color': [
+                  'match',
+                  ['get', 'kind'],
+                  'fuel',
+                  '#dda078',
+                  'food',
+                  '#d6b861',
+                  'lodging',
+                  '#b8a2ce',
+                  '#80b5cf',
+                ],
+                'circle-stroke-color': '#ffffff',
+                'circle-stroke-width': 1,
+              },
+            });
             map.addSource('hud-stops', {
               type: 'geojson',
               data: {
@@ -187,7 +219,7 @@ export function MiniMap() {
               type: 'circle',
               source: 'hud-stops',
               paint: {
-                'circle-radius': 4,
+                'circle-radius': 5,
                 'circle-color': '#829581',
                 'circle-stroke-color': '#ffffff',
                 'circle-stroke-width': 2,
