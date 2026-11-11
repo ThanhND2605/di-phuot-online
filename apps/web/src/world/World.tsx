@@ -84,7 +84,7 @@ class RideSession {
   }
 
   propose(dtS: number) {
-    if (this.sim.menu) {
+    if (this.sim.paused) {
       this.keyboard.release();
       return this.state;
     }

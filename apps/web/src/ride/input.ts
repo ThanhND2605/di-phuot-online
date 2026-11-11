@@ -24,7 +24,7 @@ export class RideKeyboard {
   }
 
   private keyDown = (event: KeyboardEvent) => {
-    if (useGameStore.getState()?.menu) {
+    if (useGameStore.getState()?.session.paused) {
       this.release();
       return;
     }
