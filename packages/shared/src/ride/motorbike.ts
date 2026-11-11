@@ -88,8 +88,7 @@ export function stepRide(state: RideState, input: RideInput, ctx: RideContext): 
   let speedMps: number;
   if (speed > uphillCap) {
     // Excess speed bleeds off without engine thrust; a sustainable cap prevents undershoot.
-    const passiveDecel =
-      params.dragDecelMps2 + gravityAccel + input.brake * params.brakeDecelMps2;
+    const passiveDecel = params.dragDecelMps2 + gravityAccel + input.brake * params.brakeDecelMps2;
     speedMps = clamp(
       speed - passiveDecel * dtS,
       acceleration >= 0 ? uphillCap : 0,
