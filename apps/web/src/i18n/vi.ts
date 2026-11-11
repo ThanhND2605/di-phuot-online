@@ -15,6 +15,7 @@ export const vi = {
   'hud.liter': 'L',
   'hud.percent': '%',
   'hud.map': 'Bản đồ nhỏ',
+  'hud.mapError': 'Không tải được bản đồ',
   'hud.mapSoon': 'Chờ mở bản đồ',
   'hud.resources': 'Bạn & chiếc xe',
   'hud.fuel': 'Xăng',

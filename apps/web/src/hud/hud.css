@@ -29,6 +29,8 @@
   color: #b9613b;
 }
 .hud-map {
+  position: relative;
+  overflow: hidden;
   width: 180px;
   height: 180px;
   display: flex;
@@ -39,7 +41,40 @@
   outline: 2px dashed #c8ccb4;
   outline-offset: -12px;
 }
-.hud-map > span {
+.hud-map-canvas,
+.hud-map-placeholder {
+  position: absolute;
+  inset: 0;
+}
+.hud-map .hud-map-canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+}
+.hud-map[data-minimap-status='ready'] .hud-map-canvas {
+  visibility: visible;
+}
+.hud-map[data-minimap-status='ready'] {
+  outline: none;
+}
+.hud-map-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  text-align: center;
+}
+.hud-map-player {
+  width: 15px;
+  height: 15px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #b6533e;
+  box-shadow: 0 1px 6px #51443c80;
+}
+.hud-map-placeholder > span {
   font-size: 42px;
   color: #829581;
   line-height: 1;

@@ -17,6 +17,7 @@ export const en: Record<keyof typeof vi, string> = {
   'hud.liter': 'L',
   'hud.percent': '%',
   'hud.map': 'Mini-map',
+  'hud.mapError': 'Unable to load map',
   'hud.mapSoon': 'Map coming soon',
   'hud.resources': 'You & your bike',
   'hud.fuel': 'Fuel',

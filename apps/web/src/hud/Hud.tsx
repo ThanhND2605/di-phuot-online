@@ -6,6 +6,7 @@ import type { MessageKey } from '../i18n';
 import { useGameStore } from '../state/game-store';
 import { FpsMeter } from '../world/FpsMeter';
 import type { WorldStats } from '../world/FpsMeter';
+import { MiniMap } from './MiniMap';
 import './hud.css';
 
 // Preserve the original world element for existing consumers without subscribing World.
@@ -192,11 +193,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
         <h1>
           {t('app.title')} <span aria-hidden="true">✿</span>
         </h1>
-        <div className="hud-map hud-panel" data-testid="minimap-slot" aria-label={t('hud.map')}>
-          <span aria-hidden="true">⌁</span>
-          <strong>{t('hud.map')}</strong>
-          <small>{t('hud.mapSoon')}</small>
-        </div>
+        <MiniMap />
       </header>
       {!fly && (
         <>
