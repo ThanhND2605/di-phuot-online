@@ -79,3 +79,25 @@ export type {
   RideLimits,
   SimResult,
 } from './sim/types.ts';
+export {
+  advanceClock,
+  timeOfDay,
+  isNight,
+  weekday,
+  minutesUntil,
+  fuelUsedL,
+  applyFuel,
+  spend,
+  refuel,
+  callRescue,
+} from './sim/resources.ts';
+export { applyBody, eat, rideLimits } from './sim/body.ts';
+export {
+  nextRandom,
+  failureProbability,
+  applyWear,
+  rollFailures,
+  repairWithKit,
+  repairAtShop,
+} from './sim/bike.ts';
+export { stepSim, createInitialState } from './sim/step.ts';
