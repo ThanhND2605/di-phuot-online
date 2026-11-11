@@ -1,6 +1,7 @@
 import type { vi } from './vi';
 
 export const en: Record<keyof typeof vi, string> = {
+  'poi.ahead': 'm ahead — slow down to visit',
   'poi.currency': 'VND',
   'poi.fuel': 'Fuel station',
   'poi.food': 'Restaurant',

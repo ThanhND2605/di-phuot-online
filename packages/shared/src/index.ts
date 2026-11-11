@@ -1,3 +1,4 @@
+export { upcomingPoi } from './poi/upcoming.ts';
 export { clamp } from './math/clamp.ts';
 export { POI_KINDS, PoiSchema, PoiFileSchema, parsePoiFile } from './poi/schema.ts';
 export type { PoiKind, Poi, PoiFile } from './poi/schema.ts';

@@ -4,6 +4,7 @@ import {
   callRescue,
   fastTravel,
   nearestPoi,
+  upcomingPoi,
   nextStop,
   stopAt,
   refuel,
@@ -80,7 +81,7 @@ export class SimSession {
     if (this.menu || this.ride.speedMps * 3.6 >= 15) return;
     const valid =
       'osmId' in target
-        ? nearestPoi(this.content.haGiangPois.pois, this.ride.distM)
+        ? nearestPoi(this.content.haGiangPois.pois, this.ride.distM, 120)
         : stopAt(this.route.stops, this.ride.distM);
     if (valid?.id !== target.id) return;
     this.menu = target;
@@ -210,7 +211,8 @@ export class SimSession {
     useGameStore.setState(
       {
         session: this,
-        nearbyPoi: nearestPoi(this.content.haGiangPois.pois, ride.distM),
+        nearbyPoi: nearestPoi(this.content.haGiangPois.pois, ride.distM, 120),
+        upcomingPoi: upcomingPoi(this.content.haGiangPois.pois, ride.distM),
         nearbyStop: stopAt(this.route.stops, ride.distM),
         menu: this.menu,
         sim: this.state,

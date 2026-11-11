@@ -7,7 +7,7 @@ import { useGameStore } from '../state/game-store';
 import { FpsMeter } from '../world/FpsMeter';
 import type { WorldStats } from '../world/FpsMeter';
 import { MiniMap } from './MiniMap';
-import { StopMenu, money } from './StopMenu';
+import { StopMenu, money, placeName } from './StopMenu';
 import './hud.css';
 
 // Preserve the original world element for existing consumers without subscribing World.
@@ -187,6 +187,18 @@ function Vision() {
   ) : null;
 }
 
+function UpcomingPoi() {
+  const poi = useGameStore((s) => s?.upcomingPoi);
+  const km = useGameStore((s) => s?.km ?? 0);
+  if (!poi) return null;
+  const icons = { fuel: '⛽', food: '🍜', lodging: '🛏', repair: '🔧' };
+  return (
+    <p className="hud-upcoming hud-panel" data-testid="hud-upcoming">
+      {icons[poi.kind]} {placeName(poi)} · {Math.ceil(poi.distM - km * 1000)} {t('poi.ahead')}
+    </p>
+  );
+}
+
 function Wallet() {
   const value = useGameStore((s) => s?.sim.moneyVnd);
   return (
@@ -210,6 +222,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
         <>
           <Clock />
           <Alerts />
+          <UpcomingPoi />
         </>
       )}
       <Speed stats={stats} fly={fly} />

@@ -7,6 +7,7 @@ export type TimedSimEvent = { event: SimEvent; clockMin: number };
 
 export interface GameSnapshot {
   session: SimSession;
+  upcomingPoi: Poi | undefined;
   nearbyPoi: Poi | undefined;
   nearbyStop: RouteStop | undefined;
   menu: Poi | RouteStop | undefined;

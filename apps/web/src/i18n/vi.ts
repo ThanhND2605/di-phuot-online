@@ -1,4 +1,5 @@
 export const vi = {
+  'poi.ahead': 'm phía trước — chạy chậm để ghé',
   'poi.currency': 'đ',
   'poi.fuel': 'Cây xăng',
   'poi.food': 'Quán ăn',
