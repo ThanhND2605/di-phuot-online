@@ -43,13 +43,14 @@ function roadCeiling(points: readonly RoadPoint[]): (widthM: number) => HeightAt
   });
   return (widthM) => (point) => {
     const radius = widthM / 2 + ROAD_MARGIN_M;
-    let nearestSquared = radius * radius;
+    const radiusSquared = radius * radius;
+    // Lowest road within reach, not the nearest: a hairpin puts two levels beside one river.
     let elevation: number | undefined;
     for (const s of segments) {
       // The box lower bound rejects distant segments before doing a projection.
       const boxDx = Math.max(s.minX - point.x, 0, point.x - s.maxX);
       const boxDy = Math.max(s.minY - point.y, 0, point.y - s.maxY);
-      if (boxDx * boxDx + boxDy * boxDy > nearestSquared) continue;
+      if (boxDx * boxDx + boxDy * boxDy > radiusSquared) continue;
       const t =
         s.lengthSquared === 0
           ? 0
@@ -59,14 +60,9 @@ function roadCeiling(points: readonly RoadPoint[]): (widthM: number) => HeightAt
             );
       const dx = point.x - (s.a.x + t * s.dx);
       const dy = point.y - (s.a.y + t * s.dy);
-      const distanceSquared = dx * dx + dy * dy;
-      if (
-        distanceSquared < nearestSquared ||
-        (elevation === undefined && distanceSquared === nearestSquared)
-      ) {
-        nearestSquared = distanceSquared;
-        elevation = s.a.elevM + t * (s.b.elevM - s.a.elevM);
-      }
+      if (dx * dx + dy * dy > radiusSquared) continue;
+      const here = s.a.elevM + t * (s.b.elevM - s.a.elevM);
+      elevation = elevation === undefined ? here : Math.min(elevation, here);
     }
     return elevation === undefined ? undefined : elevation - ROAD_FREEBOARD_M;
   };
