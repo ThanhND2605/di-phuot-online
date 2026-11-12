@@ -182,15 +182,18 @@ describe('drapeRiver acceptance', () => {
     expect(drapeRiver(east, 40, ({ x }) => (x === 160 ? 100 : undefined))).toEqual([]);
   });
 
-  it.each([
-    [],
-    [{ x: 2, y: 3 }],
-    [
-      { x: 2, y: 3 },
-      { x: 2, y: 3 },
-      { x: 2, y: 3 },
-    ],
-  ])('returns no runs for zero-length input %j', (line) => {
+  // Rows are objects: it.each would spread a bare array of points into separate arguments.
+  it.each<{ line: Vec2[] }>([
+    { line: [] },
+    { line: [{ x: 2, y: 3 }] },
+    {
+      line: [
+        { x: 2, y: 3 },
+        { x: 2, y: 3 },
+        { x: 2, y: 3 },
+      ],
+    },
+  ])('returns no runs for zero-length input %j', ({ line }) => {
     expect(drapeRiver(line, 40, flat)).toEqual([]);
   });
 
