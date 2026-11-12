@@ -83,6 +83,8 @@ export class RiderModel {
   ) {
     this.geometries.add(geometry);
     const mesh = new Mesh(geometry, material);
+    mesh.receiveShadow = true;
+    mesh.castShadow = true;
     mesh.position.set(x, y, z);
     mesh.scale.set(sx, sy, sz);
     this.lean.add(mesh);

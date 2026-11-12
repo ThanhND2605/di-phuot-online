@@ -337,6 +337,8 @@ export class SceneryLayer {
                 new InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3),
               );
           mesh.frustumCulled = true;
+          mesh.castShadow = kind !== 'terrace' && kind !== 'corn';
+          mesh.receiveShadow = kind === 'terrace' || kind === 'corn';
           block.meshes.set(kind, mesh);
           block.group.add(mesh);
         }

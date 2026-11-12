@@ -85,3 +85,20 @@ interface LandmarkDef { id: string; stopId?: string; lat: number; lon: number; h
 - Mức nước lấp tới bờ thấp, chặn mức nâng ở 20 m; trong khoảng 32 m + nửa bề rộng sông tới đường, trần nước nằm dưới mặt đường 1,5 m.
 - Dựng một ribbon cho cả run rồi chia thành mảnh ≤ 32 đoạn, giữ chung cặp đỉnh biên để không hở ở khúc cong. Màu ngọc `#19a38c`, vật liệu Lambert đặc, chịu sương hiện có.
 - Mảnh chỉ hiện khi tile địa hình tại điểm giữa đã tải; Three tự frustum-cull từng mảnh. `data-water-pieces` đếm mảnh được bật theo tile (trước frustum culling).
+
+## Ngày đêm và bóng
+
+Phần hiển thị dùng trực tiếp `skyAt(shownClock)`: sáu keyframe theo độ cao mặt trời,
+đỉnh 50°, màu đèn theo `sunColor`, hemisphere pha `skyColor`. Mục 2 phía trên là
+đặc tả lịch sử; công thức hiện hành nằm trong `packages/shared/src/scenery/sky.ts`.
+Đĩa billboard 2,8° và quầng gradient khoảng 12° theo camera, vẫn bị địa hình che;
+ẩn dưới chân trời và khi mưa/sương. Đĩa cũ của shader Sky bị loại để tránh hai mặt trời.
+`stepSkyClock` khởi tạo ngay theo giờ sim, chỉ tua nhanh khi đồng hồ nhảy về phía trước.
+Ảnh giờ lẻ trong e2e đặt đồng hồ session và chờ tua nhanh kết thúc; `?hour=` vẫn chỉ nhận giờ nguyên.
+
+Bóng PCF mềm dùng vùng trực giao ±70 m quanh xe (chế độ bay: phía trước camera 40 m),
+snap theo texel trong hệ ánh sáng; map 2048, màn hình nhỏ hoặc detail < 1 dùng 1024.
+Near/far 1/600 m, bias −0,00008, normalBias 0,08 m để hạn chế acne mà giữ bóng sát bánh.
+Chỉ bật pass bóng khi `shadowStrength > 0`, trời quang và detail = 1; máy chậm tắt
+ngay từ lần giảm detail đầu để tránh khuếch đại tải render. Mesh giữ cờ cố định.
+Telemetry `data-sky-clock` là phút với một số thập phân; `data-shadows` là `on`/`off`.
