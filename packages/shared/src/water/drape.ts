@@ -27,6 +27,7 @@ export function drapeRiver(
   centerline: readonly Vec2[],
   widthM: number,
   heightAt: HeightAt,
+  ceilingAt?: HeightAt,
 ): WaterPoint[][] {
   checkWidth(widthM);
   const line = centerline.filter(
@@ -60,17 +61,18 @@ export function drapeRiver(
     directions.push({ x: (b.x - a.x) / span, y: (b.y - a.y) / span });
   }
   const runs: WaterPoint[][] = [];
-  let run: { point: Vec2; floor: number; raw: number }[] = [];
+  let run: { point: Vec2; floor: number; raw: number; ceiling: number | undefined }[] = [];
   const flush = () => {
     if (run.length >= 2)
       runs.push(
-        run.map(({ point, floor }, i) => {
+        run.map(({ point, floor, ceiling }, i) => {
           const window = run.slice(
             Math.max(0, i - WATER_SMOOTH_SAMPLES),
             i + WATER_SMOOTH_SAMPLES + 1,
           );
           const average = window.reduce((sum, p) => sum + p.raw, 0) / window.length;
-          return { ...point, levelM: Math.max(average, floor + WATER_MIN_DEPTH_M) };
+          const level = Math.max(average, floor + WATER_MIN_DEPTH_M);
+          return { ...point, levelM: ceiling === undefined ? level : Math.min(level, ceiling) };
         }),
       );
     run = [];
@@ -86,13 +88,20 @@ export function drapeRiver(
       return;
     }
     const floor = Math.min(...heights.filter((h): h is number => h !== undefined));
+    const ceiling = ceilingAt?.(point);
+    if (ceiling !== undefined && ceiling < floor + WATER_MIN_DEPTH_M) {
+      flush();
+      return;
+    }
     // The lower bank is the spill level; using the higher bank floods the low side.
     const bank = Math.min(heights[0] ?? centre, heights[4] ?? centre);
     // Coarse terrain can put banks on cliff walls; cap inferred depth at 20 m.
+    const raw = floor + clamp(bank - floor, WATER_MIN_DEPTH_M, WATER_MAX_DEPTH_M);
     run.push({
       point,
       floor,
-      raw: floor + clamp(bank - floor, WATER_MIN_DEPTH_M, WATER_MAX_DEPTH_M),
+      ceiling,
+      raw: ceiling === undefined ? raw : Math.min(raw, ceiling),
     });
   });
   flush();
