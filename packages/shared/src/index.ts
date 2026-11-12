@@ -154,3 +154,12 @@ export { seededWeather, forecastWeather } from './events/weather.ts';
 export { availableChoices, applyChoice } from './events/apply.ts';
 export type { ChoiceLock, AvailableChoice, ApplyChoiceResult } from './events/apply.ts';
 export { initEventState, nextEvent } from './events/scheduler.ts';
+export {
+  SCENERY_CELL_M,
+  ROAD_CLEAR_M,
+  MAX_SPAWNS_PER_TILE,
+  placeScenery,
+} from './scenery/placement.ts';
+export type { SceneryKind, ScenerySpawn, PlacementInput } from './scenery/placement.ts';
+export { RAIN_DROPS, skyAt, weatherVisual } from './scenery/sky.ts';
+export type { SkyState, WeatherVisual } from './scenery/sky.ts';

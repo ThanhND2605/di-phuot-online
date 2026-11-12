@@ -17,7 +17,7 @@ placeScenery(input: PlacementInput): ScenerySpawn[]
 ```
 
 Quy tắc (hằng số export để test và hiển thị dùng chung):
-- Ứng viên trên lưới `SCENERY_CELL_M = 32` m trong tile (16×16), mỗi ô lệch ngẫu nhiên trong ô. RNG mỗi ô: `nextRandom` từ `hash(seed, tile.x, tile.z, cellIndex)` để **cùng tile + seed → cùng kết quả**, không phụ thuộc thứ tự tải tile (nhóm bạn thấy giống nhau).
+- Ứng viên trên lưới `SCENERY_CELL_M = 32` m trong tile (16×16), mỗi ô lệch ngẫu nhiên trong ô. RNG mỗi ô: `nextRandom` từ `hash(seed, tile.coord.ix, tile.coord.iy, cellIndex)` để **cùng tile + seed → cùng kết quả**, không phụ thuộc thứ tự tải tile (nhóm bạn thấy giống nhau).
 - `d` = khoảng cách ngang tới polyline đường; `slope` = độ dốc địa hình tại điểm (từ lưới độ cao tile, |∇h|).
 - `d < ROAD_CLEAR_M (14)` → không đặt gì. Trong `exclusions` → không đặt gì.
 - Chọn loại theo thứ tự (lần lượt rút số, trúng thì dừng):
@@ -33,6 +33,7 @@ Quy tắc (hằng số export để test và hiển thị dùng chung):
 
 `skyAt(clockMin) → { dayFactor, sunElevationRad, sunAzimuthRad, skyColor, horizonColor, fogColor, sunIntensity, ambientIntensity, starsOpacity }`
 - Phút trong ngày `m = clockMin mod 1440`. Mặt trời mọc 06:00 (360), lặn 18:00 (1080); `sunElevationRad = sin(π·(m−360)/720)·(70° in rad)` (âm ban đêm).
+- `sunAzimuthRad`: mọc hướng đông, lặn hướng tây (π/2 lúc 06:00 → 3π/2 lúc 18:00 tuyến tính theo phút, đi qua phía nam lúc trưa); quy ước hướng tự chọn nhưng ghi rõ.
 - `dayFactor = smoothstep(−0.1, 0.15, sunElevationRad)` ∈ [0,1]; 12:00 → 1; 00:00 → 0.
 - Màu (hex `#rrggbb`) nội suy tuyến tính theo kênh giữa đêm `#0b1530`, bình minh/hoàng hôn (khi |elevation| < 0.15: horizon `#f2a65a`), ngày `#8ec9ec`. `starsOpacity = 1 − dayFactor`.
 - `sunIntensity = 1.5·dayFactor`, `ambientIntensity = 0.35 + 1.65·dayFactor` (đêm không đen kịt).
