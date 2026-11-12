@@ -235,8 +235,20 @@ export class SceneryLayer {
           };
           const hit = surface(piece.x, piece.z);
           if (hit === undefined) continue;
+          // A centre sample alone leaves the downhill side hanging on steep slopes.
+          let ground = hit;
+          if (spawn.kind === 'karst') {
+            for (let i = 0; i < 8; i++) {
+              const angle = (i * Math.PI) / 4;
+              const edge = surface(
+                piece.x + Math.cos(angle) * piece.sx * 1.4,
+                piece.z + Math.sin(angle) * piece.sz * 1.4,
+              );
+              if (edge !== undefined) ground = Math.min(ground, edge);
+            }
+          }
           const origin = job.block.group.position;
-          this.transform.position.set(piece.x - origin.x, hit, -piece.z - origin.z);
+          this.transform.position.set(piece.x - origin.x, ground, -piece.z - origin.z);
           this.transform.rotation.set(0, piece.rotation, 0);
           this.transform.scale.set(piece.sx, piece.sy, piece.sz);
           const heights: number[] = [];

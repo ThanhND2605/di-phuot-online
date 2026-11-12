@@ -58,7 +58,7 @@ export function expandScenerySpawn(spawn: ScenerySpawn): SceneryPiece[] {
       z: spawn.z + Math.cos(angle) * radius,
       rotation: count === 1 ? Math.PI - spawn.rotY : random() * Math.PI * 2,
       sx: spawn.kind === 'terrace' ? 1 : size,
-      sy: model === 'spire' ? 6 + random() * 4 : spawn.kind === 'terrace' ? 1 : size,
+      sy: model === 'spire' ? 3 + random() * 3 : spawn.kind === 'terrace' ? 1 : size,
       sz: spawn.kind === 'terrace' ? 1 : size * (count === 1 ? 1 : 0.7 + random() * 0.5),
     };
   });

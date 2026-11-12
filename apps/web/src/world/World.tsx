@@ -1,3 +1,5 @@
+import { SkyWeather } from './SkyWeather';
+import type { RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -233,7 +235,15 @@ class WorldRuntime {
   }
 }
 
-function Scene({ data, report }: { data: Data; report: (stats: Stats) => void }) {
+function Scene({
+  data,
+  report,
+  target,
+}: {
+  data: Data;
+  report: (stats: Stats) => void;
+  target: RefObject<HTMLDivElement | null>;
+}) {
   const { scene } = useThree();
   const runtime = useRef<WorldRuntime | null>(null);
   useEffect(() => {
@@ -247,7 +257,7 @@ function Scene({ data, report }: { data: Data; report: (stats: Stats) => void })
   useFrame(({ camera, gl }, dt) => {
     runtime.current?.update(camera, dt, report, gl.info.render.calls);
   });
-  return null;
+  return <SkyWeather source={() => runtime.current?.ride} target={target} />;
 }
 
 export function World() {
@@ -301,11 +311,7 @@ export function World() {
       ref={worldRef}
     >
       <Canvas dpr={[1, 1.5]} camera={{ near: 0.5, far: 2500, fov: 65 }} gl={{ antialias: true }}>
-        <color attach="background" args={['#d7e9ed']} />
-        <fog attach="fog" args={['#d7e9ed', 700, 1500]} />
-        <hemisphereLight args={['#fff5e5', '#81916f', 2]} />
-        <directionalLight position={[-300, 800, 200]} intensity={1.5} />
-        {data && <Scene data={data} report={setStats} />}
+        {data && <Scene data={data} report={setStats} target={worldRef} />}
       </Canvas>
       <SimTelemetry target={worldRef} fly={fly} />
       <Hud stats={stats} fly={fly} />

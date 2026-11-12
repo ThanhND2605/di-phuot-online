@@ -56,11 +56,14 @@ export class SimSession {
   forecast: Forecast | null = null;
   weatherStatus: 'off' | 'loading' | 'used' | 'fallback' = 'off';
   weather: Weather = { raining: false, fog: false };
+  private forcedWeather: Weather | undefined;
+  private startHour: number | undefined;
   private get fogCenterM() {
     return this.route.stops.find((stop) => stop.id === 'ma-pi-leng')?.distM ?? Infinity;
   }
   private weatherAt() {
     return (
+      this.forcedWeather ??
       (this.forecast && forecastWeather(this.forecast, this.state.clockMin)) ??
       seededWeather(this.seed, this.state.clockMin, this.ride.distM, this.fogCenterM)
     );
@@ -169,15 +172,29 @@ export class SimSession {
     this.preparing =
       query.get('skipPrep') === '0' ||
       !(
-        ['km', 'fuel', 'difficulty', 'seed', 'fly', 'event'].some((key) => query.has(key)) ||
-        query.get('skipPrep') === '1'
+        ['km', 'fuel', 'difficulty', 'seed', 'fly', 'event', 'hour', 'weather'].some((key) =>
+          query.has(key),
+        ) || query.get('skipPrep') === '1'
       );
     const seed = Number(
       query.get('seed') ?? (this.preparing ? crypto.getRandomValues(new Uint32Array(1))[0] : 1),
     );
     this.seed = Number.isSafeInteger(seed) ? seed : 1;
+    const hour = query.get('hour');
+    if (
+      hour !== null &&
+      hour.trim() !== '' &&
+      Number.isInteger(Number(hour)) &&
+      Number(hour) >= 0 &&
+      Number(hour) <= 23
+    )
+      this.startHour = Number(hour);
+    const weather = query.get('weather');
+    if (weather === 'clear' || weather === 'rain' || weather === 'fog')
+      this.forcedWeather = { raining: weather === 'rain', fog: weather === 'fog' };
     this.eventState = initEventState(this.seed);
     this.state = createInitialState(this.difficulty, Number.isSafeInteger(seed) ? seed : 1, 6);
+    if (this.startHour !== undefined) this.state.clockMin = this.startHour * 60;
     this.state.moneyVnd -= bikes.find((bike) => bike.id === 'wave')!.rentalVnd;
     // Play-test override, like ?km=, for quickly trying the out-of-fuel behavior.
     const fuel = query.get('fuel');
@@ -201,6 +218,7 @@ export class SimSession {
   startPrepared(result: Extract<FinalizePrepResult, { ok: true }>) {
     if (!this.preparing) return;
     this.state = result.state;
+    if (this.startHour !== undefined) this.state.clockMin = this.startHour * 60;
     this.inventory = result.inventory;
     this.difficulty = result.difficulty;
     this.baseParams = result.params;
