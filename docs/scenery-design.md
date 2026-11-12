@@ -43,6 +43,7 @@ Quy tắc (hằng số export để test và hiển thị dùng chung):
 ## 3. Hiển thị (`apps/web/src/world/`)
 
 - Cảnh vật sinh theo **block terrain** đã có (cùng streamer, cùng vòng đời tải/huỷ), mỗi loại một `InstancedMesh` mỗi block. Không chặn `areaReady`: cảnh vật hiện sau địa hình cũng được.
+- Grounding chỉ lấy mẫu mesh của tile sở hữu để không phụ thuộc thứ tự tải hàng xóm: bỏ piece có tâm ngoài tile; kẹp mẫu phụ của karst/terrace vào biên tile trước khi lấy cao độ.
 - Hình dạng (hình khối đơn giản, flat shading, màu theo ảnh thật):
   - **karst**: cụm 2–4 chóp đá vôi xám `#8a8c88` nhọn, lởm chởm (cone méo), chân có bụi xanh.
   - **terrace**: 4–6 bậc phẳng xếp tầng theo sườn, mép bậc nâu đất, mặt lúa xanh `#7fb24a`.

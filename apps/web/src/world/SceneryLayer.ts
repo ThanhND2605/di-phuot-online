@@ -225,8 +225,22 @@ export class SceneryLayer {
     const job = this.pending;
     if (job) {
       const mesh = terrain.meshes.get(job.key);
-      if (mesh) {
+      const tile = terrain.tiles.get(job.key);
+      if (mesh && tile) {
         mesh.updateMatrixWorld(true);
+        const minX = tile.coord.ix * TERRAIN_TILE_SIZE_M;
+        const minZ = tile.coord.iy * TERRAIN_TILE_SIZE_M;
+        const maxX = minX + TERRAIN_TILE_SIZE_M;
+        const maxZ = minZ + TERRAIN_TILE_SIZE_M;
+        let sample = this.surfaces.get(mesh.geometry);
+        if (!sample) {
+          sample = createSurfaceSampler(mesh);
+          this.surfaces.set(mesh.geometry, sample);
+        }
+        // Only the owning mesh is stable across load orders; neighbours may never load.
+        // Clamp footprint samples in placement's x/y coordinates before converting y to -z.
+        const surface = (x: number, z: number) =>
+          sample(Math.max(minX, Math.min(maxX, x)), -Math.max(minZ, Math.min(maxZ, z)));
         // 2 ms keeps 60 fps smooth; a slow device already drops frames, so it gets a larger
         // share (up to 8 ms) rather than waiting minutes for scenery to appear.
         const until = performance.now() + Math.min(8, Math.max(2, frameMs * 0.15));
@@ -234,18 +248,7 @@ export class SceneryLayer {
           const work = job.spawns.pop();
           if (!work) break;
           const { spawn, piece } = work;
-          const surface = (x: number, z: number) => {
-            const target = terrain.meshes.get(
-              `${Math.floor(x / TERRAIN_TILE_SIZE_M)}:${Math.floor(z / TERRAIN_TILE_SIZE_M)}`,
-            );
-            if (!target) return undefined;
-            let sample = this.surfaces.get(target.geometry);
-            if (!sample) {
-              sample = createSurfaceSampler(target);
-              this.surfaces.set(target.geometry, sample);
-            }
-            return sample(x, -z);
-          };
+          if (piece.x < minX || piece.x > maxX || piece.z < minZ || piece.z > maxZ) continue;
           const hit = surface(piece.x, piece.z);
           if (hit === undefined) continue;
           // A centre sample alone leaves the downhill side hanging on steep slopes.
