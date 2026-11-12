@@ -10,7 +10,7 @@ import {
   tilesWithinRadius,
   TERRAIN_TILE_SIZE_M,
 } from '@phuot/shared';
-import type { MeshData, Route, TerrainIndex } from '@phuot/shared';
+import type { MeshData, Route, TerrainIndex, TerrainTile } from '@phuot/shared';
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial } from 'three';
 import { TERRAIN_CARVE } from './terrain-config';
 import { TerrainCache } from './loader';
@@ -87,6 +87,7 @@ export class RoadStreamer extends MeshStream {
 }
 
 export class TerrainStreamer extends MeshStream {
+  readonly tiles = new Map<string, TerrainTile>();
   private cache = new TerrainCache();
   private blocks: Set<string>;
   private worker: Worker;
@@ -138,6 +139,7 @@ export class TerrainStreamer extends MeshStream {
           ),
     );
     this.prune(new Set(wanted.map(tileKey)));
+    for (const key of this.tiles.keys()) if (!this.meshes.has(key)) this.tiles.delete(key);
     for (const key of this.completed.keys()) {
       if (!wanted.some((coord) => tileKey(coord) === key)) this.completed.delete(key);
     }
@@ -164,6 +166,7 @@ export class TerrainStreamer extends MeshStream {
       if (mesh) {
         budget--;
         this.add(key, mesh);
+        this.tiles.set(key, tile);
         this.completed.delete(key);
       } else {
         if (required.has(key)) ready = false;
@@ -179,6 +182,7 @@ export class TerrainStreamer extends MeshStream {
     return ready;
   }
   override dispose() {
+    this.tiles.clear();
     this.worker.terminate();
     this.completed.clear();
     this.cache.dispose();
