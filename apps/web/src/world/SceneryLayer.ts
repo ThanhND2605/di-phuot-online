@@ -126,9 +126,15 @@ export class SceneryLayer {
   private nextCull = 0;
   private route: Pick<Route, 'points'>;
   private seed: number;
-  constructor(route: Pick<Route, 'points'>, seed: number) {
+  private exclusions: readonly { x: number; z: number; radiusM: number }[];
+  constructor(
+    route: Pick<Route, 'points'>,
+    seed: number,
+    exclusions: readonly { x: number; z: number; radiusM: number }[] = [],
+  ) {
     this.route = route;
     this.seed = seed;
+    this.exclusions = exclusions;
   }
 
   update(terrain: Pick<TerrainStreamer, 'tiles' | 'meshes'>, camera: Camera) {
@@ -202,9 +208,12 @@ export class SceneryLayer {
           }
           const road = first < 0 ? [] : points.slice(first, last + 1);
           block.tiles.set(key, []);
-          const spawns = placeScenery({ tile, road, seed: this.seed }).flatMap((spawn) =>
-            expandScenerySpawn(spawn).map((piece) => ({ spawn, piece })),
-          );
+          const spawns = placeScenery({
+            tile,
+            road,
+            seed: this.seed,
+            exclusions: this.exclusions,
+          }).flatMap((spawn) => expandScenerySpawn(spawn).map((piece) => ({ spawn, piece })));
           block.unfinished.set(key, spawns);
           this.pending = { block, key, spawns };
           break outer;

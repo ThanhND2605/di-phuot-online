@@ -27,6 +27,7 @@ import { ChaseCamera } from '../ride/ChaseCamera';
 import { loadWorld } from './loader';
 import { RoadStreamer, TerrainStreamer } from './streamers';
 import { SceneryLayer } from './SceneryLayer';
+import { LandmarkLayer, placeLandmarks } from './LandmarkLayer';
 import { PoiMarkers } from './PoiMarkers';
 import { FlyCamera } from './FlyCamera';
 import type { WorldStats } from './FpsMeter';
@@ -38,9 +39,10 @@ type Stats = WorldStats & {
   markers: number;
   drawCalls: number;
   sceneryInstances: number;
+  landmarks: string;
 };
 type Data = Awaited<ReturnType<typeof loadWorld>> & {
-  content: Pick<typeof import('@phuot/content'), 'economy' | 'haGiangPois'>;
+  content: Pick<typeof import('@phuot/content'), 'economy' | 'haGiangPois' | 'landmarks'>;
   params: MotorbikeParams;
   difficulties: Record<DifficultyId, DifficultyParams>;
 };
@@ -138,6 +140,7 @@ class RideSession {
 // Keep simulation orchestration outside React; components only mount and draw the runtime.
 class WorldRuntime {
   readonly scenery: SceneryLayer;
+  readonly landmarks: LandmarkLayer;
   readonly markers: PoiMarkers;
   readonly roads: RoadStreamer;
   readonly terrain: TerrainStreamer;
@@ -165,8 +168,14 @@ class WorldRuntime {
     }
     const seed =
       this.ride?.sim.seed ?? Number(new URLSearchParams(window.location.search).get('seed') ?? 1);
-    this.scenery = new SceneryLayer(data.route, Number.isSafeInteger(seed) ? seed : 1);
-    scene.add(this.roads.group, this.terrain.group, this.scenery.group);
+    const landmarks = placeLandmarks(data.route, data.content.landmarks);
+    this.landmarks = new LandmarkLayer(landmarks);
+    this.scenery = new SceneryLayer(
+      data.route,
+      Number.isSafeInteger(seed) ? seed : 1,
+      landmarks.map((l) => ({ x: l.x, z: l.y, radiusM: l.exclusionM })),
+    );
+    scene.add(this.roads.group, this.terrain.group, this.scenery.group, this.landmarks.group);
   }
 
   update(camera: Camera, dt: number, report: (stats: Stats) => void, drawCalls: number) {
@@ -197,12 +206,14 @@ class WorldRuntime {
       this.fly?.update(camera, dt, areaReady);
     }
     this.scenery.update(this.terrain, camera);
+    this.landmarks.update(camera, this.terrain.group);
     this.markers.update(distM, camera, this.terrain.group);
     this.elapsed += dt;
     this.frames++;
     if (this.elapsed >= 1 || changed) {
       report({
         sceneryInstances: this.scenery.count,
+        landmarks: this.landmarks.visible.join(','),
         markers: this.markers.count,
         drawCalls,
         fps: Math.round(this.frames / this.elapsed),
@@ -226,8 +237,9 @@ class WorldRuntime {
       this.ride.dispose();
     }
     scene.remove(this.roads.group, this.terrain.group);
-    scene.remove(this.scenery.group);
+    scene.remove(this.scenery.group, this.landmarks.group);
     this.scenery.dispose();
+    this.landmarks.dispose();
     scene.remove(this.markers.group);
     this.markers.dispose();
     this.roads.dispose();
@@ -266,6 +278,7 @@ export function World() {
   const [data, setData] = useState<Data>();
   const [stats, setStats] = useState<Stats>({
     sceneryInstances: 0,
+    landmarks: '',
     markers: 0,
     drawCalls: 0,
     initialized: false,
@@ -308,6 +321,7 @@ export function World() {
       data-draw-calls={stats.drawCalls}
       data-ride-speed={stats.speedKmh}
       data-scenery-instances={stats.sceneryInstances}
+      data-landmarks-visible={stats.landmarks}
       ref={worldRef}
     >
       <Canvas dpr={[1, 1.5]} camera={{ near: 0.5, far: 2500, fov: 65 }} gl={{ antialias: true }}>

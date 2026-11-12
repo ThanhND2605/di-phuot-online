@@ -141,10 +141,15 @@ function updateSky(
   const ride = source();
   const sky = skyAt(ride?.sim.state.clockMin ?? 720);
   const weather = weatherVisual(ride?.sim.weather ?? { raining: false, fog: false }, sky.dayFactor);
+  const overcast = Boolean(ride?.sim.weather.fog || ride?.sim.weather.raining);
   const o = objects;
   scene.background = o.background.set(sky.skyColor);
   scene.fog = o.fog;
   o.fog.color.set(sky.fogColor);
+  if (overcast) {
+    o.fog.color.set('#d9dcd8').multiplyScalar(0.06 + 0.94 * sky.dayFactor);
+    o.background.copy(o.fog.color);
+  }
   o.fog.near = weather.fogNear;
   o.fog.far = weather.fogFar;
   o.sky.position.copy(camera.position);
@@ -159,9 +164,10 @@ function updateSky(
   o.sky.material.uniforms.fade!.value = sky.dayFactor;
   o.sky.material.uniforms.twilight!.value = Math.max(0, 1 - Math.abs(sky.sunElevationRad) / 0.15);
   o.sky.material.uniforms.horizon!.value.set(sky.horizonColor);
-  o.sky.visible = sky.dayFactor > 0;
-  o.stars.material.opacity = sky.starsOpacity;
-  o.stars.visible = sky.starsOpacity > 0;
+  // An opaque cloud ceiling must match the fog instead of exposing the blue sky dome.
+  o.sky.visible = sky.dayFactor > 0 && !overcast;
+  o.stars.material.opacity = sky.starsOpacity ** 3;
+  o.stars.visible = sky.starsOpacity > 0 && !overcast;
   o.sun.position.copy(camera.position).addScaledVector(o.direction, 500);
   o.sun.target.position.copy(camera.position);
   o.sun.intensity = sky.sunIntensity;
