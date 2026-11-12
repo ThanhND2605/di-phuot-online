@@ -472,7 +472,7 @@
 
 .hud-upcoming {
   position: absolute;
-  top: 110px;
+  top: 140px;
   left: 50%;
   transform: translateX(-50%);
   padding: 8px 14px;
@@ -628,7 +628,7 @@
 .backpack-toggle {
   position: absolute;
   right: 24px;
-  top: 110px;
+  top: 140px;
   pointer-events: auto;
 }
 @media (max-width: 600px) {
@@ -663,7 +663,7 @@
   }
   .backpack-toggle {
     right: 12px;
-    top: 95px;
+    top: 110px;
   }
 }
 
@@ -700,5 +700,49 @@
 @media (max-width: 600px) {
   .prep-screen {
     max-height: calc(100dvh - 66px);
+  }
+}
+
+.event-card {
+  text-align: center;
+}
+.event-emoji {
+  font-size: 3rem;
+}
+.event-card .poi-button {
+  text-align: left;
+}
+.event-card small {
+  display: block;
+  margin-top: 0.35rem;
+}
+.weather-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.hud-clock [role='status'] {
+  max-width: 230px;
+  white-space: normal;
+}
+@media (max-width: 600px) {
+  .hud-clock [role='status'] {
+    max-width: 145px;
+    font-size: 0.65rem;
+  }
+}
+.event-card h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.hud:has(.hud-clock [role='status']) .backpack-toggle {
+  top: 190px;
+}
+@media (max-width: 600px) {
+  .hud:has(.hud-clock [role='status']) .backpack-toggle {
+    top: 175px;
   }
 }

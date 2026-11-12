@@ -1,5 +1,5 @@
 import type { SimSession } from '../ride/sim-session';
-import type { Inventory, Poi, RouteStop } from '@phuot/shared';
+import type { Inventory, Poi, RouteStop, EventDef, Weather } from '@phuot/shared';
 import { create } from 'zustand';
 import type { DifficultyId, RideLimits, SimEvent, SimState } from '@phuot/shared';
 
@@ -7,6 +7,9 @@ export type TimedSimEvent = { event: SimEvent; clockMin: number };
 
 export interface GameSnapshot {
   session: SimSession;
+  event: EventDef | undefined;
+  weather: Weather;
+  weatherStatus: 'off' | 'loading' | 'used' | 'fallback';
   preparing: boolean;
   backpack: boolean;
   inventory: Inventory;

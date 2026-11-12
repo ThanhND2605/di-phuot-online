@@ -99,6 +99,9 @@ test('preparation pauses riding, budgets correctly, starts and uses backpack', a
   await expect(bag).toBeHidden();
 });
 test('expensive setup is blocked and weight limit gives a reason', async ({ page }) => {
+  // ~20 clicks at ~0.7 s each while the 3D scene renders headless (~16 FPS); the default 30 s
+  // leaves no margin when CI runs two workers in parallel (measured the same on main).
+  test.setTimeout(90000);
   await start(page);
   await page.getByRole('button', { name: /^Thật/ }).click();
   await next(page);

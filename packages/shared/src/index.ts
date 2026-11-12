@@ -140,3 +140,17 @@ export type {
   FinalizePrepResult,
   UseItemResult,
 } from './prep/types.ts';
+export { EventDefsSchema, parseEventDefs, ForecastSchema, parseForecast } from './events/schema.ts';
+export type {
+  Trigger,
+  Effect,
+  Choice,
+  EventDef,
+  Weather,
+  EventState,
+  Forecast,
+} from './events/schema.ts';
+export { seededWeather, forecastWeather } from './events/weather.ts';
+export { availableChoices, applyChoice } from './events/apply.ts';
+export type { ChoiceLock, AvailableChoice, ApplyChoiceResult } from './events/apply.ts';
+export { initEventState, nextEvent } from './events/scheduler.ts';

@@ -220,6 +220,18 @@ export function StopMenu() {
                 >
                   {t('poi.rest')} · {economy.scenicRestMinutes} {t('poi.minutes')}
                 </button>
+                {menu.id === 'ma-pi-leng' && (
+                  <button
+                    className="poi-button"
+                    disabled={sim.moneyVnd < economy.nhoQueBoatVnd}
+                    onClick={() => act(() => session.boat())}
+                  >
+                    {t('poi.boat')} ({money(economy.nhoQueBoatVnd)}, {t('poi.boatDuration')})
+                    {sim.moneyVnd < economy.nhoQueBoatVnd && (
+                      <small>{t('poi.insufficientFunds')}</small>
+                    )}
+                  </button>
+                )}
                 {next && (
                   <>
                     <button

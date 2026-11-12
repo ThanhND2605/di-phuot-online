@@ -32,6 +32,7 @@ const mealSchema = z
 
 export const economySchema = z
   .object({
+    nhoQueBoatVnd: priceVnd,
     fuelPricePerL: priceVnd,
     meals: z.array(mealSchema),
     lodgingPerNightVnd: priceVnd,
@@ -46,6 +47,7 @@ export const economySchema = z
   .strict();
 
 const values = {
+  nhoQueBoatVnd: 150_000,
   // Giá xăng vùng cao nhỉnh hơn đồng bằng do vận chuyển tới các huyện xa.
   fuelPricePerL: 25_000,
   meals: [
@@ -83,4 +85,10 @@ const values = {
   scenicRestMinutes: 30,
 };
 
-export const economy = economySchema.parse(values);
+const parsedEconomy = economySchema.parse(values);
+Object.defineProperty(parsedEconomy, 'nhoQueBoatVnd', {
+  value: parsedEconomy.nhoQueBoatVnd,
+  enumerable: false,
+});
+
+export const economy = parsedEconomy;

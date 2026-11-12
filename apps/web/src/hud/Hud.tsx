@@ -1,3 +1,4 @@
+import { EventCard } from './EventCard';
 import { BackpackPanel } from './BackpackPanel';
 import { useEffect } from 'react';
 import type { RefObject } from 'react';
@@ -25,11 +26,20 @@ export function SimTelemetry({
       const s = useGameStore.getState();
       if (!s || !target.current) return;
       Object.assign(target.current.dataset, {
+        weather: s.weather.raining
+          ? s.weather.fog
+            ? 'rain-fog'
+            : 'rain'
+          : s.weather.fog
+            ? 'fog'
+            : 'clear',
+        simSatiety: String(s.sim.satiety),
         simHydration: String(s.sim.hydration),
         simMoney: String(s.sim.moneyVnd),
         simFuel: s.sim.fuelL.toFixed(2),
         simStamina: s.sim.stamina.toFixed(1),
         simClock: String(Math.floor(s.sim.clockMin)),
+        simClockExact: s.sim.clockMin.toFixed(3),
         simMaxSpeed: Number.isFinite(s.limits.maxSpeedKmh) ? String(s.limits.maxSpeedKmh) : 'inf',
       });
     };
@@ -40,6 +50,15 @@ export function SimTelemetry({
 }
 
 function Clock() {
+  const weather = useGameStore((s) => s?.weather);
+  const status = useGameStore((s) => s?.weatherStatus);
+  const kind = weather?.raining
+    ? weather.fog
+      ? 'rain-fog'
+      : 'rain'
+    : weather?.fog
+      ? 'fog'
+      : 'clear';
   const clock = useGameStore((s) => (s ? Math.floor(s.sim.clockMin) : undefined));
   const startWeekday = useGameStore((s) => s?.sim.startWeekday ?? 0);
   if (clock === undefined) return null;
@@ -67,6 +86,10 @@ function Clock() {
           {t(days[weekday({ clockMin: clock, startWeekday })]!)} ·{' '}
           {t(night ? 'hud.night' : 'hud.day')}
         </small>
+        <small data-testid="hud-weather">
+          {weather?.raining ? '🌧' : weather?.fog ? '🌫' : '☀️'} {t(`weather.${kind}`)}
+        </small>
+        {status && status !== 'off' && <small role="status">{t(`weather.${status}`)}</small>}
       </div>
     </section>
   );
@@ -212,7 +235,7 @@ function Wallet() {
 
 export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   const preparing = useGameStore((s) => s?.preparing);
-  const paused = useGameStore((s) => s?.preparing || s?.backpack);
+  const paused = useGameStore((s) => s?.preparing || s?.backpack || Boolean(s?.event));
   return (
     <div className="hud">
       {!fly && <Vision />}
@@ -241,6 +264,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
       )}
       {!fly && !paused && <StopMenu />}
       {!fly && <BackpackPanel />}
+      {!fly && <EventCard />}
       <footer className="hud-footer">
         <span>{t(fly ? 'world.controls' : 'ride.controls')}</span>
         <FpsMeter stats={stats} />

@@ -12,7 +12,7 @@ export function BackpackPanel() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const current = useGameStore.getState();
-      if (!current || current.preparing || current.menu) return;
+      if (!current || current.preparing || current.menu || current.event) return;
       if (current.backpack && e.code === 'Escape') {
         e.preventDefault();
         if (!e.repeat) current.session.toggleBackpack();
@@ -63,7 +63,7 @@ export function BackpackPanel() {
       <button
         ref={button}
         className="hud-panel poi-button backpack-toggle"
-        disabled={Boolean(s.menu)}
+        disabled={Boolean(s.menu || s.event)}
         onClick={() => s.session.toggleBackpack()}
       >
         🎒 {t('prep.bag')}

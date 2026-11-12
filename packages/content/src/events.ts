@@ -1,0 +1,191 @@
+import { parseEventDefs, type DifficultyId } from '@phuot/shared';
+
+export const eventDefs = parseEventDefs([
+  {
+    id: 'flat-tyre',
+    trigger: { kind: 'fault', fault: 'flatTyre' },
+    weight: 1,
+    maxPerTrip: 1,
+    choices: [
+      {
+        id: 'patch',
+        requires: ['patch-kit'],
+        effects: [
+          { type: 'consumeItem', item: 'patch-kit' },
+          { type: 'wait', minutes: 20, activity: 'idle' },
+          { type: 'repair', fault: 'flatTyre' },
+        ],
+      },
+      {
+        id: 'mechanic',
+        effects: [
+          { type: 'money', delta: -150_000 },
+          { type: 'wait', minutes: 45, activity: 'idle' },
+          { type: 'repair', fault: 'flatTyre' },
+        ],
+      },
+      { id: 'walk', effects: [] },
+    ],
+  },
+  {
+    id: 'broken-chain',
+    trigger: { kind: 'fault', fault: 'brokenChain' },
+    weight: 1,
+    maxPerTrip: 1,
+    choices: [
+      {
+        id: 'fix',
+        requires: ['tool-kit'],
+        effects: [
+          { type: 'consumeItem', item: 'tool-kit' },
+          { type: 'wait', minutes: 30, activity: 'idle' },
+          { type: 'repair', fault: 'brokenChain' },
+        ],
+      },
+      {
+        id: 'rescue',
+        effects: [
+          { type: 'money', delta: -300_000 },
+          { type: 'wait', minutes: 90, activity: 'idle' },
+          { type: 'repair', fault: 'brokenChain' },
+        ],
+      },
+      { id: 'walk', effects: [] },
+    ],
+  },
+  {
+    id: 'brake-fade',
+    trigger: { kind: 'fault', fault: 'brakeFade' },
+    weight: 1,
+    maxPerTrip: 1,
+    choices: [
+      {
+        id: 'cool',
+        effects: [
+          { type: 'wait', minutes: 30, activity: 'resting' },
+          { type: 'repair', fault: 'brakeFade' },
+        ],
+      },
+      {
+        id: 'adjust',
+        requires: ['tool-kit'],
+        effects: [
+          { type: 'consumeItem', item: 'tool-kit' },
+          { type: 'wait', minutes: 10, activity: 'idle' },
+          { type: 'repair', fault: 'brakeFade' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'overheat',
+    trigger: { kind: 'fault', fault: 'overheat' },
+    weight: 1,
+    maxPerTrip: 1,
+    choices: [
+      {
+        id: 'rest',
+        effects: [
+          { type: 'wait', minutes: 40, activity: 'resting' },
+          { type: 'repair', fault: 'overheat' },
+        ],
+      },
+      { id: 'continue', effects: [] },
+    ],
+  },
+  {
+    id: 'rain-start',
+    trigger: { kind: 'rainStart' },
+    weight: 1,
+    maxPerTrip: 1,
+    choices: [
+      { id: 'raincoat', requires: ['raincoat'], effects: [] },
+      {
+        id: 'shelter',
+        effects: [
+          { type: 'money', delta: -20_000 },
+          { type: 'wait', minutes: 60, activity: 'resting' },
+          { type: 'hydration', delta: 10 },
+        ],
+      },
+      { id: 'ride', effects: [{ type: 'stamina', delta: -10 }] },
+    ],
+  },
+  {
+    id: 'fog-ma-pi-leng',
+    trigger: { kind: 'fogZone' },
+    weight: 1,
+    maxPerTrip: 1,
+    choices: [
+      { id: 'lights', effects: [{ type: 'wait', minutes: 20, activity: 'idle' }] },
+      {
+        id: 'jacket',
+        requires: ['warm-jacket'],
+        effects: [
+          { type: 'wait', minutes: 45, activity: 'resting' },
+          { type: 'stamina', delta: 5 },
+        ],
+      },
+      { id: 'continue', effects: [{ type: 'stamina', delta: -10 }] },
+    ],
+  },
+  {
+    id: 'corn-seller',
+    trigger: { kind: 'random' },
+    weight: 3,
+    maxPerTrip: 2,
+    choices: [
+      {
+        id: 'buy',
+        effects: [
+          { type: 'money', delta: -20_000 },
+          { type: 'satiety', delta: 20 },
+        ],
+      },
+      { id: 'pass', effects: [] },
+    ],
+  },
+  {
+    id: 'tea-invite',
+    trigger: { kind: 'random' },
+    weight: 2,
+    maxPerTrip: 2,
+    choices: [
+      {
+        id: 'join',
+        effects: [
+          { type: 'wait', minutes: 20, activity: 'resting' },
+          { type: 'hydration', delta: 20 },
+          { type: 'stamina', delta: 5 },
+        ],
+      },
+      { id: 'pass', effects: [] },
+    ],
+  },
+  {
+    id: 'photo-kids',
+    trigger: { kind: 'random' },
+    weight: 2,
+    maxPerTrip: 1,
+    choices: [
+      { id: 'photo', requires: ['camera'], effects: [{ type: 'stamina', delta: 5 }] },
+      { id: 'wave', effects: [] },
+    ],
+  },
+  {
+    id: 'lost-way',
+    trigger: { kind: 'random' },
+    weight: 1,
+    maxPerTrip: 1,
+    choices: [
+      { id: 'map', requires: ['power-bank'], effects: [] },
+      { id: 'ask', effects: [{ type: 'wait', minutes: 15, activity: 'idle' }] },
+    ],
+  },
+]);
+
+export const eventRatePerKm: Record<DifficultyId, number> = {
+  relaxed: 1 / 30,
+  phuot: 1 / 18,
+  real: 1 / 12,
+};

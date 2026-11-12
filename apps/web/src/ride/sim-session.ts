@@ -1,4 +1,12 @@
-import { bikes, items } from '@phuot/content';
+import {
+  applyChoice,
+  initEventState,
+  nextEvent,
+  seededWeather,
+  forecastWeather,
+} from '@phuot/shared';
+import type { Choice, EventDef, EventState, Forecast, Weather } from '@phuot/shared';
+import { bikes, items, packLimits, eventDefs, eventRatePerKm } from '@phuot/content';
 import { hasItem, packTotals, useItem as consumeItem } from '@phuot/shared';
 import type { Inventory, ItemId, FinalizePrepResult } from '@phuot/shared';
 import type { economy, haGiangPois } from '@phuot/content';
@@ -35,17 +43,100 @@ import type {
   RideLimits,
   RideState,
   SimState,
+  SimEvent,
 } from '@phuot/shared';
 import { useGameStore } from '../state/game-store';
 import type { TimedSimEvent } from '../state/game-store';
 
 export class SimSession {
   preparing: boolean;
+  eventState: EventState;
+  event: EventDef | undefined;
+  private pendingEvents: EventDef[] = [];
+  forecast: Forecast | null = null;
+  weatherStatus: 'off' | 'loading' | 'used' | 'fallback' = 'off';
+  weather: Weather = { raining: false, fog: false };
+  private get fogCenterM() {
+    return this.route.stops.find((stop) => stop.id === 'ma-pi-leng')?.distM ?? Infinity;
+  }
+  private weatherAt() {
+    return (
+      (this.forecast && forecastWeather(this.forecast, this.state.clockMin)) ??
+      seededWeather(this.seed, this.state.clockMin, this.ride.distM, this.fogCenterM)
+    );
+  }
+  private schedule(prevDistM: number, prevWeather: Weather, simEvents: SimEvent[] = []) {
+    this.weather = this.weatherAt();
+    const result = nextEvent(
+      this.eventState,
+      {
+        prevDistM,
+        nextDistM: this.ride.distM,
+        weather: this.weather,
+        prevWeather,
+        simEvents,
+        fogZone: Math.abs(this.ride.distM - this.fogCenterM) <= 8000,
+      },
+      eventDefs,
+      eventRatePerKm[this.difficulty.id],
+    );
+    this.eventState = result.eventState;
+    if (result.event) this.pendingEvents.push(result.event);
+    this.showPending();
+  }
+  private showPending() {
+    if (this.paused || !this.pendingEvents.length) return;
+    this.event = this.pendingEvents.shift();
+    this.ride.speedMps = 0;
+  }
+  setForecast(forecast: Forecast | null, status: 'used' | 'fallback') {
+    this.forecast = forecast;
+    this.weatherStatus = status;
+    this.publish(this.ride);
+  }
+  choose(id: string) {
+    const choice = this.event?.choices.find((entry) => entry.id === id);
+    if (!choice) return 'unavailable';
+    const result = applyChoice(
+      this.state,
+      this.inventory,
+      choice,
+      this.difficulty,
+      items,
+      packLimits,
+    );
+    if (!result.ok) return result.reason;
+    this.event = undefined;
+    this.inventory = result.inventory;
+    return this.finish(result);
+  }
+  boat() {
+    if (this.menu?.id !== 'ma-pi-leng' || 'osmId' in this.menu) return 'unavailable';
+    const choice: Choice = {
+      id: 'boat',
+      effects: [
+        { type: 'money', delta: -this.content.economy.nhoQueBoatVnd },
+        { type: 'wait', minutes: 180, activity: 'resting' },
+        { type: 'hydration', delta: -10 },
+      ],
+    };
+    const result = applyChoice(
+      this.state,
+      this.inventory,
+      choice,
+      this.difficulty,
+      items,
+      packLimits,
+    );
+    if (!result.ok) return result.reason;
+    this.inventory = result.inventory;
+    return this.finish(result);
+  }
   backpack = false;
   inventory: Inventory = {};
   readonly seed: number;
   get paused() {
-    return this.preparing || this.backpack || Boolean(this.menu);
+    return this.preparing || this.backpack || Boolean(this.menu) || Boolean(this.event);
   }
   menu: Poi | RouteStop | undefined;
   private ride: RideState;
@@ -75,14 +166,17 @@ export class SimSession {
     this.baseParams = baseParams;
     const id = query.get('difficulty');
     this.difficulty = difficulties[id === 'relaxed' || id === 'real' ? id : 'phuot'];
-    this.preparing = !(
-      ['km', 'fuel', 'difficulty', 'seed', 'fly'].some((key) => query.has(key)) ||
-      query.get('skipPrep') === '1'
-    );
+    this.preparing =
+      query.get('skipPrep') === '0' ||
+      !(
+        ['km', 'fuel', 'difficulty', 'seed', 'fly', 'event'].some((key) => query.has(key)) ||
+        query.get('skipPrep') === '1'
+      );
     const seed = Number(
       query.get('seed') ?? (this.preparing ? crypto.getRandomValues(new Uint32Array(1))[0] : 1),
     );
     this.seed = Number.isSafeInteger(seed) ? seed : 1;
+    this.eventState = initEventState(this.seed);
     this.state = createInitialState(this.difficulty, Number.isSafeInteger(seed) ? seed : 1, 6);
     this.state.moneyVnd -= bikes.find((bike) => bike.id === 'wave')!.rentalVnd;
     // Play-test override, like ?km=, for quickly trying the out-of-fuel behavior.
@@ -92,6 +186,15 @@ export class SimSession {
     }
     this.limits = rideLimits(this.state);
     this.params = applyRideLimits(this.baseParams, this.limits);
+    this.weather = this.weatherAt();
+    const forced = eventDefs.find((entry) => entry.id === query.get('event'));
+    if (forced) {
+      this.pendingEvents.push(forced);
+      this.eventState.counts[forced.id] = 1;
+      this.eventState.lastEventM = ride.distM;
+      if (forced.trigger.kind === 'fogZone') this.eventState.fogSeen = true;
+    }
+    this.showPending();
     this.publish(ride);
   }
 
@@ -106,8 +209,9 @@ export class SimSession {
   }
 
   toggleBackpack() {
-    if (this.preparing || this.menu) return;
+    if (this.preparing || this.menu || this.event) return;
     this.backpack = !this.backpack;
+    this.showPending();
     this.ride.speedMps = 0;
     this.publish(this.ride);
   }
@@ -134,12 +238,19 @@ export class SimSession {
 
   closeMenu() {
     this.menu = undefined;
+    this.showPending();
     this.publish(this.ride);
   }
 
-  private finish(result: SimResult): string {
+  private finish(
+    result: SimResult,
+    prevDistM = this.ride.distM,
+    prevWeather = this.weather,
+    simEvents: SimEvent[] = [],
+  ): string {
     if (!result.ok) return result.reason;
     this.state = result.state;
+    this.schedule(prevDistM, prevWeather, simEvents);
     this.limits = rideLimits(this.state);
     this.params = applyRideLimits(this.baseParams, this.limits);
     this.publish(this.ride);
@@ -187,6 +298,8 @@ export class SimSession {
     if (!this.menu || 'osmId' in this.menu) return 'unavailable';
     const next = nextStop(this.route.stops, this.menu.distM);
     if (!next) return 'unavailable';
+    const prevDistM = this.ride.distM;
+    const prevWeather = this.weatherAt();
     const result = fastTravel(
       this.state,
       this.ride.distM,
@@ -202,12 +315,12 @@ export class SimSession {
       .concat(result.events.map((event) => ({ event, clockMin: result.state.clockMin })))
       .slice(-5);
     this.menu = undefined;
-    this.finish(result);
+    this.finish(result, prevDistM, prevWeather, result.events);
     return result.interrupted ? 'interrupted' : 'success';
   }
 
   callRescue() {
-    if (this.menu || this.state.fuelL > 0) return 'unavailable';
+    if (this.paused || this.state.fuelL > 0) return 'unavailable';
     return this.finish(callRescue(this.state, this.content.economy.rescueFuelVnd));
   }
 
@@ -221,6 +334,8 @@ export class SimSession {
   commit(prev: RideState, next: RideState, dtS: number, grade: number, brake: number) {
     if (this.paused) return;
     this.ride = next;
+    const prevWeather = this.weather;
+    this.weather = this.weatherAt();
     const result = stepSim(
       this.state,
       simInputFromRide({
@@ -231,13 +346,14 @@ export class SimSession {
         grade,
         brake,
         roadRoughness: 0,
-        raining: false,
+        raining: this.weather.raining,
         hasRaincoat: hasItem(this.inventory, 'raincoat'),
         loadKg: packTotals(this.inventory, items).weightKg,
       }),
       this.difficulty,
     );
     this.state = result.state;
+    this.schedule(prev.distM, prevWeather, result.events);
     this.elapsedS += dtS;
     this.sincePublishS += dtS;
     this.limits = rideLimits(this.state);
@@ -248,13 +364,16 @@ export class SimSession {
         .concat(result.events.map((event) => ({ event, clockMin: this.state.clockMin })))
         .slice(-5);
     }
-    if (this.sincePublishS >= 0.1 || result.events.length > 0) this.publish(next);
+    if (this.event || this.sincePublishS >= 0.1 || result.events.length > 0) this.publish(next);
   }
 
   private publish(ride: RideState) {
     useGameStore.setState(
       {
         session: this,
+        event: this.event,
+        weather: this.weather,
+        weatherStatus: this.weatherStatus,
         preparing: this.preparing,
         backpack: this.backpack,
         inventory: this.inventory,
