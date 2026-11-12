@@ -246,3 +246,24 @@ describe('smooth sky daycycle acceptance', () => {
     );
   });
 });
+
+// Pins the fade edges from the spec; the continuity bounds alone accept shifted edges.
+describe('skyAt fade edges', () => {
+  const minuteAt = (elevationDeg: number) =>
+    360 + (720 / Math.PI) * Math.asin(elevationDeg / SUN_MAX_ELEVATION_DEG);
+  it.each([
+    { elevationDeg: -12, stars: 1, disc: 0, shadow: 0 },
+    { elevationDeg: -8, stars: 0.5, disc: 0, shadow: 0 },
+    { elevationDeg: -4, stars: 0, disc: 0, shadow: 0 },
+    { elevationDeg: -1, stars: 0, disc: 0, shadow: 0 },
+    { elevationDeg: 1, stars: 0, disc: 1, shadow: 0 },
+    { elevationDeg: 2, stars: 0, disc: 1, shadow: 0 },
+    { elevationDeg: 6, stars: 0, disc: 1, shadow: 0.5 },
+    { elevationDeg: 10, stars: 0, disc: 1, shadow: 1 },
+  ])('has stars, sun disc and shadow fades at $elevationDeg degrees', (row) => {
+    const sky = skyAt(minuteAt(row.elevationDeg));
+    expect(sky.starsOpacity).toBeCloseTo(row.stars, 6);
+    expect(sky.sunDiscOpacity).toBeCloseTo(row.disc, 6);
+    expect(sky.shadowStrength).toBeCloseTo(row.shadow, 6);
+  });
+});
