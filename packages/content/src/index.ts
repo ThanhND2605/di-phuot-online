@@ -9,3 +9,4 @@ export { bikes } from './bikes.ts';
 export { maintenanceVnd } from './economy.ts';
 export { landmarks, LandmarkSchema } from './landmarks.ts';
 export type { LandmarkDef } from './landmarks.ts';
+export { haGiangWater } from './water.ts';

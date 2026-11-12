@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "data:terrain": "node src/data-terrain.ts",
-    "data:poi": "node src/data-poi.ts"
+    "data:poi": "node src/data-poi.ts",
+    "data:water": "node src/data-water.ts"
   },
   "dependencies": {
     "@phuot/shared": "workspace:^",
