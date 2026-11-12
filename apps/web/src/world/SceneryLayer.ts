@@ -22,6 +22,7 @@ import {
 import type { TerrainStreamer } from './streamers';
 import { createSceneryModel, sceneryKinds, expandScenerySpawn } from './scenery-models';
 import type { SceneryModel, SceneryPiece } from './scenery-models';
+import { SceneryDetail, sceneryDetailKeeps } from './scenery-detail';
 
 // Terrain meshes are translated local geometry. Bucket their actual triangles once,
 // so grounding thousands of cluster pieces does not raycast the full mesh each time.
@@ -119,6 +120,7 @@ export class SceneryLayer {
   private viewVersion = 0;
   private nextCull = 0;
   private lastUpdate = performance.now();
+  readonly detail = new SceneryDetail();
   private route: Pick<Route, 'points'>;
   private seed: number;
   private exclusions: readonly { x: number; z: number; radiusM: number }[];
@@ -135,6 +137,9 @@ export class SceneryLayer {
   update(terrain: Pick<TerrainStreamer, 'tiles' | 'meshes'>, camera: Camera) {
     const frameMs = performance.now() - this.lastUpdate;
     this.lastUpdate = performance.now();
+    // Judge the device only once scenery is on screen, not during the initial load.
+    if (this.count > 0 && this.detail.sample(frameMs))
+      for (const block of this.blocks.values()) block.signature = '';
     if (performance.now() >= this.nextCull) {
       camera.updateMatrixWorld();
       this.frustum.setFromProjectionMatrix(
@@ -335,7 +340,8 @@ export class SceneryLayer {
         for (const mesh of block.meshes.values()) mesh.count = 0;
         for (const [key, entries] of block.tiles) {
           if (!tiles.has(key)) continue;
-          for (const entry of entries) {
+          for (const [ordinal, entry] of entries.entries()) {
+            if (!sceneryDetailKeeps(entry.model, ordinal, this.detail.level)) continue;
             this.bounds.center.setFromMatrixPosition(entry.matrix).add(block.group.position);
             this.bounds.radius = entry.model === 'terrace' ? 40 : 24;
             if (
@@ -377,6 +383,7 @@ export class SceneryLayer {
         ? null
         : document.querySelector<HTMLElement>('[data-ride-speed]');
     if (telemetry) {
+      telemetry.dataset.sceneryDetail = String(this.detail.level);
       telemetry.dataset.sceneryPending = String(
         [...active].reduce(
           (sum, [id, tiles]) =>

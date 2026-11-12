@@ -50,6 +50,7 @@ Quy tắc (hằng số export để test và hiển thị dùng chung):
   - **house**: nhà trình tường H'Mông: tường đất vàng nâu `#c8a272`, mái ngói âm dương xám `#5b5f63` hai mái dốc, cửa gỗ tối.
   - **tree**: thông/pơ mu tán nón xanh đậm, thỉnh thoảng cây tròn.
 - Ngân sách: ≤ 12 draw call cảnh vật cho mỗi block; giữ 60 fps laptop (đo bằng FpsMeter hiện có).
+- Tự giảm chi tiết (`scenery-detail.ts`): nếu hơn 80% khung hình trong một cửa sổ 3 giây chậm hơn 40 ms (dưới ~25 fps), chỉ vẽ 1/2 rồi 1/4 số cây, bụi, đá; nhà, nương ngô, ruộng bậc thang luôn giữ. Chỉ giảm, không tăng lại trong phiên (tránh dao động). `data-scenery-detail` cho biết mức hiện tại. Lý do: cảnh dày gấp ~3 làm trình duyệt không có GPU (CI) và máy yếu tụt khung hình.
 - Bầu trời: drei `<Sky>` theo hướng mặt trời từ `skyAt`, `<Stars>` theo `starsOpacity`, đèn hemisphere/directional theo intensity, màu `fog` theo `fogColor`, near/far theo `weatherVisual`. Ban đêm bật đèn pha xe (SpotLight gắn xe).
 - Mưa: một `InstancedMesh` vạch mưa mảnh quanh camera (hộp ~60 m), rơi theo thời gian thực, số hạt = `rainDrops`; tắt hẳn khi 0.
 
