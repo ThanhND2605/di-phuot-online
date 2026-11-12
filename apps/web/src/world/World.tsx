@@ -24,6 +24,7 @@ import { SimSession } from '../ride/sim-session';
 import { Hud, SimTelemetry } from '../hud/Hud';
 import { RiderModel } from '../ride/RiderModel';
 import { ChaseCamera } from '../ride/ChaseCamera';
+import { LookInput } from '../ride/look-around';
 import { loadWorld } from './loader';
 import { RoadStreamer, TerrainStreamer } from './streamers';
 import { SceneryLayer } from './SceneryLayer';
@@ -40,6 +41,7 @@ type Stats = WorldStats & {
   drawCalls: number;
   sceneryInstances: number;
   landmarks: string;
+  lookYawDeg: number;
 };
 type Data = Awaited<ReturnType<typeof loadWorld>> & {
   content: Pick<typeof import('@phuot/content'), 'economy' | 'haGiangPois' | 'landmarks'>;
@@ -51,6 +53,7 @@ class RideSession {
   readonly keyboard = new RideKeyboard();
   readonly model = new RiderModel();
   readonly chase: ChaseCamera;
+  readonly look: LookInput;
   state: RideState;
   readonly sim: SimSession;
   private context: RideContext;
@@ -61,8 +64,10 @@ class RideSession {
     params: MotorbikeParams,
     difficulties: Data['difficulties'],
     content: Data['content'],
+    canvas: HTMLElement,
   ) {
     this.route = route;
+    this.look = new LookInput(canvas);
     this.chase = new ChaseCamera(params.maxSpeedMps);
     const km = Number(new URLSearchParams(window.location.search).get('km') ?? 0);
     this.state = {
@@ -128,10 +133,12 @@ class RideSession {
       this.route,
       this.model.group.position,
       terrain.group,
+      this.look.update(dtS, this.state.speedMps),
     );
   }
 
   dispose() {
+    this.look.dispose();
     this.keyboard.dispose();
     this.model.dispose();
   }
@@ -154,7 +161,7 @@ class WorldRuntime {
   private elapsed = 0;
   private frames = 0;
 
-  constructor(data: Data, scene: ThreeScene) {
+  constructor(data: Data, scene: ThreeScene, canvas: HTMLElement) {
     this.markers = new PoiMarkers(data.route, data.content.haGiangPois.pois);
     scene.add(this.markers.group);
     this.roads = new RoadStreamer(data.route);
@@ -163,7 +170,7 @@ class WorldRuntime {
       this.fly = new FlyCamera(data.route);
       window.addEventListener('keydown', this.fly.key);
     } else {
-      this.ride = new RideSession(data.route, data.params, data.difficulties, data.content);
+      this.ride = new RideSession(data.route, data.params, data.difficulties, data.content, canvas);
       scene.add(this.ride.model.group);
     }
     const seed =
@@ -214,6 +221,7 @@ class WorldRuntime {
       report({
         sceneryInstances: this.scenery.count,
         landmarks: this.landmarks.visible.join(','),
+        lookYawDeg: Math.round(((this.ride?.look.state.yawRad ?? 0) * 180) / Math.PI),
         markers: this.markers.count,
         drawCalls,
         fps: Math.round(this.frames / this.elapsed),
@@ -256,16 +264,16 @@ function Scene({
   report: (stats: Stats) => void;
   target: RefObject<HTMLDivElement | null>;
 }) {
-  const { scene } = useThree();
+  const { scene, gl } = useThree();
   const runtime = useRef<WorldRuntime | null>(null);
   useEffect(() => {
-    const current = new WorldRuntime(data, scene);
+    const current = new WorldRuntime(data, scene, gl.domElement);
     runtime.current = current;
     return () => {
       current.dispose(scene);
       runtime.current = null;
     };
-  }, [data, scene]);
+  }, [data, scene, gl]);
   useFrame(({ camera, gl }, dt) => {
     runtime.current?.update(camera, dt, report, gl.info.render.calls);
   });
@@ -279,6 +287,7 @@ export function World() {
   const [stats, setStats] = useState<Stats>({
     sceneryInstances: 0,
     landmarks: '',
+    lookYawDeg: 0,
     markers: 0,
     drawCalls: 0,
     initialized: false,
@@ -322,6 +331,7 @@ export function World() {
       data-ride-speed={stats.speedKmh}
       data-scenery-instances={stats.sceneryInstances}
       data-landmarks-visible={stats.landmarks}
+      data-look-yaw={stats.lookYawDeg}
       ref={worldRef}
     >
       <Canvas dpr={[1, 1.5]} camera={{ near: 0.5, far: 2500, fov: 65 }} gl={{ antialias: true }}>
