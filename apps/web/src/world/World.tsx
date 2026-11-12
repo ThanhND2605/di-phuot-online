@@ -28,6 +28,7 @@ import { LookInput } from '../ride/look-around';
 import { loadWorld } from './loader';
 import { RoadStreamer, TerrainStreamer } from './streamers';
 import { SceneryLayer } from './SceneryLayer';
+import { WaterLayer } from './WaterLayer';
 import { LandmarkLayer, placeLandmarks } from './LandmarkLayer';
 import { PoiMarkers } from './PoiMarkers';
 import { FlyCamera } from './FlyCamera';
@@ -40,11 +41,15 @@ type Stats = WorldStats & {
   markers: number;
   drawCalls: number;
   sceneryInstances: number;
+  waterPieces: number;
   landmarks: string;
   lookYawDeg: number;
 };
 type Data = Awaited<ReturnType<typeof loadWorld>> & {
-  content: Pick<typeof import('@phuot/content'), 'economy' | 'haGiangPois' | 'landmarks'>;
+  content: Pick<
+    typeof import('@phuot/content'),
+    'economy' | 'haGiangPois' | 'landmarks' | 'haGiangWater'
+  >;
   params: MotorbikeParams;
   difficulties: Record<DifficultyId, DifficultyParams>;
 };
@@ -147,6 +152,7 @@ class RideSession {
 // Keep simulation orchestration outside React; components only mount and draw the runtime.
 class WorldRuntime {
   readonly scenery: SceneryLayer;
+  readonly water: WaterLayer;
   readonly landmarks: LandmarkLayer;
   readonly markers: PoiMarkers;
   readonly roads: RoadStreamer;
@@ -166,6 +172,8 @@ class WorldRuntime {
     scene.add(this.markers.group);
     this.roads = new RoadStreamer(data.route);
     this.terrain = new TerrainStreamer(data.route, data.index);
+    this.water = new WaterLayer(data.content.haGiangWater.rivers);
+    scene.add(this.water.group);
     if (new URLSearchParams(window.location.search).get('fly') === '1') {
       this.fly = new FlyCamera(data.route);
       window.addEventListener('keydown', this.fly.key);
@@ -193,6 +201,7 @@ class WorldRuntime {
     const requiredDistM = this.readinessFrontier.require(nextDistM);
     const roadReady = this.roads.update(requiredDistM);
     const terrainReady = this.terrain.update(distM, requiredDistM + 400);
+    this.water.update(this.terrain);
     const failed = Boolean(this.terrain.error);
     if (failed && !this.loggedError) {
       console.error('Terrain streaming failed', this.terrain.error);
@@ -220,6 +229,7 @@ class WorldRuntime {
     if (this.elapsed >= 1 || changed) {
       report({
         sceneryInstances: this.scenery.count,
+        waterPieces: this.water.visible,
         landmarks: this.landmarks.visible.join(','),
         lookYawDeg: Math.round(((this.ride?.look.state.yawRad ?? 0) * 180) / Math.PI),
         markers: this.markers.count,
@@ -246,6 +256,8 @@ class WorldRuntime {
     }
     scene.remove(this.roads.group, this.terrain.group);
     scene.remove(this.scenery.group, this.landmarks.group);
+    scene.remove(this.water.group);
+    this.water.dispose();
     this.scenery.dispose();
     this.landmarks.dispose();
     scene.remove(this.markers.group);
@@ -286,6 +298,7 @@ export function World() {
   const [data, setData] = useState<Data>();
   const [stats, setStats] = useState<Stats>({
     sceneryInstances: 0,
+    waterPieces: 0,
     landmarks: '',
     lookYawDeg: 0,
     markers: 0,
@@ -330,6 +343,7 @@ export function World() {
       data-draw-calls={stats.drawCalls}
       data-ride-speed={stats.speedKmh}
       data-scenery-instances={stats.sceneryInstances}
+      data-water-pieces={stats.waterPieces}
       data-landmarks-visible={stats.landmarks}
       data-look-yaw={stats.lookYawDeg}
       ref={worldRef}

@@ -77,3 +77,10 @@ interface LandmarkDef { id: string; stopId?: string; lat: number; lon: number; h
 ## 6. Tham số chơi thử
 
 `?hour=<0–23>` (giờ bắt đầu) và `?weather=clear|rain|fog` (ép thời tiết hiển thị và sự kiện) để test/chụp ảnh. Gắn `data-sky-day`, `data-rain-drops`, `data-scenery-instances`, `data-landmarks-visible` lên phần tử thế giới cho e2e.
+
+## 7. Sông
+
+- Nguồn OSM `waterway=river`, dựng dữ liệu bằng `pnpm data:water`.
+- Mức nước lấp tới bờ thấp, chặn mức nâng ở 20 m; trong khoảng 32 m + nửa bề rộng sông tới đường, trần nước nằm dưới mặt đường 1,5 m.
+- Dựng một ribbon cho cả run rồi chia thành mảnh ≤ 32 đoạn, giữ chung cặp đỉnh biên để không hở ở khúc cong. Màu ngọc `#19a38c`, vật liệu Lambert đặc, chịu sương hiện có.
+- Mảnh chỉ hiện khi tile địa hình tại điểm giữa đã tải; Three tự frustum-cull từng mảnh. `data-water-pieces` đếm mảnh được bật theo tile (trước frustum culling).
