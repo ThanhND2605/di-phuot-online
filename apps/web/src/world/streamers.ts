@@ -86,6 +86,27 @@ export class RoadStreamer extends MeshStream {
   }
 }
 
+// Hà Giang slopes are grass up to roughly 40° and bare grey limestone beyond; tinting by the
+// surface normal shows that without a texture download or extra geometry.
+function createTerrainMaterial() {
+  const material = new MeshLambertMaterial({ color: '#b6ca92' });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vUpness;')
+      .replace(
+        '#include <beginnormal_vertex>',
+        '#include <beginnormal_vertex>\nvUpness = objectNormal.y;',
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vUpness;')
+      .replace(
+        '#include <color_fragment>',
+        '#include <color_fragment>\ndiffuseColor.rgb = mix(vec3(0.56, 0.57, 0.54), diffuseColor.rgb, smoothstep(0.64, 0.8, vUpness));',
+      );
+  };
+  return material;
+}
+
 export class TerrainStreamer extends MeshStream {
   readonly tiles = new Map<string, TerrainTile>();
   private cache = new TerrainCache();
@@ -96,7 +117,7 @@ export class TerrainStreamer extends MeshStream {
   private workerError: unknown;
   private route: Route;
   constructor(route: Route, index: TerrainIndex) {
-    super(new MeshLambertMaterial({ color: '#b6ca92' }));
+    super(createTerrainMaterial());
     this.route = route;
     this.blocks = new Set(index.blocks);
     // Carving/refinement runs off the render thread to keep streaming frames responsive.

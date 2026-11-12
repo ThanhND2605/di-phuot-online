@@ -11,9 +11,11 @@ import {
   type TileCoord,
 } from '../terrain/tiles.ts';
 import {
+  FOREST_PATCH_M,
   MAX_SPAWNS_PER_TILE,
   ROAD_CLEAR_M,
   SCENERY_CELL_M,
+  forestDensity,
   placeScenery,
   type PlacementInput,
   type ScenerySpawn,
@@ -97,9 +99,10 @@ describe('placeScenery acceptance', () => {
     expect(first.length).toBeGreaterThan(0);
     expect(placeScenery(inputFor())).toEqual(first);
     expect(placeScenery({ ...input, seed: 2 })).not.toEqual(first);
-    expect(SCENERY_CELL_M).toBe(32);
+    expect(SCENERY_CELL_M).toBe(16);
     expect(ROAD_CLEAR_M).toBe(14);
-    expect(MAX_SPAWNS_PER_TILE).toBe(160);
+    expect(MAX_SPAWNS_PER_TILE).toBe(640);
+    expect(FOREST_PATCH_M).toBe(128);
   });
 
   it('gives each tile the same result in A/B and B/A load order', () => {
@@ -193,5 +196,65 @@ describe('placeScenery acceptance', () => {
       ),
       { numRuns: 100 },
     );
+    // 16 m cells give four times the spawns to check per run; under coverage this needs
+    // more than Vitest's default 5 s.
+  }, 60_000);
+});
+
+describe('scenery density and forest patches', () => {
+  it('fills a gentle slope densely: at least 250 spawns per tile on average, never over the cap', () => {
+    for (const slope of [0, 0.4]) {
+      const counts = seeds.map((seed) => placeScenery(inputFor(makeTile(slope), seed)).length);
+      expect(counts.reduce((a, b) => a + b, 0) / counts.length).toBeGreaterThanOrEqual(250);
+      expect(Math.max(...counts)).toBeLessThanOrEqual(MAX_SPAWNS_PER_TILE);
+    }
+  });
+
+  it('keeps forestDensity in [0,1], deterministic, seed-dependent and smooth over one metre', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 0xffffffff }),
+        fc.double({ min: -60_000, max: 60_000, noNaN: true }),
+        fc.double({ min: -60_000, max: 60_000, noNaN: true }),
+        (seed, x, z) => {
+          const value = forestDensity(seed, x, z);
+          expect(value).toBeGreaterThanOrEqual(0);
+          expect(value).toBeLessThanOrEqual(1);
+          expect(forestDensity(seed, x, z)).toBe(value);
+          expect(Math.abs(forestDensity(seed, x + 1, z) - value)).toBeLessThan(0.03);
+          expect(Math.abs(forestDensity(seed, x, z + 1) - value)).toBeLessThan(0.03);
+        },
+      ),
+      { numRuns: 300 },
+    );
+    const a = Array.from({ length: 50 }, (_, i) => forestDensity(1, i * 211, i * 97));
+    const b = Array.from({ length: 50 }, (_, i) => forestDensity(2, i * 211, i * 97));
+    expect(a).not.toEqual(b);
+    expect(Math.min(...a)).toBeLessThan(0.3);
+    expect(Math.max(...a)).toBeGreaterThan(0.7);
+  });
+
+  it('is continuous across a tile border: both tiles see the same mask at the shared edge', () => {
+    const edge = tileOrigin({ ix: 3, iy: 0 }).x;
+    for (let z = 0; z < TERRAIN_TILE_SIZE_M; z += 40) {
+      expect(
+        Math.abs(forestDensity(7, edge - 0.01, z) - forestDensity(7, edge + 0.01, z)),
+      ).toBeLessThan(0.001);
+    }
+  });
+
+  it('crowds trees into forest patches: far more per area where the mask is high than low', () => {
+    let dense = 0;
+    let open = 0;
+    for (const seed of seeds) {
+      for (const spawn of placeScenery(inputFor(makeTile(0), seed))) {
+        if (spawn.kind !== 'tree') continue;
+        const forest = forestDensity(seed, spawn.x, spawn.z);
+        if (forest > 0.6) dense += 1;
+        if (forest < 0.4) open += 1;
+      }
+    }
+    expect(open).toBeGreaterThan(0);
+    expect(dense).toBeGreaterThan(4 * open);
   });
 });

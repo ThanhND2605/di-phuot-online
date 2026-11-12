@@ -17,17 +17,17 @@ placeScenery(input: PlacementInput): ScenerySpawn[]
 ```
 
 Quy tắc (hằng số export để test và hiển thị dùng chung):
-- Ứng viên trên lưới `SCENERY_CELL_M = 32` m trong tile (16×16), mỗi ô lệch ngẫu nhiên trong ô. RNG mỗi ô: `nextRandom` từ `hash(seed, tile.coord.ix, tile.coord.iy, cellIndex)` để **cùng tile + seed → cùng kết quả**, không phụ thuộc thứ tự tải tile (nhóm bạn thấy giống nhau).
+- Ứng viên trên lưới `SCENERY_CELL_M = 16` m trong tile (32×32; ban đầu là 32 m nhưng chơi thử thấy quá thưa), mỗi ô lệch ngẫu nhiên trong ô. RNG mỗi ô: `nextRandom` từ `hash(seed, tile.coord.ix, tile.coord.iy, cellIndex)` để **cùng tile + seed → cùng kết quả**, không phụ thuộc thứ tự tải tile (nhóm bạn thấy giống nhau).
 - `d` = khoảng cách ngang tới polyline đường; `slope` = độ dốc địa hình tại điểm (từ lưới độ cao tile, |∇h|).
 - `d < ROAD_CLEAR_M (14)` → không đặt gì. Trong `exclusions` → không đặt gì.
 - Chọn loại theo thứ tự (lần lượt rút số, trúng thì dừng):
-  - `house`: `15 ≤ d ≤ 70`, `slope < 0.3`, p = 0.12 (nhà trình tường tụ dọc đường).
-  - `corn`: `d ≤ 250`, `slope < 0.35`, p = 0.25.
-  - `terrace`: `30 ≤ d ≤ 500`, `0.15 ≤ slope ≤ 0.7`, p = 0.3 (ruộng bậc thang trên sườn vừa).
-  - `karst`: `d ≥ 25`, (`slope > 0.45` hoặc `d > 200`), p = 0.35 (đá tai mèo xám trên sườn dốc, xa đường).
-  - `tree`: `d ≥ 18`, `slope < 0.9`, p = 0.2.
+  - `house`: `15 ≤ d ≤ 70`, `slope < 0.3`, p = 0.08 (nhà trình tường tụ dọc đường).
+  - `corn`: `d ≤ 250`, `slope < 0.35`, p = 0.1.
+  - `terrace`: `30 ≤ d ≤ 500`, `0.15 ≤ slope ≤ 0.7`, p = 0.09 (ruộng bậc thang trên sườn vừa).
+  - `karst`: `d ≥ 25`, (`slope > 0.45` hoặc `d > 200`), p = 0.12 (đá tai mèo xám trên sườn dốc, xa đường).
+  - `tree`: `slope < 0.9`, p = 0.05 ngoài bãi trống → 0.6 trong mảng rừng. Mảng rừng lấy từ `forestDensity(seed, x, z)` ∈ [0,1]: nhiễu trơn theo toạ độ thế giới, ô lưới `FOREST_PATCH_M = 128` m, liên tục qua mép tile; p = 0.05 + 0.55·smoothstep(0.4, 0.6, forest). Nhờ vậy sườn núi có mảng rừng dày xen bãi trống thay vì cây rải đều.
 - `y` = độ cao địa hình tại (x, z) (`sampleTileHeightM`). `rotY ∈ [0, 2π)`, `scale ∈ [0.7, 1.3]`. Nhà xoay mặt về phía đường (rotY hướng tới điểm gần nhất trên đường, ±0.2 rad).
-- Tối đa `MAX_SPAWNS_PER_TILE = 160`.
+- Tối đa `MAX_SPAWNS_PER_TILE = 640` (trần an toàn; dữ liệu thật trung bình ~410 mỗi tile, cao nhất ~600).
 
 ## 2. Bầu trời ngày/đêm (logic thuần, `packages/shared/src/scenery/sky.ts`)
 
@@ -67,6 +67,12 @@ interface LandmarkDef { id: string; stopId?: string; lat: number; lon: number; h
 
 Đặt theo toạ độ thật (chiếu qua hệ toạ độ thế giới hiện có), cao độ = địa hình tại chỗ; không đặt đè lên lòng đường (đẩy ra ≥ 12 m nếu cần). Mỗi địa danh ≤ 3000 tam giác.
 
-## 5. Tham số chơi thử
+## 5. Ngắm cảnh (`apps/web/src/ride/look-around.ts`)
+
+- Kéo chuột hoặc chạm-kéo trên khung 3D để xoay camera quanh xe (ngang 0,006 rad/px, không giới hạn; dọc 0,003 rad/px, kẹp trong [−0,2; 0,45] rad, kéo xuống = nâng camera để nhìn xuống vực ~30°). Phím `Z`/`C` xoay trái/phải 1,6 rad/s.
+- Đang đỗ: góc nhìn giữ nguyên. Đang chạy (> 1 m/s): thả tay 1,5 giây thì camera tự trở về sau xe (để không lái mù).
+- Logic thuần `stepLook` có unit test; `ChaseCamera` chỉ áp góc vào cần camera đã làm mượt. Gắn `data-look-yaw` (độ) cho e2e.
+
+## 6. Tham số chơi thử
 
 `?hour=<0–23>` (giờ bắt đầu) và `?weather=clear|rain|fog` (ép thời tiết hiển thị và sự kiện) để test/chụp ảnh. Gắn `data-sky-day`, `data-rain-drops`, `data-scenery-instances`, `data-landmarks-visible` lên phần tử thế giới cho e2e.

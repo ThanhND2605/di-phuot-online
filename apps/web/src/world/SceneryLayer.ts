@@ -1,7 +1,6 @@
 import {
   blockCoordOf,
   blockKey,
-  MAX_SPAWNS_PER_TILE,
   placeScenery,
   TERRAIN_BLOCK_TILES,
   TERRAIN_TILE_SIZE_M,
@@ -21,12 +20,7 @@ import {
   BufferGeometry,
 } from 'three';
 import type { TerrainStreamer } from './streamers';
-import {
-  createSceneryModel,
-  sceneryModels,
-  sceneryKinds,
-  expandScenerySpawn,
-} from './scenery-models';
+import { createSceneryModel, sceneryKinds, expandScenerySpawn } from './scenery-models';
 import type { SceneryModel, SceneryPiece } from './scenery-models';
 
 // Terrain meshes are translated local geometry. Bucket their actual triangles once,
@@ -124,6 +118,7 @@ export class SceneryLayer {
   private bounds = new Sphere(new Vector3(), 24);
   private viewVersion = 0;
   private nextCull = 0;
+  private lastUpdate = performance.now();
   private route: Pick<Route, 'points'>;
   private seed: number;
   private exclusions: readonly { x: number; z: number; radiusM: number }[];
@@ -138,6 +133,8 @@ export class SceneryLayer {
   }
 
   update(terrain: Pick<TerrainStreamer, 'tiles' | 'meshes'>, camera: Camera) {
+    const frameMs = performance.now() - this.lastUpdate;
+    this.lastUpdate = performance.now();
     if (performance.now() >= this.nextCull) {
       camera.updateMatrixWorld();
       this.frustum.setFromProjectionMatrix(
@@ -225,7 +222,9 @@ export class SceneryLayer {
       const mesh = terrain.meshes.get(job.key);
       if (mesh) {
         mesh.updateMatrixWorld(true);
-        const until = performance.now() + 2;
+        // 2 ms keeps 60 fps smooth; a slow device already drops frames, so it gets a larger
+        // share (up to 8 ms) rather than waiting minutes for scenery to appear.
+        const until = performance.now() + Math.min(8, Math.max(2, frameMs * 0.15));
         do {
           const work = job.spawns.pop();
           if (!work) break;
@@ -311,6 +310,28 @@ export class SceneryLayer {
       const tiles = active.get(id)!;
       const signature = [...tiles.keys()].join(',') + ':' + this.viewVersion;
       if (block.signature !== signature) {
+        // Size each instanced mesh from what the block really holds: a fixed worst-case
+        // capacity would reserve tens of MB per block now that tiles carry ~400 spawns.
+        const need = new Map<SceneryModel, number>();
+        for (const entries of block.tiles.values())
+          for (const entry of entries) need.set(entry.model, (need.get(entry.model) ?? 0) + 1);
+        for (const [kind, count] of need) {
+          const current = block.meshes.get(kind);
+          if (current && current.instanceMatrix.count >= count) continue;
+          if (current) this.discard(block, current);
+          const model = createSceneryModel(kind);
+          // Headroom so tiles finishing one by one do not rebuild the mesh every time.
+          const mesh = new InstancedMesh(model.geometry, model.material, Math.ceil(count * 1.5));
+          if (kind === 'terrace')
+            for (let row = 0; row < 3; row++)
+              mesh.geometry.setAttribute(
+                `terrain${row}`,
+                new InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3),
+              );
+          mesh.frustumCulled = true;
+          block.meshes.set(kind, mesh);
+          block.group.add(mesh);
+        }
         for (const mesh of block.meshes.values()) mesh.count = 0;
         for (const [key, entries] of block.tiles) {
           if (!tiles.has(key)) continue;
@@ -322,36 +343,7 @@ export class SceneryLayer {
               this.bounds.center.distanceToSquared(camera.position) > 1200 ** 2
             )
               continue;
-            let mesh = block.meshes.get(entry.model);
-            if (!mesh) {
-              const model = createSceneryModel(entry.model);
-              mesh = new InstancedMesh(
-                model.geometry,
-                model.material,
-                MAX_SPAWNS_PER_TILE *
-                  TERRAIN_BLOCK_TILES ** 2 *
-                  (entry.model === 'karst'
-                    ? 10
-                    : entry.model === 'spire'
-                      ? 2
-                      : entry.model === 'tree' || entry.model === 'shrub'
-                        ? 4
-                        : 1),
-              );
-              if (entry.model === 'terrace')
-                for (let row = 0; row < 3; row++)
-                  mesh.geometry.setAttribute(
-                    `terrain${row}`,
-                    new InstancedBufferAttribute(
-                      new Float32Array(mesh.instanceMatrix.count * 3),
-                      3,
-                    ),
-                  );
-              mesh.frustumCulled = true;
-              mesh.count = 0;
-              block.meshes.set(entry.model, mesh);
-              block.group.add(mesh);
-            }
+            const mesh = block.meshes.get(entry.model)!;
             if (entry.model === 'terrace')
               for (let row = 0; row < 3; row++)
                 mesh.geometry
@@ -403,16 +395,18 @@ export class SceneryLayer {
     }
   }
 
+  private discard(block: Block, mesh: InstancedMesh) {
+    block.group.remove(mesh);
+    mesh.dispose();
+    mesh.geometry.dispose();
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const material of materials) material.dispose();
+  }
+
   private release(block: Block) {
     this.group.remove(block.group);
-    for (const kind of sceneryModels) {
-      const mesh = block.meshes.get(kind);
-      if (!mesh) continue;
-      mesh.dispose();
-      mesh.geometry.dispose();
-      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      for (const material of materials) material.dispose();
-    }
+    for (const mesh of block.meshes.values()) this.discard(block, mesh);
+    block.meshes.clear();
   }
   dispose() {
     for (const block of this.blocks.values()) this.release(block);

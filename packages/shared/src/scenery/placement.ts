@@ -9,9 +9,10 @@ import {
   type TerrainTile,
 } from '../terrain/tiles.ts';
 
-export const SCENERY_CELL_M = 32;
+export const SCENERY_CELL_M = 16;
 export const ROAD_CLEAR_M = 14;
-export const MAX_SPAWNS_PER_TILE = 160;
+export const MAX_SPAWNS_PER_TILE = 640;
+export const FOREST_PATCH_M = 128;
 
 export type SceneryKind = 'karst' | 'terrace' | 'tree' | 'corn' | 'house';
 
@@ -29,6 +30,31 @@ export interface PlacementInput {
   road: readonly Vec2[];
   seed: number;
   exclusions?: readonly { x: number; z: number; radiusM: number }[];
+}
+
+/**
+ * Smooth 0–1 woodland mask in world metres. Trees crowd where it is high, so slopes read as
+ * forest patches and open fields rather than evenly scattered single trees. It depends only
+ * on seed and world position, so it is continuous across tile borders.
+ */
+export function forestDensity(seed: number, x: number, z: number): number {
+  const gx = x / FOREST_PATCH_M;
+  const gz = z / FOREST_PATCH_M;
+  const ix = Math.floor(gx);
+  const iz = Math.floor(gz);
+  const tx = smoothstep01(gx - ix);
+  const tz = smoothstep01(gz - iz);
+  const corner = (cx: number, cz: number): number =>
+    cellSeed(seed ^ FOREST_SALT, cx, cz, 0) / 0x100000000;
+  const south = corner(ix, iz) + (corner(ix + 1, iz) - corner(ix, iz)) * tx;
+  const north = corner(ix, iz + 1) + (corner(ix + 1, iz + 1) - corner(ix, iz + 1)) * tx;
+  return south + (north - south) * tz;
+}
+
+const FOREST_SALT = 0x5f0e57;
+
+function smoothstep01(t: number): number {
+  return t * t * (3 - 2 * t);
 }
 
 /**
@@ -62,15 +88,15 @@ export function placeScenery(input: PlacementInput): ScenerySpawn[] {
     }
     const slope = tileSlope(tile, local);
     let kind: SceneryKind;
-    if (d >= 15 && d <= 70 && slope < 0.3 && random() < 0.12) {
+    if (d >= 15 && d <= 70 && slope < 0.3 && random() < 0.08) {
       kind = 'house';
-    } else if (d <= 250 && slope < 0.35 && random() < 0.25) {
+    } else if (d <= 250 && slope < 0.35 && random() < 0.1) {
       kind = 'corn';
-    } else if (d >= 30 && d <= 500 && slope >= 0.15 && slope <= 0.7 && random() < 0.3) {
+    } else if (d >= 30 && d <= 500 && slope >= 0.15 && slope <= 0.7 && random() < 0.09) {
       kind = 'terrace';
-    } else if (d >= 25 && (slope > 0.45 || d > 200) && random() < 0.35) {
+    } else if (d >= 25 && (slope > 0.45 || d > 200) && random() < 0.12) {
       kind = 'karst';
-    } else if (d >= 18 && slope < 0.9 && random() < 0.2) {
+    } else if (slope < 0.9 && random() < treeChance(forestDensity(input.seed, x, z))) {
       kind = 'tree';
     } else {
       continue;
@@ -90,6 +116,11 @@ export function placeScenery(input: PlacementInput): ScenerySpawn[] {
     if (spawns.length === MAX_SPAWNS_PER_TILE) break;
   }
   return spawns;
+}
+
+/** 5% in open country rising to 60% inside a forest patch. */
+function treeChance(forest: number): number {
+  return 0.05 + 0.55 * smoothstep01(Math.max(0, Math.min(1, (forest - 0.4) / 0.2)));
 }
 
 function cellSeed(seed: number, ix: number, iy: number, cellIndex: number): number {
