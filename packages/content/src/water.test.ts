@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { River } from '@phuot/shared';
 
 import { haGiangWater } from './water.ts';
+import haGiangJson from '../routes/ha-giang.json';
 import { haGiangRoute } from './routes.ts';
 
 function length(river: River): number {
@@ -72,11 +73,12 @@ describe('haGiangWater acceptance with real terrain', () => {
 
   it('keeps every water point within the terrain corridor including tile margins', () => {
     expect(haGiangWater.rivers.length).toBeGreaterThan(0);
-    expect(haGiangRoute.points.length).toBeGreaterThan(0);
+    // The terrain corridor is generated from the source polyline, not the denser runtime spline.
+    expect(haGiangJson.points.length).toBeGreaterThan(0);
     for (const river of haGiangWater.rivers) {
       for (const p of river.points) {
         let nearest = Infinity;
-        for (const road of haGiangRoute.points)
+        for (const road of haGiangJson.points)
           nearest = Math.min(nearest, Math.hypot(p.x - road.x, p.y - road.y));
         expect(nearest, `${river.id} at (${p.x}, ${p.y})`).toBeLessThanOrEqual(2200);
       }
