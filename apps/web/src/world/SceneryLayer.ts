@@ -126,6 +126,7 @@ export class SceneryLayer {
   private lastUpdate = performance.now();
   readonly detail = new SceneryDetail();
   private route: Pick<Route, 'points'>;
+  private roadCells = new Map<string, number[]>();
   private seed: number;
   private exclusions: readonly { x: number; z: number; radiusM: number }[];
   constructor(
@@ -134,6 +135,28 @@ export class SceneryLayer {
     exclusions: readonly { x: number; z: number; radiusM: number }[] = [],
   ) {
     this.route = route;
+    // Index segment bboxes once; per-tile queries still select the exact same
+    // first/last segment span, including intervening bends outside the window.
+    for (let i = 1; i < route.points.length; i++) {
+      const a = route.points[i - 1]!;
+      const b = route.points[i]!;
+      for (
+        let x = Math.floor(Math.min(a.x, b.x) / TERRAIN_TILE_SIZE_M);
+        x <= Math.floor(Math.max(a.x, b.x) / TERRAIN_TILE_SIZE_M);
+        x++
+      ) {
+        for (
+          let y = Math.floor(Math.min(a.y, b.y) / TERRAIN_TILE_SIZE_M);
+          y <= Math.floor(Math.max(a.y, b.y) / TERRAIN_TILE_SIZE_M);
+          y++
+        ) {
+          const key = `${x}:${y}`;
+          let cell = this.roadCells.get(key);
+          if (!cell) this.roadCells.set(key, (cell = []));
+          cell.push(i);
+        }
+      }
+    }
     this.seed = seed;
     this.exclusions = exclusions;
   }
@@ -192,27 +215,7 @@ export class SceneryLayer {
             this.pending = { block, key, spawns };
             break outer;
           }
-          const x = tile.coord.ix * TERRAIN_TILE_SIZE_M;
-          const y = tile.coord.iy * TERRAIN_TILE_SIZE_M;
-          // Keep original contiguous segments, including endpoints outside the window.
-          // Taking the whole span avoids invented shortcuts across hairpin bends.
-          let first = -1;
-          let last = -1;
-          const points = this.route.points;
-          for (let i = 1; i < points.length; i++) {
-            const a = points[i - 1]!;
-            const b = points[i]!;
-            if (
-              Math.max(a.x, b.x) < x - 600 ||
-              Math.min(a.x, b.x) > x + 1112 ||
-              Math.max(a.y, b.y) < y - 600 ||
-              Math.min(a.y, b.y) > y + 1112
-            )
-              continue;
-            if (first < 0) first = i - 1;
-            last = i;
-          }
-          const road = first < 0 ? [] : points.slice(first, last + 1);
+          const road = this.roadForTile(tile);
           block.tiles.set(key, []);
           const spawns = placeScenery({
             tile,
@@ -411,6 +414,40 @@ export class SceneryLayer {
           this.counts[kind],
         );
     }
+  }
+
+  private roadForTile(tile: TerrainTile) {
+    const x = tile.coord.ix * TERRAIN_TILE_SIZE_M;
+    const y = tile.coord.iy * TERRAIN_TILE_SIZE_M;
+    let first = Infinity;
+    let last = -1;
+    const points = this.route.points;
+    for (
+      let col = Math.floor((x - 600) / TERRAIN_TILE_SIZE_M);
+      col <= Math.floor((x + 1112) / TERRAIN_TILE_SIZE_M);
+      col++
+    ) {
+      for (
+        let row = Math.floor((y - 600) / TERRAIN_TILE_SIZE_M);
+        row <= Math.floor((y + 1112) / TERRAIN_TILE_SIZE_M);
+        row++
+      ) {
+        for (const i of this.roadCells.get(`${col}:${row}`) ?? []) {
+          const a = points[i - 1]!;
+          const b = points[i]!;
+          if (
+            Math.max(a.x, b.x) < x - 600 ||
+            Math.min(a.x, b.x) > x + 1112 ||
+            Math.max(a.y, b.y) < y - 600 ||
+            Math.min(a.y, b.y) > y + 1112
+          )
+            continue;
+          first = Math.min(first, i - 1);
+          last = Math.max(last, i);
+        }
+      }
+    }
+    return last < 0 ? [] : points.slice(first, last + 1);
   }
 
   private discard(block: Block, mesh: InstancedMesh) {
