@@ -9,5 +9,7 @@ test-results
 .DS_Store
 scripts/.cache
 .codex/
+.stryker-tmp/
+packages/shared/reports/
 
 screenshots/
