@@ -49,7 +49,7 @@ describe('frameSteps acceptance', () => {
   );
 
   it.each([
-    [0.1, 0.2],
+    [0.2, 0.1],
     [0.1, Number.NaN],
     [0.1, Number.POSITIVE_INFINITY],
     [0.1, Number.NEGATIVE_INFINITY],
