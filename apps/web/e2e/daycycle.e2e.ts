@@ -36,9 +36,19 @@ for (const [name, hour, drag] of [
       await page.mouse.move(640 + drag, 230, { steps: 12 });
       await page.mouse.up();
     }
+    // The game clock keeps running in real time while scenery loads, so compare the sky with the
+    // live game clock (time-lapse settled) and only bound the drift from the requested hour.
     await expect
-      .poll(async () => Math.abs(Number(await world.getAttribute('data-sky-clock')) - hour * 60))
+      .poll(async () =>
+        Math.abs(
+          Number(await world.getAttribute('data-sky-clock')) -
+            Number(await world.getAttribute('data-sim-clock-exact')),
+        ),
+      )
       .toBeLessThan(2);
+    expect(Math.abs(Number(await world.getAttribute('data-sky-clock')) - hour * 60)).toBeLessThan(
+      10,
+    );
     await page.screenshot({ path: `screenshots/sky-${name}.png` });
     console.log(
       `${name}: FPS ${await page.getByTestId('fps').textContent()}, draws ${await world.getAttribute('data-draw-calls')}, detail ${await world.getAttribute('data-scenery-detail')}`,
