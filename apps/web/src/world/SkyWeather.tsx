@@ -29,6 +29,7 @@ import {
 import type { RefObject } from 'react';
 import { stepSkyClock } from './sky-clock';
 import type { SimSession } from '../ride/sim-session';
+import { parseStartHour } from '../ride/start-hour';
 
 interface Source {
   sim: SimSession;
@@ -171,7 +172,8 @@ function createObjects() {
     group,
     disc,
     halo,
-    initialClock: Number(new URLSearchParams(window.location.search).get('hour') ?? 12) * 60,
+    initialClock:
+      (parseStartHour(new URLSearchParams(window.location.search).get('hour')) ?? 12) * 60,
     shownClock: undefined as number | undefined,
     center: new Vector3(),
     right: new Vector3(),
@@ -240,7 +242,7 @@ function updateSky(
   o.halo.position.copy(o.disc.position);
   o.disc.quaternion.copy(camera.quaternion);
   o.halo.quaternion.copy(camera.quaternion);
-  o.disc.visible = o.halo.visible = !overcast && sky.sunElevationRad > 0;
+  o.disc.visible = o.halo.visible = !overcast && sky.sunDiscOpacity > 0;
   o.disc.material.color.set(sky.sunColor);
   o.halo.material.color.copy(o.disc.material.color);
   o.disc.material.opacity = o.halo.material.opacity = sky.sunDiscOpacity;
@@ -250,9 +252,13 @@ function updateSky(
     o.sun.shadow.map = null;
     o.sun.shadow.mapSize.setScalar(mapSize);
   }
-  // Stop the extra render pass at the first detail reduction; slow devices need that budget for streaming.
-  o.sun.castShadow = sky.shadowStrength > 0 && !overcast && detail >= 1;
-  o.sun.shadow.intensity = sky.shadowStrength;
+  // Keep the shader's shadow count stable across time and weather changes.
+  o.sun.castShadow = detail >= 1;
+  o.sun.shadow.intensity = overcast ? 0 : sky.shadowStrength;
+  const updateShadow = o.sun.shadow.intensity > 0;
+  if (updateShadow && !o.sun.shadow.autoUpdate) o.sun.shadow.needsUpdate = true;
+  if (!updateShadow) o.sun.shadow.needsUpdate = false;
+  o.sun.shadow.autoUpdate = updateShadow;
   o.center.copy(ride?.model.group.position ?? camera.position);
   if (!ride) {
     camera.getWorldDirection(o.up);
@@ -298,7 +304,7 @@ function updateSky(
   o.telemetry += dt;
   if (target.current && o.telemetry >= 0.1) {
     target.current.dataset.skyClock = shownClock.toFixed(1);
-    target.current.dataset.shadows = o.sun.castShadow ? 'on' : 'off';
+    target.current.dataset.shadows = o.sun.castShadow && o.sun.shadow.intensity > 0 ? 'on' : 'off';
     target.current.dataset.skyDay = sky.dayFactor.toFixed(2);
     target.current.dataset.rainDrops = String(weather.rainDrops);
     target.current.dataset.fogFar = String(weather.fogFar);

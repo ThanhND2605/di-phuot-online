@@ -24,6 +24,10 @@ import { createSceneryModel, sceneryKinds, expandScenerySpawn } from './scenery-
 import type { SceneryModel, SceneryPiece } from './scenery-models';
 import { SceneryDetail, sceneryDetailKeeps } from './scenery-detail';
 
+// The shadow region spans ±70 m around the bike, with the chase camera about 8 m away.
+// Keep nearby off-screen casters so turning the camera does not make road shadows pop.
+const SHADOW_CASTER_KEEP_DISTANCE_M = 90;
+
 // Terrain meshes are translated local geometry. Bucket their actual triangles once,
 // so grounding thousands of cluster pieces does not raycast the full mesh each time.
 export function createSurfaceSampler(mesh: Mesh) {
@@ -349,12 +353,14 @@ export class SceneryLayer {
             if (!sceneryDetailKeeps(entry.model, ordinal, this.detail.level)) continue;
             this.bounds.center.setFromMatrixPosition(entry.matrix).add(block.group.position);
             this.bounds.radius = entry.model === 'terrace' ? 40 : 24;
+            const mesh = block.meshes.get(entry.model)!;
+            const distanceSquared = this.bounds.center.distanceToSquared(camera.position);
             if (
-              !this.frustum.intersectsSphere(this.bounds) ||
-              this.bounds.center.distanceToSquared(camera.position) > 1200 ** 2
+              (!this.frustum.intersectsSphere(this.bounds) &&
+                !(mesh.castShadow && distanceSquared <= SHADOW_CASTER_KEEP_DISTANCE_M ** 2)) ||
+              distanceSquared > 1200 ** 2
             )
               continue;
-            const mesh = block.meshes.get(entry.model)!;
             if (entry.model === 'terrace')
               for (let row = 0; row < 3; row++)
                 mesh.geometry
