@@ -3,7 +3,7 @@ import type { RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
 import {
-  MAX_STEP_S,
+  frameSteps,
   ReadinessFrontier,
   routeFrameAt,
   routeHeadingAt,
@@ -20,6 +20,7 @@ import type {
 } from '@phuot/shared';
 import type { Camera, Scene as ThreeScene } from 'three';
 import { t } from '../i18n';
+import { useGameStore } from '../state/game-store';
 import { RideKeyboard } from '../ride/input';
 import { SimSession } from '../ride/sim-session';
 import { Hud, SimTelemetry } from '../hud/Hud';
@@ -108,7 +109,7 @@ class RideSession {
       return this.state;
     }
     const frame = routeFrameAt(this.route.points, this.state.distM);
-    this.context.dtS = Math.min(dtS, MAX_STEP_S);
+    this.context.dtS = dtS;
     this.context.grade = frame.grade;
     this.context.curvaturePerM = frame.curvaturePerM;
     this.context.params = this.sim.params;
@@ -199,33 +200,36 @@ class WorldRuntime {
   }
 
   update(camera: Camera, dt: number, report: (stats: Stats) => void, drawCalls: number) {
-    const nextRide = this.ride?.propose(dt);
-    const distM = this.ride?.state.distM ?? this.fly?.distM ?? 0;
-    // Check the proposed step before moving so even a slow fetch cannot be flown into.
-    const nextDistM = nextRide?.distM ?? this.fly?.nextDistance(dt) ?? distM;
-    const requiredDistM = this.readinessFrontier.require(nextDistM);
-    const roadReady = this.roads.update(requiredDistM);
-    const terrainReady = this.terrain.update(distM, requiredDistM + 400);
-    this.water.update(this.terrain);
-    const failed = Boolean(this.terrain.error);
-    if (failed && !this.loggedError) {
+    const steps = frameSteps(dt);
+    const frameDt = steps.reduce((sum, step) => sum + step, 0);
+    const wasReady = this.areaReady;
+    const hadFailed = this.failed;
+    // Even a zero-duration frame must pump streaming and refresh readiness.
+    for (const step of steps.length ? steps : [0]) {
+      const nextRide = this.ride?.propose(step);
+      const distM = this.ride?.state.distM ?? this.fly?.distM ?? 0;
+      const nextDistM = nextRide?.distM ?? this.fly?.nextDistance(step) ?? distM;
+      const requiredDistM = this.readinessFrontier.require(nextDistM);
+      const roadReady = this.roads.update(requiredDistM);
+      const terrainReady = this.terrain.update(distM, requiredDistM + 400);
+      this.failed = Boolean(this.terrain.error);
+      this.areaReady = roadReady && terrainReady && !this.failed;
+      this.readinessFrontier.resolve(this.areaReady);
+      this.initialized ||= this.areaReady;
+      // Retain speed, but discard the rest of this frame while waiting for chunks.
+      if (!this.areaReady) break;
+      if (this.ride && nextRide) this.ride.commit(nextRide);
+      else if (this.fly) this.fly.distM = nextDistM;
+    }
+    if (this.failed && !this.loggedError) {
       console.error('Terrain streaming failed', this.terrain.error);
       this.loggedError = true;
     }
-    const areaReady = roadReady && terrainReady && !failed;
-    this.readinessFrontier.resolve(areaReady);
-    const changed = areaReady !== this.areaReady || failed !== this.failed;
-    this.areaReady = areaReady;
-    this.failed = failed;
-    this.initialized ||= areaReady;
-    if (this.ride && nextRide) {
-      // Freeze the entire state while streaming; retaining speed avoids repeated hill starts.
-      // Discard waiting time, so loading cannot cause a catch-up jump when the chunk arrives.
-      if (areaReady) this.ride.commit(nextRide);
-      this.ride.draw(camera, Math.min(dt, MAX_STEP_S), this.terrain);
-    } else {
-      this.fly?.update(camera, dt, areaReady);
-    }
+    const changed = this.areaReady !== wasReady || this.failed !== hadFailed;
+    const distM = this.ride?.state.distM ?? this.fly?.distM ?? 0;
+    this.water.update(this.terrain);
+    if (this.ride) this.ride.draw(camera, frameDt, this.terrain);
+    else this.fly?.update(camera, frameDt, false);
     this.scenery.update(this.terrain, camera);
     this.landmarks.update(camera, this.terrain.group);
     this.markers.update(distM, camera, this.terrain.group);
@@ -247,7 +251,7 @@ class WorldRuntime {
         tiles: this.terrain.meshes.size,
         ready: this.areaReady,
         initialized: this.initialized,
-        failed,
+        failed: this.failed,
       });
       this.elapsed = 0;
       this.frames = 0;
@@ -282,7 +286,16 @@ function Scene({
   report: (stats: Stats) => void;
   target: RefObject<HTMLDivElement | null>;
 }) {
-  const { scene, gl } = useThree();
+  const { scene, gl, setFrameloop, invalidate } = useThree();
+  const paused = useGameStore((state) => state?.session.paused ?? false);
+  useEffect(() => {
+    setFrameloop(paused ? 'demand' : 'always');
+    if (!paused) return;
+    // Keep streaming and telemetry alive behind dialogs without drawing continuously.
+    invalidate();
+    const timer = window.setInterval(() => invalidate(), 200);
+    return () => window.clearInterval(timer);
+  }, [paused, setFrameloop, invalidate]);
   const runtime = useRef<WorldRuntime | null>(null);
   useEffect(() => {
     const current = new WorldRuntime(data, scene, gl.domElement);
