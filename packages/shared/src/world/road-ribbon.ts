@@ -120,25 +120,42 @@ export function createRoadRibbonBuilder(
     const q = routePointAt(points, i);
     const span = Math.hypot(q.x - p.x, q.y - p.y);
     if (span > 0) {
-      let bend = 0;
-      for (const j of [i - 1, i]) {
-        if (j === 0 || j === points.length - 1) continue;
-        const prev = routePointAt(points, j - 1),
-          at = routePointAt(points, j),
-          next = routePointAt(points, j + 1);
-        const ux = at.x - prev.x,
-          uy = at.y - prev.y;
-        const vx = next.x - at.x,
-          vy = next.y - at.y;
-        const norm = Math.hypot(ux, uy) * Math.hypot(vx, vy);
-        if (norm > 0)
-          bend = Math.max(
-            bend,
-            Math.min(1, Math.sqrt(Math.max(0, 1 - (ux * vx + uy * vy) / norm))),
-          );
-      }
-      // Collinear densification must not narrow a straight road.
-      if (bend > 1e-6) return (span * 0.45) / (options.halfWidthM * bend);
+      const directions = [i - 1, i].map((j) => {
+        const at = routePointAt(points, j);
+        const prev = routePointAt(points, Math.max(0, j - 1));
+        const next = routePointAt(points, Math.min(points.length - 1, j + 1));
+        const inLength = Math.hypot(at.x - prev.x, at.y - prev.y);
+        const outLength = Math.hypot(next.x - at.x, next.y - at.y);
+        const ux = inLength > 0 ? (at.x - prev.x) / inLength : (next.x - at.x) / outLength;
+        const uy = inLength > 0 ? (at.y - prev.y) / inLength : (next.y - at.y) / outLength;
+        const vx = outLength > 0 ? (next.x - at.x) / outLength : ux;
+        const vy = outLength > 0 ? (next.y - at.y) / outLength : uy;
+        const sum = Math.hypot(ux + vx, uy + vy);
+        return {
+          x: sum > 1e-12 ? (ux + vx) / sum : ux,
+          y: sum > 1e-12 ? (uy + vy) / sum : uy,
+          sharp: Math.max(0, 2 * (1 - ux * vx - uy * vy)),
+        };
+      });
+      const a = directions[0];
+      const b = directions[1];
+      if (!a || !b) throw new RangeError('missing ribbon direction');
+      // For offsets w*sA*nA and w*sB*nB, the two triangle areas
+      // contain span*cosA - w*sB*sin(turn) and span*cosB - w*sA*sin(turn).
+      // Bound both scales by the smaller zero-area root. Unlike a curvature
+      // averaged across incident lengths, this uses this connector's actual
+      // bisector rotation and stays valid when the sampling steps differ.
+      const sine = Math.abs(a.x * b.y - a.y * b.x);
+      const projection = Math.min(
+        Math.abs(a.x * (q.x - p.x) + a.y * (q.y - p.y)),
+        Math.abs(b.x * (q.x - p.x) + b.y * (q.y - p.y)),
+      );
+      const curvatureReach = sine > 1e-12 ? projection / (options.halfWidthM * sine) : Infinity;
+      // Preserve the additional sharp-turn guard for the nonadjacent branch
+      // edges. The triangle bound alone only controls adjacent sections.
+      const branchReach = span / (options.halfWidthM * Math.max(a.sharp, b.sharp));
+      // Keep a 10% margin from a degenerate triangle, including Float32 storage.
+      return 0.9 * Math.min(curvatureReach, branchReach);
     }
     return Infinity;
   };

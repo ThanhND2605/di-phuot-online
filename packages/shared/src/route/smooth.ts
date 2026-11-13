@@ -101,6 +101,13 @@ export function smoothRoutePoints(
       elevation.push((w1 + w2) / (w1 / a + w2 / b));
     }
   }
+  type Sample = { t: number; p: Vec };
+  const intervals: {
+    samples: Sample[];
+    evaluate: (t: number) => Vec;
+    derivative: (t: number) => Vec;
+    insert: (t: number, p: Vec, fraction: number) => void;
+  }[] = [];
   const result: RoutePoint[] = [at(0)];
   for (let i = 0; i < points.length - 1; i++) {
     const a = at(i);
@@ -109,7 +116,7 @@ export function smoothRoutePoints(
     const tb = tangents[i + 1];
     if (!ta || !tb) throw new RangeError('missing tangent');
     const h = knot(i);
-    const insert = (t: number, p: Vec): void => {
+    const insert = (t: number, p: Vec, fraction: number): void => {
       if (t === 1) {
         result.push(b);
         return;
@@ -121,7 +128,7 @@ export function smoothRoutePoints(
         (elevation[i + 1] ?? 0) * span(i),
         t,
       );
-      const distM = a.distM + t * (b.distM - a.distM);
+      const distM = a.distM + fraction * (b.distM - a.distM);
       if (distM <= (result.at(-1)?.distM ?? -Infinity) || distM >= b.distM)
         throw new RangeError('smoothing exceeds distance precision');
       result.push({
@@ -146,6 +153,7 @@ export function smoothRoutePoints(
         (1 - 4 * t + 3 * t * t) * ta.y * h +
         (3 * t * t - 2 * t) * tb.y * h,
     });
+    const samples: Sample[] = [{ t: 0, p: a }];
     let from = 0;
     let start: Vec = a;
     let steps = 0;
@@ -178,9 +186,128 @@ export function smoothRoutePoints(
         }
       }
       start = to === 1 ? b : evaluate(to);
-      insert(to, start);
+      samples.push({ t: to, p: start });
       from = to;
       if (++steps > 1_000_000) throw new RangeError('smoothing sample limit reached');
+    }
+    // Spread the remainder over several final steps. Check the same tangent
+    // bounds before accepting a redistribution, rather than halving a nearly
+    // admissible step and recreating a tiny endpoint segment.
+    const lastStep = samples.at(-1);
+    const beforeLast = samples.at(-2);
+    const beforeTail = samples.at(-3);
+    if (
+      lastStep &&
+      beforeLast &&
+      beforeTail &&
+      length(delta(beforeLast.p, lastStep.p)) < length(delta(beforeTail.p, beforeLast.p)) * 0.6
+    ) {
+      const tailStart = Math.max(0, samples.length - 5);
+      const tail = samples[tailStart];
+      if (!tail) throw new RangeError('missing smoothing tail');
+      let count = samples.length - 1 - tailStart;
+      for (;;) {
+        const replacement: Sample[] = [];
+        let previous = tail;
+        let valid = true;
+        for (let j = 1; j <= count; j++) {
+          const t = j === count ? 1 : tail.t + ((1 - tail.t) * j) / count;
+          const p = t === 1 ? b : evaluate(t);
+          const chord = delta(previous.p, p);
+          if (
+            length(chord) > maxSegment ||
+            [previous.t, t, (previous.t + t) / 2].some(
+              (u) => angle(chord, derivative(u)) > maxTurn / 2,
+            )
+          ) {
+            valid = false;
+            break;
+          }
+          replacement.push({ t, p });
+          previous = { t, p };
+        }
+        if (valid) {
+          samples.splice(tailStart + 1, samples.length, ...replacement);
+          break;
+        }
+        if (++count > 1_000_000) throw new RangeError('smoothing tail limit reached');
+      }
+    }
+    intervals.push({ samples, evaluate, derivative, insert });
+  }
+  // Refine only the longer neighbour. Original markers stay fixed, including
+  // when a change of curvature across a marker calls for a shorter approach.
+  for (let pass = 0; ; pass++) {
+    let changed = false;
+    let previous:
+      { interval: (typeof intervals)[number]; index: number; length: number } | undefined;
+    const split = (interval: (typeof intervals)[number], index: number): void => {
+      const a = interval.samples[index - 1];
+      const b = interval.samples[index];
+      if (!a || !b) throw new RangeError('missing smoothing step');
+      const t = (a.t + b.t) / 2;
+      interval.samples.splice(index, 0, { t, p: interval.evaluate(t) });
+      changed = true;
+    };
+    for (const interval of intervals) {
+      for (let j = 1; j < interval.samples.length; j++) {
+        const a = interval.samples[j - 1];
+        const b = interval.samples[j];
+        if (!a || !b) throw new RangeError('missing smoothing step');
+        const chord = delta(a.p, b.p);
+        const size = length(chord);
+        if (
+          size > maxSegment ||
+          [a.t, b.t, (a.t + b.t) / 2].some(
+            (t) => angle(chord, interval.derivative(t)) > maxTurn / 2,
+          )
+        ) {
+          split(interval, j);
+          previous = undefined;
+          j--;
+          continue;
+        }
+        if (previous && Math.min(size, previous.length) < Math.max(size, previous.length) * 0.25) {
+          if (size > previous.length) {
+            split(interval, j);
+            j--;
+          } else {
+            split(previous.interval, previous.index);
+            if (previous.interval === interval) j++;
+          }
+          previous = undefined;
+          continue;
+        }
+        previous = { interval, index: j, length: size };
+      }
+    }
+    if (!changed) break;
+    if (pass >= 100) throw new RangeError('smoothing spacing limit reached');
+  }
+  for (const interval of intervals) {
+    const arcs = [0];
+    let total = 0;
+    for (let j = 1; j < interval.samples.length; j++) {
+      const a = interval.samples[j - 1];
+      const b = interval.samples[j];
+      if (!a || !b) throw new RangeError('missing smoothing step');
+      // Three-point Gauss-Legendre integration of the cubic's speed. The
+      // heading-limited intervals make this accurate even at tight bends.
+      const mid = (a.t + b.t) / 2;
+      const half = (b.t - a.t) / 2;
+      const offset = half * Math.sqrt(3 / 5);
+      total +=
+        (half *
+          (5 * length(interval.derivative(mid - offset)) +
+            8 * length(interval.derivative(mid)) +
+            5 * length(interval.derivative(mid + offset)))) /
+        9;
+      arcs.push(total);
+    }
+    for (let j = 1; j < interval.samples.length; j++) {
+      const sample = interval.samples[j];
+      if (!sample) throw new RangeError('missing smoothing sample');
+      interval.insert(sample.t, sample.p, (arcs[j] ?? 0) / total);
     }
   }
   return result;
