@@ -29,9 +29,7 @@ export class FlyCamera {
     if (event.key === '-') this.speed = Math.max(0, this.speed - 10);
   };
   nextDistance(dt: number) {
-    return this.paused
-      ? this.distM
-      : Math.min(this.route.lengthM, this.distM + this.speed * Math.min(dt, 0.1));
+    return this.paused ? this.distM : Math.min(this.route.lengthM, this.distM + this.speed * dt);
   }
   update(camera: Camera, dt: number, ready: boolean) {
     if (ready) this.distM = this.nextDistance(dt);
