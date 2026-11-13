@@ -10,6 +10,7 @@ import {
   parseWaterFile,
   polylineLength,
   sampleTileHeightM,
+  smoothRoutePoints,
   tileCoordAt,
   tileKey,
   tileOrigin,
@@ -106,6 +107,8 @@ async function main(): Promise<void> {
   const query = `[out:json][timeout:180];\nway["waterway"="river"](${bbox});\nout body geom;`;
   const ways = await loadWays(query, process.argv.includes('--refresh'));
   log(`${ways.length} OSM river ways; ${tiles.size} terrain tiles`);
+  // Water ceilings must follow the smoothed road geometry rendered by the game.
+  route.points = smoothRoutePoints(route.points);
   const rivers = buildWater(ways, route, heightAt, HA_GIANG_WATER_CONFIG);
   const file = parseWaterFile({
     schemaVersion: 1,
