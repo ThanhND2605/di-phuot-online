@@ -26,6 +26,12 @@ echo "== Kiểm tra toàn vẹn so với $BASE (merge-base ${MB:0:8}) =="
 
 # 1. Test cũ bị sửa, xoá hoặc đổi tên
 T=$(git diff --name-status "$MB" | grep -E '^(M|D|R)' | grep -E "$TEST_RE" || true)
+# A justified edit to an existing test is approved like config: "<path> <sha256 12> # reason".
+if [ -n "$T" ] && [ -f .integrity-allow ]; then
+  for f in $(echo "$T" | awk '$1 ~ /^M/ { print $2 }'); do
+    grep -qE "^$f $(sha256sum "$f" | cut -c1-12)( |$)" .integrity-allow && { echo "   ✔ Đã duyệt: $f"; T=$(echo "$T" | grep -vE "^M[[:space:]]+$f$"); }
+  done
+fi
 [ -n "$T" ] && { flag "Test đã có bị SỬA/XOÁ/ĐỔI TÊN (phải có lý do chính đáng):"; echo "$T" | show; }
 
 # 2. Số lượng test case giảm
