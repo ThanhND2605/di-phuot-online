@@ -47,6 +47,7 @@ import type {
 } from '@phuot/shared';
 import { useGameStore } from '../state/game-store';
 import type { TimedSimEvent } from '../state/game-store';
+import { parseStartHour } from './start-hour';
 
 export class SimSession {
   preparing: boolean;
@@ -180,15 +181,7 @@ export class SimSession {
       query.get('seed') ?? (this.preparing ? crypto.getRandomValues(new Uint32Array(1))[0] : 1),
     );
     this.seed = Number.isSafeInteger(seed) ? seed : 1;
-    const hour = query.get('hour');
-    if (
-      hour !== null &&
-      hour.trim() !== '' &&
-      Number.isInteger(Number(hour)) &&
-      Number(hour) >= 0 &&
-      Number(hour) <= 23
-    )
-      this.startHour = Number(hour);
+    this.startHour = parseStartHour(query.get('hour'));
     const weather = query.get('weather');
     if (weather === 'clear' || weather === 'rain' || weather === 'fog')
       this.forcedWeather = { raining: weather === 'rain', fog: weather === 'fog' };

@@ -84,6 +84,7 @@ export class LandmarkLayer {
       const current = this.active.get(p.id);
       if (!current && d <= SHOW_M) {
         const mesh = createLandmarkModel(p.id);
+        mesh.castShadow = mesh.receiveShadow = true;
         mesh.visible = false;
         mesh.rotation.y = p.headingRad;
         this.group.add(mesh);

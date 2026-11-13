@@ -21,6 +21,7 @@ function createMesh(data: MeshData, material: MeshLambertMaterial) {
   geometry.setAttribute('normal', new BufferAttribute(data.normals, 3));
   geometry.setIndex(new BufferAttribute(data.indices, 1));
   const mesh = new Mesh(geometry, material);
+  mesh.receiveShadow = true;
   // The GPU receives small local coordinates; Three computes the camera-relative transform.
   mesh.position.set(data.anchor.x, data.anchor.y, data.anchor.z);
   return mesh;

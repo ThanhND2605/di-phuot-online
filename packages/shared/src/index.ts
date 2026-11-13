@@ -162,8 +162,14 @@ export {
   placeScenery,
 } from './scenery/placement.ts';
 export type { SceneryKind, ScenerySpawn, PlacementInput } from './scenery/placement.ts';
-export { RAIN_DROPS, skyAt, weatherVisual } from './scenery/sky.ts';
-export type { SkyState, WeatherVisual } from './scenery/sky.ts';
+export {
+  RAIN_DROPS,
+  SUN_MAX_ELEVATION_DEG,
+  SKY_KEYFRAMES,
+  skyAt,
+  weatherVisual,
+} from './scenery/sky.ts';
+export type { SkyKeyframe, SkyState, WeatherVisual } from './scenery/sky.ts';
 export { parseWaterFile, WaterFileSchema } from './water/schema.ts';
 export type { WaterPoint, River, WaterFile } from './water/schema.ts';
 export {

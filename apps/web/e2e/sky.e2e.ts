@@ -3,7 +3,7 @@ import { vi } from '../src/i18n/vi';
 
 for (const sample of [
   { name: 'sky-noon', query: 'km=45&hour=12', day: 1, rain: 0, far: 1500 },
-  { name: 'sky-sunset', query: 'km=45&hour=18&weather=clear', day: 0.35, rain: 0, far: 1500 },
+  { name: 'sky-sunset', query: 'km=45&hour=18&weather=clear', day: 0.65, rain: 0, far: 1500 },
   { name: 'sky-night', query: 'km=45&hour=22', day: 0, rain: 0, far: 1500 },
   { name: 'rain', query: 'km=45&weather=rain', rain: 2500, far: 900 },
   { name: 'fog-mapileng', query: 'km=150&weather=fog&hour=7', day: 1, rain: 0, far: 260 },
@@ -35,7 +35,9 @@ for (const sample of [
     }
     await page.waitForTimeout(2000);
     await page.screenshot({ path: `screenshots/t11-${sample.name}.png` });
-    console.log(`${sample.name} FPS: ${await page.getByTestId('fps').textContent()}`);
+    console.log(
+      `${sample.name} FPS: ${await page.getByTestId('fps').textContent()}, draws: ${await world.getAttribute('data-draw-calls')}`,
+    );
     expect(errors).toEqual([]);
   });
 }
