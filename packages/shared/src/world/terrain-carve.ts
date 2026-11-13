@@ -1,5 +1,5 @@
 import { TERRAIN_TILE_SIZE_M } from '../terrain/tiles.ts';
-import { buildRoadRibbon } from './road-ribbon.ts';
+import { createRoadRibbonBuilder } from './road-ribbon.ts';
 import { routePointAt } from './route-sampling.ts';
 import type { RoadCarveOptions } from './terrain-mesh.ts';
 import type { RoutePointLike } from './route-sampling.ts';
@@ -19,9 +19,17 @@ export function createTerrainCarver(
     dy: number;
     dh: number;
     lengthSquared: number;
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
     planes: { x: number; y: number; h: number }[];
   }[] = [];
   if (carve !== undefined) {
+    const ribbon = createRoadRibbonBuilder(carve.points, {
+      halfWidthM: carve.halfWidthM,
+      liftM: 0,
+    });
     // Cull once per tile, so each grid vertex only projects onto nearby route segments.
     for (let i = 1; i < carve.points.length; i += 1) {
       const a = routePointAt(carve.points, i - 1);
@@ -37,10 +45,7 @@ export function createTerrainCarver(
       const dy = b.y - a.y;
       const planes: { x: number; y: number; h: number }[] = [];
       if (b.distM > a.distM && carve.halfWidthM > 0) {
-        const mesh = buildRoadRibbon(carve.points, a.distM, b.distM, {
-          halfWidthM: carve.halfWidthM,
-          liftM: 0,
-        });
+        const mesh = ribbon(a.distM, b.distM);
         for (let j = 0; j < mesh.indices.length; j += 3) {
           const u = (mesh.indices[j] ?? 0) * 3;
           const v = (mesh.indices[j + 1] ?? 0) * 3;
@@ -60,11 +65,24 @@ export function createTerrainCarver(
           planes.push({ x, y, h: (mesh.positions[u + 1] ?? 0) - x * ax - y * ay });
         }
       }
-      segments.push({ a, dx, dy, dh: b.elevM - a.elevM, lengthSquared: dx * dx + dy * dy, planes });
+      segments.push({
+        a,
+        dx,
+        dy,
+        dh: b.elevM - a.elevM,
+        lengthSquared: dx * dx + dy * dy,
+        planes,
+        minX: Math.min(a.x, b.x) - radius,
+        maxX: Math.max(a.x, b.x) + radius,
+        minY: Math.min(a.y, b.y) - radius,
+        maxY: Math.max(a.y, b.y) + radius,
+      });
     }
   }
   // Local buckets avoid scanning every nearby hairpin at every refined vertex.
-  const bucketSize = 32;
+  // Dense splines put many short segments in a 32 m cell. Finer cells
+  // reduce projection work without changing the conservative segment bounds.
+  const bucketSize = 8;
   const stride = TERRAIN_TILE_SIZE_M / bucketSize + 1;
   const buckets: (typeof segments)[] = Array.from({ length: stride * stride }, () => []);
   for (const segment of segments) {
@@ -100,6 +118,9 @@ export function createTerrainCarver(
     let roadHeight: number | undefined;
     let surfaceHeight = Infinity;
     for (const segment of candidates(x, y)) {
+      // Refinement needs a wider corridor than carving; reject its extra
+      // segments before projection and the two ribbon-plane evaluations.
+      if (x < segment.minX || x > segment.maxX || y < segment.minY || y > segment.maxY) continue;
       const { a, dx, dy, dh, lengthSquared } = segment;
       const t =
         lengthSquared === 0

@@ -6,6 +6,7 @@ import {
   frameSteps,
   ReadinessFrontier,
   routeFrameAt,
+  routeHeadingAt,
   sampleRouteAt,
   stepRide,
 } from '@phuot/shared';
@@ -45,6 +46,7 @@ type Stats = WorldStats & {
   waterPieces: number;
   landmarks: string;
   lookYawDeg: number;
+  rideHeadingDeg: number;
 };
 type Data = Awaited<ReturnType<typeof loadWorld>> & {
   content: Pick<
@@ -56,6 +58,7 @@ type Data = Awaited<ReturnType<typeof loadWorld>> & {
 };
 
 class RideSession {
+  headingRad = 0;
   readonly keyboard = new RideKeyboard();
   readonly model = new RiderModel();
   readonly chase: ChaseCamera;
@@ -130,6 +133,8 @@ class RideSession {
 
   draw(camera: Camera, dtS: number, terrain: TerrainStreamer) {
     const point = sampleRouteAt(this.route.points, this.state.distM);
+    this.headingRad = routeHeadingAt(this.route.points, this.state.distM);
+    point.headingRad = this.headingRad;
     const frame = routeFrameAt(this.route.points, this.state.distM);
     this.model.update(this.state, point, frame.grade);
     this.chase.update(
@@ -236,6 +241,7 @@ class WorldRuntime {
         waterPieces: this.water.visible,
         landmarks: this.landmarks.visible.join(','),
         lookYawDeg: Math.round(((this.ride?.look.state.yawRad ?? 0) * 180) / Math.PI),
+        rideHeadingDeg: ((this.ride?.headingRad ?? 0) * 180) / Math.PI,
         markers: this.markers.count,
         drawCalls,
         fps: Math.round(this.frames / this.elapsed),
@@ -320,6 +326,7 @@ export function World() {
     waterPieces: 0,
     landmarks: '',
     lookYawDeg: 0,
+    rideHeadingDeg: 0,
     markers: 0,
     drawCalls: 0,
     initialized: false,
@@ -361,6 +368,7 @@ export function World() {
       data-poi-markers={stats.markers}
       data-draw-calls={stats.drawCalls}
       data-ride-speed={stats.speedKmh}
+      data-ride-heading={stats.rideHeadingDeg.toFixed(1)}
       data-scenery-instances={stats.sceneryInstances}
       data-water-pieces={stats.waterPieces}
       data-landmarks-visible={stats.landmarks}

@@ -181,3 +181,10 @@ export {
   WATER_SMOOTH_SAMPLES,
 } from './water/drape.ts';
 export type { HeightAt } from './water/drape.ts';
+export {
+  smoothRoutePoints,
+  ROUTE_SMOOTH_MAX_TURN_DEG,
+  ROUTE_SMOOTH_MAX_SEGMENT_M,
+} from './route/smooth.ts';
+export type { RouteSmoothOptions } from './route/smooth.ts';
+export { routeHeadingAt } from './world/route-heading.ts';

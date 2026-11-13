@@ -67,6 +67,7 @@ export function placeScenery(input: PlacementInput): ScenerySpawn[] {
   const origin = tileOrigin(tile.coord);
   const cellsPerSide = TERRAIN_TILE_SIZE_M / SCENERY_CELL_M;
   const spawns: ScenerySpawn[] = [];
+  const nearestRoadPoint = createRoadQuery(road);
   for (let cellIndex = 0; cellIndex < cellsPerSide ** 2; cellIndex += 1) {
     let seed = cellSeed(input.seed, tile.coord.ix, tile.coord.iy, cellIndex);
     const random = (): number => {
@@ -80,7 +81,7 @@ export function placeScenery(input: PlacementInput): ScenerySpawn[] {
     };
     const x = origin.x + local.x;
     const z = origin.y + local.y;
-    const nearest = nearestRoadPoint(x, z, road);
+    const nearest = nearestRoadPoint(x, z);
     const d = Math.sqrt(nearest.distanceSquared);
     if (d < ROAD_CLEAR_M) continue;
     if (exclusions.some((area) => Math.hypot(x - area.x, z - area.z) < area.radiusM)) {
@@ -132,28 +133,112 @@ function cellSeed(seed: number, ix: number, iy: number, cellIndex: number): numb
   return hash;
 }
 
-function nearestRoadPoint(x: number, z: number, road: readonly Vec2[]) {
-  // An empty road has infinite clearance; a single vertex is a point road.
-  let nearest = { x: 0, z: 0, distanceSquared: Infinity };
-  let previous: Vec2 | undefined;
-  for (const point of road) {
-    const a = previous ?? point;
+interface RoadSegment {
+  index: number;
+  a: Vec2;
+  dx: number;
+  dz: number;
+  lengthSquared: number;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+interface RoadNode {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  segments?: RoadSegment[];
+  left?: RoadNode;
+  right?: RoadNode;
+}
+
+function createRoadQuery(road: readonly Vec2[]) {
+  const segments = road.map((point, index): RoadSegment => {
+    const a = road[index - 1] ?? point;
     const dx = point.x - a.x;
     const dz = point.y - a.y;
-    const lengthSquared = dx * dx + dz * dz;
-    const t =
-      lengthSquared === 0
-        ? 0
-        : Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.y) * dz) / lengthSquared));
-    const px = a.x + t * dx;
-    const pz = a.y + t * dz;
-    const distanceSquared = (x - px) ** 2 + (z - pz) ** 2;
-    if (distanceSquared < nearest.distanceSquared) {
-      nearest = { x: px, z: pz, distanceSquared };
+    // Projection can round just outside the endpoint bbox. Expand only the
+    // search bounds, leaving the original projection arithmetic untouched.
+    const pad =
+      Math.max(1, Math.abs(a.x), Math.abs(a.y), Math.abs(point.x), Math.abs(point.y)) *
+      Number.EPSILON *
+      8;
+    return {
+      index,
+      a,
+      dx,
+      dz,
+      lengthSquared: dx * dx + dz * dz,
+      minX: Math.min(a.x, point.x) - pad,
+      maxX: Math.max(a.x, point.x) + pad,
+      minZ: Math.min(a.y, point.y) - pad,
+      maxZ: Math.max(a.y, point.y) + pad,
+    };
+  });
+  const build = (items: RoadSegment[]): RoadNode => {
+    const node: RoadNode = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+    for (const segment of items) {
+      node.minX = Math.min(node.minX, segment.minX);
+      node.maxX = Math.max(node.maxX, segment.maxX);
+      node.minZ = Math.min(node.minZ, segment.minZ);
+      node.maxZ = Math.max(node.maxZ, segment.maxZ);
     }
-    previous = point;
-  }
-  return nearest;
+    if (items.length <= 8) node.segments = items;
+    else {
+      const axisX = node.maxX - node.minX >= node.maxZ - node.minZ;
+      items.sort((a, b) =>
+        axisX ? a.minX + a.maxX - (b.minX + b.maxX) : a.minZ + a.maxZ - (b.minZ + b.maxZ),
+      );
+      const middle = Math.floor(items.length / 2);
+      node.left = build(items.slice(0, middle));
+      node.right = build(items.slice(middle));
+    }
+    return node;
+  };
+  const root = build(segments);
+  return (x: number, z: number) => {
+    // The first vertex is also a degenerate segment, exactly as in the linear scan.
+    let nearest = { x: 0, z: 0, distanceSquared: Infinity };
+    let nearestIndex = -1;
+    const lowerBound = (node: RoadNode) => {
+      const dx = Math.max(node.minX - x, 0, x - node.maxX);
+      const dz = Math.max(node.minZ - z, 0, z - node.maxZ);
+      return dx * dx + dz * dz;
+    };
+    const visit = (node: RoadNode): void => {
+      if (lowerBound(node) > nearest.distanceSquared) return;
+      if (node.segments) {
+        for (const { index, a, dx, dz, lengthSquared } of node.segments) {
+          const t =
+            lengthSquared === 0
+              ? 0
+              : Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.y) * dz) / lengthSquared));
+          const px = a.x + t * dx;
+          const pz = a.y + t * dz;
+          const distanceSquared = (x - px) ** 2 + (z - pz) ** 2;
+          // Traversal order may differ; the original strict comparison lets
+          // the earliest segment win every exact tie, including shared endpoints.
+          if (
+            distanceSquared < nearest.distanceSquared ||
+            (distanceSquared === nearest.distanceSquared && index < nearestIndex)
+          ) {
+            nearest = { x: px, z: pz, distanceSquared };
+            nearestIndex = index;
+          }
+        }
+      } else if (node.left && node.right) {
+        const first = lowerBound(node.left) <= lowerBound(node.right) ? node.left : node.right;
+        const second = first === node.left ? node.right : node.left;
+        visit(first);
+        visit(second);
+      }
+    };
+    visit(root);
+    return nearest;
+  };
 }
 
 function tileSlope(tile: TerrainTile, local: Vec2): number {

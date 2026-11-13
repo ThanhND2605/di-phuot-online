@@ -3,3 +3,4 @@
 packages/shared/vitest.config.ts 324eda8c4ea4 # T06: bật coverage-v8 với ngưỡng 90% cho src/sim (người dùng cho phép ngày 2026-11-11)
 .github/workflows/ci.yml 9870ea68420e # Chia e2e thành 3 shard song song, giới hạn 25 phút/shard (người dùng cho phép ngày 2026-11-13)
 packages/shared/src/scenery/sky.test.ts 5b53073b079a # Bỏ khối skyAt cũ ghim mặt trời 70° và chuyển ngày/đêm tuyến tính; thay bằng sky.daycycle.test.ts (commit 9caa5bd, người dùng duyệt 2026-11-13)
+packages/content/src/water.test.ts 30df55236816 # Test hành lang địa hình so với tuyến JSON gốc thay vì spline 57k điểm (quá giờ 5 s); assertion giữ nguyên (commit 21e4bda, người dùng duyệt 2026-11-13)

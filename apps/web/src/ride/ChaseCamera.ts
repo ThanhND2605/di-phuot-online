@@ -1,5 +1,5 @@
 import type { RideState, Route } from '@phuot/shared';
-import { sampleRouteAt } from '@phuot/shared';
+import { routeHeadingAt, sampleRouteAt } from '@phuot/shared';
 import { Camera, Group, Raycaster, Vector3 } from 'three';
 import type { Intersection } from 'three';
 import type { LookState } from './look-around';
@@ -35,14 +35,15 @@ export class ChaseCamera {
     look: Pick<LookState, 'yawRad' | 'pitchRad'> = { yawRad: 0, pitchRad: 0 },
   ) {
     const point = sampleRouteAt(route.points, state.distM);
+    const headingRad = routeHeadingAt(route.points, state.distM);
     const ahead = sampleRouteAt(route.points, state.distM + 9);
     const distance = 6.5 + Math.min(state.speedMps / this.maxSpeedMps, 1) * 1.5;
     const behind = sampleRouteAt(route.points, state.distM - distance);
     const alpha = this.initialized ? -Math.expm1(-7 * dtS) : 1;
     this.desired.set(
-      -Math.sin(point.headingRad) * distance,
+      -Math.sin(headingRad) * distance,
       3.2 + Math.max(0, behind.elevM - point.elevM),
-      Math.cos(point.headingRad) * distance,
+      Math.cos(headingRad) * distance,
     );
     // Smooth the boom relative to the bike so SPEED_SCALE cannot leave the camera behind.
     this.boom.lerp(this.desired, alpha);
