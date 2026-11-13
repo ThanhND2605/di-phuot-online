@@ -18,7 +18,8 @@
     "format:check": "prettier --check .",
     "check:integrity": "bash scripts/check-integrity.sh",
     "data:terrain": "pnpm --filter @phuot/scripts data:terrain",
-    "data:poi": "pnpm --filter @phuot/scripts data:poi"
+    "data:poi": "pnpm --filter @phuot/scripts data:poi",
+    "data:water": "pnpm --filter @phuot/scripts data:water"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

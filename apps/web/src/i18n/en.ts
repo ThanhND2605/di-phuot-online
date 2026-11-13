@@ -192,7 +192,7 @@ export const en: Record<keyof typeof vi, string> = {
   'world.controls': '+ / − speed · Space pause / resume',
   'ride.ready': 'Riding',
   'ride.stopped': 'Stopped',
-  'ride.controls': 'W/↑ throttle · S/↓ brake · A/D steer',
+  'ride.controls': 'W/↑ throttle · S/↓ brake · A/D steer · Drag or Z/C to look around',
   'ride.speedUnit': 'km/h',
   'world.attribution': '© OpenStreetMap contributors',
   'app.loading': 'Loading...',

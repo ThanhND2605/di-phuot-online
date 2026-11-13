@@ -2,9 +2,15 @@ import type { RideState, Route } from '@phuot/shared';
 import { sampleRouteAt } from '@phuot/shared';
 import { Camera, Group, Raycaster, Vector3 } from 'three';
 import type { Intersection } from 'three';
+import type { LookState } from './look-around';
+import { LOOK_PITCH_MAX_RAD } from './look-around';
+
+const UP = new Vector3(0, 1, 0);
 
 export class ChaseCamera {
   private boom = new Vector3();
+  private offset = new Vector3();
+  private aim = new Vector3();
   private desired = new Vector3();
   private look = new Vector3();
   private target = new Vector3();
@@ -26,6 +32,7 @@ export class ChaseCamera {
     route: Route,
     rider: Vector3,
     terrain: Group,
+    look: Pick<LookState, 'yawRad' | 'pitchRad'> = { yawRad: 0, pitchRad: 0 },
   ) {
     const point = sampleRouteAt(route.points, state.distM);
     const ahead = sampleRouteAt(route.points, state.distM + 9);
@@ -39,10 +46,27 @@ export class ChaseCamera {
     );
     // Smooth the boom relative to the bike so SPEED_SCALE cannot leave the camera behind.
     this.boom.lerp(this.desired, alpha);
-    camera.position.copy(rider).add(this.boom);
+    this.offset.copy(this.boom);
     this.desired.set(ahead.x - point.x, ahead.elevM - point.elevM + 1.15, point.y - ahead.y);
     this.look.lerp(this.desired, alpha);
-    this.target.copy(rider).add(this.look);
+    this.aim.copy(this.look);
+    if (look.yawRad !== 0 || look.pitchRad !== 0) {
+      // Orbit the smoothed boom: pitch lifts the camera on the same radius, and pulls the aim
+      // point in so a full pitch looks ~30° down into a gorge instead of at the horizon.
+      const flat = Math.hypot(this.offset.x, this.offset.z);
+      const radius = this.offset.length();
+      const elevation = Math.max(0.05, Math.atan2(this.offset.y, flat) + look.pitchRad);
+      const shrink = flat > 0 ? (radius * Math.cos(elevation)) / flat : 1;
+      this.offset.set(this.offset.x * shrink, radius * Math.sin(elevation), this.offset.z * shrink);
+      const down = Math.max(0, look.pitchRad) / LOOK_PITCH_MAX_RAD;
+      this.aim.multiplyScalar(1 - 0.6 * down);
+      this.aim.y = this.look.y + Math.max(0, -look.pitchRad) * 12;
+      // Three's +Y rotation turns north toward west, so looking right is a negative angle.
+      this.offset.applyAxisAngle(UP, -look.yawRad);
+      this.aim.applyAxisAngle(UP, -look.yawRad);
+    }
+    camera.position.copy(rider).add(this.offset);
+    this.target.copy(rider).add(this.aim);
 
     // Test the rendered, carved terrain: route elevation alone misses the hillside on a bend.
     terrain.updateWorldMatrix(true, true);

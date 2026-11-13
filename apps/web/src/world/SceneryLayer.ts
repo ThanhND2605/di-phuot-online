@@ -1,0 +1,427 @@
+import {
+  blockCoordOf,
+  blockKey,
+  placeScenery,
+  TERRAIN_BLOCK_TILES,
+  TERRAIN_TILE_SIZE_M,
+} from '@phuot/shared';
+import type { Route, SceneryKind, ScenerySpawn, TerrainTile } from '@phuot/shared';
+import {
+  Camera,
+  Frustum,
+  Sphere,
+  Group,
+  InstancedMesh,
+  Matrix4,
+  Object3D,
+  Mesh,
+  Vector3,
+  InstancedBufferAttribute,
+  BufferGeometry,
+} from 'three';
+import type { TerrainStreamer } from './streamers';
+import { createSceneryModel, sceneryKinds, expandScenerySpawn } from './scenery-models';
+import type { SceneryModel, SceneryPiece } from './scenery-models';
+import { SceneryDetail, sceneryDetailKeeps } from './scenery-detail';
+
+// Terrain meshes are translated local geometry. Bucket their actual triangles once,
+// so grounding thousands of cluster pieces does not raycast the full mesh each time.
+export function createSurfaceSampler(mesh: Mesh) {
+  const positions = mesh.geometry.getAttribute('position');
+  const index = mesh.geometry.index;
+  const buckets = new Map<string, number[][]>();
+  for (let i = 0; i < (index?.count ?? positions.count); i += 3) {
+    const triangle: number[] = [];
+    for (let j = 0; j < 3; j++) {
+      const vertex = index ? index.getX(i + j) : i + j;
+      triangle.push(positions.getX(vertex), positions.getY(vertex), positions.getZ(vertex));
+    }
+    const [ax, , az, bx, , bz, cx, , cz] = triangle as [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+    ];
+    for (
+      let x = Math.floor(Math.min(ax, bx, cx) / 16);
+      x <= Math.floor(Math.max(ax, bx, cx) / 16);
+      x++
+    ) {
+      for (
+        let z = Math.floor(Math.min(az, bz, cz) / 16);
+        z <= Math.floor(Math.max(az, bz, cz) / 16);
+        z++
+      ) {
+        const key = `${x}:${z}`;
+        let bucket = buckets.get(key);
+        if (!bucket) buckets.set(key, (bucket = []));
+        bucket.push(triangle);
+      }
+    }
+  }
+  return (worldX: number, worldZ: number): number | undefined => {
+    const x = worldX - mesh.position.x,
+      z = worldZ - mesh.position.z;
+    for (const t of buckets.get(`${Math.floor(x / 16)}:${Math.floor(z / 16)}`) ?? []) {
+      const [ax, ay, az, bx, by, bz, cx, cy, cz] = t as [
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+        number,
+      ];
+      const denominator = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+      if (Math.abs(denominator) < 1e-12) continue;
+      const a = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / denominator;
+      const b = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / denominator;
+      if (a >= -1e-7 && b >= -1e-7 && a + b <= 1 + 1e-7)
+        return a * ay + b * by + (1 - a - b) * cy + mesh.position.y;
+    }
+    return undefined;
+  };
+}
+
+type Work = { spawn: ScenerySpawn; piece: SceneryPiece };
+type Entry = { kind: SceneryKind; model: SceneryModel; matrix: Matrix4; heights: number[] };
+type Block = {
+  group: Group;
+  meshes: Map<SceneryModel, InstancedMesh>;
+  tiles: Map<string, Entry[]>;
+  signature: string;
+  unfinished: Map<string, Work[]>;
+};
+
+export class SceneryLayer {
+  readonly group = new Group();
+  count = 0;
+  readonly counts: Record<SceneryKind, number> = {
+    karst: 0,
+    terrace: 0,
+    tree: 0,
+    house: 0,
+    corn: 0,
+  };
+  private blocks = new Map<string, Block>();
+  private pending: { block: Block; key: string; spawns: Work[] } | undefined;
+  private transform = new Object3D();
+  private surfaces = new WeakMap<BufferGeometry, ReturnType<typeof createSurfaceSampler>>();
+  private frustum = new Frustum();
+  private viewMatrix = new Matrix4();
+  private bounds = new Sphere(new Vector3(), 24);
+  private viewVersion = 0;
+  private nextCull = 0;
+  private lastUpdate = performance.now();
+  readonly detail = new SceneryDetail();
+  private route: Pick<Route, 'points'>;
+  private seed: number;
+  private exclusions: readonly { x: number; z: number; radiusM: number }[];
+  constructor(
+    route: Pick<Route, 'points'>,
+    seed: number,
+    exclusions: readonly { x: number; z: number; radiusM: number }[] = [],
+  ) {
+    this.route = route;
+    this.seed = seed;
+    this.exclusions = exclusions;
+  }
+
+  update(terrain: Pick<TerrainStreamer, 'tiles' | 'meshes'>, camera: Camera) {
+    const frameMs = performance.now() - this.lastUpdate;
+    this.lastUpdate = performance.now();
+    // Judge the device only once scenery is on screen, not during the initial load.
+    if (this.count > 0 && this.detail.sample(frameMs))
+      for (const block of this.blocks.values()) block.signature = '';
+    if (performance.now() >= this.nextCull) {
+      camera.updateMatrixWorld();
+      this.frustum.setFromProjectionMatrix(
+        this.viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      );
+      this.viewVersion++;
+      this.nextCull = performance.now() + 250;
+    }
+    const active = new Map<string, Map<string, TerrainTile>>();
+    for (const [key, tile] of terrain.tiles) {
+      const id = blockKey(blockCoordOf(tile.coord));
+      let tiles = active.get(id);
+      if (!tiles) active.set(id, (tiles = new Map()));
+      tiles.set(key, tile);
+    }
+    for (const [id, block] of this.blocks) {
+      if (active.has(id)) continue;
+      if (this.pending?.block === block) this.pending = undefined;
+      this.release(block);
+      this.blocks.delete(id);
+    }
+    // One placement tile at most per frame, then a 2 ms budget for surface grounding.
+    if (!this.pending) {
+      outer: for (const [id, tiles] of active) {
+        let block = this.blocks.get(id);
+        if (!block) {
+          block = {
+            group: new Group(),
+            meshes: new Map(),
+            tiles: new Map(),
+            signature: '',
+            unfinished: new Map(),
+          };
+          this.blocks.set(id, block);
+          this.group.add(block.group);
+          const first = tiles.values().next().value;
+          if (!first) continue;
+          const coord = blockCoordOf(first.coord);
+          const size = TERRAIN_BLOCK_TILES * TERRAIN_TILE_SIZE_M;
+          block.group.position.set(coord.ix * size, 0, -coord.iy * size);
+        }
+        for (const [key, tile] of tiles) {
+          if (block.tiles.has(key)) {
+            const spawns = block.unfinished.get(key);
+            if (!spawns) continue;
+            this.pending = { block, key, spawns };
+            break outer;
+          }
+          const x = tile.coord.ix * TERRAIN_TILE_SIZE_M;
+          const y = tile.coord.iy * TERRAIN_TILE_SIZE_M;
+          // Keep original contiguous segments, including endpoints outside the window.
+          // Taking the whole span avoids invented shortcuts across hairpin bends.
+          let first = -1;
+          let last = -1;
+          const points = this.route.points;
+          for (let i = 1; i < points.length; i++) {
+            const a = points[i - 1]!;
+            const b = points[i]!;
+            if (
+              Math.max(a.x, b.x) < x - 600 ||
+              Math.min(a.x, b.x) > x + 1112 ||
+              Math.max(a.y, b.y) < y - 600 ||
+              Math.min(a.y, b.y) > y + 1112
+            )
+              continue;
+            if (first < 0) first = i - 1;
+            last = i;
+          }
+          const road = first < 0 ? [] : points.slice(first, last + 1);
+          block.tiles.set(key, []);
+          const spawns = placeScenery({
+            tile,
+            road,
+            seed: this.seed,
+            exclusions: this.exclusions,
+          }).flatMap((spawn) => expandScenerySpawn(spawn).map((piece) => ({ spawn, piece })));
+          block.unfinished.set(key, spawns);
+          this.pending = { block, key, spawns };
+          break outer;
+        }
+      }
+    }
+    const job = this.pending;
+    if (job) {
+      const mesh = terrain.meshes.get(job.key);
+      const tile = terrain.tiles.get(job.key);
+      if (mesh && tile) {
+        mesh.updateMatrixWorld(true);
+        const minX = tile.coord.ix * TERRAIN_TILE_SIZE_M;
+        const minZ = tile.coord.iy * TERRAIN_TILE_SIZE_M;
+        const maxX = minX + TERRAIN_TILE_SIZE_M;
+        const maxZ = minZ + TERRAIN_TILE_SIZE_M;
+        let sample = this.surfaces.get(mesh.geometry);
+        if (!sample) {
+          sample = createSurfaceSampler(mesh);
+          this.surfaces.set(mesh.geometry, sample);
+        }
+        // Only the owning mesh is stable across load orders; neighbours may never load.
+        // Clamp footprint samples in placement's x/y coordinates before converting y to -z.
+        const surface = (x: number, z: number) =>
+          sample(Math.max(minX, Math.min(maxX, x)), -Math.max(minZ, Math.min(maxZ, z)));
+        // 2 ms keeps 60 fps smooth; a slow device already drops frames, so it gets a larger
+        // share (up to 8 ms) rather than waiting minutes for scenery to appear.
+        const until = performance.now() + Math.min(8, Math.max(2, frameMs * 0.15));
+        do {
+          const work = job.spawns.pop();
+          if (!work) break;
+          const { spawn, piece } = work;
+          if (piece.x < minX || piece.x > maxX || piece.z < minZ || piece.z > maxZ) continue;
+          const hit = surface(piece.x, piece.z);
+          if (hit === undefined) continue;
+          // A centre sample alone leaves the downhill side hanging on steep slopes.
+          let ground = hit;
+          if (spawn.kind === 'karst') {
+            for (let i = 0; i < 8; i++) {
+              const angle = (i * Math.PI) / 4;
+              const edge = surface(
+                piece.x + Math.cos(angle) * piece.sx * 1.4,
+                piece.z + Math.sin(angle) * piece.sz * 1.4,
+              );
+              if (edge !== undefined) ground = Math.min(ground, edge);
+            }
+          }
+          const origin = job.block.group.position;
+          this.transform.position.set(piece.x - origin.x, ground, -piece.z - origin.z);
+          this.transform.rotation.set(0, piece.rotation, 0);
+          this.transform.scale.set(piece.sx, piece.sy, piece.sz);
+          const heights: number[] = [];
+          if (spawn.kind === 'terrace') {
+            const east = surface(piece.x + 2, piece.z);
+            const west = surface(piece.x - 2, piece.z);
+            const north = surface(piece.x, piece.z + 2);
+            const south = surface(piece.x, piece.z - 2);
+            if (
+              east === undefined ||
+              west === undefined ||
+              north === undefined ||
+              south === undefined
+            )
+              continue;
+            const dx = (east - west) / 4,
+              dz = (south - north) / 4;
+            const slope = Math.max(0.05, Math.hypot(dx, dz));
+            // Fields follow level contours, not placement's random decorative rotation.
+            // Local +Z is downhill; the field samples determine each tread elevation.
+            const angle = Math.atan2(-dx, -dz);
+            this.transform.rotation.y = angle;
+            this.transform.scale.set(1, 1, 1);
+            // Sample the whole field, not just its centre tangent plane. The shader
+            // solves contours through these elevations while keeping each tread level.
+            for (const z of [-16, 0, 16])
+              for (const x of [-16, 0, 16]) {
+                const wx = Math.cos(angle) * x + Math.sin(angle) * z;
+                const wz = -Math.sin(angle) * x + Math.cos(angle) * z;
+                heights.push((surface(piece.x + wx, piece.z - wz) ?? hit - slope * z) - hit);
+              }
+          }
+          this.transform.updateMatrix();
+          job.block.tiles.get(job.key)!.push({
+            kind: spawn.kind,
+            model: piece.model,
+            matrix: this.transform.matrix.clone(),
+            heights,
+          });
+        } while (job.spawns.length && performance.now() < until);
+        if (!job.spawns.length) {
+          job.block.signature = '';
+          job.block.unfinished.delete(job.key);
+        }
+      }
+      if (!mesh || !job.spawns.length) this.pending = undefined;
+    }
+    this.count = 0;
+    for (const kind of sceneryKinds) this.counts[kind] = 0;
+    for (const [id, block] of this.blocks) {
+      const tiles = active.get(id)!;
+      const signature = [...tiles.keys()].join(',') + ':' + this.viewVersion;
+      if (block.signature !== signature) {
+        // Size each instanced mesh from what the block really holds: a fixed worst-case
+        // capacity would reserve tens of MB per block now that tiles carry ~400 spawns.
+        const need = new Map<SceneryModel, number>();
+        for (const entries of block.tiles.values())
+          for (const entry of entries) need.set(entry.model, (need.get(entry.model) ?? 0) + 1);
+        for (const [kind, count] of need) {
+          const current = block.meshes.get(kind);
+          if (current && current.instanceMatrix.count >= count) continue;
+          if (current) this.discard(block, current);
+          const model = createSceneryModel(kind);
+          // Headroom so tiles finishing one by one do not rebuild the mesh every time.
+          const mesh = new InstancedMesh(model.geometry, model.material, Math.ceil(count * 1.5));
+          if (kind === 'terrace')
+            for (let row = 0; row < 3; row++)
+              mesh.geometry.setAttribute(
+                `terrain${row}`,
+                new InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3),
+              );
+          mesh.frustumCulled = true;
+          block.meshes.set(kind, mesh);
+          block.group.add(mesh);
+        }
+        for (const mesh of block.meshes.values()) mesh.count = 0;
+        for (const [key, entries] of block.tiles) {
+          if (!tiles.has(key)) continue;
+          for (const [ordinal, entry] of entries.entries()) {
+            if (!sceneryDetailKeeps(entry.model, ordinal, this.detail.level)) continue;
+            this.bounds.center.setFromMatrixPosition(entry.matrix).add(block.group.position);
+            this.bounds.radius = entry.model === 'terrace' ? 40 : 24;
+            if (
+              !this.frustum.intersectsSphere(this.bounds) ||
+              this.bounds.center.distanceToSquared(camera.position) > 1200 ** 2
+            )
+              continue;
+            const mesh = block.meshes.get(entry.model)!;
+            if (entry.model === 'terrace')
+              for (let row = 0; row < 3; row++)
+                mesh.geometry
+                  .getAttribute(`terrain${row}`)
+                  .setXYZ(
+                    mesh.count,
+                    entry.heights[row * 3]!,
+                    entry.heights[row * 3 + 1]!,
+                    entry.heights[row * 3 + 2]!,
+                  );
+            mesh.setMatrixAt(mesh.count++, entry.matrix);
+          }
+        }
+        for (const mesh of block.meshes.values()) {
+          mesh.instanceMatrix.needsUpdate = true;
+          for (let row = 0; row < 3; row++) {
+            const heights = mesh.geometry.getAttribute(`terrain${row}`);
+            if (heights) heights.needsUpdate = true;
+          }
+          mesh.computeBoundingSphere();
+        }
+        block.signature = signature;
+      }
+      for (const [model, mesh] of block.meshes) {
+        this.count += mesh.count;
+        this.counts[model === 'spire' ? 'karst' : model === 'shrub' ? 'tree' : model] += mesh.count;
+      }
+    }
+    const telemetry =
+      typeof document === 'undefined'
+        ? null
+        : document.querySelector<HTMLElement>('[data-ride-speed]');
+    if (telemetry) {
+      telemetry.dataset.sceneryDetail = String(this.detail.level);
+      telemetry.dataset.sceneryPending = String(
+        [...active].reduce(
+          (sum, [id, tiles]) =>
+            sum +
+            [...tiles.keys()].filter(
+              (key) =>
+                !this.blocks.get(id)?.tiles.has(key) || this.blocks.get(id)?.unfinished.has(key),
+            ).length,
+          0,
+        ),
+      );
+      for (const kind of sceneryKinds)
+        telemetry.dataset[`scenery${kind[0]!.toUpperCase()}${kind.slice(1)}`] = String(
+          this.counts[kind],
+        );
+    }
+  }
+
+  private discard(block: Block, mesh: InstancedMesh) {
+    block.group.remove(mesh);
+    mesh.dispose();
+    mesh.geometry.dispose();
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const material of materials) material.dispose();
+  }
+
+  private release(block: Block) {
+    this.group.remove(block.group);
+    for (const mesh of block.meshes.values()) this.discard(block, mesh);
+    block.meshes.clear();
+  }
+  dispose() {
+    for (const block of this.blocks.values()) this.release(block);
+    this.blocks.clear();
+    this.pending = undefined;
+    this.count = 0;
+  }
+}

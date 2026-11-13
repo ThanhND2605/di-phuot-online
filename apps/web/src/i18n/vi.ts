@@ -190,7 +190,7 @@ export const vi = {
   'world.controls': '+ / − tốc độ · Space dừng / tiếp tục',
   'ride.ready': 'Đang chạy',
   'ride.stopped': 'Đang dừng',
-  'ride.controls': 'W/↑ ga · S/↓ phanh · A/D lái',
+  'ride.controls': 'W/↑ ga · S/↓ phanh · A/D lái · Kéo chuột hoặc Z/C để ngắm cảnh',
   'ride.speedUnit': 'km/h',
   'world.attribution': '© OpenStreetMap contributors',
   'app.loading': 'Đang tải...',
