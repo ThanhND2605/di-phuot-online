@@ -114,7 +114,7 @@ Các hệ số đặt trong `packages/content/difficulty.ts`, không viết cứ
 - [x] **T11 Cảnh vật.** Núi đá, ruộng bậc thang, cây, nhà dọc đường bằng instancing, cùng 4 model địa danh (Cổng trời Quản Bạ, Núi đôi Cô Tiên, Dinh thự họ Vương, Mã Pí Lèng). Bầu trời ngày/đêm, hiệu ứng mưa và sương mù.
 
 ### Mốc 3, ngày 10–12: Chụp ảnh và lưu tiến độ
-- [ ] **T12 Chế độ chụp ảnh.** Như mục 6 (phần chơi một người), tải PNG về và lưu album.
+- [x] **T12 Chế độ chụp ảnh.** Như mục 6 (phần chơi một người), tải PNG về và lưu album.
 - [ ] **T13 Lưu và tải tiến độ.** Lưu vào localStorage (bọc try/catch). Màn tổng kết khi về đích: quãng đường, thời gian, số lần hỏng xe, album ảnh.
 
 ### Mốc 4, ngày 12–14 (có thể kéo sang tuần 3): Chơi nhóm và phát hành
