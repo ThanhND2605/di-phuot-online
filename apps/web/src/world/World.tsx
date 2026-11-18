@@ -375,7 +375,9 @@ export function World() {
       data-look-yaw={stats.lookYawDeg}
       ref={worldRef}
     >
+      {/* The test id marks only the 3D canvas; the mini-map draws its own canvas beside it. */}
       <Canvas
+        data-testid="game-canvas"
         shadows
         dpr={[1, 1.5]}
         camera={{ near: 0.5, far: 2500, fov: 65 }}
