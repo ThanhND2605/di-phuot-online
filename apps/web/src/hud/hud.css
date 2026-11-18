@@ -746,3 +746,358 @@
     top: 175px;
   }
 }
+
+/* Photo controls stay at the edges, leaving the scene available for dragging. */
+.photo-entry {
+  position: absolute;
+  top: 194px;
+  right: 24px;
+  pointer-events: auto;
+}
+.photo-mode {
+  position: absolute;
+  inset: 0;
+}
+.photo-heading {
+  position: absolute;
+  top: 16px;
+  left: 20px;
+  right: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 18px;
+  pointer-events: auto;
+}
+.photo-heading h2,
+.photo-album h2 {
+  margin: 0;
+  font-size: 20px;
+  color: #a45132;
+}
+.photo-heading p {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+.photo-heading button {
+  flex-shrink: 0;
+}
+.photo-bottom {
+  position: absolute;
+  bottom: 38px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(700px, calc(100% - 32px));
+}
+.photo-options {
+  padding: 6px 16px;
+  pointer-events: auto;
+}
+.photo-option-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.photo-option-row > strong {
+  flex: 0 0 48px;
+  font-size: 12px;
+}
+.photo-chips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 3px 2px;
+  scrollbar-width: thin;
+}
+.photo-chips button {
+  white-space: nowrap;
+  border: 1px solid #dac9b1;
+  border-radius: 20px;
+  background: #fffdf5;
+  color: #51443c;
+  padding: 5px 11px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.photo-chips button[aria-pressed='true'] {
+  background: #b9613b;
+  border-color: #b9613b;
+  color: white;
+  box-shadow: 0 2px 0 #7c422a;
+}
+.photo-chips kbd {
+  font: inherit;
+  opacity: 0.75;
+  margin-right: 6px;
+}
+.photo-actions {
+  display: grid;
+  grid-template-columns: 1fr 90px 1fr;
+  gap: 16px;
+  align-items: center;
+  margin-top: 12px;
+}
+.photo-actions > button {
+  pointer-events: auto;
+}
+.photo-actions > :last-child {
+  justify-self: end;
+}
+.photo-caption {
+  justify-self: start;
+  background: #fff9ebe6;
+  padding: 6px 12px;
+  border-radius: 14px;
+  font-size: 12px;
+}
+.photo-shutter {
+  width: 78px;
+  height: 78px;
+  border: 5px solid #fff9eb;
+  outline: 2px solid #b9613b;
+  border-radius: 50%;
+  background: #b9613b;
+  font-size: 32px;
+  box-shadow:
+    0 5px 12px #51443c40,
+    inset 0 0 0 3px #dca181;
+  cursor: pointer;
+  justify-self: center;
+}
+.photo-shutter:hover {
+  background: #a45132;
+}
+.photo-shutter:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.photo-mode :focus-visible,
+.photo-entry:focus-visible {
+  outline: 3px solid #5b8073;
+  outline-offset: 3px;
+}
+.photo-frame {
+  position: absolute;
+  inset: 0;
+  border: 0 solid;
+  pointer-events: none;
+  z-index: -1;
+}
+.photo-frame-polaroid {
+  border-width: 12px 12px 32px;
+}
+.photo-frame-postcard {
+  border-width: 8px;
+}
+.photo-frame-postcard::after {
+  content: '';
+  position: absolute;
+  right: 18px;
+  top: 110px;
+  width: 40px;
+  height: 50px;
+  border: 2px dashed currentColor;
+  opacity: 0.55;
+}
+.photo-frame-stamp {
+  border-width: 10px;
+  border-style: dotted;
+  outline: 5px solid #fff9eb;
+  outline-offset: -5px;
+}
+.photo-mode {
+  isolation: isolate;
+}
+.photo-flash {
+  position: absolute;
+  inset: 0;
+  background: white;
+  opacity: 0;
+  animation: photo-flash 0.3s ease-out;
+  pointer-events: none;
+}
+@keyframes photo-flash {
+  from {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+  }
+}
+.photo-toast {
+  position: absolute;
+  top: 112px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 40px);
+  box-sizing: border-box;
+  padding: 12px 18px;
+  font-size: 13px;
+  text-align: center;
+}
+.photo-attribution {
+  justify-content: flex-end;
+}
+.photo-album {
+  width: min(780px, 100%);
+  max-height: calc(100dvh - 48px);
+  overflow: auto;
+  padding: 20px;
+  box-sizing: border-box;
+}
+.photo-album .poi-heading {
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 0 16px;
+}
+.photo-album small {
+  font-weight: 400;
+}
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+.photo-card {
+  min-width: 0;
+  background: white;
+  padding: 8px;
+  border: 1px solid #e5d7c5;
+  border-radius: 14px;
+  box-shadow: 0 3px 0 #6d574212;
+}
+.photo-card-large {
+  grid-column: 1 / -1;
+}
+.photo-thumbnail {
+  display: block;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  width: 100%;
+  cursor: zoom-in;
+}
+.photo-thumbnail img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.photo-card-large img {
+  aspect-ratio: auto;
+  max-height: 60dvh;
+  object-fit: contain;
+}
+.photo-card-actions {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 4px 2px;
+  gap: 10px;
+}
+.photo-card-actions a,
+.photo-card-actions button {
+  font: inherit;
+  font-size: 13px;
+  color: #a45132;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.photo-empty {
+  padding: 50px 10px;
+  text-align: center;
+}
+@media (max-width: 600px) {
+  .photo-entry {
+    right: 12px;
+    top: 184px;
+    font-size: 12px;
+  }
+  .photo-heading {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    padding: 10px 12px;
+    gap: 8px;
+    border-radius: 20px;
+  }
+  .photo-heading h2 {
+    font-size: 17px;
+  }
+  .photo-heading p {
+    font-size: 10px;
+    line-height: 1.5;
+  }
+  .photo-bottom {
+    width: calc(100% - 20px);
+    bottom: 35px;
+  }
+  .photo-options {
+    padding: 8px 10px;
+    border-radius: 20px;
+  }
+  .photo-option-row {
+    gap: 6px;
+  }
+  .photo-option-row > strong {
+    flex-basis: 40px;
+    font-size: 11px;
+  }
+  .photo-actions {
+    gap: 8px;
+    grid-template-columns: 1fr 80px 1fr;
+  }
+  .photo-caption {
+    font-size: 10px;
+    padding: 6px 8px;
+  }
+  .photo-actions > :last-child {
+    font-size: 12px;
+    padding: 10px;
+  }
+  .photo-toast {
+    top: 132px;
+  }
+  .photo-album {
+    padding: 14px;
+  }
+  .photo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .photo-card-actions {
+    flex-wrap: wrap;
+  }
+  .photo-attribution {
+    display: flex;
+  }
+}
+.hud:has(.hud-clock [role='status']) .photo-entry {
+  top: 244px;
+}
+@media (max-width: 600px) {
+  .hud:has(.hud-clock [role='status']) .photo-entry {
+    top: 229px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo-flash {
+    animation: none;
+  }
+}
+@media (min-width: 900px) {
+  .photo-bottom {
+    width: calc(100% - 40px);
+  }
+  .photo-options {
+    width: 420px;
+    box-sizing: border-box;
+  }
+}

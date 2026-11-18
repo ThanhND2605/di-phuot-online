@@ -1,3 +1,4 @@
+import { PhotoPanel } from './PhotoPanel';
 import { EventCard } from './EventCard';
 import { BackpackPanel } from './BackpackPanel';
 import { useEffect } from 'react';
@@ -234,45 +235,69 @@ function Wallet() {
 }
 
 export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
+  const photo = useGameStore((s) => Boolean(s?.session.photo));
+  const canPhoto = useGameStore((s) =>
+    Boolean(s && !s.preparing && !s.backpack && !s.menu && !s.event),
+  );
   const preparing = useGameStore((s) => s?.preparing);
-  const paused = useGameStore((s) => s?.preparing || s?.backpack || Boolean(s?.event));
+  const paused = useGameStore(
+    (s) => s?.preparing || s?.backpack || Boolean(s?.event) || Boolean(s?.session.photo),
+  );
   return (
     <div className="hud">
-      {!fly && <Vision />}
-      <header className="hud-map-area">
-        <h1>
-          {t('app.title')} <span aria-hidden="true">✿</span>
-        </h1>
-        <MiniMap />
-      </header>
-      {!fly && (
+      <div hidden={photo}>
+        {!fly && <Vision />}
+        <header className="hud-map-area">
+          <h1>
+            {t('app.title')} <span aria-hidden="true">✿</span>
+          </h1>
+          <MiniMap />
+        </header>
+        {!fly && (
+          <>
+            <Clock />
+            <Alerts />
+            {!preparing && <UpcomingPoi />}
+          </>
+        )}
+        <Speed stats={stats} fly={fly} />
+        {!fly && (
+          <section className="hud-resources hud-panel" aria-label={t('hud.resources')}>
+            {!preparing && <Wallet />}
+            <ResourceBar resource="fuelL" icon="⛽" label="hud.fuel" />
+            <ResourceBar resource="stamina" icon="ϟ" label="hud.stamina" />
+            <ResourceBar resource="satiety" icon="🍙" label="hud.satiety" />
+            <ResourceBar resource="hydration" icon="💧" label="hud.hydration" />
+          </section>
+        )}
+        {!fly && !paused && <StopMenu />}
+        {!fly && !photo && <BackpackPanel />}
+        {!fly && canPhoto && (
+          <button
+            className="hud-panel poi-button photo-entry"
+            onClick={() => useGameStore.getState()?.session.enterPhoto()}
+          >
+            {t('photo.entry')}
+          </button>
+        )}
+        {!fly && <EventCard />}
+        <footer className="hud-footer">
+          <span>{t(fly ? 'world.controls' : 'ride.controls')}</span>
+          <FpsMeter stats={stats} />
+          <span>{t('world.attribution')}</span>
+        </footer>
+        <div className="hud-world-status" role="status">
+          {stats.failed ? t('world.error') : !stats.ready ? t('app.loading') : ''}
+        </div>
+      </div>
+      {photo && (
         <>
-          <Clock />
-          <Alerts />
-          {!preparing && <UpcomingPoi />}
+          <PhotoPanel />
+          <footer className="hud-footer photo-attribution">
+            <span>{t('world.attribution')}</span>
+          </footer>
         </>
       )}
-      <Speed stats={stats} fly={fly} />
-      {!fly && (
-        <section className="hud-resources hud-panel" aria-label={t('hud.resources')}>
-          {!preparing && <Wallet />}
-          <ResourceBar resource="fuelL" icon="⛽" label="hud.fuel" />
-          <ResourceBar resource="stamina" icon="ϟ" label="hud.stamina" />
-          <ResourceBar resource="satiety" icon="🍙" label="hud.satiety" />
-          <ResourceBar resource="hydration" icon="💧" label="hud.hydration" />
-        </section>
-      )}
-      {!fly && !paused && <StopMenu />}
-      {!fly && <BackpackPanel />}
-      {!fly && <EventCard />}
-      <footer className="hud-footer">
-        <span>{t(fly ? 'world.controls' : 'ride.controls')}</span>
-        <FpsMeter stats={stats} />
-        <span>{t('world.attribution')}</span>
-      </footer>
-      <div className="hud-world-status" role="status">
-        {stats.failed ? t('world.error') : !stats.ready ? t('app.loading') : ''}
-      </div>
     </div>
   );
 }

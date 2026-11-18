@@ -6,7 +6,7 @@ import {
   forecastWeather,
 } from '@phuot/shared';
 import type { Choice, EventDef, EventState, Forecast, Weather } from '@phuot/shared';
-import { bikes, items, packLimits, eventDefs, eventRatePerKm } from '@phuot/content';
+import { bikes, items, packLimits, eventDefs, eventRatePerKm, photoOptions } from '@phuot/content';
 import { hasItem, packTotals, useItem as consumeItem } from '@phuot/shared';
 import type { Inventory, ItemId, FinalizePrepResult } from '@phuot/shared';
 import type { economy, haGiangPois } from '@phuot/content';
@@ -136,15 +136,46 @@ export class SimSession {
     this.inventory = result.inventory;
     return this.finish(result);
   }
+  get mountedPhotoPose() {
+    return this.content.photoOptions.poses.find((pose) => pose.stance === 'mounted')!;
+  }
+  photo: { poseId: string } | undefined;
+  enterPhoto() {
+    if (this.paused) return;
+    this.photo = { poseId: this.mountedPhotoPose.id };
+    this.input.throttle = this.input.brake = this.input.steer = 0;
+    this.publish(this.ride);
+  }
+  exitPhoto() {
+    if (!this.photo) return;
+    this.photo = undefined;
+    this.showPending();
+    this.publish(this.ride);
+  }
+  setPhotoPose(id: string) {
+    if (!this.photo || !this.content.photoOptions.poses.some((pose) => pose.id === id)) return;
+    this.photo = { poseId: id };
+    this.publish(this.ride);
+  }
   backpack = false;
   inventory: Inventory = {};
   readonly seed: number;
   get paused() {
-    return this.preparing || this.backpack || Boolean(this.menu) || Boolean(this.event);
+    return (
+      this.preparing ||
+      this.backpack ||
+      Boolean(this.menu) ||
+      Boolean(this.event) ||
+      Boolean(this.photo)
+    );
   }
   menu: Poi | RouteStop | undefined;
   private ride: RideState;
-  readonly content: { economy: typeof economy; haGiangPois: typeof haGiangPois };
+  readonly content: {
+    economy: typeof economy;
+    haGiangPois: typeof haGiangPois;
+    photoOptions: typeof photoOptions;
+  };
   readonly route: Route;
   state: SimState;
   limits: RideLimits;
@@ -161,10 +192,14 @@ export class SimSession {
     difficulties: Record<DifficultyId, DifficultyParams>,
     query: URLSearchParams,
     ride: RideState,
-    content: { economy: typeof economy; haGiangPois: typeof haGiangPois },
+    content: {
+      economy: typeof economy;
+      haGiangPois: typeof haGiangPois;
+      photoOptions?: typeof photoOptions;
+    },
     route: Route,
   ) {
-    this.content = content;
+    this.content = { ...content, photoOptions: content.photoOptions ?? photoOptions };
     this.route = route;
     this.ride = ride;
     this.baseParams = baseParams;
@@ -220,7 +255,7 @@ export class SimSession {
   }
 
   toggleBackpack() {
-    if (this.preparing || this.menu || this.event) return;
+    if (this.preparing || this.menu || this.event || this.photo) return;
     this.backpack = !this.backpack;
     this.showPending();
     this.ride.speedMps = 0;

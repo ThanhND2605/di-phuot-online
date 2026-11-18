@@ -1,0 +1,154 @@
+import { photoOptions } from '@phuot/content';
+import { photoLabel, type PhotoLabel, type PhotoMeta } from '@phuot/shared';
+import { create } from 'zustand';
+import {
+  AlbumDeleteError,
+  deletePhoto,
+  loadAlbum,
+  savePhoto,
+  type AlbumPhoto,
+} from '../lib/album-db';
+import { useGameStore } from '../state/game-store';
+import { downloadBlob, renderPhoto, type PhotoRenderer } from './capture';
+
+interface PhotoState {
+  filterId: string;
+  frameId: string;
+  album: AlbumPhoto[];
+  persisted: boolean;
+  status: 'idle' | 'capturing';
+  error?: 'full' | 'duplicate' | 'capture' | 'delete-failed';
+}
+
+const defaultFilter = photoOptions.filters.find((filter) => filter.css === 'none');
+const defaultFrame = photoOptions.frames.find((frame) => frame.style === 'none');
+if (!defaultFilter || !defaultFrame) throw new Error('Missing default photo options');
+
+export const usePhotoStore = create<PhotoState>(() => ({
+  filterId: defaultFilter.id,
+  frameId: defaultFrame.id,
+  album: [],
+  persisted: false,
+  status: 'idle',
+}));
+
+export function setPhotoFilter(id: string): void {
+  if (photoOptions.filters.some((filter) => filter.id === id))
+    usePhotoStore.setState({ filterId: id });
+}
+
+export function setPhotoFrame(id: string): void {
+  if (photoOptions.frames.some((frame) => frame.id === id)) usePhotoStore.setState({ frameId: id });
+}
+
+let renderer: (() => PhotoRenderer) | undefined;
+export function registerPhotoRenderer(get: () => PhotoRenderer): () => void {
+  renderer = get;
+  return () => {
+    if (renderer === get) renderer = undefined;
+  };
+}
+
+let initialization: Promise<void> | undefined;
+let albumQueue = Promise.resolve();
+
+function enqueue(action: () => Promise<void>): Promise<void> {
+  const pending = albumQueue.then(action);
+  albumQueue = pending.catch(() => {});
+  return pending;
+}
+
+export function initAlbum(): Promise<void> {
+  initialization ??= enqueue(async () => {
+    const { photos, persisted } = await loadAlbum();
+    usePhotoStore.setState({ album: photos, persisted });
+  });
+  return initialization;
+}
+
+export async function deleteFromAlbum(id: string): Promise<{ ok: boolean }> {
+  await initAlbum();
+  let ok = true;
+  await enqueue(async () => {
+    try {
+      const { photos, persisted } = await deletePhoto(usePhotoStore.getState().album, id);
+      usePhotoStore.setState({ album: photos, persisted, error: undefined });
+    } catch (error) {
+      if (!(error instanceof AlbumDeleteError)) throw error;
+      usePhotoStore.setState({ error: 'delete-failed' });
+      ok = false;
+    }
+  });
+  return { ok };
+}
+
+let sequence = 0;
+function uniqueId(): string {
+  return (
+    globalThis.crypto?.randomUUID?.() ??
+    `photo-${Date.now().toString(36)}-${(++sequence).toString(36)}-${Math.random().toString(36).slice(2)}`
+  );
+}
+
+function timestamp(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}`;
+}
+
+export async function takePhoto(
+  format: (label: PhotoLabel) => { title: string; subtitle: string },
+  attribution: string,
+): Promise<void> {
+  const game = useGameStore.getState();
+  if (!game?.session.photo || usePhotoStore.getState().status === 'capturing') return;
+  const poseId = game.session.photo.poseId;
+  usePhotoStore.setState({ status: 'capturing', error: undefined });
+  try {
+    const { filterId, frameId } = usePhotoStore.getState();
+    const filter = photoOptions.filters.find((item) => item.id === filterId);
+    const frame = photoOptions.frames.find((item) => item.id === frameId);
+    if (!renderer || !filter || !frame) throw new Error('Photo renderer unavailable');
+    const { session, sim } = game;
+    const distM = game.km * 1000;
+    const label = photoLabel({
+      stops: session.route.stops,
+      distM,
+      clockMin: sim.clockMin,
+      startWeekday: sim.startWeekday,
+    });
+    const createdAt = Date.now();
+    const metaBase = {
+      id: uniqueId(),
+      tripId: `trip-${session.seed}`,
+      createdAt,
+      clockMin: sim.clockMin,
+      distM,
+      stopId: label.stopId,
+      poseId,
+      filterId,
+      frameId,
+    };
+    const { blob, width, height } = await renderPhoto({
+      ...renderer(),
+      filterCss: filter.css,
+      frame,
+      lines: format(label),
+      attribution,
+    });
+    const meta: PhotoMeta = { ...metaBase, width, height };
+    downloadBlob(
+      blob,
+      `phuot-chibi-${label.stopId ?? `km${label.km}`}-${timestamp(new Date(createdAt))}.png`,
+    );
+    await initAlbum();
+    await enqueue(async () => {
+      const result = await savePhoto(usePhotoStore.getState().album, meta, blob);
+      if (result.ok) usePhotoStore.setState({ album: result.photos, persisted: result.persisted });
+      else usePhotoStore.setState({ error: result.reason });
+    });
+  } catch {
+    usePhotoStore.setState({ error: 'capture' });
+  } finally {
+    usePhotoStore.setState({ status: 'idle' });
+  }
+}
