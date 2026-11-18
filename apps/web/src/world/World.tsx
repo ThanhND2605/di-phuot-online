@@ -114,6 +114,12 @@ class RideSession {
   };
   state: RideState;
   readonly sim: SimSession;
+  private saveOnPageHide = () => {
+    this.sim.saveNow();
+  };
+  private saveOnHidden = () => {
+    if (document.visibilityState === 'hidden') this.sim.saveNow();
+  };
   private context: RideContext;
   private route: Route;
 
@@ -145,6 +151,8 @@ class RideSession {
       content,
       route,
     );
+    window.addEventListener('pagehide', this.saveOnPageHide);
+    document.addEventListener('visibilitychange', this.saveOnHidden);
     this.context = {
       dtS: 0,
       grade: 0,
@@ -247,6 +255,8 @@ class RideSession {
   }
 
   dispose() {
+    window.removeEventListener('pagehide', this.saveOnPageHide);
+    document.removeEventListener('visibilitychange', this.saveOnHidden);
     window.removeEventListener('keydown', this.photoKey);
     this.photoCamera.dispose();
     this.look.dispose();
