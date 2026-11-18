@@ -22,6 +22,7 @@ import type { Camera, Scene as ThreeScene } from 'three';
 import { Quaternion, Vector3 } from 'three';
 import { t } from '../i18n';
 import { useGameStore } from '../state/game-store';
+import { registerPhotoRenderer } from '../photo/photo-service';
 import { RideKeyboard } from '../ride/input';
 import { SimSession } from '../ride/sim-session';
 import { Hud, SimTelemetry } from '../hud/Hud';
@@ -385,7 +386,8 @@ function Scene({
   report: (stats: Stats) => void;
   target: RefObject<HTMLDivElement | null>;
 }) {
-  const { scene, gl, setFrameloop, invalidate } = useThree();
+  const { scene, gl, camera, setFrameloop, invalidate } = useThree();
+  useEffect(() => registerPhotoRenderer(() => ({ gl, scene, camera })), [gl, scene, camera]);
   const paused = useGameStore((state) => Boolean(state?.session.paused && !state.session.photo));
   useEffect(() => {
     setFrameloop(paused ? 'demand' : 'always');
