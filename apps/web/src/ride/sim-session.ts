@@ -1,11 +1,26 @@
 import {
+  effectiveDifficulty,
+  initTripStats,
+  recordStep,
+  markFinished,
+  isAtFinish,
+  SAVE_VERSION,
+  SAVE_MAX_PENDING_EVENTS,
   applyChoice,
   initEventState,
   nextEvent,
   seededWeather,
   forecastWeather,
 } from '@phuot/shared';
-import type { Choice, EventDef, EventState, Forecast, Weather } from '@phuot/shared';
+import type {
+  SaveGame,
+  TripStats,
+  Choice,
+  EventDef,
+  EventState,
+  Forecast,
+  Weather,
+} from '@phuot/shared';
 import { bikes, items, packLimits, eventDefs, eventRatePerKm, photoOptions } from '@phuot/content';
 import { hasItem, packTotals, useItem as consumeItem } from '@phuot/shared';
 import type { Inventory, ItemId, FinalizePrepResult } from '@phuot/shared';
@@ -47,9 +62,21 @@ import type {
 } from '@phuot/shared';
 import { useGameStore } from '../state/game-store';
 import type { TimedSimEvent } from '../state/game-store';
+import { writeSave } from '../lib/save-storage';
+import { fetchWeather } from '../lib/weather';
 import { parseStartHour } from './start-hour';
 
 export class SimSession {
+  readonly persistent: boolean;
+  tripId = '';
+  stats: TripStats;
+  finished = false;
+  saveFailed = false;
+  private bikeId = 'wave';
+  private realWeather = false;
+  private sinceSaveS = 0;
+  private readonly storage: { write(save: SaveGame): boolean };
+  private readonly difficulties: Record<DifficultyId, DifficultyParams>;
   preparing: boolean;
   eventState: EventState;
   event: EventDef | undefined;
@@ -112,7 +139,9 @@ export class SimSession {
     if (!result.ok) return result.reason;
     this.event = undefined;
     this.inventory = result.inventory;
-    return this.finish(result);
+    const status = this.finish(result);
+    this.saveNow();
+    return status;
   }
   boat() {
     if (this.menu?.id !== 'ma-pi-leng' || 'osmId' in this.menu) return 'unavailable';
@@ -159,9 +188,13 @@ export class SimSession {
   }
   backpack = false;
   inventory: Inventory = {};
-  readonly seed: number;
+  private tripSeed: number;
+  get seed() {
+    return this.tripSeed;
+  }
   get paused() {
     return (
+      this.finished ||
       this.preparing ||
       this.backpack ||
       Boolean(this.menu) ||
@@ -198,7 +231,21 @@ export class SimSession {
       photoOptions?: typeof photoOptions;
     },
     route: Route,
+    storage: { write(save: SaveGame): boolean } = { write: writeSave },
   ) {
+    this.storage = storage;
+    this.difficulties = difficulties;
+    this.persistent = ![
+      'km',
+      'fuel',
+      'difficulty',
+      'seed',
+      'fly',
+      'event',
+      'hour',
+      'weather',
+      'skipPrep',
+    ].some((key) => query.has(key));
     this.content = { ...content, photoOptions: content.photoOptions ?? photoOptions };
     this.route = route;
     this.ride = ride;
@@ -213,9 +260,13 @@ export class SimSession {
         ) || query.get('skipPrep') === '1'
       );
     const seed = Number(
-      query.get('seed') ?? (this.preparing ? crypto.getRandomValues(new Uint32Array(1))[0] : 1),
+      query.get('seed') ??
+        (this.preparing
+          ? (globalThis.crypto?.getRandomValues?.(new Uint32Array(1))[0] ??
+            Math.floor(Math.random() * 0x100000000))
+          : 1),
     );
-    this.seed = Number.isSafeInteger(seed) ? seed : 1;
+    this.tripSeed = Number.isSafeInteger(seed) ? seed : 1;
     this.startHour = parseStartHour(query.get('hour'));
     const weather = query.get('weather');
     if (weather === 'clear' || weather === 'rain' || weather === 'fog')
@@ -229,6 +280,7 @@ export class SimSession {
     if (fuel !== null && fuel.trim() !== '' && Number.isFinite(Number(fuel))) {
       this.state.fuelL = Math.max(0, Math.min(SIM_CONSTANTS.tankL, Number(fuel)));
     }
+    this.stats = initTripStats(this.state.clockMin);
     this.limits = rideLimits(this.state);
     this.params = applyRideLimits(this.baseParams, this.limits);
     this.weather = this.weatherAt();
@@ -243,15 +295,90 @@ export class SimSession {
     this.publish(ride);
   }
 
-  startPrepared(result: Extract<FinalizePrepResult, { ok: true }>) {
+  startPrepared(
+    result: Extract<FinalizePrepResult, { ok: true }>,
+    options: { bikeId?: string; realWeather?: boolean } = {},
+  ) {
     if (!this.preparing) return;
     this.state = result.state;
     if (this.startHour !== undefined) this.state.clockMin = this.startHour * 60;
     this.inventory = result.inventory;
     this.difficulty = result.difficulty;
     this.baseParams = result.params;
+    this.bikeId = options.bikeId ?? 'wave';
+    this.realWeather = options.realWeather ?? false;
+    this.tripId =
+      globalThis.crypto?.randomUUID?.() ??
+      `trip-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    this.stats = initTripStats(this.state.clockMin);
     this.preparing = false;
     this.finish({ ok: true, state: this.state });
+    this.saveNow();
+  }
+
+  toSave(now = Date.now()): SaveGame {
+    // Copy nested state so a later simulation step cannot mutate an exported snapshot.
+    return structuredClone({
+      version: SAVE_VERSION,
+      savedAt: now,
+      tripId: this.tripId,
+      seed: this.seed,
+      difficultyId: this.difficulty.id,
+      bikeId: this.bikeId,
+      realWeather: this.realWeather,
+      sim: this.state,
+      ride: { distM: this.ride.distM, lateralM: this.ride.lateralM },
+      inventory: this.inventory,
+      eventState: this.eventState,
+      pendingEventIds: [...(this.event ? [this.event] : []), ...this.pendingEvents]
+        .slice(0, SAVE_MAX_PENDING_EVENTS)
+        .map((event) => event.id),
+      stats: this.stats,
+    });
+  }
+
+  resume(save: SaveGame): 'success' | 'unavailable' {
+    const bike = bikes.find((entry) => entry.id === save.bikeId);
+    if (!this.persistent || !this.preparing || save.stats.finished || !bike) return 'unavailable';
+    const snapshot = structuredClone(save);
+    this.state = snapshot.sim;
+    this.inventory = snapshot.inventory;
+    this.tripSeed = snapshot.seed;
+    this.bikeId = snapshot.bikeId;
+    this.realWeather = snapshot.realWeather;
+    this.difficulty = effectiveDifficulty(this.difficulties[snapshot.difficultyId], bike);
+    this.baseParams = { ...bike.params };
+    this.limits = rideLimits(this.state);
+    this.params = applyRideLimits(this.baseParams, this.limits);
+    this.eventState = snapshot.eventState;
+    this.pendingEvents = snapshot.pendingEventIds.flatMap((id) => {
+      const event = eventDefs.find((entry) => entry.id === id);
+      return event ? [event] : [];
+    });
+    this.tripId = snapshot.tripId;
+    this.stats = snapshot.stats;
+    // RideSession shares this object while preparing, as it does during fast travel.
+    this.ride.distM = snapshot.ride.distM;
+    this.ride.lateralM = snapshot.ride.lateralM;
+    this.ride.speedMps = 0;
+    this.preparing = false;
+    this.weather = this.weatherAt();
+    this.showPending();
+    if (this.realWeather) {
+      this.weatherStatus = 'loading';
+      void fetchWeather().then((forecast) =>
+        this.setForecast(forecast, forecast ? 'used' : 'fallback'),
+      );
+    }
+    this.publish(this.ride);
+    return 'success';
+  }
+
+  saveNow(): boolean {
+    if (!this.persistent || this.preparing || !this.tripId) return false;
+    this.saveFailed = !this.storage.write(this.toSave());
+    this.publish(this.ride);
+    return !this.saveFailed;
   }
 
   toggleBackpack() {
@@ -285,6 +412,7 @@ export class SimSession {
   closeMenu() {
     this.menu = undefined;
     this.showPending();
+    this.saveNow();
     this.publish(this.ride);
   }
 
@@ -295,6 +423,11 @@ export class SimSession {
     simEvents: SimEvent[] = [],
   ): string {
     if (!result.ok) return result.reason;
+    this.stats = recordStep(this.stats, {
+      prevFaults: this.state.faults,
+      nextFaults: result.state.faults,
+      playDtS: 0,
+    });
     this.state = result.state;
     this.schedule(prevDistM, prevWeather, simEvents);
     this.limits = rideLimits(this.state);
@@ -317,7 +450,7 @@ export class SimSession {
 
   stayOvernight() {
     if (!this.menu || !('osmId' in this.menu) || this.menu.kind !== 'lodging') return 'unavailable';
-    return this.finish(
+    const status = this.finish(
       stayOvernight(
         this.state,
         this.content.economy.lodgingPerNightVnd,
@@ -325,6 +458,8 @@ export class SimSession {
         this.content.economy.wakeMinuteOfDay,
       ),
     );
+    if (status === 'success') this.saveNow();
+    return status;
   }
 
   repair(fault: FaultId) {
@@ -362,6 +497,7 @@ export class SimSession {
       .slice(-5);
     this.menu = undefined;
     this.finish(result, prevDistM, prevWeather, result.events);
+    this.saveNow();
     return result.interrupted ? 'interrupted' : 'success';
   }
 
@@ -398,6 +534,11 @@ export class SimSession {
       }),
       this.difficulty,
     );
+    this.stats = recordStep(this.stats, {
+      prevFaults: this.state.faults,
+      nextFaults: result.state.faults,
+      playDtS: dtS,
+    });
     this.state = result.state;
     this.schedule(prev.distM, prevWeather, result.events);
     this.elapsedS += dtS;
@@ -409,6 +550,19 @@ export class SimSession {
       this.recentEvents = this.recentEvents
         .concat(result.events.map((event) => ({ event, clockMin: this.state.clockMin })))
         .slice(-5);
+    }
+    this.sinceSaveS += dtS;
+    // Finish detection also runs for dev URLs; saveNow alone guards persistent writes.
+    if (isAtFinish(next.distM, this.route.lengthM)) {
+      this.finished = true;
+      this.stats = markFinished(this.stats);
+      this.saveNow();
+      this.publish(next);
+      return;
+    }
+    if (this.sinceSaveS >= 30) {
+      this.sinceSaveS %= 30;
+      this.saveNow();
     }
     if (this.event || this.sincePublishS >= 0.1 || result.events.length > 0) this.publish(next);
   }

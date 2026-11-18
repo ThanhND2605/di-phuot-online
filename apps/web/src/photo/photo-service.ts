@@ -119,7 +119,7 @@ export async function takePhoto(
     const createdAt = Date.now();
     const metaBase = {
       id: uniqueId(),
-      tripId: `trip-${session.seed}`,
+      tripId: session.tripId || `trip-${session.seed}`,
       createdAt,
       clockMin: sim.clockMin,
       distM,
