@@ -212,3 +212,25 @@ export {
 export type { PhotoPose, PhotoFilter, PhotoFrame, PhotoOptions } from './photo/schema.ts';
 export { ALBUM_MAX_PHOTOS, PhotoMetaSchema, addPhoto, removePhoto } from './photo/album.ts';
 export type { PhotoMeta } from './photo/album.ts';
+export {
+  SAVE_VERSION,
+  SAVE_MAX_PENDING_EVENTS,
+  SimStateSchema,
+  InventorySchema,
+  EventStateSchema,
+  TripStatsSchema,
+  SaveGameSchema,
+  parseSave,
+  serializeSave,
+} from './save/schema.ts';
+export type { SaveGame } from './save/schema.ts';
+export {
+  FINISH_TOLERANCE_M,
+  initTripStats,
+  countNewFaults,
+  recordStep,
+  markFinished,
+  isAtFinish,
+  tripSummary,
+} from './save/stats.ts';
+export type { TripStats, TripSummary } from './save/stats.ts';
