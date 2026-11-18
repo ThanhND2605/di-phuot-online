@@ -83,3 +83,15 @@ test('arrival without photos is a gentle empty journal', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Đi chuyến mới' })).toBeFocused();
   await page.screenshot({ path: 'screenshots/summary-empty.png' });
 });
+
+test('starting over after a dev arrival preserves the real trip save', async ({ page }) => {
+  test.setTimeout(90_000);
+  // Seed storage once before navigation; do not reinsert it when restart reloads.
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('phuot-chibi:save:v1', 'keep-me'));
+  await arrive(page, false);
+  await page.getByRole('button', { name: 'Đi chuyến mới', exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.locator('.prep-screen')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('phuot-chibi:save:v1'))).toBe('keep-me');
+});

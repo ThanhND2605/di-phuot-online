@@ -129,7 +129,8 @@ export function TripSummary() {
             ref={restart}
             className="poi-button summary-restart"
             onClick={() => {
-              clearSave();
+              // Dev rides share storage with real trips but do not own their save slot.
+              if (session.persistent) clearSave();
               window.location.assign(window.location.pathname);
             }}
           >

@@ -340,6 +340,8 @@ class WorldRuntime {
     this.water.update(this.terrain);
     if (this.ride) this.ride.draw(camera, frameDt, this.terrain);
     else this.fly?.update(camera, frameDt, false);
+    // Continuing a saved trip changes sim.seed after the world was constructed.
+    if (this.ride) this.scenery.setSeed(this.ride.sim.seed);
     this.scenery.update(this.terrain, camera);
     this.landmarks.update(camera, this.terrain.group);
     this.markers.update(distM, camera, this.terrain.group);
