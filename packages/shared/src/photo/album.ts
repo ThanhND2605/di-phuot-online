@@ -1,31 +1,41 @@
 import { z } from 'zod';
+import { PhotoSlugSchema } from './schema.ts';
+
 export const ALBUM_MAX_PHOTOS = 60;
-export interface PhotoMeta {
-  id: string;
-  tripId: string;
-  createdAt: number;
-  clockMin: number;
-  distM: number;
-  stopId: string | null;
-  poseId: string;
-  filterId: string;
-  frameId: string;
-  width: number;
-  height: number;
-}
-export const PhotoMetaSchema = z.custom<PhotoMeta>().transform((): PhotoMeta => {
-  throw new Error('not implemented');
-});
+
+export const PhotoMetaSchema = z
+  .object({
+    id: z.string().min(1).max(64),
+    tripId: z.string().min(1).max(64),
+    createdAt: z.number().finite().int().nonnegative(),
+    clockMin: z.number().finite().nonnegative(),
+    distM: z.number().finite().nonnegative(),
+    stopId: z.string().nullable(),
+    poseId: PhotoSlugSchema,
+    filterId: PhotoSlugSchema,
+    frameId: PhotoSlugSchema,
+    width: z.number().int().min(1).max(8192),
+    height: z.number().int().min(1).max(8192),
+  })
+  .strict();
+
+export type PhotoMeta = z.infer<typeof PhotoMetaSchema>;
+
 export function addPhoto(
   album: readonly PhotoMeta[],
   photo: PhotoMeta,
 ): { ok: true; album: PhotoMeta[] } | { ok: false; reason: 'full' | 'duplicate' } {
-  void album;
-  void photo;
-  throw new Error('not implemented');
+  const validated = PhotoMetaSchema.parse(photo);
+  if (album.some((existing) => existing.id === validated.id)) {
+    return { ok: false, reason: 'duplicate' };
+  }
+  if (album.length >= ALBUM_MAX_PHOTOS) return { ok: false, reason: 'full' };
+  return {
+    ok: true,
+    album: [...album, validated].sort((a, b) => a.createdAt - b.createdAt),
+  };
 }
+
 export function removePhoto(album: readonly PhotoMeta[], id: string): PhotoMeta[] {
-  void album;
-  void id;
-  throw new Error('not implemented');
+  return album.filter((photo) => photo.id !== id);
 }

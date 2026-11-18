@@ -188,3 +188,27 @@ export {
 } from './route/smooth.ts';
 export type { RouteSmoothOptions } from './route/smooth.ts';
 export { routeHeadingAt } from './world/route-heading.ts';
+export {
+  PHOTO_RADIUS_M,
+  PHOTO_MAX_HEIGHT_M,
+  PHOTO_MIN_CLEARANCE_M,
+  PHOTO_MOVE_MPS,
+  PHOTO_PITCH_MIN_RAD,
+  PHOTO_PITCH_MAX_RAD,
+  clampPhotoCamera,
+  stepPhotoCamera,
+} from './photo/camera.ts';
+export type { Vec3, PhotoCameraState, PhotoCameraInput, GroundAt } from './photo/camera.ts';
+export { PHOTO_LABEL_RADIUS_M, photoLabel } from './photo/label.ts';
+export type { PhotoLabel } from './photo/label.ts';
+export {
+  PhotoSlugSchema,
+  PhotoPoseSchema,
+  PhotoFilterSchema,
+  PhotoFrameSchema,
+  PhotoOptionsSchema,
+  parsePhotoOptions,
+} from './photo/schema.ts';
+export type { PhotoPose, PhotoFilter, PhotoFrame, PhotoOptions } from './photo/schema.ts';
+export { ALBUM_MAX_PHOTOS, PhotoMetaSchema, addPhoto, removePhoto } from './photo/album.ts';
+export type { PhotoMeta } from './photo/album.ts';
