@@ -17,7 +17,20 @@ test('look-around turns the view with keys and pointer drag while parked', async
   await page.keyboard.down('KeyC');
   await expect.poll(yaw, { timeout: 20_000 }).toBeGreaterThan(20);
   await page.keyboard.up('KeyC');
-  const right = await yaw();
+  // data-look-yaw is published about once a second, so a value read while KeyC was held lags
+  // the real yaw at key-up (by tens of degrees at CI frame rates). Use it only once it settles.
+  let right = await yaw();
+  await expect
+    .poll(
+      async () => {
+        const previous = right;
+        await page.waitForTimeout(1500);
+        right = await yaw();
+        return right - previous;
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(0);
   await page.screenshot({ path: 'screenshots/t11-look-right.png' });
 
   // Drag left and down: the gorge is on the left at Mã Pí Lèng.
@@ -29,10 +42,12 @@ test('look-around turns the view with keys and pointer drag while parked', async
   await page.mouse.down();
   await page.mouse.move(x - 400, y + 150, { steps: 10 });
   await page.mouse.up();
-  await expect.poll(yaw, { timeout: 20_000 }).toBeLessThan(right - 100);
+  // Yaw wraps at ±180°, so measure the left turn modulo 360 (a 400 px drag is about 137°).
+  const turnedLeft = async () => (((right - (await yaw())) % 360) + 360) % 360;
+  await expect.poll(turnedLeft, { timeout: 20_000 }).toBeGreaterThan(100);
   await page.waitForTimeout(3000);
   // Parked: the view must not drift back on its own.
-  expect(await yaw()).toBeLessThan(right - 100);
+  expect(await turnedLeft()).toBeGreaterThan(100);
   await page.screenshot({ path: 'screenshots/t11-look-gorge.png' });
   await page.keyboard.up('ArrowDown');
   expect(errors).toEqual([]);
