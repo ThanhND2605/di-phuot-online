@@ -154,6 +154,41 @@ test('photo shortcuts ignore focused editable controls', async ({ page }) => {
   }
 });
 
+test('photo mode keeps Space and Enter activation on focused controls', async ({ page }) => {
+  const world = await ready(page);
+  const downloads: string[] = [];
+  page.on('download', (download) => downloads.push(download.suggestedFilename()));
+  await page.getByRole('button', { name: '📸 Chụp ảnh (P)', exact: true }).click();
+  await expect(world).toHaveAttribute('data-photo-mode', '1');
+
+  const album = page.getByRole('button', { name: /^Album/ });
+  await page.getByRole('button', { name: 'Chụp ảnh', exact: true }).focus();
+  await page.keyboard.press('Tab');
+  await expect(album).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(downloads).toEqual([]);
+  await page.getByRole('dialog').getByRole('button', { name: 'Đóng' }).click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+
+  const filter = page.getByRole('group', { name: 'Filter' }).getByRole('button').nth(1);
+  await expect(filter).toBeVisible();
+  await page.getByRole('group', { name: 'Dáng' }).getByRole('button').last().focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(filter).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(filter).toHaveAttribute('aria-pressed', 'true');
+  expect(downloads).toEqual([]);
+
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  const capture = page.waitForEvent('download');
+  await page.keyboard.press('Space');
+  expect((await capture).suggestedFilename()).toMatch(/^phuot-chibi-.+\.png$/);
+});
+
 test('front oblique portraits show all standing poses from content', async ({ page }) => {
   test.setTimeout(120_000);
   const world = await ready(page, '?km=10&weather=clear');

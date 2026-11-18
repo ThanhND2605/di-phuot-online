@@ -21,6 +21,7 @@ export const en: Record<keyof typeof vi, string> = {
   'photo.download': 'Download PNG',
   'photo.delete': 'Delete photo',
   'photo.confirmDelete': 'Delete this photo from your album? Downloaded copies are kept.',
+  'photo.deleteFailed': "Couldn't delete the photo, please try again",
   'photo.empty': 'Your album is empty. Capture a moment on the road!',
   'photo.memory': 'Trip memory',
   'photo.albumHint': 'Tap a photo to enlarge · Your moments',

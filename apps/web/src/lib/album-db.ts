@@ -5,6 +5,13 @@ export interface AlbumPhoto {
   blob: Blob;
 }
 
+export class AlbumDeleteError extends Error {
+  constructor() {
+    super('Album delete failed');
+    this.name = 'AlbumDeleteError';
+  }
+}
+
 let memory: AlbumPhoto[] = [];
 let unavailable = false;
 const TIMEOUT_MS = 3000;
@@ -51,7 +58,8 @@ async function withDatabase<T>(run: (db: IDBDatabase) => Promise<T>): Promise<T 
       };
     });
     return await run(db);
-  } catch {
+  } catch (error) {
+    if (error instanceof AlbumDeleteError) throw error;
     // Stay in memory after failure so a later read cannot resurrect deleted photos.
     unavailable = true;
     return undefined;
@@ -94,24 +102,36 @@ function transact<T>(
   });
 }
 
+function validPhotos(records: unknown[]): AlbumPhoto[] {
+  const photos: AlbumPhoto[] = [];
+  for (const record of records) {
+    if (typeof record !== 'object' || record === null || !('meta' in record) || !('blob' in record))
+      continue;
+    const parsed = PhotoMetaSchema.safeParse(record.meta);
+    if (parsed.success && record.blob instanceof Blob)
+      photos.push({ meta: parsed.data, blob: record.blob });
+  }
+  return photos.sort(
+    (a, b) =>
+      a.meta.createdAt - b.meta.createdAt ||
+      (a.meta.id < b.meta.id ? -1 : a.meta.id > b.meta.id ? 1 : 0),
+  );
+}
+
 export async function loadAlbum(): Promise<{ photos: AlbumPhoto[]; persisted: boolean }> {
   const records = await withDatabase((db) =>
     transact<unknown[]>(db, 'readonly', (s) => s.getAll()),
   );
   if (records === undefined) return { photos: [...memory], persisted: false };
   const photos: AlbumPhoto[] = [];
-  for (const record of records) {
-    if (typeof record !== 'object' || record === null || !('meta' in record) || !('blob' in record))
-      continue;
-    const parsed = PhotoMetaSchema.safeParse(record.meta);
-    if (!parsed.success || !(record.blob instanceof Blob)) continue;
+  for (const photo of validPhotos(records)) {
     const result = addPhoto(
       photos.map((p) => p.meta),
-      parsed.data,
+      photo.meta,
     );
-    if (result.ok) photos.push({ meta: parsed.data, blob: record.blob });
+    if (result.ok) photos.push(photo);
   }
-  memory = photos.sort((a, b) => a.meta.createdAt - b.meta.createdAt);
+  memory = photos;
   return { photos: [...memory], persisted: true };
 }
 
@@ -131,12 +151,24 @@ export async function savePhoto(
   const entries = new Map(album.map((p) => [p.meta.id, p]));
   entries.set(meta.id, { meta, blob });
   const photos = result.album.map((entry) => ({ meta: entry, blob: entries.get(entry.id)!.blob }));
-  const saved = await withDatabase(async (db) => {
-    await transact(db, 'readwrite', (s) => s.put({ id: meta.id, meta, blob }));
-    return true;
-  });
+  const persist = () =>
+    withDatabase(async (db) => {
+      const records = await transact<unknown[]>(db, 'readonly', (s) => s.getAll());
+      const current = addPhoto(
+        validPhotos(records).map((p) => p.meta),
+        meta,
+      );
+      if (!current.ok) return current;
+      await transact(db, 'readwrite', (s) => s.put({ id: meta.id, meta, blob }));
+      return { ok: true } as const;
+    });
+  const saved =
+    typeof navigator !== 'undefined' && navigator.locks
+      ? await navigator.locks.request('phuot-chibi-album', persist)
+      : await persist();
+  if (saved && !saved.ok) return saved;
   memory = photos;
-  return { ok: true, photos: [...photos], persisted: saved === true };
+  return { ok: true, photos: [...photos], persisted: saved?.ok === true };
 }
 
 export async function deletePhoto(album: readonly AlbumPhoto[], id: string) {
@@ -147,7 +179,12 @@ export async function deletePhoto(album: readonly AlbumPhoto[], id: string) {
     ).map((p) => p.id),
   );
   const deleted = await withDatabase(async (db) => {
-    await transact(db, 'readwrite', (s) => s.delete(id));
+    try {
+      await transact(db, 'readwrite', (s) => s.delete(id));
+    } catch {
+      // Keep the database available so a transient failure can be retried.
+      throw new AlbumDeleteError();
+    }
     return true;
   });
   memory = album.filter((p) => remaining.has(p.meta.id));

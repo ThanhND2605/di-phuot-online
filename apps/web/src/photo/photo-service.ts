@@ -1,7 +1,13 @@
 import { photoOptions } from '@phuot/content';
 import { photoLabel, type PhotoLabel, type PhotoMeta } from '@phuot/shared';
 import { create } from 'zustand';
-import { deletePhoto, loadAlbum, savePhoto, type AlbumPhoto } from '../lib/album-db';
+import {
+  AlbumDeleteError,
+  deletePhoto,
+  loadAlbum,
+  savePhoto,
+  type AlbumPhoto,
+} from '../lib/album-db';
 import { useGameStore } from '../state/game-store';
 import { downloadBlob, renderPhoto, type PhotoRenderer } from './capture';
 
@@ -11,7 +17,7 @@ interface PhotoState {
   album: AlbumPhoto[];
   persisted: boolean;
   status: 'idle' | 'capturing';
-  error?: 'full' | 'duplicate' | 'capture';
+  error?: 'full' | 'duplicate' | 'capture' | 'delete-failed';
 }
 
 const defaultFilter = photoOptions.filters.find((filter) => filter.css === 'none');
@@ -60,12 +66,20 @@ export function initAlbum(): Promise<void> {
   return initialization;
 }
 
-export async function deleteFromAlbum(id: string): Promise<void> {
+export async function deleteFromAlbum(id: string): Promise<{ ok: boolean }> {
   await initAlbum();
+  let ok = true;
   await enqueue(async () => {
-    const { photos, persisted } = await deletePhoto(usePhotoStore.getState().album, id);
-    usePhotoStore.setState({ album: photos, persisted, error: undefined });
+    try {
+      const { photos, persisted } = await deletePhoto(usePhotoStore.getState().album, id);
+      usePhotoStore.setState({ album: photos, persisted, error: undefined });
+    } catch (error) {
+      if (!(error instanceof AlbumDeleteError)) throw error;
+      usePhotoStore.setState({ error: 'delete-failed' });
+      ok = false;
+    }
   });
+  return { ok };
 }
 
 let sequence = 0;

@@ -47,10 +47,12 @@ function AlbumImage({
   photo,
   large,
   onSelect,
+  onDeleteFailed,
 }: {
   photo: AlbumPhoto;
   large: boolean;
   onSelect: () => void;
+  onDeleteFailed: () => void;
 }) {
   const image = useRef<HTMLImageElement>(null);
   const link = useRef<HTMLAnchorElement>(null);
@@ -74,7 +76,11 @@ function AlbumImage({
         </a>
         <button
           onClick={() => {
-            if (window.confirm(t('photo.confirmDelete'))) void deleteFromAlbum(photo.meta.id);
+            if (window.confirm(t('photo.confirmDelete'))) {
+              void deleteFromAlbum(photo.meta.id).then(({ ok }) => {
+                if (!ok) onDeleteFailed();
+              });
+            }
           }}
         >
           {t('photo.delete')}
@@ -154,8 +160,10 @@ export function PhotoPanel() {
       if (!useGameStore.getState()?.session.photo || !['Space', 'Enter'].includes(event.code))
         return;
       if (
-        event.target instanceof HTMLElement &&
-        (event.target.isContentEditable || event.target.closest('input, textarea, select'))
+        event.target instanceof Element &&
+        event.target.closest(
+          'button, a[href], input, textarea, select, [role="button"], [contenteditable], summary',
+        )
       )
         return;
       event.preventDefault();
@@ -290,6 +298,7 @@ export function PhotoPanel() {
                     onSelect={() =>
                       setSelected(selected === photo.meta.id ? undefined : photo.meta.id)
                     }
+                    onDeleteFailed={() => setToast(t('photo.deleteFailed'))}
                   />
                 ))}
               </div>

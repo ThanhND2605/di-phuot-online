@@ -185,3 +185,131 @@ describe('album database', () => {
     },
   );
 });
+
+// This fake fails deletes before applying changes, matching an aborted transaction.
+function retryableDatabase(records: { id: string; meta: PhotoMeta; blob: Blob }[]) {
+  const values = [...records];
+  let failure: 'request' | 'hang' | undefined;
+  vi.stubGlobal('indexedDB', {
+    open: () => {
+      const request = {
+        result: {
+          close: () => {},
+          transaction: () => {
+            let deleting = false;
+            const transaction = {
+              oncomplete: () => {},
+              onerror: () => {},
+              onabort: () => {},
+              abort: () => transaction.onabort(),
+              objectStore: () => ({
+                getAll: () => ({ result: [...values] }),
+                delete: (id: string) => {
+                  deleting = true;
+                  if (!failure) {
+                    const index = values.findIndex((record) => record.id === id);
+                    if (index >= 0) values.splice(index, 1);
+                  }
+                  return { result: undefined };
+                },
+              }),
+            };
+            queueMicrotask(() => {
+              if (deleting && failure === 'hang') return;
+              if (deleting && failure === 'request') transaction.onerror();
+              else transaction.oncomplete();
+            });
+            return transaction;
+          },
+        },
+        onsuccess: () => {},
+      };
+      queueMicrotask(() => request.onsuccess());
+      return request;
+    },
+  });
+  return {
+    fail: (mode?: 'request' | 'hang') => {
+      failure = mode;
+    },
+    values,
+  };
+}
+
+describe('album database consistency', () => {
+  it.each(['request', 'hang'] as const)(
+    'reports delete %s failure and permits retry',
+    async (failure) => {
+      vi.useFakeTimers();
+      const record = { id: 'kept', meta: meta('kept'), blob };
+      const fake = retryableDatabase([record]);
+      const db = await import('./album-db');
+      const loaded = await db.loadAlbum();
+      fake.fail(failure);
+      const rejected = expect(db.deletePhoto(loaded.photos, 'kept')).rejects.toThrow(
+        db.AlbumDeleteError,
+      );
+      await vi.advanceTimersByTimeAsync(3000);
+      await rejected;
+      expect(await db.loadAlbum()).toEqual({
+        photos: [{ meta: record.meta, blob }],
+        persisted: true,
+      });
+      fake.fail();
+      expect(await db.deletePhoto(loaded.photos, 'kept')).toEqual({ photos: [], persisted: true });
+      expect(fake.values).toEqual([]);
+    },
+  );
+
+  it('checks database capacity against a stale snapshot', async () => {
+    const records = Array.from({ length: 60 }, (_, i) => ({
+      id: `p${i}`,
+      meta: meta(`p${i}`, i),
+      blob,
+    }));
+    const fake = fakeDatabase(records);
+    const db = await import('./album-db');
+    expect(await db.savePhoto(records.slice(0, 59), meta('extra'), blob)).toEqual({
+      ok: false,
+      reason: 'full',
+    });
+    expect(fake.values).toEqual(records);
+  });
+
+  it('rejects an id already in the database but absent from the snapshot', async () => {
+    const record = { id: 'x', meta: meta('x'), blob };
+    const fake = fakeDatabase([record]);
+    const db = await import('./album-db');
+    expect(await db.savePhoto([], meta('x'), blob)).toEqual({ ok: false, reason: 'duplicate' });
+    expect(fake.values).toEqual([record]);
+  });
+
+  it('loads the oldest 60 records in deterministic order before limiting', async () => {
+    const records = Array.from({ length: 61 }, (_, i) => ({
+      id: `p${i}`,
+      meta: meta(`p${i}`, i),
+      blob,
+    }));
+    fakeDatabase([
+      ...records.filter((_, i) => i % 2 === 0).reverse(),
+      ...records.filter((_, i) => i % 2 === 1).reverse(),
+    ]);
+    const db = await import('./album-db');
+    expect((await db.loadAlbum()).photos.map((photo) => photo.meta.id)).toEqual(
+      Array.from({ length: 60 }, (_, i) => `p${i}`),
+    );
+  });
+
+  it('serializes persistence with the shared navigator lock', async () => {
+    fakeDatabase();
+    const request = vi.fn(async (_name: string, run: () => Promise<unknown>) => run());
+    vi.stubGlobal('navigator', { locks: { request } });
+    const db = await import('./album-db');
+    expect(await db.savePhoto([], meta('locked'), blob)).toEqual({
+      ok: true,
+      photos: [{ meta: meta('locked'), blob }],
+      persisted: true,
+    });
+    expect(request).toHaveBeenCalledWith('phuot-chibi-album', expect.any(Function));
+  });
+});

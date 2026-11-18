@@ -19,6 +19,7 @@ export const vi = {
   'photo.download': 'Tải lại PNG',
   'photo.delete': 'Xoá ảnh',
   'photo.confirmDelete': 'Xoá ảnh này khỏi album? Ảnh đã tải về vẫn được giữ.',
+  'photo.deleteFailed': 'Chưa xoá được ảnh, thử lại nhé',
   'photo.empty': 'Album còn trống. Chụp một khoảnh khắc trên đường nhé!',
   'photo.memory': 'Kỷ niệm chuyến đi',
   'photo.albumHint': 'Chạm ảnh để xem lớn · Những khoảnh khắc của bạn',
