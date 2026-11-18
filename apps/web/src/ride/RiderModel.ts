@@ -13,6 +13,15 @@ import {
 export class RiderModel {
   readonly group = new Group();
   private lean = new Group();
+  private body = new Group();
+  private arms = [new Group(), new Group()];
+  private legs = [new Group(), new Group()];
+  private parent = this.lean;
+  private fingers = new Group();
+  private standingArms = [new Group(), new Group()];
+  private elbows = [new Group(), new Group()];
+  standing = false;
+  private poseId: string | null = null;
   private geometries = new Set<BufferGeometry>();
   private materials = new Set<MeshLambertMaterial>();
 
@@ -41,6 +50,8 @@ export class RiderModel {
     this.part(box, dark, 0, 1.32, -0.77, 0.95, 0.09, 0.11);
     this.part(ball, cream, 0, 1.03, -0.84, 0.2, 0.18, 0.1);
     this.part(box, yellow, 0, 0.84, 0.69, 0.28, 0.15, 0.08);
+    this.lean.add(this.body);
+    this.parent = this.body;
     // Oversized helmet and a contrasting backpack keep the rider readable from behind.
     this.part(ball, teal, 0, 1.38, 0.14, 0.31, 0.45, 0.25);
     this.part(box, yellow, 0, 1.39, 0.39, 0.4, 0.48, 0.22);
@@ -57,12 +68,40 @@ export class RiderModel {
     );
     this.part(box, cream, 0, 2.3, -0.03, 0.1, 0.06, 0.59);
     this.part(ball, dark, 0, 2.03, -0.29, 0.31, 0.15, 0.12);
-    for (const side of [-1, 1]) {
-      this.part(box, dark, side * 0.3, 0.92, 0.17, 0.19, 0.43, 0.24).rotation.x = -0.25;
-      this.part(box, cream, side * 0.32, 0.7, 0.03, 0.22, 0.14, 0.38);
-      this.part(box, teal, side * 0.32, 1.4, -0.27, 0.17, 0.18, 0.72).rotation.x = -0.25;
-      this.part(ball, skin, side * 0.39, 1.32, -0.67, 0.12, 0.12, 0.12);
+    for (const [index, side] of [-1, 1].entries()) {
+      const leg = this.legs[index]!;
+      const arm = this.arms[index]!;
+      this.body.add(leg, arm);
+      leg.position.set(side * 0.3, 1.12, 0.17);
+      arm.position.set(side * 0.32, 1.55, 0.02);
+      this.parent = leg;
+      this.part(box, dark, 0, -0.2, 0, 0.19, 0.43, 0.24).rotation.x = -0.25;
+      this.part(box, cream, side * 0.02, -0.42, -0.14, 0.22, 0.14, 0.38);
+      this.parent = arm;
+      this.part(box, teal, 0, -0.15, -0.29, 0.17, 0.18, 0.72).rotation.x = -0.25;
+      this.part(ball, skin, side * 0.07, -0.23, -0.69, 0.12, 0.12, 0.12);
     }
+    for (const [index, side] of [-1, 1].entries()) {
+      const arm = this.standingArms[index]!;
+      const elbow = this.elbows[index]!;
+      this.body.add(arm);
+      arm.position.set(side * 0.32, 1.55, 0.02);
+      this.parent = arm;
+      this.part(box, teal, 0, -0.25, 0, 0.18, 0.5, 0.18);
+      arm.add(elbow);
+      elbow.position.y = -0.5;
+      this.parent = elbow;
+      this.part(box, teal, 0, -0.2, 0, 0.16, 0.4, 0.16);
+      this.part(ball, skin, 0, -0.48, 0, 0.12, 0.12, 0.12);
+      arm.visible = false;
+    }
+    this.elbows[1]!.add(this.fingers);
+    this.fingers.position.set(0, -0.48, 0);
+    this.parent = this.fingers;
+    for (const side of [-1, 1]) {
+      this.part(box, skin, side * 0.065, 0.16, 0, 0.045, 0.23, 0.05).rotation.z = side * -0.25;
+    }
+    this.fingers.visible = false;
   }
 
   private material(color: string) {
@@ -87,8 +126,39 @@ export class RiderModel {
     mesh.castShadow = true;
     mesh.position.set(x, y, z);
     mesh.scale.set(sx, sy, sz);
-    this.lean.add(mesh);
+    this.parent.add(mesh);
     return mesh;
+  }
+
+  setPose(poseId: string | null, stance: 'mounted' | 'standing' = 'mounted') {
+    const standing = poseId !== null && stance === 'standing';
+    if (this.poseId === poseId && this.standing === standing) return;
+    this.poseId = poseId;
+    this.standing = standing;
+    this.fingers.visible = standing && poseId === 'chu-v';
+    this.body.position.set(standing ? 0.9 : 0, standing ? -0.15 : 0, 0);
+    for (const [index, side] of [-1, 1].entries()) {
+      this.arms[index]!.visible = !standing;
+      const arm = this.standingArms[index]!;
+      const elbow = this.elbows[index]!;
+      arm.visible = standing;
+      arm.rotation.set(0, 0, 0);
+      elbow.rotation.set(0, 0, 0);
+      elbow.scale.set(1, index === 1 && poseId === 'vay-tay' ? 1.3 : 1, 1);
+      this.legs[index]!.scale.set(1, standing ? 1.12 / 0.49 : 1, 1);
+      if (poseId === 'dang-tay') arm.rotation.z = (side * Math.PI) / 2;
+      if (index === 1 && poseId === 'vay-tay') arm.rotation.z = 2.65;
+      if (index === 1 && poseId === 'chu-v') {
+        arm.rotation.z = 1.9;
+        elbow.rotation.z = 1.5;
+        // Keep both fingers upright beside the face despite the bent elbow.
+        this.fingers.rotation.z = -3.4;
+      }
+    }
+  }
+
+  get poseOffset() {
+    return this.body.position;
   }
 
   update(state: RideState, point: RouteSample, grade: number) {
@@ -101,8 +171,8 @@ export class RiderModel {
     );
     // Local forward is -Z: clockwise heading and right lean are negative Y/Z rotations.
     // Yaw then pitch keeps the lean pivot on the road, including on slopes.
-    this.group.rotation.set(Math.atan(grade), -point.headingRad, 0, 'YXZ');
-    this.lean.rotation.z = -state.leanRad;
+    this.group.rotation.set(this.standing ? 0 : Math.atan(grade), -point.headingRad, 0, 'YXZ');
+    this.lean.rotation.z = this.standing ? 0 : -state.leanRad;
   }
 
   dispose() {

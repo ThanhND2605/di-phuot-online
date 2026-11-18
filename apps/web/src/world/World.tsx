@@ -19,12 +19,14 @@ import type {
   Route,
 } from '@phuot/shared';
 import type { Camera, Scene as ThreeScene } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { t } from '../i18n';
 import { useGameStore } from '../state/game-store';
 import { RideKeyboard } from '../ride/input';
 import { SimSession } from '../ride/sim-session';
 import { Hud, SimTelemetry } from '../hud/Hud';
 import { RiderModel } from '../ride/RiderModel';
+import { PhotoCamera } from '../ride/PhotoCamera';
 import { ChaseCamera } from '../ride/ChaseCamera';
 import { LookInput } from '../ride/look-around';
 import { loadWorld } from './loader';
@@ -51,7 +53,7 @@ type Stats = WorldStats & {
 type Data = Awaited<ReturnType<typeof loadWorld>> & {
   content: Pick<
     typeof import('@phuot/content'),
-    'economy' | 'haGiangPois' | 'landmarks' | 'haGiangWater'
+    'economy' | 'haGiangPois' | 'landmarks' | 'haGiangWater' | 'photoOptions'
   >;
   params: MotorbikeParams;
   difficulties: Record<DifficultyId, DifficultyParams>;
@@ -62,7 +64,53 @@ class RideSession {
   readonly keyboard = new RideKeyboard();
   readonly model = new RiderModel();
   readonly chase: ChaseCamera;
-  readonly look: LookInput;
+  look: LookInput;
+  readonly photoCamera: PhotoCamera;
+  private photoActive = false;
+  private returningCamera = false;
+  private returnPosition = new Vector3();
+  private returnRotation = new Quaternion();
+  private returnWeight = 0;
+  private canvas: HTMLElement;
+  private photoTarget: HTMLElement | null = null;
+  private photoValues = new Map<string, string | number>();
+  private photoVectors = new Map<string, Vector3>();
+
+  private writePhotoValue(target: HTMLElement, key: string, value: string | number) {
+    if (this.photoValues.get(key) === value) return;
+    this.photoValues.set(key, value);
+    target.dataset[key] = String(value);
+  }
+
+  private writePhotoVector(target: HTMLElement, key: string, value: Vector3) {
+    const previous = this.photoVectors.get(key);
+    if (previous?.equals(value)) return;
+    if (previous) previous.copy(value);
+    else this.photoVectors.set(key, value.clone());
+    target.dataset[key] = `${value.x},${value.y},${value.z}`;
+  }
+  private photoKey = (event: KeyboardEvent) => {
+    if (
+      event.repeat ||
+      (event.target instanceof HTMLElement &&
+        (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)))
+    )
+      return;
+    if (event.code === 'KeyP') {
+      event.preventDefault();
+      if (this.sim.photo) this.sim.exitPhoto();
+      else this.sim.enterPhoto();
+      this.keyboard.release();
+    } else if (event.code === 'Escape' && this.sim.photo) {
+      event.preventDefault();
+      this.sim.exitPhoto();
+      this.keyboard.release();
+    } else if (this.sim.photo) {
+      const index = /^Digit[1-9]$/.test(event.code) ? Number(event.code.slice(5)) - 1 : -1;
+      const pose = this.sim.content.photoOptions.poses[index];
+      if (pose) this.sim.setPhotoPose(pose.id);
+    }
+  };
   state: RideState;
   readonly sim: SimSession;
   private context: RideContext;
@@ -75,6 +123,9 @@ class RideSession {
     content: Data['content'],
     canvas: HTMLElement,
   ) {
+    this.canvas = canvas;
+    this.photoCamera = new PhotoCamera(canvas);
+    window.addEventListener('keydown', this.photoKey);
     this.route = route;
     this.look = new LookInput(canvas);
     this.chase = new ChaseCamera(params.maxSpeedMps);
@@ -136,7 +187,45 @@ class RideSession {
     this.headingRad = routeHeadingAt(this.route.points, this.state.distM);
     point.headingRad = this.headingRad;
     const frame = routeFrameAt(this.route.points, this.state.distM);
+    const pose =
+      this.sim.content.photoOptions.poses.find((entry) => entry.id === this.sim.photo?.poseId) ??
+      this.sim.mountedPhotoPose;
+    this.model.setPose(this.sim.photo ? pose.id : null, pose.stance);
     this.model.update(this.state, point, frame.grade);
+    const photo = Boolean(this.sim.photo);
+    const target = (this.photoTarget ??= this.canvas.closest<HTMLElement>('[data-world-ready]'));
+    if (target) {
+      this.writePhotoValue(target, 'photoMode', photo ? '1' : '0');
+      this.writePhotoValue(target, 'photoPose', pose.id);
+      this.writePhotoValue(target, 'photoRider', this.model.standing ? 'standing' : 'mounted');
+      this.writePhotoVector(target, 'photoRiderOffset', this.model.poseOffset);
+    }
+    if (photo) {
+      if (!this.photoActive) {
+        const lookState = this.look.state;
+        this.look.dispose();
+        this.look = new LookInput(this.canvas);
+        this.look.state = lookState;
+        this.photoCamera.enter(camera, this.model.group.position, terrain.group);
+        this.photoActive = true;
+      } else this.photoCamera.update(camera, dtS);
+      if (target) {
+        this.writePhotoVector(target, 'photoCamera', camera.position);
+        this.writePhotoVector(target, 'photoAnchor', this.model.group.position);
+        this.writePhotoValue(target, 'photoGround', this.photoCamera.groundY);
+        this.writePhotoValue(target, 'photoYaw', this.photoCamera.state.yawRad);
+        this.writePhotoValue(target, 'photoPitch', this.photoCamera.state.pitchRad);
+      }
+      return;
+    }
+    if (this.photoActive) {
+      this.photoCamera.exit();
+      this.photoActive = false;
+      this.returningCamera = true;
+      this.returnWeight = 1;
+      this.returnPosition.copy(camera.position);
+      this.returnRotation.copy(camera.quaternion);
+    }
     this.chase.update(
       camera,
       dtS,
@@ -144,11 +233,21 @@ class RideSession {
       this.route,
       this.model.group.position,
       terrain.group,
-      this.look.update(dtS, this.state.speedMps),
+      this.sim.paused ? this.look.state : this.look.update(dtS, this.state.speedMps),
     );
+    if (this.returningCamera) {
+      // Decay an offset from the moving chase view so returning cannot trail the bike forever.
+      if (this.returnWeight === 1) this.returnPosition.sub(camera.position);
+      this.returnWeight *= Math.exp(-7 * dtS);
+      camera.position.addScaledVector(this.returnPosition, this.returnWeight);
+      camera.quaternion.slerp(this.returnRotation, this.returnWeight);
+      this.returningCamera = this.returnWeight > 0.001;
+    }
   }
 
   dispose() {
+    window.removeEventListener('keydown', this.photoKey);
+    this.photoCamera.dispose();
     this.look.dispose();
     this.keyboard.dispose();
     this.model.dispose();
@@ -287,7 +386,7 @@ function Scene({
   target: RefObject<HTMLDivElement | null>;
 }) {
   const { scene, gl, setFrameloop, invalidate } = useThree();
-  const paused = useGameStore((state) => state?.session.paused ?? false);
+  const paused = useGameStore((state) => Boolean(state?.session.paused && !state.session.photo));
   useEffect(() => {
     setFrameloop(paused ? 'demand' : 'always');
     if (!paused) return;
@@ -364,6 +463,7 @@ export function World() {
   return (
     <div
       className="h-full w-full"
+      data-photo-mode="0"
       data-world-ready={stats.ready && !stats.failed}
       data-poi-markers={stats.markers}
       data-draw-calls={stats.drawCalls}
