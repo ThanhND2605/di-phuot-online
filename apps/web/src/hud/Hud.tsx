@@ -1,3 +1,4 @@
+import { TripSummary } from './TripSummary';
 import { PhotoPanel } from './PhotoPanel';
 import { EventCard } from './EventCard';
 import { BackpackPanel } from './BackpackPanel';
@@ -235,6 +236,8 @@ function Wallet() {
 }
 
 export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
+  const finished = useGameStore((s) => Boolean(s?.session.finished));
+  const saveFailed = useGameStore((s) => Boolean(s?.session.saveFailed));
   const photo = useGameStore((s) => Boolean(s?.session.photo));
   const canPhoto = useGameStore((s) =>
     Boolean(s && !s.preparing && !s.backpack && !s.menu && !s.event),
@@ -245,7 +248,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   );
   return (
     <div className="hud">
-      <div hidden={photo}>
+      <div hidden={photo || finished}>
         {!fly && <Vision />}
         <header className="hud-map-area">
           <h1>
@@ -290,7 +293,20 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
           {stats.failed ? t('world.error') : !stats.ready ? t('app.loading') : ''}
         </div>
       </div>
-      {photo && (
+      {saveFailed && !finished && (
+        <p className="hud-save-failed hud-panel" role="status">
+          {t('hud.saveFailed')}
+        </p>
+      )}
+      {finished && (
+        <>
+          <TripSummary />
+          <footer className="hud-footer photo-attribution">
+            <span>{t('world.attribution')}</span>
+          </footer>
+        </>
+      )}
+      {photo && !finished && (
         <>
           <PhotoPanel />
           <footer className="hud-footer photo-attribution">

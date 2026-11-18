@@ -1,6 +1,27 @@
 import type { vi } from './vi';
 
 export const en: Record<keyof typeof vi, string> = {
+  'hud.saveFailed': 'Progress could not be saved',
+  'summary.title': 'You made it to Mèo Vạc!',
+  'summary.welcome':
+    'The long road is behind you. Keep a little sunshine and these lovely memories.',
+  'summary.distance': 'Distance',
+  'summary.gameTime': 'In-game time',
+  'summary.playTime': 'Real play time',
+  'summary.breakdowns': 'Breakdowns',
+  'summary.money': 'Money left',
+  'summary.hoursMinutes': '{h} hr {m} min',
+  'summary.days': '{n} days',
+  'summary.minutes': '{n} min',
+  'summary.album': 'Memories to take home',
+  'summary.order': 'Newest first · Tap a photo to enlarge',
+  'summary.empty':
+    'No photos this time, and that’s okay. On your next trip, pause to keep a little piece of the sky.',
+  'summary.restart': 'Start a new trip',
+  'summary.memory': 'Memory at km {km}',
+  'summary.enlarge': 'Enlarge',
+  'summary.collapse': 'Collapse',
+
   'photo.title': 'Trip photo corner',
   'photo.entry': '📸 Photo mode (P)',
   'photo.controls':
