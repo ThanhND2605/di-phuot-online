@@ -250,6 +250,7 @@ export class SimSession {
       'hour',
       'weather',
       'skipPrep',
+      'net',
     ].some((key) => query.has(key));
     this.content = { ...content, photoOptions: content.photoOptions ?? photoOptions };
     this.route = route;

@@ -136,6 +136,12 @@ describe('SimSession group acceptance', () => {
     expect(session.seed).toBe(seed);
   });
 
+  it('keeps the local multiplayer dev mode away from the solo save', () => {
+    const { session } = setup('net=local');
+    expect(session.preparing).toBe(true);
+    expect(session.persistent).toBe(false);
+  });
+
   it('never enables persistence for a session opened with km=1', () => {
     const { session, write } = setup('km=1');
     expect(session.persistent).toBe(false);
