@@ -10,6 +10,12 @@ import {
   TorusGeometry,
 } from 'three';
 
+export interface RiderPalette {
+  coral: string;
+  teal: string;
+  yellow: string;
+}
+
 export class RiderModel {
   readonly group = new Group();
   private lean = new Group();
@@ -25,11 +31,11 @@ export class RiderModel {
   private geometries = new Set<BufferGeometry>();
   private materials = new Set<MeshLambertMaterial>();
 
-  constructor() {
+  constructor(palette?: RiderPalette) {
     this.group.add(this.lean);
-    const coral = this.material('#ff795e');
-    const teal = this.material('#36c9bd');
-    const yellow = this.material('#ffe078');
+    const coral = this.material(palette?.coral ?? '#ff795e');
+    const teal = this.material(palette?.teal ?? '#36c9bd');
+    const yellow = this.material(palette?.yellow ?? '#ffe078');
     const dark = this.material('#303a50');
     const metal = this.material('#b9d4df');
     const skin = this.material('#ffd4ac');

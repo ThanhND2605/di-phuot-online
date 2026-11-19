@@ -1,3 +1,5 @@
+import { getGroupRideSync } from '../net/room-client';
+import { RemoteRiders } from './RemoteRiders';
 import { SkyWeather } from './SkyWeather';
 import type { RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
@@ -41,6 +43,8 @@ import type { WorldStats } from './FpsMeter';
 import { TERRAIN_CARVE } from './terrain-config';
 
 type Stats = WorldStats & {
+  friends: number;
+  friendKm: string;
   initialized: boolean;
   speedKmh: number;
   markers: number;
@@ -275,6 +279,9 @@ class WorldRuntime {
   readonly terrain: TerrainStreamer;
   readonly fly: FlyCamera | undefined;
   readonly ride: RideSession | undefined;
+  private remoteRiders: RemoteRiders | undefined;
+  private readonly route: Route;
+  private readonly scene: ThreeScene;
   private initialized = false;
   private areaReady = false;
   private readinessFrontier = new ReadinessFrontier();
@@ -284,6 +291,8 @@ class WorldRuntime {
   private frames = 0;
 
   constructor(data: Data, scene: ThreeScene, canvas: HTMLElement) {
+    this.route = data.route;
+    this.scene = scene;
     this.markers = new PoiMarkers(data.route, data.content.haGiangPois.pois);
     scene.add(this.markers.group);
     this.roads = new RoadStreamer(data.route);
@@ -340,6 +349,17 @@ class WorldRuntime {
     this.water.update(this.terrain);
     if (this.ride) this.ride.draw(camera, frameDt, this.terrain);
     else this.fly?.update(camera, frameDt, false);
+    if (this.ride?.sim.group) {
+      const sync = getGroupRideSync();
+      if (sync) {
+        if (!this.remoteRiders) {
+          this.remoteRiders = new RemoteRiders();
+          this.scene.add(this.remoteRiders.group);
+        }
+        sync.tick(this.ride.state, this.ride.sim.paused);
+        this.remoteRiders.update(sync.friends(), this.route, distM, camera);
+      } else this.clearRemoteRiders();
+    } else this.clearRemoteRiders();
     // Continuing a saved trip changes sim.seed after the world was constructed.
     if (this.ride) this.scenery.setSeed(this.ride.sim.seed);
     this.scenery.update(this.terrain, camera);
@@ -349,6 +369,8 @@ class WorldRuntime {
     this.frames++;
     if (this.elapsed >= 1 || changed) {
       report({
+        friends: this.remoteRiders?.count ?? 0,
+        friendKm: this.remoteRiders?.friendKm ?? '',
         sceneryInstances: this.scenery.count,
         waterPieces: this.water.visible,
         landmarks: this.landmarks.visible.join(','),
@@ -370,7 +392,15 @@ class WorldRuntime {
     }
   }
 
+  private clearRemoteRiders() {
+    if (!this.remoteRiders) return;
+    this.scene.remove(this.remoteRiders.group);
+    this.remoteRiders.dispose();
+    this.remoteRiders = undefined;
+  }
+
   dispose(scene: ThreeScene) {
+    this.clearRemoteRiders();
     if (this.fly) window.removeEventListener('keydown', this.fly.key);
     if (this.ride) {
       scene.remove(this.ride.model.group);
@@ -435,6 +465,8 @@ export function World() {
   const fly = new URLSearchParams(window.location.search).get('fly') === '1';
   const [data, setData] = useState<Data>();
   const [stats, setStats] = useState<Stats>({
+    friends: 0,
+    friendKm: '',
     sceneryInstances: 0,
     waterPieces: 0,
     landmarks: '',
@@ -477,6 +509,8 @@ export function World() {
   return (
     <div
       className="h-full w-full"
+      data-friends={stats.friends}
+      data-friend-km={stats.friendKm}
       data-photo-mode="0"
       data-world-ready={stats.ready && !stats.failed}
       data-poi-markers={stats.markers}

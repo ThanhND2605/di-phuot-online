@@ -1,5 +1,6 @@
 import { getRoomStore, groupAvailable } from '../net/room-client';
 import { GroupLobby, GroupBanner } from './GroupLobby';
+import { GroupRejoinCard } from './GroupRejoinCard';
 import { fetchWeather } from '../lib/weather';
 import { useEffect, useRef, useState } from 'react';
 import { bikes, difficulties, items, packLimits, maintenanceVnd } from '@phuot/content';
@@ -153,270 +154,298 @@ function PrepFlow({ session }: { session: SimSession }) {
               <p>{t('prep.subtitle')}</p>
             </header>
             {session.group && roomStore && <GroupBanner store={roomStore} />}
-            {save && !session.group ? (
-              <div className="prep-body">
-                <article className="prep-card" data-testid="resume-card">
-                  <h3>{t('prep.savedTrip')}</h3>
-                  <p>
-                    {(save.ride.distM / 1000).toFixed(1)} {t('world.km')} ·{' '}
-                    {t('prep.savedTime')
-                      .replace('{day}', String(timeOfDay(save.sim.clockMin).day + 1))
-                      .replace('{hour}', String(timeOfDay(save.sim.clockMin).hour).padStart(2, '0'))
-                      .replace(
-                        '{minute}',
-                        String(timeOfDay(save.sim.clockMin).minute).padStart(2, '0'),
-                      )}
-                    {' · '}
-                    {t('prep.step1')}: {t(`prep.${save.difficultyId}`)}
-                  </p>
-                  {confirmNew ? (
-                    <>
-                      <p>{t('prep.eraseTrip')}</p>
-                      <button
-                        ref={confirmButton}
-                        className="poi-button prep-primary"
-                        onClick={() => {
-                          clearSave();
-                          setSave(null);
-                          setConfirmNew(false);
-                        }}
-                      >
-                        {t('prep.confirmNew')}
-                      </button>{' '}
-                      <button className="poi-button" onClick={() => setConfirmNew(false)}>
-                        {t('prep.cancelNew')}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        ref={resumeButton}
-                        className="poi-button prep-primary"
-                        onClick={() => {
-                          if (session.resume(save) === 'unavailable') {
-                            setSave(null);
-                            setReason('prep.resumeUnavailable');
-                          }
-                        }}
-                      >
-                        {t('prep.resume')}
-                      </button>{' '}
-                      <button className="poi-button" onClick={() => setConfirmNew(true)}>
-                        {t('prep.newTrip')}
-                      </button>
-                    </>
-                  )}
-                </article>
-              </div>
-            ) : (
-              <>
-                <nav className="prep-steps">
-                  {steps.map((key, i) => (
-                    <button
-                      key={key}
-                      className="poi-button"
-                      aria-current={step === i ? 'step' : undefined}
-                      disabled={i > step || loading}
-                      onClick={() => {
-                        setStep(i);
-                        setReason(undefined);
-                      }}
-                    >
-                      {i + 1} · {t(key)}
-                    </button>
-                  ))}
-                </nav>
-                <div className="prep-body" key={step}>
-                  <h3 ref={heading} tabIndex={-1}>
-                    {t(steps[step]!)}
-                  </h3>
-                  {step === 0 && (
-                    <div className="prep-grid">
-                      {Object.values(difficulties).map((d) => (
+            {/* One scroll region keeps both saved-trip cards and preparation controls reachable. */}
+            <div style={{ overflowY: 'auto', minHeight: 0 }}>
+              {session.groupPersistent && roomStore && !session.group && (
+                <GroupRejoinCard
+                  store={roomStore}
+                  onRejoin={async (groupSave, nickname) => {
+                    const previous = enteredRoom.current;
+                    // Rejoin must restore the snapshot, not let the start subscriber reset the trip.
+                    enteredRoom.current = groupSave.roomCode;
+                    await roomStore.getState().rejoin(nickname, groupSave.roomCode);
+                    const state = roomStore.getState();
+                    if (state.status === 'started' && state.room) {
+                      const result = session.resumeGroup(state.room, groupSave.save);
+                      if (result === 'success') return result;
+                      await state.leave();
+                      enteredRoom.current = previous;
+                      return result;
+                    }
+                    // Failed attempts must not suppress a later ordinary lobby departure.
+                    enteredRoom.current = previous;
+                    return undefined;
+                  }}
+                />
+              )}
+              {save && !session.group ? (
+                <div className="prep-body">
+                  <article className="prep-card" data-testid="resume-card">
+                    <h3>{t('prep.savedTrip')}</h3>
+                    <p>
+                      {(save.ride.distM / 1000).toFixed(1)} {t('world.km')} ·{' '}
+                      {t('prep.savedTime')
+                        .replace('{day}', String(timeOfDay(save.sim.clockMin).day + 1))
+                        .replace(
+                          '{hour}',
+                          String(timeOfDay(save.sim.clockMin).hour).padStart(2, '0'),
+                        )
+                        .replace(
+                          '{minute}',
+                          String(timeOfDay(save.sim.clockMin).minute).padStart(2, '0'),
+                        )}
+                      {' · '}
+                      {t('prep.step1')}: {t(`prep.${save.difficultyId}`)}
+                    </p>
+                    {confirmNew ? (
+                      <>
+                        <p>{t('prep.eraseTrip')}</p>
                         <button
-                          className="poi-button prep-card"
-                          aria-pressed={difficulty === d.id}
-                          key={d.id}
-                          disabled={!!session.group}
-                          onClick={() => setDifficulty(d.id)}
+                          ref={confirmButton}
+                          className="poi-button prep-primary"
+                          onClick={() => {
+                            clearSave();
+                            setSave(null);
+                            setConfirmNew(false);
+                          }}
                         >
-                          <span aria-hidden="true">
-                            {d.id === 'relaxed' ? '🌼' : d.id === 'phuot' ? '🏕' : '⛰'}
-                          </span>
-                          <strong>{t(`prep.${d.id}`)}</strong>
-                          <p>{t(`prep.${d.id}Desc`)}</p>
-                          <b>{money(d.startMoneyVnd)}</b>
+                          {t('prep.confirmNew')}
+                        </button>{' '}
+                        <button className="poi-button" onClick={() => setConfirmNew(false)}>
+                          {t('prep.cancelNew')}
                         </button>
-                      ))}
-                    </div>
-                  )}
-                  {step === 1 && (
-                    <>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          ref={resumeButton}
+                          className="poi-button prep-primary"
+                          onClick={() => {
+                            if (session.resume(save) === 'unavailable') {
+                              setSave(null);
+                              setReason('prep.resumeUnavailable');
+                            }
+                          }}
+                        >
+                          {t('prep.resume')}
+                        </button>{' '}
+                        <button className="poi-button" onClick={() => setConfirmNew(true)}>
+                          {t('prep.newTrip')}
+                        </button>
+                      </>
+                    )}
+                  </article>
+                </div>
+              ) : (
+                <>
+                  <nav className="prep-steps">
+                    {steps.map((key, i) => (
+                      <button
+                        key={key}
+                        className="poi-button"
+                        aria-current={step === i ? 'step' : undefined}
+                        disabled={i > step || loading}
+                        onClick={() => {
+                          setStep(i);
+                          setReason(undefined);
+                        }}
+                      >
+                        {i + 1} · {t(key)}
+                      </button>
+                    ))}
+                  </nav>
+                  <div className="prep-body" key={step}>
+                    <h3 ref={heading} tabIndex={-1}>
+                      {t(steps[step]!)}
+                    </h3>
+                    {step === 0 && (
                       <div className="prep-grid">
-                        {bikes.map((b) => (
+                        {Object.values(difficulties).map((d) => (
                           <button
                             className="poi-button prep-card"
-                            key={b.id}
-                            aria-pressed={bikeId === b.id}
-                            onClick={() => setBikeId(b.id)}
+                            aria-pressed={difficulty === d.id}
+                            key={d.id}
+                            disabled={!!session.group}
+                            onClick={() => setDifficulty(d.id)}
                           >
-                            <span aria-hidden="true">🛵</span>
-                            <strong>{t(`prep.${b.id}`)}</strong>
-                            <b>
-                              {Math.round(b.params.maxSpeedMps * 3.6)} {t('ride.speedUnit')} ·{' '}
-                              {money(b.rentalVnd)}
-                            </b>
-                            <p>{t(`prep.${b.id}Desc`)}</p>
+                            <span aria-hidden="true">
+                              {d.id === 'relaxed' ? '🌼' : d.id === 'phuot' ? '🏕' : '⛰'}
+                            </span>
+                            <strong>{t(`prep.${d.id}`)}</strong>
+                            <p>{t(`prep.${d.id}Desc`)}</p>
+                            <b>{money(d.startMoneyVnd)}</b>
                           </button>
                         ))}
                       </div>
-                      <div className="prep-maintenance">
-                        {parts.map((part) => (
-                          <label key={part}>
-                            <span>
-                              {t(`prep.${part}`)} ·{' '}
-                              {maintain.includes(part) ? 100 : condition[part]}%
-                            </span>
-                            <progress
-                              max="100"
-                              value={maintain.includes(part) ? 100 : condition[part]}
-                            />
-                            <span>
-                              <input
-                                type="checkbox"
-                                checked={maintain.includes(part)}
-                                onChange={(e) =>
-                                  setMaintain(
-                                    e.target.checked
-                                      ? [...maintain, part]
-                                      : maintain.filter((p) => p !== part),
-                                  )
-                                }
-                              />{' '}
-                              {t('prep.maintenance')} · {money(maintenanceVnd[part])}
-                            </span>
-                          </label>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                  {step === 2 && (
-                    <>
-                      <PackTotals inventory={inventory} />
-                      <div className="prep-items">
-                        {items.map((item) => (
-                          <article
-                            className="prep-item"
-                            key={item.id}
-                            data-testid={`item-${item.id}`}
-                          >
-                            <strong>
-                              {icons[item.id]} {t(`prep.${item.id}`)}
-                            </strong>
-                            <p>
-                              {money(item.priceVnd)} · {item.volumeL} {t('hud.liter')} ·{' '}
-                              {item.weightKg} {t('prep.kg')}
-                            </p>
-                            <div>
-                              <button
-                                className="poi-button"
-                                aria-label={`${t('prep.remove')} ${t(`prep.${item.id}`)}`}
-                                disabled={!inventory[item.id]}
-                                onClick={() => {
-                                  setInventory(removeItem(inventory, item.id));
-                                  setReason(undefined);
-                                }}
-                              >
-                                −
-                              </button>
-                              <output>{inventory[item.id] ?? 0}</output>
-                              <button
-                                className="poi-button"
-                                aria-label={`${t('prep.add')} ${t(`prep.${item.id}`)}`}
-                                onClick={() => {
-                                  const result = addItem(inventory, item.id, items, packLimits);
-                                  if (result.ok) {
-                                    setInventory(result.inventory);
+                    )}
+                    {step === 1 && (
+                      <>
+                        <div className="prep-grid">
+                          {bikes.map((b) => (
+                            <button
+                              className="poi-button prep-card"
+                              key={b.id}
+                              aria-pressed={bikeId === b.id}
+                              onClick={() => setBikeId(b.id)}
+                            >
+                              <span aria-hidden="true">🛵</span>
+                              <strong>{t(`prep.${b.id}`)}</strong>
+                              <b>
+                                {Math.round(b.params.maxSpeedMps * 3.6)} {t('ride.speedUnit')} ·{' '}
+                                {money(b.rentalVnd)}
+                              </b>
+                              <p>{t(`prep.${b.id}Desc`)}</p>
+                            </button>
+                          ))}
+                        </div>
+                        <div className="prep-maintenance">
+                          {parts.map((part) => (
+                            <label key={part}>
+                              <span>
+                                {t(`prep.${part}`)} ·{' '}
+                                {maintain.includes(part) ? 100 : condition[part]}%
+                              </span>
+                              <progress
+                                max="100"
+                                value={maintain.includes(part) ? 100 : condition[part]}
+                              />
+                              <span>
+                                <input
+                                  type="checkbox"
+                                  checked={maintain.includes(part)}
+                                  onChange={(e) =>
+                                    setMaintain(
+                                      e.target.checked
+                                        ? [...maintain, part]
+                                        : maintain.filter((p) => p !== part),
+                                    )
+                                  }
+                                />{' '}
+                                {t('prep.maintenance')} · {money(maintenanceVnd[part])}
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                    {step === 2 && (
+                      <>
+                        <PackTotals inventory={inventory} />
+                        <div className="prep-items">
+                          {items.map((item) => (
+                            <article
+                              className="prep-item"
+                              key={item.id}
+                              data-testid={`item-${item.id}`}
+                            >
+                              <strong>
+                                {icons[item.id]} {t(`prep.${item.id}`)}
+                              </strong>
+                              <p>
+                                {money(item.priceVnd)} · {item.volumeL} {t('hud.liter')} ·{' '}
+                                {item.weightKg} {t('prep.kg')}
+                              </p>
+                              <div>
+                                <button
+                                  className="poi-button"
+                                  aria-label={`${t('prep.remove')} ${t(`prep.${item.id}`)}`}
+                                  disabled={!inventory[item.id]}
+                                  onClick={() => {
+                                    setInventory(removeItem(inventory, item.id));
                                     setReason(undefined);
-                                  } else setReason(`prep.${result.reason}`);
-                                }}
-                              >
-                                +
-                              </button>
-                            </div>
-                          </article>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                  {step === 3 && (
-                    <>
-                      <label className="weather-toggle">
-                        <input
-                          type="checkbox"
-                          checked={realWeather}
-                          disabled={loading}
-                          onChange={(event) => setRealWeather(event.target.checked)}
-                        />
-                        {t('weather.toggle')}
-                      </label>
-                      {loading && <p role="status">{t('weather.loading')}</p>}
-                      <div className="prep-receipt">
-                        {(Object.keys(costs) as (keyof typeof costs)[]).map((key) => (
-                          <p key={key}>
-                            <span>{t(`prep.${key}`)}</span>
-                            <strong>{money(costs[key])}</strong>
+                                  }}
+                                >
+                                  −
+                                </button>
+                                <output>{inventory[item.id] ?? 0}</output>
+                                <button
+                                  className="poi-button"
+                                  aria-label={`${t('prep.add')} ${t(`prep.${item.id}`)}`}
+                                  onClick={() => {
+                                    const result = addItem(inventory, item.id, items, packLimits);
+                                    if (result.ok) {
+                                      setInventory(result.inventory);
+                                      setReason(undefined);
+                                    } else setReason(`prep.${result.reason}`);
+                                  }}
+                                >
+                                  +
+                                </button>
+                              </div>
+                            </article>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                    {step === 3 && (
+                      <>
+                        <label className="weather-toggle">
+                          <input
+                            type="checkbox"
+                            checked={realWeather}
+                            disabled={loading}
+                            onChange={(event) => setRealWeather(event.target.checked)}
+                          />
+                          {t('weather.toggle')}
+                        </label>
+                        {loading && <p role="status">{t('weather.loading')}</p>}
+                        <div className="prep-receipt">
+                          {(Object.keys(costs) as (keyof typeof costs)[]).map((key) => (
+                            <p key={key}>
+                              <span>{t(`prep.${key}`)}</span>
+                              <strong>{money(costs[key])}</strong>
+                            </p>
+                          ))}
+                          <p className={remaining < 0 ? 'prep-error' : ''}>
+                            <span>{t('prep.remaining')}</span>
+                            <strong data-testid="prep-remaining">{money(remaining)}</strong>
                           </p>
-                        ))}
-                        <p className={remaining < 0 ? 'prep-error' : ''}>
-                          <span>{t('prep.remaining')}</span>
-                          <strong data-testid="prep-remaining">{money(remaining)}</strong>
-                        </p>
-                      </div>
-                      <PackTotals inventory={inventory} />
-                      <small>
-                        {t('prep.seed')}: {s.seed}
-                      </small>
-                      {remaining < 0 && (
-                        <p className="prep-error" role="alert">
-                          {t('prep.insufficientFunds')}
-                        </p>
-                      )}
-                    </>
-                  )}
-                  {reason && (
-                    <p className="prep-error" role="status">
-                      {t(reason)}
-                    </p>
-                  )}
-                </div>
-                <footer>
-                  <button
-                    className="poi-button"
-                    disabled={step === 0 || loading}
-                    onClick={() => {
-                      setStep(step - 1);
-                      setReason(undefined);
-                    }}
-                  >
-                    {t('prep.back')}
-                  </button>
-                  <button
-                    className="poi-button prep-primary"
-                    disabled={loading || (step === 3 && remaining < 0)}
-                    onClick={() => {
-                      if (step === 3) void start();
-                      else {
-                        setStep(step + 1);
+                        </div>
+                        <PackTotals inventory={inventory} />
+                        <small>
+                          {t('prep.seed')}: {s.seed}
+                        </small>
+                        {remaining < 0 && (
+                          <p className="prep-error" role="alert">
+                            {t('prep.insufficientFunds')}
+                          </p>
+                        )}
+                      </>
+                    )}
+                    {reason && (
+                      <p className="prep-error" role="status">
+                        {t(reason)}
+                      </p>
+                    )}
+                  </div>
+                  <footer>
+                    <button
+                      className="poi-button"
+                      disabled={step === 0 || loading}
+                      onClick={() => {
+                        setStep(step - 1);
                         setReason(undefined);
-                      }
-                    }}
-                  >
-                    {t(step === 3 ? 'prep.start' : 'prep.next')} →
-                  </button>
-                </footer>
-              </>
-            )}
+                      }}
+                    >
+                      {t('prep.back')}
+                    </button>
+                    <button
+                      className="poi-button prep-primary"
+                      disabled={loading || (step === 3 && remaining < 0)}
+                      onClick={() => {
+                        if (step === 3) void start();
+                        else {
+                          setStep(step + 1);
+                          setReason(undefined);
+                        }
+                      }}
+                    >
+                      {t(step === 3 ? 'prep.start' : 'prep.next')} →
+                    </button>
+                  </footer>
+                </>
+              )}
+            </div>
             {!session.group && (
               <div className="group-entry">
                 <button

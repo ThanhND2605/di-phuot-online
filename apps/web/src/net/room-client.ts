@@ -1,3 +1,4 @@
+import { GroupRideSync } from './group-ride-sync';
 import { createRoomStore } from './room-store';
 import { createLocalRoomTransport } from './room-transport';
 import { createSupabaseRoomTransport, isSupabaseConfigured } from '../lib/supabase';
@@ -13,10 +14,35 @@ export function getRoomStore() {
         : isSupabaseConfigured()
           ? createSupabaseRoomTransport()
           : undefined;
-    if (transport) store = createRoomStore(transport);
+    if (transport) {
+      store = createRoomStore(transport);
+      // Dispose even when World is unmounted and no caller polls the accessor.
+      store.subscribe((state) => {
+        if (state.status === 'idle' || state.room?.code !== syncRoom || state.userId !== syncUser) {
+          sync?.dispose();
+          sync = undefined;
+        }
+      });
+    }
   }
   return store;
 }
 export function groupAvailable() {
   return getRoomStore() !== undefined;
+}
+
+let sync: GroupRideSync | undefined;
+let syncRoom: string | undefined;
+let syncUser: string | undefined;
+
+export function getGroupRideSync(): GroupRideSync | undefined {
+  const current = getRoomStore();
+  const state = current?.getState();
+  if (!current || state?.status !== 'started' || !state.userId || !state.room) return;
+  if (!sync) {
+    syncRoom = state.room.code;
+    syncUser = state.userId;
+    sync = new GroupRideSync(current, state.userId);
+  }
+  return sync;
 }

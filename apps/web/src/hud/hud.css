@@ -1543,3 +1543,37 @@
 .group-prep .prep-card > span {
   font-size: 24px;
 }
+
+/* Smaller pastel dots match the remote rider's main outfit color. */
+.hud-map-friend {
+  width: 9px;
+  height: 9px;
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px #51443caa;
+}
+/* Keep group status below the existing alerts and above upcoming POIs. */
+.hud-group-lag {
+  position: absolute;
+  top: 88px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 500px);
+  padding: 8px 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+/* A second warning row needs more room before the upcoming POI panel. */
+@media (min-width: 601px) {
+  .hud:has(.hud-group-lag > div:nth-child(2)) .hud-upcoming {
+    top: 180px;
+  }
+}
+@media (max-width: 600px) {
+  .hud-group-lag {
+    top: 265px;
+    width: max-content;
+    max-width: calc(100% - 64px);
+    font-size: 12px;
+  }
+}

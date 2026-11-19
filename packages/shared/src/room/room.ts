@@ -32,7 +32,7 @@ export interface LobbyMember extends PresenceMember {
   isHost: boolean;
 }
 
-export type JoinCheck = 'ok' | 'notFound' | 'started' | 'full';
+export type JoinCheck = 'ok' | 'notFound' | 'started' | 'notStarted' | 'full';
 
 export function normalizeRoomCode(input: string): string | null {
   const code = input.replace(/[\s-]/g, '').toUpperCase();
@@ -99,10 +99,13 @@ export function checkJoin(input: {
   room: Room | null;
   members: readonly LobbyMember[];
   userId: string;
+  rejoin?: boolean;
 }): JoinCheck {
-  const { room, members, userId } = input;
+  const { room, members, userId, rejoin } = input;
   if (room === null) return 'notFound';
-  if (room.status === 'riding') return 'started';
+  // Rejoining restores an active trip, so its required room phase differs from a normal join.
+  if (rejoin && room.status === 'lobby') return 'notStarted';
+  if (!rejoin && room.status === 'riding') return 'started';
   // Reconnecting tabs must not consume another place in a full lobby.
   if (members.some((member) => member.userId === userId)) return 'ok';
   if (members.length >= ROOM_MAX_MEMBERS) return 'full';

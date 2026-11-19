@@ -1,6 +1,15 @@
 import type { vi } from './vi';
 
 export const en: Record<keyof typeof vi, string> = {
+  'hud.groupLagSelf': 'You are {km} km behind the group',
+  'hud.groupLagFriend': '{nickname} is {km} km behind',
+  'hud.groupLagMore': '+{count}',
+  'group.rejoinTitle': 'Return to group {code}',
+  'group.rejoin': 'Return to group',
+  'group.discard': 'Discard group trip',
+  'group.rejoinNotFound':
+    'The group could not be found (the room has expired). You can discard this group trip.',
+  'group.discardFailed': 'Could not delete the group save. Please try again.',
   'group.entry': '👥 Group ride',
   'group.title': 'Let’s ride together!',
   'group.subtitle': 'Pick a little name for a big adventure.',
@@ -29,6 +38,7 @@ export const en: Record<keyof typeof vi, string> = {
   'group.error.auth': 'Could not sign in. Please try again.',
   'group.error.network': 'Connection interrupted. Please try again.',
   'group.error.invalidCode': 'Enter a valid six-character room code.',
+  'group.error.notStarted': 'This group has not set off yet. Join the lobby with the code instead.',
   'group.error.notFound': 'Room not found. Please check the code.',
   'group.error.started': 'This room has already departed. Join the next trip!',
   'group.error.full': 'This room already has 10 riders.',

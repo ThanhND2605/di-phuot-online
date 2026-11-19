@@ -1,5 +1,7 @@
 import {
   RoomSchema,
+  RideSnapshotSchema,
+  type RideSnapshot,
   RoomCodeSchema,
   PresenceMemberSchema,
   ROOM_CODE_LENGTH,
@@ -19,6 +21,7 @@ export type RoomError =
   | 'network'
   | 'invalidCode'
   | 'notFound'
+  | 'notStarted'
   | 'started'
   | 'full'
   | 'rateLimited'
@@ -34,10 +37,13 @@ export class RoomTransportError extends Error {
 export interface RoomChannel {
   leave(): Promise<void>;
   sendStart(): Promise<void>;
+  // Optional so lobby-only channels (and T14 fakes) need no ride support.
+  sendRide?(snapshot: RideSnapshot): Promise<void>;
 }
 export interface RoomHandlers {
   onMembers(members: LobbyMember[]): void;
   onStart(): void;
+  onRide?(payload: unknown): void;
 }
 export interface RoomTransport {
   signIn(): Promise<string>;
@@ -49,6 +55,7 @@ export interface RoomTransport {
     me: PresenceMember,
     handlers: RoomHandlers,
     hostId: string,
+    options?: { rejoin?: boolean },
   ): Promise<RoomChannel>;
 }
 export async function withTimeout<T>(work: PromiseLike<T>, ms = 10_000): Promise<T> {
@@ -96,6 +103,10 @@ const MessageSchema = PresenceMemberSchema.extend({
   type: PresenceMemberSchema.shape.nickname.refine((value) =>
     ['hello', 'beat', 'bye', 'start'].includes(value),
   ),
+});
+const RideMessageSchema = PresenceMemberSchema.pick({}).extend({
+  type: PresenceMemberSchema.shape.nickname.refine((value) => value === 'ride'),
+  payload: RideSnapshotSchema,
 });
 const DAY = 86_400_000;
 export function createLocalRoomTransport(deps?: LocalRoomDeps): RoomTransport {
@@ -207,7 +218,7 @@ export function createLocalRoomTransport(deps?: LocalRoomDeps): RoomTransport {
           status: room.status,
         });
       }),
-    joinChannel: (code, me, handlers, hostId) =>
+    joinChannel: (code, me, handlers, hostId, options) =>
       run(async () => {
         validCode(code);
         if (!PresenceMemberSchema.safeParse(me).success) throw new RoomTransportError('network');
@@ -236,6 +247,12 @@ export function createLocalRoomTransport(deps?: LocalRoomDeps): RoomTransport {
         };
         channel.onmessage = (event) => {
           if (closed) return;
+          // Ride envelopes have their own schema; they must never enter Presence handling.
+          const ride = RideMessageSchema.safeParse(event.data);
+          if (ride.success) {
+            if (active) handlers.onRide?.(ride.data.payload);
+            return;
+          }
           const result = MessageSchema.safeParse(event.data);
           if (!result.success) return;
           const { type, ...member } = result.data;
@@ -257,7 +274,12 @@ export function createLocalRoomTransport(deps?: LocalRoomDeps): RoomTransport {
           send('hello');
           await withTimeout(new Promise<void>((resolve) => setTimeout(resolve, 300)));
           const room = await transport.getRoom(code);
-          const check = checkJoin({ room, members: members(), userId: me.userId });
+          const check = checkJoin({
+            room,
+            members: members(),
+            userId: me.userId,
+            rejoin: options?.rejoin,
+          });
           if (check !== 'ok') throw new RoomTransportError(check);
           active = true;
           peers.set(me.userId, { member: me, seen: d.now() });
@@ -271,6 +293,13 @@ export function createLocalRoomTransport(deps?: LocalRoomDeps): RoomTransport {
           }, 1000);
           return {
             leave: () => run(leave),
+            sendRide: (snapshot) =>
+              run(() => {
+                if (closed) throw new RoomTransportError('network');
+                channel.postMessage({ type: 'ride', payload: snapshot });
+                // BroadcastChannel excludes its sender; match Supabase self:true synchronously.
+                handlers.onRide?.(snapshot);
+              }),
             sendStart: () =>
               run(() => {
                 if (closed) throw new RoomTransportError('network');

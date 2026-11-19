@@ -64,14 +64,19 @@ import type {
 import { useGameStore } from '../state/game-store';
 import type { TimedSimEvent } from '../state/game-store';
 import { writeSave } from '../lib/save-storage';
+import { writeGroupSave } from '../lib/group-save-storage';
 import { fetchWeather } from '../lib/weather';
 import { parseStartHour } from './start-hour';
 
 export class SimSession {
   private readonly persistentUrl: boolean;
+  private readonly groupPersistentUrl: boolean;
   group: { code: string; difficultyId: DifficultyId; seed: number } | undefined;
   get persistent() {
     return this.persistentUrl && !this.group;
+  }
+  get groupPersistent() {
+    return this.groupPersistentUrl;
   }
   tripId = '';
   stats: TripStats;
@@ -80,7 +85,10 @@ export class SimSession {
   private bikeId = 'wave';
   private realWeather = false;
   private sinceSaveS = 0;
-  private readonly storage: { write(save: SaveGame): boolean };
+  private readonly storage: {
+    write(save: SaveGame): boolean;
+    writeGroup?(roomCode: string, save: SaveGame): boolean;
+  };
   private readonly difficulties: Record<DifficultyId, DifficultyParams>;
   preparing: boolean;
   eventState: EventState;
@@ -236,11 +244,17 @@ export class SimSession {
       photoOptions?: typeof photoOptions;
     },
     route: Route,
-    storage: { write(save: SaveGame): boolean } = { write: writeSave },
+    storage: {
+      write(save: SaveGame): boolean;
+      writeGroup?(roomCode: string, save: SaveGame): boolean;
+    } = {
+      write: writeSave,
+      writeGroup: (code, save) => writeGroupSave({ version: 1, roomCode: code, save }),
+    },
   ) {
     this.storage = storage;
     this.difficulties = difficulties;
-    this.persistentUrl = ![
+    this.groupPersistentUrl = ![
       'km',
       'fuel',
       'difficulty',
@@ -250,8 +264,9 @@ export class SimSession {
       'hour',
       'weather',
       'skipPrep',
-      'net',
     ].some((key) => query.has(key));
+    // Local transport can resume group trips; solo persistence keeps its existing URL guard.
+    this.persistentUrl = this.groupPersistentUrl && !query.has('net');
     this.content = { ...content, photoOptions: content.photoOptions ?? photoOptions };
     this.route = route;
     this.ride = ride;
@@ -380,6 +395,30 @@ export class SimSession {
   resume(save: SaveGame): 'success' | 'unavailable' {
     const bike = bikes.find((entry) => entry.id === save.bikeId);
     if (!this.persistent || !this.preparing || save.stats.finished || !bike) return 'unavailable';
+    this.restoreSave(save, bike);
+    return 'success';
+  }
+
+  resumeGroup(room: Room, save: SaveGame): 'success' | 'unavailable' {
+    const bike = bikes.find((entry) => entry.id === save.bikeId);
+    // Validate before changing the room or simulation so a refused rejoin leaves preparation intact.
+    if (
+      !this.groupPersistent ||
+      !this.preparing ||
+      this.tripId ||
+      save.seed !== room.seed ||
+      save.difficultyId !== room.difficultyId ||
+      save.stats.finished ||
+      !bike
+    )
+      return 'unavailable';
+    this.group = { code: room.code, difficultyId: room.difficultyId, seed: room.seed };
+    this.restoreSave(save, bike);
+    return 'success';
+  }
+
+  private restoreSave(save: SaveGame, bike: (typeof bikes)[number]): void {
+    // Both resume paths restore the same snapshot and derived values without writing a new save.
     const snapshot = structuredClone(save);
     this.state = snapshot.sim;
     this.inventory = snapshot.inventory;
@@ -411,12 +450,18 @@ export class SimSession {
       );
     }
     this.publish(this.ride);
-    return 'success';
   }
 
   saveNow(): boolean {
-    if (!this.persistent || this.preparing || !this.tripId) return false;
-    this.saveFailed = !this.storage.write(this.toSave());
+    if (this.preparing || !this.tripId) return false;
+    if (this.group) {
+      if (!this.groupPersistent) return false;
+      // A group snapshot owns only the group slot, even if its writer is unavailable.
+      this.saveFailed = !this.storage.writeGroup?.(this.group.code, this.toSave());
+    } else {
+      if (!this.persistent) return false;
+      this.saveFailed = !this.storage.write(this.toSave());
+    }
     this.publish(this.ride);
     return !this.saveFailed;
   }

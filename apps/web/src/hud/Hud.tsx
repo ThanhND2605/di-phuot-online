@@ -2,10 +2,12 @@ import { TripSummary } from './TripSummary';
 import { PhotoPanel } from './PhotoPanel';
 import { EventCard } from './EventCard';
 import { BackpackPanel } from './BackpackPanel';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { RefObject } from 'react';
 import { isNight, SIM_CONSTANTS, timeOfDay, weekday } from '@phuot/shared';
-import { t } from '../i18n';
+import { t, type Locale } from '../i18n';
+import { getGroupRideSync, getRoomStore } from '../net/room-client';
+import type { FriendRide, RideWarning } from '../net/group-ride-sync';
 import type { MessageKey } from '../i18n';
 import { useGameStore } from '../state/game-store';
 import { FpsMeter } from '../world/FpsMeter';
@@ -203,6 +205,74 @@ function Alerts() {
   );
 }
 
+function useGroupHud() {
+  const [group, setGroup] = useState<{ friends: FriendRide[]; warnings: RideWarning[] }>({
+    friends: [],
+    warnings: [],
+  });
+  useEffect(() => {
+    const room = getRoomStore();
+    if (!room) return;
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const update = () => {
+      const sync = getGroupRideSync();
+      setGroup({
+        friends: sync?.friends() ?? [],
+        warnings: sync?.warnings((useGameStore.getState()?.km ?? 0) * 1000) ?? [],
+      });
+    };
+    const changed = () => {
+      const started = room.getState().status === 'started';
+      if (started && timer === undefined) {
+        // World owns tick; sample both HUD views together at 2 Hz, only during a group ride.
+        update();
+        timer = setInterval(update, 500);
+      } else if (!started && timer !== undefined) {
+        clearInterval(timer);
+        timer = undefined;
+        setGroup({ friends: [], warnings: [] });
+      }
+    };
+    const unsubscribe = room.subscribe(changed);
+    changed();
+    return () => {
+      clearInterval(timer);
+      unsubscribe();
+    };
+  }, []);
+  return group;
+}
+
+function GroupLag({ warnings, locale = 'vi' }: { warnings: RideWarning[]; locale?: Locale }) {
+  if (warnings.length === 0) return null;
+  const ordered = [...warnings].sort(
+    (a, b) => Number(b.self) - Number(a.self) || b.behindM - a.behindM,
+  );
+  const km = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return (
+    <div
+      className="hud-group-lag hud-toast"
+      data-testid="group-lag"
+      role="status"
+      aria-live="polite"
+    >
+      {ordered.slice(0, 2).map((warning, index) => (
+        <div key={warning.userId}>
+          {t(warning.self ? 'hud.groupLagSelf' : 'hud.groupLagFriend', locale)
+            .replace('{km}', km.format(warning.behindM / 1000))
+            .replace('{nickname}', () => warning.nickname)}
+          {index === 1 && ordered.length > 2 && (
+            <span>
+              {' '}
+              {t('hud.groupLagMore', locale).replace('{count}', String(ordered.length - 2))}
+            </span>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Vision() {
   const blur = useGameStore((s) => s?.limits.visionBlur ?? 0);
   return blur > 0 ? (
@@ -236,6 +306,7 @@ function Wallet() {
 }
 
 export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
+  const group = useGroupHud();
   const finished = useGameStore((s) => Boolean(s?.session.finished));
   const saveFailed = useGameStore((s) => Boolean(s?.session.saveFailed));
   const photo = useGameStore((s) => Boolean(s?.session.photo));
@@ -254,12 +325,13 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
           <h1>
             {t('app.title')} <span aria-hidden="true">✿</span>
           </h1>
-          <MiniMap />
+          <MiniMap friends={group.friends} />
         </header>
         {!fly && (
           <>
             <Clock />
             <Alerts />
+            <GroupLag warnings={group.warnings} />
             {!preparing && <UpcomingPoi />}
           </>
         )}
