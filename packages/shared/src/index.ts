@@ -250,3 +250,28 @@ export {
   checkJoin,
 } from './room/room.ts';
 export type { Room, PresenceMember, LobbyMember, JoinCheck } from './room/room.ts';
+export {
+  SYNC_MIN_INTERVAL_MS,
+  SYNC_HEARTBEAT_MS,
+  SYNC_DIST_ERROR_M,
+  SYNC_LATERAL_ERROR_M,
+  SYNC_SPEED_ERROR_MPS,
+  SYNC_INTERP_DELAY_MS,
+  SYNC_MAX_EXTRAPOLATE_MS,
+  SYNC_BUFFER_SIZE,
+  RideSnapshotSchema,
+  predictDistM,
+  shouldSend,
+  pushSample,
+  sampleTrack,
+} from './group/sync.ts';
+export type { RideSnapshot, RideMotion, TrackSample, Track } from './group/sync.ts';
+export { LAG_WARN_M, LAG_CLEAR_M, lagWarnings } from './group/lag.ts';
+export type { LagInput } from './group/lag.ts';
+export {
+  GROUP_SAVE_VERSION,
+  GroupSaveSchema,
+  parseGroupSave,
+  serializeGroupSave,
+} from './group/group-save.ts';
+export type { GroupSave } from './group/group-save.ts';
