@@ -131,8 +131,10 @@ export function TripSummary() {
             className="poi-button summary-restart"
             onClick={() => {
               // Group departures clear only their slot; solo dev rides preserve the real trip save.
-              if (session.group) clearGroupSave();
-              else if (session.persistent) clearSave();
+              if (session.group) {
+                // Dev-URL group rides never own the slot, so they must not erase a real group trip.
+                if (session.groupPersistent) clearGroupSave();
+              } else if (session.persistent) clearSave();
               window.location.assign(window.location.pathname);
             }}
           >
