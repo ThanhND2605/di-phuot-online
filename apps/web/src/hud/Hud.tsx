@@ -1,3 +1,6 @@
+import { useStore } from 'zustand';
+import { ChatPanel } from './ChatPanel';
+import { openChat } from './chat-focus';
 import { TripSummary } from './TripSummary';
 import { PhotoPanel } from './PhotoPanel';
 import { EventCard } from './EventCard';
@@ -6,7 +9,7 @@ import { useEffect, useState } from 'react';
 import type { RefObject } from 'react';
 import { isNight, SIM_CONSTANTS, timeOfDay, weekday } from '@phuot/shared';
 import { t, type Locale } from '../i18n';
-import { getGroupRideSync, getRoomStore } from '../net/room-client';
+import { getChatStore, getGroupRideSync, getRoomStore } from '../net/room-client';
 import type { FriendRide, RideWarning } from '../net/group-ride-sync';
 import type { MessageKey } from '../i18n';
 import { useGameStore } from '../state/game-store';
@@ -305,8 +308,49 @@ function Wallet() {
   );
 }
 
+function GroupChat({ room }: { room: NonNullable<ReturnType<typeof getRoomStore>> }) {
+  const started = useStore(room, (state) => state.status === 'started');
+  // Keep the room's existing history across the lobby-to-ride transition.
+  const chat = started ? getChatStore() : undefined;
+  useEffect(() => {
+    if (!chat) return;
+    const key = (event: KeyboardEvent) => {
+      const state = useGameStore.getState();
+      if (
+        event.key !== 'Enter' ||
+        event.repeat ||
+        event.isComposing ||
+        event.defaultPrevented ||
+        !state ||
+        state.preparing ||
+        state.menu ||
+        state.event ||
+        state.backpack ||
+        state.session.finished ||
+        state.session.photo ||
+        !state.session.group ||
+        room.getState().status !== 'started' ||
+        document.querySelector('[role="dialog"], dialog[open]') ||
+        (event.target instanceof HTMLElement &&
+          (event.target.isContentEditable ||
+            event.target.closest(
+              'input, textarea, button, select, a[href], [role="button"], summary',
+            )))
+      )
+        return;
+      event.preventDefault();
+      openChat(chat);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [chat, room]);
+  return chat ? <ChatPanel store={chat} variant="hud" /> : null;
+}
+
 export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   const group = useGroupHud();
+  const inGroup = useGameStore((s) => Boolean(s?.session.group));
+  const room = inGroup && !fly ? getRoomStore() : undefined;
   const finished = useGameStore((s) => Boolean(s?.session.finished));
   const saveFailed = useGameStore((s) => Boolean(s?.session.saveFailed));
   const photo = useGameStore((s) => Boolean(s?.session.photo));
@@ -365,6 +409,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
           {stats.failed ? t('world.error') : !stats.ready ? t('app.loading') : ''}
         </div>
       </div>
+      {room && !finished && <GroupChat room={room} />}
       {saveFailed && !finished && (
         <p className="hud-save-failed hud-panel" role="status">
           {t('hud.saveFailed')}

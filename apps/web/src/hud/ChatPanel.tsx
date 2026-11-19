@@ -4,15 +4,7 @@ import type { StoreApi } from 'zustand/vanilla';
 import { quickReactions } from '@phuot/content';
 import { t, type MessageKey } from '../i18n';
 import type { ChatStoreEntry, ChatStoreState } from '../net/chat-store';
-
-const focusInputs = new WeakMap<StoreApi<ChatStoreState>, Set<() => void>>();
-
-/** HUD keyboard integration can open and focus chat without querying the DOM. */
-export function openChat(store: StoreApi<ChatStoreState>): void {
-  store.getState().setOpen(true);
-  // Already-open panels need focus too; newly mounted inputs focus in the effect below.
-  focusInputs.get(store)?.forEach((focus) => focus());
-}
+import { openChat, registerChatFocus } from './chat-focus';
 
 export function ChatPanel({
   store,
@@ -31,17 +23,11 @@ export function ChatPanel({
   const [notice, setNotice] = useState<MessageKey>();
   const [toast, setToast] = useState<ChatStoreEntry>();
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const lifetime = useRef(0);
+  const lifetime = useRef({ generation: 0 });
 
   useEffect(() => {
     const focus = () => input.current?.focus();
-    const callbacks = focusInputs.get(store) ?? new Set<() => void>();
-    callbacks.add(focus);
-    focusInputs.set(store, callbacks);
-    return () => {
-      callbacks.delete(focus);
-      if (!callbacks.size) focusInputs.delete(store);
-    };
+    return registerChatFocus(store, focus);
   }, [store]);
 
   useEffect(() => {
@@ -85,9 +71,10 @@ export function ChatPanel({
   }, [store, variant]);
 
   useEffect(() => {
+    const token = lifetime.current;
     return () => {
       // A transport reply may arrive after unmount or after switching the supplied store.
-      lifetime.current++;
+      token.generation++;
       clearTimeout(noticeTimer.current);
     };
   }, [store]);
@@ -99,12 +86,12 @@ export function ChatPanel({
   const send = async (text: string, fromInput = false) => {
     // Read the draft before awaiting transport so a slow send cannot erase new typing.
     const before = store.getState().messages;
-    const generation = lifetime.current;
+    const generation = lifetime.current.generation;
     const pending = store.getState().send(text);
     const optimistic = store.getState().messages.at(-1);
     if (fromInput && optimistic?.self && optimistic !== before.at(-1)) setDraft('');
     const result = await pending;
-    if (generation !== lifetime.current || result === 'empty') return;
+    if (generation !== lifetime.current.generation || result === 'empty') return;
     clearTimeout(noticeTimer.current);
     setNotice(
       result === 'rateLimited'
@@ -133,6 +120,14 @@ export function ChatPanel({
         }
       }}
     >
+      {/* Match the existing short-screen side placement when the vertical HUD gap is too small. */}
+      {variant === 'hud' && (
+        <style>{`
+          @media (min-width: 601px) and (min-height: 701px) and (max-height: 900px) {
+            .chat-panel-hud { left: 240px; top: 210px; bottom: 80px; width: min(340px, calc(100% - 264px)); }
+          }
+        `}</style>
+      )}
       {expanded ? (
         <div className="hud-panel chat-window" id={panelId}>
           <header className="chat-heading">
@@ -195,10 +190,27 @@ export function ChatPanel({
               maxLength={200}
               aria-label={t('chat.input')}
               placeholder={t('chat.placeholder')}
+              onFocus={() => {
+                // Release keys pressed before focus; their real keyup is isolated below.
+                for (const code of [
+                  'KeyW',
+                  'KeyA',
+                  'KeyS',
+                  'KeyD',
+                  'ArrowUp',
+                  'ArrowDown',
+                  'ArrowLeft',
+                  'ArrowRight',
+                  'KeyQ',
+                  'KeyE',
+                ]) {
+                  window.dispatchEvent(new KeyboardEvent('keyup', { code }));
+                }
+              }}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {
                 // Game listeners on window bubble must not receive typing or shortcuts.
-                // Capture listeners will be guarded by the later HUD integration.
+                // PhotoPanel also checks input targets before its capture-phase shortcuts.
                 event.stopPropagation();
                 if (event.nativeEvent.isComposing) return;
                 if (event.key === 'Escape' && variant === 'hud') {

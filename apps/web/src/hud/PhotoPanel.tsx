@@ -137,6 +137,12 @@ export function PhotoPanel() {
   }, []);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
+      // Chat typing must reach React even before this album's capture-phase trap.
+      if (
+        event.target instanceof HTMLElement &&
+        (event.target.isContentEditable || event.target.closest('input, textarea, select'))
+      )
+        return;
       if (open) {
         if (event.code === 'Tab') {
           event.preventDefault();
