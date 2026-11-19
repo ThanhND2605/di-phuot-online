@@ -1,0 +1,203 @@
+import { createStore } from 'zustand/vanilla';
+import {
+  normalizeNickname,
+  normalizeRoomCode,
+  type DifficultyId,
+  type LobbyMember,
+  type Room,
+} from '@phuot/shared';
+import {
+  RoomTransportError,
+  type RoomChannel,
+  type RoomError,
+  type RoomTransport,
+} from './room-transport';
+
+export interface RoomStoreState {
+  status: 'idle' | 'busy' | 'lobby' | 'started';
+  userId: string | undefined;
+  room: Room | undefined;
+  members: LobbyMember[];
+  hostLeft: boolean;
+  error: RoomError | 'invalidNickname' | undefined;
+  create(nickname: string, difficultyId: DifficultyId): Promise<void>;
+  join(nickname: string, codeInput: string): Promise<void>;
+  start(): Promise<void>;
+  leave(): Promise<void>;
+}
+
+const errorCode = (error: unknown): RoomError =>
+  error instanceof RoomTransportError ? error.code : 'network';
+
+export interface RoomStoreTimers {
+  setTimeout(callback: () => void, ms: number): ReturnType<typeof setTimeout>;
+  clearTimeout(timer: ReturnType<typeof setTimeout>): void;
+  setInterval(callback: () => void, ms: number): ReturnType<typeof setInterval>;
+  clearInterval(timer: ReturnType<typeof setInterval>): void;
+}
+
+const defaultTimers: RoomStoreTimers = {
+  setTimeout: (callback, ms) => setTimeout(callback, ms),
+  clearTimeout: (timer) => clearTimeout(timer),
+  setInterval: (callback, ms) => setInterval(callback, ms),
+  clearInterval: (timer) => clearInterval(timer),
+};
+
+export function createRoomStore(
+  transport: RoomTransport,
+  now = Date.now,
+  timers: RoomStoreTimers = defaultTimers,
+) {
+  let channel: RoomChannel | undefined;
+  let generation = 0;
+  let starting = false;
+  let cancelChecks = () => {};
+  const idle = () => ({
+    status: 'idle' as const,
+    userId: undefined,
+    room: undefined,
+    members: [],
+    hostLeft: false,
+    error: undefined,
+  });
+
+  return createStore<RoomStoreState>((set, get) => {
+    const enter = async (nicknameInput: string, target: DifficultyId | { code: string }) => {
+      if (get().status !== 'idle') return;
+      const nickname = normalizeNickname(nicknameInput);
+      set({ error: undefined });
+      if (!nickname) {
+        set({ error: 'invalidNickname' });
+        return;
+      }
+      const code = typeof target === 'string' ? undefined : normalizeRoomCode(target.code);
+      if (code === null) {
+        set({ error: 'invalidCode' });
+        return;
+      }
+      const token = ++generation;
+      set({ status: 'busy' });
+      let entered = false;
+      let pendingStart = false;
+      let verifying = false;
+      let retry: ReturnType<typeof setTimeout> | undefined;
+      let poll: ReturnType<typeof setInterval> | undefined;
+      const active = () => token === generation && get().status === 'lobby';
+      const stopChecks = () => {
+        if (retry !== undefined) timers.clearTimeout(retry);
+        if (poll !== undefined) timers.clearInterval(poll);
+        retry = undefined;
+        poll = undefined;
+      };
+      cancelChecks = stopChecks;
+      const verifyStart = async (attempt = 0): Promise<void> => {
+        if (token !== generation) return;
+        if (!entered) {
+          pendingStart = true;
+          return;
+        }
+        // Coalesce broadcasts, reconnects and polling into one verification/retry chain.
+        if (!active() || starting || verifying || retry !== undefined) return;
+        verifying = true;
+        try {
+          // Broadcasts are untrusted; only the stored room can authorize departure.
+          const current = await transport.getRoom(get().room!.code);
+          if (!active() || starting) return;
+          if (current?.status === 'riding') {
+            stopChecks();
+            set({ status: 'started', room: current, error: undefined });
+          }
+        } catch (error) {
+          if (!active() || starting) return;
+          const code = errorCode(error);
+          set({ error: code });
+          const delay = [2000, 5000, 10000][attempt];
+          if (code === 'network' && delay !== undefined) {
+            retry = timers.setTimeout(() => {
+              retry = undefined;
+              void verifyStart(attempt + 1);
+            }, delay);
+          }
+        } finally {
+          verifying = false;
+        }
+      };
+      const startPolling = () => {
+        poll = timers.setInterval(() => {
+          if (active()) void verifyStart();
+        }, 20000);
+      };
+      try {
+        const userId = await transport.signIn();
+        const room =
+          typeof target === 'string'
+            ? await transport.createRoom(target)
+            : await transport.getRoom(code!);
+        if (!room) throw new RoomTransportError('notFound');
+        if (room.status === 'riding') throw new RoomTransportError('started');
+        channel = await transport.joinChannel(
+          room.code,
+          { userId, nickname, joinedAt: now() },
+          {
+            onMembers: (members) => {
+              if (token !== generation) return;
+              set({ members, hostLeft: !members.some((member) => member.userId === room.hostId) });
+            },
+            onStart: () => verifyStart(),
+          },
+          room.hostId,
+        );
+        set({ status: 'lobby', userId, room, error: undefined });
+        entered = true;
+        startPolling();
+        if (pendingStart) await verifyStart();
+      } catch (error) {
+        // A failed subscription may still have queued callbacks.
+        generation++;
+        stopChecks();
+        set({ ...idle(), error: errorCode(error) });
+      }
+    };
+
+    return {
+      ...idle(),
+      create: (nickname, difficultyId) => enter(nickname, difficultyId),
+      join: (nickname, code) => enter(nickname, { code }),
+      start: async () => {
+        const { status, room, userId } = get();
+        if (status !== 'lobby' || !room || !channel) return;
+        if (userId !== room.hostId) {
+          set({ error: 'notHost' });
+          return;
+        }
+        starting = true;
+        set({ status: 'busy', error: undefined });
+        try {
+          const current = await transport.startRoom(room.code);
+          await channel.sendStart();
+          cancelChecks();
+          set({ status: 'started', room: current });
+        } catch (error) {
+          set({ status: 'lobby', error: errorCode(error) });
+        } finally {
+          starting = false;
+        }
+      },
+      leave: async () => {
+        if (get().status === 'busy') return;
+        const previous = channel;
+        channel = undefined;
+        // Invalidate before awaiting teardown, including callbacks from an earlier room.
+        generation++;
+        cancelChecks();
+        set({ ...idle(), status: previous ? 'busy' : 'idle' });
+        try {
+          await previous?.leave();
+          set(idle());
+        } catch (error) {
+          set({ ...idle(), error: errorCode(error) });
+        }
+      },
+    };
+  });
+}

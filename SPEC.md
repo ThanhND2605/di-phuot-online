@@ -118,7 +118,7 @@ Các hệ số đặt trong `packages/content/difficulty.ts`, không viết cứ
 - [x] **T13 Lưu và tải tiến độ.** Lưu vào localStorage (bọc try/catch). Màn tổng kết khi về đích: quãng đường, thời gian, số lần hỏng xe, album ảnh.
 
 ### Mốc 4, ngày 12–14 (có thể kéo sang tuần 3): Chơi nhóm và phát hành
-- [ ] **T14 Supabase.** Auth ẩn danh, nickname, phòng có mã 6 ký tự, Presence.
+- [x] **T14 Supabase.** Auth ẩn danh, nickname, phòng có mã 6 ký tự, Presence.
 - [ ] **T15 Đồng bộ vị trí.** Broadcast tối đa 5 lần/giây, nội suy, hiển thị nhân vật bạn bè kèm tên trên đầu, cảnh báo tụt lại.
 - [ ] **T16 Chat và chụp ảnh nhóm.** Chat chữ và emoji nhanh, "chụp chung" có đếm ngược.
 - [ ] **T17 Phát hành.** Deploy lên Cloudflare Pages, viết `CREDITS.md` và README cách chơi.

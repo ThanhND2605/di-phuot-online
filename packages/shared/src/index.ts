@@ -234,3 +234,19 @@ export {
   tripSummary,
 } from './save/stats.ts';
 export type { TripStats, TripSummary } from './save/stats.ts';
+export {
+  ROOM_CODE_ALPHABET,
+  ROOM_CODE_LENGTH,
+  ROOM_MAX_MEMBERS,
+  NICKNAME_MAX_LENGTH,
+  ROOM_SEED_MAX,
+  RoomCodeSchema,
+  RoomSchema,
+  PresenceMemberSchema,
+  normalizeRoomCode,
+  generateRoomCode,
+  normalizeNickname,
+  lobbyMembers,
+  checkJoin,
+} from './room/room.ts';
+export type { Room, PresenceMember, LobbyMember, JoinCheck } from './room/room.ts';
