@@ -125,18 +125,22 @@ Hai bản cài đặt:
 
 ### 3.2 Trạng thái phòng (`apps/web/src/net/room-store.ts`)
 
-Store Zustand tạo bằng `createRoomStore(transport)` để test truyền transport giả.
+Store Zustand (vanilla, `zustand/vanilla`) tạo bằng `createRoomStore(transport, now = Date.now)` để test truyền transport giả.
 
 ```ts
 status: 'idle' | 'busy' | 'lobby' | 'started'
-userId?: string; room?: Room; members: LobbyMember[]; error?: RoomError
+userId?: string; room?: Room; members: LobbyMember[]; hostLeft: boolean
+error?: RoomError | 'invalidNickname'
 create(nickname: string, difficultyId: DifficultyId): Promise<void>
 join(nickname: string, codeInput: string): Promise<void>
 start(): Promise<void>      // chỉ chủ phòng
 leave(): Promise<void>
 ```
 
-- `create`/`join`: nickname qua `normalizeNickname` (sai thì không gọi mạng). `join` chuẩn hoá mã bằng `normalizeRoomCode`, sai → `invalidCode`. Gọi `signIn`, rồi `createRoom` hoặc `getRoom` (null → `notFound`, `riding` → `started`), rồi `joinChannel`. Thành công → `lobby`. Lỗi → về `idle` kèm `error`, không để kênh treo.
+- Đang `busy` thì mọi hành động khác bị bỏ qua. Hành động mới xoá `error` cũ.
+- `create`/`join`: nickname qua `normalizeNickname` (sai → `invalidNickname`, không gọi mạng). `me = { userId, nickname đã chuẩn hoá, joinedAt: now() }`.
+- `start` khi không phải chủ phòng → `notHost`, không gọi mạng. `startRoom` hoặc `sendStart` lỗi → giữ `lobby`, đặt `error` (bấm lại được vì `start_room` gọi lại không lỗi).
+- Sau `leave`, callback cũ của kênh (`onMembers`, `onStart`) bị bỏ qua. `join` chuẩn hoá mã bằng `normalizeRoomCode`, sai → `invalidCode`. Gọi `signIn`, rồi `createRoom` hoặc `getRoom` (null → `notFound`, `riding` → `started`), rồi `joinChannel`. Thành công → `lobby`. Lỗi → về `idle` kèm `error`, không để kênh treo.
 - `start`: `startRoom`, rồi `sendStart`, rồi chuyển `started`.
 - Khi nhận `onStart` (kể cả từ chính mình): gọi lại `getRoom`. Chỉ chuyển `started` khi phòng trả về có `status === 'riding'`, để một tin `start` giả không đẩy cả đoàn đi.
 - Khi `started`, kênh vẫn mở (T15 dùng). `leave` rời kênh và về `idle`.
