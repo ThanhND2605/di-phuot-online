@@ -139,6 +139,7 @@ export function createSupabaseRoomTransport(injected?: SupabaseRoomClient): Room
       let closed = false;
       let subscribed = false;
       let synced = false;
+      let joined = false;
       let rejectJoin: (error: RoomTransportError) => void = () => {};
       const failure = new Promise<never>((_, reject) => {
         rejectJoin = reject;
@@ -168,8 +169,24 @@ export function createSupabaseRoomTransport(injected?: SupabaseRoomClient): Room
             });
           channel.subscribe((status) => {
             if (closed) return;
-            if (status === 'SUBSCRIBED') subscribed = true;
-            if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')
+            if (status === 'SUBSCRIBED') {
+              if (subscribed && joined) {
+                void (async () => {
+                  try {
+                    await withTimeout(channel.track(me));
+                  } catch {
+                    // Presence recovery is best effort; still reconcile the room.
+                  }
+                  // onStart always verifies with the server, so redundant calls are harmless.
+                  if (!closed) handlers.onStart();
+                })();
+              }
+              subscribed = true;
+            }
+            if (
+              !joined &&
+              (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED')
+            )
               rejectJoin(new RoomTransportError('network'));
           });
         });
@@ -191,6 +208,7 @@ export function createSupabaseRoomTransport(injected?: SupabaseRoomClient): Room
             })(),
           ]),
         );
+        joined = true;
         return {
           leave: protect(leave),
           sendStart: protect(async () => {

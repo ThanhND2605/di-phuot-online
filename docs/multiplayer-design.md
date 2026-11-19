@@ -119,13 +119,13 @@ Hai bản cài đặt:
 - **Supabase** (`apps/web/src/lib/supabase.ts`, nơi duy nhất import `@supabase/supabase-js`). Đọc `import.meta.env.VITE_SUPABASE_URL` và `VITE_SUPABASE_ANON_KEY`. Thiếu một trong hai thì `isSupabaseConfigured()` trả `false` và không tạo client.
   - `signIn`: dùng phiên sẵn có, không có thì `signInAnonymously()`.
   - RPC trả `snake_case`, đổi sang `Room` rồi validate bằng `RoomSchema`. Sai schema → `'network'`.
-  - Kênh: tên `room:<CODE>`, `presence.key = userId`, sự kiện broadcast `start`.
+  - Kênh: tên `room:<CODE>`, `presence.key = userId`, sự kiện broadcast `start`. Sau khi vào phòng, mỗi lần `SUBSCRIBED` lại sẽ `track(me)` (lỗi được bỏ qua), rồi gọi `onStart` để đối soát RPC; gọi thừa an toàn vì store luôn xác minh server.
   - Mã lỗi server đổi thành `RoomError`: `rate_limited` → `rateLimited`, `room_not_found` → `notFound`, `not_host` → `notHost`, `invalid_code` → `invalidCode`, `not_authenticated` → `auth`, còn lại → `network`.
 - **Cục bộ** (`?net=local`): chơi thử hai tab trên cùng máy, không cần mạng. Phòng lưu trong `localStorage` (khoá `phuot-chibi:local-rooms`), Presence và `start` đi qua `BroadcastChannel('phuot-chibi:room:<CODE>')`. Mỗi tab có `userId` riêng (uuid trong `sessionStorage`). Thành viên phát nhịp mỗi 1 giây, quá 4 giây không thấy nhịp thì coi như đã rời. Áp dụng cùng luật hết hạn và `not_host`. Đây là chế độ dev như `?km=`: phiên mở bằng `?net=local` không dùng bản lưu.
 
 ### 3.2 Trạng thái phòng (`apps/web/src/net/room-store.ts`)
 
-Store Zustand (vanilla, `zustand/vanilla`) tạo bằng `createRoomStore(transport, now = Date.now)` để test truyền transport giả.
+Store Zustand (vanilla, `zustand/vanilla`) tạo bằng `createRoomStore(transport, now = Date.now, timers?)` (tiêm `setTimeout`/`clearTimeout`/`setInterval`/`clearInterval`; mặc định bọc arrow function) để test truyền transport giả.
 
 ```ts
 status: 'idle' | 'busy' | 'lobby' | 'started'
@@ -142,7 +142,9 @@ leave(): Promise<void>
 - `start` khi không phải chủ phòng → `notHost`, không gọi mạng. `startRoom` hoặc `sendStart` lỗi → giữ `lobby`, đặt `error` (bấm lại được vì `start_room` gọi lại không lỗi).
 - Sau `leave`, callback cũ của kênh (`onMembers`, `onStart`) bị bỏ qua. `join` chuẩn hoá mã bằng `normalizeRoomCode`, sai → `invalidCode`. Gọi `signIn`, rồi `createRoom` hoặc `getRoom` (null → `notFound`, `riding` → `started`), rồi `joinChannel`. Thành công → `lobby`. Lỗi → về `idle` kèm `error`, không để kênh treo.
 - `start`: `startRoom`, rồi `sendStart`, rồi chuyển `started`.
-- Khi nhận `onStart` (kể cả từ chính mình): gọi lại `getRoom`. Chỉ chuyển `started` khi phòng trả về có `status === 'riding'`, để một tin `start` giả không đẩy cả đoàn đi.
+- `onStart` trong lúc `enter` chưa xong chỉ ghi nhận cần xác minh; sau khi `joinChannel` thành công và store đã ở `lobby` mới gọi `getRoom`. Không chuyển `started` ngược về `lobby`.
+- Khi nhận `onStart` (kể cả khi nối lại): gọi lại `getRoom`. Chỉ chuyển `started` khi phòng trả về có `status === 'riding'`, để một tin `start` giả không đẩy cả đoàn đi.
+- Xác minh lỗi `network` thử lại tối đa 3 lần sau 2 s, 5 s, 10 s; trả `lobby` hoặc lỗi khác thì không thử lại. Trong `lobby`, đối soát thêm mỗi 20 s (3 RPC/phút/người khi ổn định); gộp các yêu cầu đang xác minh/chờ retry. Huỷ timer khi rời phòng hoặc `started`, bỏ kết quả cũ khi token đổi.
 - Khi `started`, kênh vẫn mở (T15 dùng). `leave` rời kênh và về `idle`.
 - Chủ phòng không còn trong `members` → cờ `hostLeft`.
 

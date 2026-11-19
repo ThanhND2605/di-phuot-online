@@ -319,3 +319,178 @@ describe('room store acceptance', () => {
     },
   );
 });
+
+// New regression coverage for T14 entry races and connection recovery.
+describe('room recovery', () => {
+  const timers = {
+    setTimeout: (callback: () => void, ms: number) => setTimeout(callback, ms),
+    clearTimeout: (timer: ReturnType<typeof setTimeout>) => clearTimeout(timer),
+    setInterval: (callback: () => void, ms: number) => setInterval(callback, ms),
+    clearInterval: (timer: ReturnType<typeof setInterval>) => clearInterval(timer),
+  };
+  const timedSetup = () => {
+    const transport = new FakeTransport();
+    return { transport, store: createRoomStore(transport, () => 1000, timers) };
+  };
+
+  it.each([ridingRoom, room])(
+    'defers early onStart until entry completes ($status)',
+    async (found) => {
+      const { transport, store } = timedSetup();
+      const pending = deferred<RoomChannel>();
+      transport.joinChannel.mockImplementationOnce(async (...args) => {
+        transport.handlers.push(args[2]);
+        return pending.promise;
+      });
+      const statuses: string[] = [];
+      store.subscribe((state, previous) => {
+        if (state.status !== previous.status) statuses.push(state.status);
+      });
+      const entering = store.getState().create('Minh', 'real');
+      await vi.waitFor(() => expect(transport.joinChannel).toHaveBeenCalledOnce());
+      await transport.latestHandlers().onStart();
+      await transport.latestHandlers().onStart();
+      expect(store.getState().status).toBe('busy');
+      expect(transport.getRoom).not.toHaveBeenCalled();
+      transport.getRoom.mockResolvedValueOnce(found);
+      pending.resolve(transport.channel);
+      await entering;
+      expect(transport.getRoom).toHaveBeenCalledOnce();
+      expect(statuses).toEqual(
+        found.status === 'riding' ? ['busy', 'lobby', 'started'] : ['busy', 'lobby'],
+      );
+      expect(store.getState().status).toBe(found.status === 'riding' ? 'started' : 'lobby');
+      await store.getState().leave();
+    },
+  );
+
+  it('ignores early onStart when join subsequently rejects with started', async () => {
+    const { transport, store } = timedSetup();
+    transport.joinChannel.mockImplementationOnce(async (...args) => {
+      await args[2].onStart();
+      throw new RoomTransportError('started');
+    });
+    const statuses: string[] = [];
+    store.subscribe((state) => statuses.push(state.status));
+    await store.getState().create('Minh', 'real');
+    expect(statuses).not.toContain('started');
+    expectIdle(store);
+    expect(store.getState().error).toBe('started');
+    expect(transport.getRoom).not.toHaveBeenCalled();
+  });
+
+  it('retries a network verification after 2 seconds and starts', async () => {
+    vi.useFakeTimers();
+    try {
+      const { transport, store } = timedSetup();
+      await store.getState().create('Minh', 'real');
+      transport.getRoom
+        .mockRejectedValueOnce(new RoomTransportError('network'))
+        .mockResolvedValueOnce(ridingRoom);
+      await transport.latestHandlers().onStart();
+      expect(store.getState().status).toBe('lobby');
+      await vi.advanceTimersByTimeAsync(1999);
+      expect(transport.getRoom).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(transport.getRoom).toHaveBeenCalledTimes(2);
+      expect(store.getState().status).toBe('started');
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(transport.getRoom).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('bounds retries to three at 2, 5 and 10 seconds after four network failures', async () => {
+    vi.useFakeTimers();
+    try {
+      const { transport, store } = timedSetup();
+      await store.getState().create('Minh', 'real');
+      transport.getRoom.mockRejectedValue(new RoomTransportError('network'));
+      await transport.latestHandlers().onStart();
+      for (const [index, delay] of [2000, 5000, 10000].entries()) {
+        await vi.advanceTimersByTimeAsync(delay - 1);
+        expect(transport.getRoom).toHaveBeenCalledTimes(index + 1);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(transport.getRoom).toHaveBeenCalledTimes(index + 2);
+      }
+      expect(store.getState().status).toBe('lobby');
+      // Only the independent 20-second reconciliation remains.
+      expect(vi.getTimerCount()).toBe(1);
+      await vi.advanceTimersByTimeAsync(2999);
+      expect(transport.getRoom).toHaveBeenCalledTimes(4);
+      await store.getState().leave();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('polls every 20 seconds, recovers a missed broadcast and stops after started', async () => {
+    vi.useFakeTimers();
+    try {
+      const { transport, store } = timedSetup();
+      await store.getState().create('Minh', 'real');
+      await vi.advanceTimersByTimeAsync(19999);
+      expect(transport.getRoom).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(transport.getRoom).toHaveBeenCalledTimes(1);
+      transport.getRoom.mockResolvedValueOnce(ridingRoom);
+      await vi.advanceTimersByTimeAsync(20000);
+      expect(store.getState().status).toBe('started');
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(transport.getRoom).toHaveBeenCalledTimes(2);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cancels retry and polling on leave and ignores verification from a previous room', async () => {
+    vi.useFakeTimers();
+    try {
+      const { transport, store } = timedSetup();
+      await store.getState().create('Minh', 'real');
+      transport.getRoom.mockRejectedValueOnce(new RoomTransportError('network'));
+      await transport.latestHandlers().onStart();
+      await store.getState().leave();
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(transport.getRoom).toHaveBeenCalledTimes(1);
+      await store.getState().create('Minh', 'real');
+      const pending = deferred<Room | null>();
+      transport.getRoom.mockReturnValueOnce(pending.promise);
+      const verifying = transport.latestHandlers().onStart();
+      await store.getState().leave();
+      await store.getState().create('Minh', 'real');
+      pending.resolve(ridingRoom);
+      await verifying;
+      expect(store.getState().status).toBe('lobby');
+      await store.getState().leave();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not retry lobby results or non-network errors, and stops polling on local start', async () => {
+    vi.useFakeTimers();
+    try {
+      const { transport, store } = timedSetup();
+      await store.getState().create('Minh', 'real');
+      await transport.latestHandlers().onStart();
+      await vi.advanceTimersByTimeAsync(19000);
+      expect(transport.getRoom).toHaveBeenCalledTimes(1);
+      transport.getRoom.mockRejectedValueOnce(new RoomTransportError('auth'));
+      await transport.latestHandlers().onStart();
+      expect(vi.getTimerCount()).toBe(1);
+      await store.getState().start();
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(transport.getRoom).toHaveBeenCalledTimes(2);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

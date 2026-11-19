@@ -464,3 +464,53 @@ describe('additional failure paths', () => {
     await expect(b.transport.startRoom('ZZZZZZ')).rejects.toMatchObject({ code: 'notFound' });
   });
 });
+
+// Reconnection must restore both presence and server-authorized departure.
+describe('Supabase reconnect recovery', () => {
+  it.each(['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'])(
+    'tracks me again and reconciles once after %s',
+    async (status) => {
+      const f = fakeSupabase();
+      const h = handlers();
+      const joining = createSupabaseRoomTransport(f.client).joinChannel('ABCDEF', me, h, host);
+      f.status('SUBSCRIBED');
+      f.sync();
+      const channel = await joining;
+      expect(f.channel.track).toHaveBeenCalledTimes(1);
+      expect(h.onStart).not.toHaveBeenCalled();
+      f.status(status);
+      f.status('SUBSCRIBED');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(f.channel.track).toHaveBeenCalledTimes(2);
+      expect(f.channel.track).toHaveBeenLastCalledWith(me);
+      expect(h.onStart).toHaveBeenCalledTimes(1);
+      await channel.leave();
+      f.status('SUBSCRIBED');
+      expect(f.channel.track).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it.each(['reject', 'throw', 'error', 'timeout'])(
+    'still reconciles when reconnect track fails: %s',
+    async (failure) => {
+      const f = fakeSupabase();
+      const h = handlers();
+      const joining = createSupabaseRoomTransport(f.client).joinChannel('ABCDEF', me, h, host);
+      f.status('SUBSCRIBED');
+      f.sync();
+      const channel = await joining;
+      vi.mocked(f.channel.track).mockImplementationOnce(() => {
+        if (failure === 'throw') throw new Error('offline');
+        if (failure === 'reject') return Promise.reject(new Error('offline'));
+        if (failure === 'timeout') return new Promise<string>(() => {});
+        return Promise.resolve('error');
+      });
+      f.status('CHANNEL_ERROR');
+      expect(() => f.status('SUBSCRIBED')).not.toThrow();
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(h.onStart).toHaveBeenCalledTimes(1);
+      await channel.leave();
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
+});
