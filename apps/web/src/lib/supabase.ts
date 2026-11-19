@@ -9,6 +9,8 @@ import {
 } from '@phuot/shared';
 import {
   RoomTransportError,
+  isRoomSignal,
+  type RoomSignal,
   withTimeout,
   type RoomError,
   type RoomTransport,
@@ -31,7 +33,8 @@ export interface SupabaseRoomChannel {
   send(
     message:
       | { type: 'broadcast'; event: 'start'; payload: Record<string, never> }
-      | { type: 'broadcast'; event: 'ride'; payload: RideSnapshot },
+      | { type: 'broadcast'; event: 'ride'; payload: RideSnapshot }
+      | { type: 'broadcast'; event: 'signal'; payload: RoomSignal },
   ): PromiseLike<string>;
 }
 export interface SupabaseRoomClient {
@@ -171,6 +174,11 @@ export function createSupabaseRoomTransport(injected?: SupabaseRoomClient): Room
                 resolve();
               }
             })
+            .on('broadcast', { event: 'signal' }, (message) => {
+              if (!closed && isRoomSignal(message.payload)) {
+                handlers.onSignal?.(message.payload.kind, message.payload.data);
+              }
+            })
             .on('broadcast', { event: 'ride' }, (message) => {
               // Preserve raw payloads: the ride synchronizer owns validation and self filtering.
               if (!closed) handlers.onRide?.(message.payload);
@@ -223,6 +231,13 @@ export function createSupabaseRoomTransport(injected?: SupabaseRoomClient): Room
         joined = true;
         return {
           leave: protect(leave),
+          sendSignal: protect(async (kind, data) => {
+            if (closed) throw new RoomTransportError('network');
+            const status = await withTimeout(
+              channel.send({ type: 'broadcast', event: 'signal', payload: { kind, data } }),
+            );
+            if (status !== 'ok') throw new RoomTransportError('network');
+          }),
           sendRide: protect(async (snapshot) => {
             if (closed) throw new RoomTransportError('network');
             const status = await withTimeout(

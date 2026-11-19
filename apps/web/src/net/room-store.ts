@@ -10,11 +10,17 @@ import {
 import {
   RoomTransportError,
   type RoomChannel,
+  type SignalKind,
   type RoomError,
   type RoomTransport,
 } from './room-transport';
 
-export interface RoomStoreState {
+export interface RoomSignalActions {
+  sendSignal(kind: SignalKind, data: unknown): Promise<boolean>;
+  onSignal(listener: (kind: SignalKind, data: unknown) => void): () => void;
+}
+// Older ride-only consumers can describe their state without implementing signals.
+export interface RoomStoreState extends Partial<RoomSignalActions> {
   status: 'idle' | 'busy' | 'lobby' | 'started';
   userId: string | undefined;
   room: Room | undefined;
@@ -56,6 +62,7 @@ export function createRoomStore(
   let generation = 0;
   // Motion is frequent and does not belong in reactive UI state.
   const rideListeners = new Set<(payload: unknown) => void>();
+  const signalListeners = new Set<(kind: SignalKind, data: unknown) => void>();
   let starting = false;
   let cancelChecks = () => {};
   const idle = () => ({
@@ -67,7 +74,7 @@ export function createRoomStore(
     error: undefined,
   });
 
-  return createStore<RoomStoreState>((set, get) => {
+  return createStore<RoomStoreState & RoomSignalActions>((set, get) => {
     const enter = async (
       nicknameInput: string,
       target: DifficultyId | { code: string },
@@ -155,6 +162,14 @@ export function createRoomStore(
               set({ members, hostLeft: !members.some((member) => member.userId === room.hostId) });
             },
             onStart: () => verifyStart(),
+            onSignal: (kind, data) => {
+              // A queued callback must still belong to the current subscription.
+              if (token !== generation) return;
+              for (const listener of signalListeners) {
+                if (token !== generation) break;
+                listener(kind, data);
+              }
+            },
             onRide: (payload) => {
               // Queued callbacks from a departed or failed subscription cannot reach listeners.
               if (token !== generation) return;
@@ -185,6 +200,24 @@ export function createRoomStore(
       create: (nickname, difficultyId) => enter(nickname, difficultyId),
       join: (nickname, code) => enter(nickname, { code }),
       rejoin: (nickname, code) => enter(nickname, { code }, true),
+      onSignal: (listener) => {
+        signalListeners.add(listener);
+        return () => {
+          signalListeners.delete(listener);
+        };
+      },
+      sendSignal: async (kind, data) => {
+        const { status } = get();
+        if ((status !== 'lobby' && status !== 'started') || !channel?.sendSignal) return false;
+        const token = generation;
+        try {
+          await channel.sendSignal(kind, data);
+          return token === generation;
+        } catch {
+          // Callers own failure feedback; transient signals do not change room errors.
+          return false;
+        }
+      },
       onRide: (listener) => {
         rideListeners.add(listener);
         return () => {
