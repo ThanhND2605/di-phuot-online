@@ -5,6 +5,7 @@ import { useGameStore } from '../state/game-store';
 import { albumTripId, initAlbum, usePhotoStore } from '../photo/photo-service';
 import type { AlbumPhoto } from '../lib/album-db';
 import { clearSave } from '../lib/save-storage';
+import { clearGroupSave } from '../lib/group-save-storage';
 import { money } from './StopMenu';
 
 function Memory({ photo }: { photo: AlbumPhoto }) {
@@ -129,8 +130,9 @@ export function TripSummary() {
             ref={restart}
             className="poi-button summary-restart"
             onClick={() => {
-              // Dev rides share storage with real trips but do not own their save slot.
-              if (session.persistent) clearSave();
+              // Group departures clear only their slot; solo dev rides preserve the real trip save.
+              if (session.group) clearGroupSave();
+              else if (session.persistent) clearSave();
               window.location.assign(window.location.pathname);
             }}
           >
