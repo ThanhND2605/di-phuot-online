@@ -4,6 +4,12 @@ export const en: Record<keyof typeof vi, string> = {
   'hud.groupLagSelf': 'You are {km} km behind the group',
   'hud.groupLagFriend': '{nickname} is {km} km behind',
   'hud.groupLagMore': '+{count}',
+  'group.rejoinTitle': 'Return to group {code}',
+  'group.rejoin': 'Return to group',
+  'group.discard': 'Discard group trip',
+  'group.rejoinNotFound':
+    'The group could not be found (the room has expired). You can discard this group trip.',
+  'group.discardFailed': 'Could not delete the group save. Please try again.',
   'group.entry': '👥 Group ride',
   'group.title': 'Let’s ride together!',
   'group.subtitle': 'Pick a little name for a big adventure.',

@@ -2,6 +2,12 @@ export const vi = {
   'hud.groupLagSelf': 'Bạn đang tụt lại {km} km so với đoàn',
   'hud.groupLagFriend': '{nickname} đang tụt lại {km} km',
   'hud.groupLagMore': '+{count}',
+  'group.rejoinTitle': 'Quay lại đoàn {code}',
+  'group.rejoin': 'Quay lại đoàn',
+  'group.discard': 'Bỏ chuyến nhóm',
+  'group.rejoinNotFound':
+    'Không tìm thấy đoàn nữa (phòng đã hết hạn). Bạn có thể bỏ chuyến nhóm này.',
+  'group.discardFailed': 'Chưa xoá được bản lưu nhóm, bạn thử lại nhé.',
   'group.entry': '👥 Đi nhóm',
   'group.title': 'Đi cùng nhau nhé!',
   'group.subtitle': 'Đặt tên nhỏ, hẹn nhau một chuyến đi lớn.',
