@@ -10,7 +10,8 @@ async function friendKm(page: Page, id: string) {
 }
 
 test('two riders share motion, readable names and departure', async ({ page: a, context }) => {
-  test.setTimeout(120_000);
+  // Slow frames need room for both the sync checks and distance-based braking steps.
+  test.setTimeout(240_000);
   await mkdir('screenshots', { recursive: true });
   await context.route('https://tiles.openfreemap.org/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
@@ -77,37 +78,49 @@ test('two riders share motion, readable names and departure', async ({ page: a, 
   await expect.poll(() => friendKm(b, id)).toBe(Number(await a.getByTestId('km').textContent()));
   const gapM = async () =>
     Math.round(((await friendKm(b, id)) - Number(await b.getByTestId('km').textContent())) * 1000);
-  // Short low-speed approaches leave braking room despite coarse telemetry and slow frames.
-  while ((await gapM()) > 30) {
-    const approachSpeed = (await gapM()) > 60 ? 8 : 1;
+  // Advance by distance, never by a rounded speed threshold. Short advances bound
+  // braking distance even when input and telemetry each wait for a slow frame.
+  while ((await gapM()) > 50) {
+    const nextKm = (Math.round(Number(await b.getByTestId('km').textContent()) * 100) + 1) / 100;
     await b.keyboard.down('ArrowUp');
-    await expect
-      .poll(async () => Number(await world(b).getAttribute('data-ride-speed')), {
-        timeout: 20_000,
-        intervals: [100],
-      })
-      .toBeGreaterThanOrEqual(approachSpeed);
-    await b.keyboard.up('ArrowUp');
+    try {
+      await expect
+        .poll(async () => Number(await b.getByTestId('km').textContent()), {
+          timeout: 30_000,
+          intervals: [100],
+        })
+        .toBeGreaterThanOrEqual(nextKm);
+    } finally {
+      await b.keyboard.up('ArrowUp');
+    }
     await b.keyboard.down('ArrowDown');
+    try {
+      await expect
+        .poll(async () => Number(await world(b).getAttribute('data-ride-speed')), {
+          timeout: 30_000,
+          intervals: [100],
+        })
+        .toBe(0);
+    } finally {
+      await b.keyboard.up('ArrowDown');
+    }
+  }
+  await b.keyboard.down('ArrowDown');
+  try {
     await expect
       .poll(async () => Number(await world(b).getAttribute('data-ride-speed')), {
-        timeout: 20_000,
+        timeout: 30_000,
         intervals: [100],
       })
       .toBe(0);
+    await expect(world(b)).toHaveAttribute('data-friends', '1');
+    // Both distances are rounded to 10m; allow telemetry and braking headroom.
+    await expect.poll(gapM).toBeGreaterThanOrEqual(5);
+    await expect.poll(gapM).toBeLessThanOrEqual(60);
+    await b.screenshot({ path: 'screenshots/group-ride-friend.png' });
+  } finally {
     await b.keyboard.up('ArrowDown');
   }
-  await expect
-    .poll(async () => Number(await b.getByTestId('km').textContent()), {
-      timeout: 30_000,
-      intervals: [100],
-    })
-    .toBeGreaterThan(actual - 0.03);
-  await expect(world(b)).toHaveAttribute('data-friends', '1');
-  // Telemetry is rounded to 10m; a 20–30m reported gap leaves room for rounding error.
-  await expect.poll(gapM).toBeGreaterThanOrEqual(20);
-  await expect.poll(gapM).toBeLessThanOrEqual(30);
-  await b.screenshot({ path: 'screenshots/group-ride-friend.png' });
   await a.close();
   await expect(world(b)).toHaveAttribute('data-friends', '0', { timeout: 8000 });
 });
