@@ -115,8 +115,9 @@ export function createLocalRoomTransport(deps?: LocalRoomDeps): RoomTransport {
     now: Date.now,
     randomBytes: (n) => crypto.getRandomValues(new Uint8Array(n)),
     randomUUID: () => crypto.randomUUID(),
-    setInterval,
-    clearInterval,
+    // Browser timers throw "Illegal invocation" when called as methods of this object.
+    setInterval: (callback, ms) => setInterval(callback, ms),
+    clearInterval: (id) => clearInterval(id),
   };
   let userId: string | undefined;
   const run = async <T>(fn: () => T | Promise<T>): Promise<T> => {
