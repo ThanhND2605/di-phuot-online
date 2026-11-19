@@ -1,4 +1,5 @@
 import { GroupRideSync } from './group-ride-sync';
+import { createChatStore } from './chat-store';
 import { createRoomStore } from './room-store';
 import { createLocalRoomTransport } from './room-transport';
 import { createSupabaseRoomTransport, isSupabaseConfigured } from '../lib/supabase';
@@ -29,6 +30,20 @@ export function getRoomStore() {
 }
 export function groupAvailable() {
   return getRoomStore() !== undefined;
+}
+
+let chat: ReturnType<typeof createChatStore> | undefined;
+
+export function getChatStore(): ReturnType<typeof createChatStore> | undefined {
+  const current = getRoomStore();
+  // The chat store clears its history on room changes and keeps its own subscriptions.
+  if (current && !chat) {
+    chat = createChatStore(current, {
+      now: Date.now,
+      randomUUID: () => crypto.randomUUID(),
+    });
+  }
+  return chat;
 }
 
 let sync: GroupRideSync | undefined;

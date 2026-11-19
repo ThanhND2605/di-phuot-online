@@ -1,6 +1,19 @@
 import type { vi } from './vi';
 
 export const en: Record<keyof typeof vi, string> = {
+  'chat.title': 'Group chat',
+  'chat.open': 'Open group chat',
+  'chat.openUnread': 'Open group chat, {count} unread messages',
+  'chat.close': 'Close chat',
+  'chat.messages': 'Group messages',
+  'chat.empty': 'Say hello to your group!',
+  'chat.reactions': 'Quick emoji',
+  'chat.sendReaction': 'Send {emoji}',
+  'chat.input': 'Message',
+  'chat.placeholder': 'Message your group…',
+  'chat.send': 'Send',
+  'chat.failed': '⚠ could not send',
+  'chat.rateLimited': 'Slow down a little…',
   'hud.groupLagSelf': 'You are {km} km behind the group',
   'hud.groupLagFriend': '{nickname} is {km} km behind',
   'hud.groupLagMore': '+{count}',
