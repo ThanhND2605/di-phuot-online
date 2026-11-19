@@ -3,6 +3,7 @@ import { ChatPanel } from './ChatPanel';
 import { openChat } from './chat-focus';
 import { TripSummary } from './TripSummary';
 import { PhotoPanel } from './PhotoPanel';
+import { GroupPhotoHud } from './GroupPhotoHud';
 import { EventCard } from './EventCard';
 import { BackpackPanel } from './BackpackPanel';
 import { useEffect, useState } from 'react';
@@ -410,6 +411,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
         </div>
       </div>
       {room && !finished && <GroupChat room={room} />}
+      {room && !finished && <GroupPhotoHud room={room} />}
       {saveFailed && !finished && (
         <p className="hud-save-failed hud-panel" role="status">
           {t('hud.saveFailed')}

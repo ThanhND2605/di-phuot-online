@@ -98,3 +98,8 @@ export function getGroupPhoto(session: PhotoSession): GroupPhoto | undefined {
   }
   return groupPhoto;
 }
+
+// HUD must reuse World's adapter; getGroupPhoto with another session would dispose it.
+export function currentGroupPhoto(): Pick<GroupPhoto, 'getState' | 'start'> | undefined {
+  return groupPhoto;
+}

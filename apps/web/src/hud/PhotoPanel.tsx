@@ -136,6 +136,17 @@ export function PhotoPanel() {
     );
   }, []);
   useEffect(() => {
+    // Subscribe to edges, ignoring the mount value and marking each request before capture.
+    // This also avoids replaying an old group shot after leaving and reopening photo mode.
+    return usePhotoStore.subscribe((state, previous) => {
+      if (
+        state.groupCaptureSeq > previous.groupCaptureSeq &&
+        useGameStore.getState()?.session.photo
+      )
+        void capture();
+    });
+  }, [capture]);
+  useEffect(() => {
     const key = (event: KeyboardEvent) => {
       // Chat typing must reach React even before this album's capture-phase trap.
       if (
