@@ -417,6 +417,15 @@ function DataCredits() {
             {t('credits.ccBy')}
           </a>
         </p>
+        <p>
+          <a
+            href={`${import.meta.env.BASE_URL}third-party-notices.txt`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t('credits.licenses')}
+          </a>
+        </p>
       </section>
     </div>
   );

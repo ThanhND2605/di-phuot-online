@@ -314,6 +314,7 @@ export const en: Record<keyof typeof vi, string> = {
   'credits.terrainSources': 'Terrain source credits',
   'credits.weather': 'Weather data by Open-Meteo.com',
   'credits.ccBy': 'CC BY 4.0',
+  'credits.licenses': 'Open-source licenses',
   'hud.map': 'Mini-map',
   'hud.mapError': 'Unable to load map',
   'hud.mapSoon': 'Map coming soon',

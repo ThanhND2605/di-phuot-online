@@ -312,6 +312,7 @@ export const vi = {
   'credits.terrainSources': 'Ghi nguồn địa hình',
   'credits.weather': 'Weather data by Open-Meteo.com',
   'credits.ccBy': 'CC BY 4.0',
+  'credits.licenses': 'Giấy phép thư viện mã nguồn mở',
   'hud.map': 'Bản đồ nhỏ',
   'hud.mapError': 'Không tải được bản đồ',
   'hud.mapSoon': 'Chờ mở bản đồ',

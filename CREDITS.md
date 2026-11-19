@@ -23,6 +23,8 @@
 
 Thư viện runtime trực tiếp trong `apps/web` và `packages/*`; giấy phép lấy từ `package.json` tương ứng trong `node_modules`.
 
+Toàn văn giấy phép của mọi thư viện được đóng gói trong game, kể cả thư viện gián tiếp, nằm trong `third-party-notices.txt`; tệp này được sinh tự động khi build và có liên kết trong game.
+
 | Thư viện | Dùng trong | Giấy phép |
 | --- | --- | --- |
 | [React](https://github.com/facebook/react) | `apps/web` | MIT |
