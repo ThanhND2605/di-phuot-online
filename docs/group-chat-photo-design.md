@@ -111,9 +111,12 @@ countdownSeconds(startedAtMs: number, nowMs: number): number   // 3, 2, 1, rồi
 
 - `createGroupPhoto(roomStore, session-like, { now, randomUUID, syncFriends })` giữ state `{ countdown: { id; startedAtMs } | undefined; notice: 'tooFar' | 'busy' | undefined; cooldownUntilMs }`.
 - Chủ phòng gọi `start()`. Không phải chủ phòng, đang trong cooldown hoặc đang đếm ngược thì trả `false`. Ngược lại gửi `{kind: 'photo', data: {id, userId}}`.
+- `start()` gửi thất bại (`sendSignal` trả `false`) thì trả `false` và **không** đặt cooldown.
+- API cho UI: `getState()`, `start()`, `tick(): 'capture' | undefined` (gọi mỗi frame; trả `'capture'` đúng một lần khi đếm về 0, đồng thời nhắc lại dáng), `poses()`, `dispose()`.
 - Nhận `'photo'`:
   - Validate schema.
   - Đang có countdown thì bỏ qua.
+  - Tin có `id` trùng với lần chụp gần nhất (echo đến muộn sau khi đã chụp) cũng bỏ qua.
   - Gọi `groupPhotoJoin`. Kết quả `'join'` thì bắt đầu countdown và gọi `session.enterPhoto()` nếu chưa ở chế độ chụp. `'tooFar'`/`'busy'` thì đặt `notice` (UI hiện 4 giây). `'notHost'` thì bỏ qua.
 - UI đọc `countdownSeconds`. Khi về 0 thì chụp bằng `takePhoto` có sẵn (tải PNG và lưu album như chụp tay), rồi xoá countdown. Người chơi vẫn ở chế độ chụp để chụp thêm hoặc thoát bằng `P`/`Esc`.
 - Dáng:
