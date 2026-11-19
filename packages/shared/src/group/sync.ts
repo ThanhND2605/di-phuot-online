@@ -92,9 +92,6 @@ export function sampleTrack(track: Track, nowMs: number): RideMotion | null {
   // A missing peer must stop advancing after a bounded prediction window.
   return {
     ...left.motion,
-    distM: Math.max(
-      0,
-      predictDistM(left.motion, Math.min(t - left.atMs, SYNC_MAX_EXTRAPOLATE_MS)),
-    ),
+    distM: Math.max(0, predictDistM(left.motion, Math.min(t - left.atMs, SYNC_MAX_EXTRAPOLATE_MS))),
   };
 }

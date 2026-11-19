@@ -29,6 +29,7 @@ export const en: Record<keyof typeof vi, string> = {
   'group.error.auth': 'Could not sign in. Please try again.',
   'group.error.network': 'Connection interrupted. Please try again.',
   'group.error.invalidCode': 'Enter a valid six-character room code.',
+  'group.error.notStarted': 'This group has not set off yet. Join the lobby with the code instead.',
   'group.error.notFound': 'Room not found. Please check the code.',
   'group.error.started': 'This room has already departed. Join the next trip!',
   'group.error.full': 'This room already has 10 riders.',

@@ -5,6 +5,7 @@ import {
   type DifficultyId,
   type LobbyMember,
   type Room,
+  type RideSnapshot,
 } from '@phuot/shared';
 import {
   RoomTransportError,
@@ -22,6 +23,9 @@ export interface RoomStoreState {
   error: RoomError | 'invalidNickname' | undefined;
   create(nickname: string, difficultyId: DifficultyId): Promise<void>;
   join(nickname: string, codeInput: string): Promise<void>;
+  rejoin(nickname: string, codeInput: string): Promise<void>;
+  sendRide(snapshot: RideSnapshot): Promise<boolean>;
+  onRide(listener: (payload: unknown) => void): () => void;
   start(): Promise<void>;
   leave(): Promise<void>;
 }
@@ -50,6 +54,8 @@ export function createRoomStore(
 ) {
   let channel: RoomChannel | undefined;
   let generation = 0;
+  // Motion is frequent and does not belong in reactive UI state.
+  const rideListeners = new Set<(payload: unknown) => void>();
   let starting = false;
   let cancelChecks = () => {};
   const idle = () => ({
@@ -62,7 +68,11 @@ export function createRoomStore(
   });
 
   return createStore<RoomStoreState>((set, get) => {
-    const enter = async (nicknameInput: string, target: DifficultyId | { code: string }) => {
+    const enter = async (
+      nicknameInput: string,
+      target: DifficultyId | { code: string },
+      rejoin = false,
+    ) => {
       if (get().status !== 'idle') return;
       const nickname = normalizeNickname(nicknameInput);
       set({ error: undefined });
@@ -134,7 +144,8 @@ export function createRoomStore(
             ? await transport.createRoom(target)
             : await transport.getRoom(code!);
         if (!room) throw new RoomTransportError('notFound');
-        if (room.status === 'riding') throw new RoomTransportError('started');
+        if (rejoin && room.status !== 'riding') throw new RoomTransportError('notStarted');
+        if (!rejoin && room.status === 'riding') throw new RoomTransportError('started');
         channel = await transport.joinChannel(
           room.code,
           { userId, nickname, joinedAt: now() },
@@ -144,12 +155,22 @@ export function createRoomStore(
               set({ members, hostLeft: !members.some((member) => member.userId === room.hostId) });
             },
             onStart: () => verifyStart(),
+            onRide: (payload) => {
+              // Queued callbacks from a departed or failed subscription cannot reach listeners.
+              if (token !== generation) return;
+              for (const listener of rideListeners) {
+                if (token !== generation) break;
+                listener(payload);
+              }
+            },
           },
           room.hostId,
+          ...(rejoin ? [{ rejoin: true }] : []),
         );
-        set({ status: 'lobby', userId, room, error: undefined });
+        set({ status: rejoin ? 'started' : 'lobby', userId, room, error: undefined });
         entered = true;
-        startPolling();
+        // Rejoin already verified a riding room: lobby timers would serve no purpose.
+        if (!rejoin) startPolling();
         if (pendingStart) await verifyStart();
       } catch (error) {
         // A failed subscription may still have queued callbacks.
@@ -163,6 +184,23 @@ export function createRoomStore(
       ...idle(),
       create: (nickname, difficultyId) => enter(nickname, difficultyId),
       join: (nickname, code) => enter(nickname, { code }),
+      rejoin: (nickname, code) => enter(nickname, { code }, true),
+      onRide: (listener) => {
+        rideListeners.add(listener);
+        return () => {
+          rideListeners.delete(listener);
+        };
+      },
+      sendRide: async (snapshot) => {
+        if (get().status !== 'started' || !channel?.sendRide) return false;
+        try {
+          await channel.sendRide(snapshot);
+          return true;
+        } catch {
+          // Position updates are best effort; the next sample retries without a UI error.
+          return false;
+        }
+      },
       start: async () => {
         const { status, room, userId } = get();
         if (status !== 'lobby' || !room || !channel) return;

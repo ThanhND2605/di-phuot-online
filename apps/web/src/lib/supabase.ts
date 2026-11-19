@@ -1,5 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
-import { RoomSchema, lobbyMembers, checkJoin, type Room, type PresenceMember } from '@phuot/shared';
+import {
+  RoomSchema,
+  lobbyMembers,
+  checkJoin,
+  type RideSnapshot,
+  type Room,
+  type PresenceMember,
+} from '@phuot/shared';
 import {
   RoomTransportError,
   withTimeout,
@@ -15,17 +22,17 @@ export interface SupabaseRoomChannel {
   on(
     type: 'presence' | 'broadcast',
     filter: { event: string },
-    callback: () => void,
+    callback: (message: { payload: unknown }) => void,
   ): SupabaseRoomChannel;
   subscribe(callback: (status: string) => void): SupabaseRoomChannel;
   presenceState(): Record<string, readonly unknown[]>;
   track(member: PresenceMember): PromiseLike<string>;
   untrack(): PromiseLike<string>;
-  send(message: {
-    type: 'broadcast';
-    event: 'start';
-    payload: Record<string, never>;
-  }): PromiseLike<string>;
+  send(
+    message:
+      | { type: 'broadcast'; event: 'start'; payload: Record<string, never> }
+      | { type: 'broadcast'; event: 'ride'; payload: RideSnapshot },
+  ): PromiseLike<string>;
 }
 export interface SupabaseRoomClient {
   auth: {
@@ -131,7 +138,7 @@ export function createSupabaseRoomTransport(injected?: SupabaseRoomClient): Room
     createRoom: async (difficultyId) => (await rpc('create_room', { p_difficulty: difficultyId }))!,
     getRoom: (code) => rpc('get_room', { p_code: code }, true),
     startRoom: async (code) => (await rpc('start_room', { p_code: code }))!,
-    joinChannel: async (code, me, handlers, hostId) => {
+    joinChannel: async (code, me, handlers, hostId, options) => {
       const c = client();
       const channel = c.channel(`room:${code}`, {
         config: { presence: { key: me.userId }, broadcast: { self: true } },
@@ -163,6 +170,10 @@ export function createSupabaseRoomTransport(injected?: SupabaseRoomClient): Room
                 synced = true;
                 resolve();
               }
+            })
+            .on('broadcast', { event: 'ride' }, (message) => {
+              // Preserve raw payloads: the ride synchronizer owns validation and self filtering.
+              if (!closed) handlers.onRide?.(message.payload);
             })
             .on('broadcast', { event: 'start' }, () => {
               if (!closed) handlers.onStart();
@@ -201,6 +212,7 @@ export function createSupabaseRoomTransport(injected?: SupabaseRoomClient): Room
                 room,
                 members: lobbyMembers(channel.presenceState(), hostId),
                 userId: me.userId,
+                rejoin: options?.rejoin,
               });
               if (check !== 'ok') throw new RoomTransportError(check);
               const result = await withTimeout(channel.track(me));
@@ -211,6 +223,13 @@ export function createSupabaseRoomTransport(injected?: SupabaseRoomClient): Room
         joined = true;
         return {
           leave: protect(leave),
+          sendRide: protect(async (snapshot) => {
+            if (closed) throw new RoomTransportError('network');
+            const status = await withTimeout(
+              channel.send({ type: 'broadcast', event: 'ride', payload: snapshot }),
+            );
+            if (status !== 'ok') throw new RoomTransportError('network');
+          }),
           sendStart: protect(async () => {
             if (closed) throw new RoomTransportError('network');
             const status = await withTimeout(

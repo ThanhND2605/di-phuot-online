@@ -27,6 +27,7 @@ export const vi = {
   'group.error.auth': 'Chưa đăng nhập được, bạn thử lại nhé.',
   'group.error.network': 'Kết nối bị gián đoạn, bạn thử lại nhé.',
   'group.error.invalidCode': 'Mã phòng cần đủ 6 chữ hoặc số hợp lệ nhé.',
+  'group.error.notStarted': 'Đoàn này chưa xuất phát, bạn vào phòng chờ bằng mã nhé.',
   'group.error.notFound': 'Không tìm thấy phòng. Bạn kiểm tra lại mã nhé.',
   'group.error.started': 'Phòng này đã xuất phát rồi. Hẹn chuyến sau nhé!',
   'group.error.full': 'Phòng đã đủ 10 người rồi.',

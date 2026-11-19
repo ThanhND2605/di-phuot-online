@@ -18,7 +18,9 @@ export const GroupSaveSchema = z
 
 export type GroupSave = z.infer<typeof GroupSaveSchema>;
 
-export function parseGroupSave(raw: string | null | undefined):
+export function parseGroupSave(
+  raw: string | null | undefined,
+):
   | { ok: true; groupSave: GroupSave }
   | { ok: false; reason: 'empty' | 'malformed' | 'version' | 'invalid' } {
   if (raw == null || raw.trim() === '') return { ok: false, reason: 'empty' };
@@ -42,9 +44,7 @@ export function parseGroupSave(raw: string | null | undefined):
   }
 
   const result = GroupSaveSchema.safeParse(data);
-  return result.success
-    ? { ok: true, groupSave: result.data }
-    : { ok: false, reason: 'invalid' };
+  return result.success ? { ok: true, groupSave: result.data } : { ok: false, reason: 'invalid' };
 }
 
 export function serializeGroupSave(groupSave: GroupSave): string {

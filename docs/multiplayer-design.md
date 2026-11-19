@@ -90,11 +90,17 @@ Test DB viết bằng pgTAP trong `supabase/tests/`, chạy bằng `npx supabase
 ```ts
 type RoomError =
   | 'unconfigured' | 'auth' | 'network' | 'invalidCode' | 'notFound'
-  | 'started' | 'full' | 'rateLimited' | 'notHost'
+  | 'started' | 'notStarted' | 'full' | 'rateLimited' | 'notHost'
 
 interface RoomChannel {
   leave(): Promise<void>;
   sendStart(): Promise<void>;
+  sendRide(snapshot: RideSnapshot): Promise<void>;
+}
+interface RoomHandlers {
+  onMembers(members: LobbyMember[]): void;
+  onStart(): void;
+  onRide(payload: unknown): void;
 }
 interface RoomTransport {
   signIn(): Promise<string>;                 // trả userId
@@ -104,8 +110,9 @@ interface RoomTransport {
   joinChannel(
     code: string,
     me: PresenceMember,
-    handlers: { onMembers(members: LobbyMember[]): void; onStart(): void },
+    handlers: RoomHandlers,
     hostId: string,
+    options?: { rejoin?: boolean },
   ): Promise<RoomChannel>;
 }
 class RoomTransportError extends Error { readonly code: RoomError }
@@ -114,6 +121,9 @@ class RoomTransportError extends Error { readonly code: RoomError }
 - Mọi phương thức lỗi thì ném `RoomTransportError`. Mỗi lời gọi mạng có hạn 10 giây, quá hạn là `'network'`.
 - `joinChannel`: vào kênh, đợi lần đồng bộ Presence đầu tiên, gọi `checkJoin` với danh sách hiện có. Khác `'ok'` thì rời kênh và ném lỗi tương ứng. `'ok'` thì mới `track(me)`. Sau đó mỗi lần Presence đổi gọi `onMembers(lobbyMembers(...))`. Nhận sự kiện `start` thì gọi `onStart()`.
 - `sendStart`: phát sự kiện broadcast `start` (payload rỗng `{}`).
+- `options.rejoin` truyền vào `checkJoin`: cho phép phòng `riding`, phòng `lobby` trả `notStarted`; vẫn kiểm tra sức chứa.
+- `sendRide`: Supabase gửi `{ type: 'broadcast', event: 'ride', payload: snapshot }`, kết quả khác `ok` → `network`. Nhận `ride` chuyển nguyên `message.payload` tới `onRide`, kể cả dữ liệu sai; bên đồng bộ chịu trách nhiệm validate. Giữ `broadcast.self: true`.
+- Cục bộ dùng envelope `{ type: 'ride', payload: snapshot }`, lọc bằng `RideSnapshotSchema` trước khi nhận; `sendRide` gửi tab khác và tự gọi `onRide(snapshot)` đồng bộ để khớp `self: true`.
 
 Hai bản cài đặt:
 - **Supabase** (`apps/web/src/lib/supabase.ts`, nơi duy nhất import `@supabase/supabase-js`). Đọc `import.meta.env.VITE_SUPABASE_URL` và `VITE_SUPABASE_ANON_KEY`. Thiếu một trong hai thì `isSupabaseConfigured()` trả `false` và không tạo client.
@@ -133,6 +143,9 @@ userId?: string; room?: Room; members: LobbyMember[]; hostLeft: boolean
 error?: RoomError | 'invalidNickname'
 create(nickname: string, difficultyId: DifficultyId): Promise<void>
 join(nickname: string, codeInput: string): Promise<void>
+rejoin(nickname: string, codeInput: string): Promise<void>
+sendRide(snapshot: RideSnapshot): Promise<boolean>
+onRide(listener: (payload: unknown) => void): () => void
 start(): Promise<void>      // chỉ chủ phòng
 leave(): Promise<void>
 ```
@@ -141,6 +154,8 @@ leave(): Promise<void>
 - `create`/`join`: nickname qua `normalizeNickname` (sai → `invalidNickname`, không gọi mạng). `me = { userId, nickname đã chuẩn hoá, joinedAt: now() }`.
 - `start` khi không phải chủ phòng → `notHost`, không gọi mạng. `startRoom` hoặc `sendStart` lỗi → giữ `lobby`, đặt `error` (bấm lại được vì `start_room` gọi lại không lỗi).
 - Sau `leave`, callback cũ của kênh (`onMembers`, `onStart`) bị bỏ qua. `join` chuẩn hoá mã bằng `normalizeRoomCode`, sai → `invalidCode`. Gọi `signIn`, rồi `createRoom` hoặc `getRoom` (null → `notFound`, `riding` → `started`), rồi `joinChannel`. Thành công → `lobby`. Lỗi → về `idle` kèm `error`, không để kênh treo.
+- `rejoin`: chuẩn hoá giống `join`, `getRoom` phải trả `riding` (`lobby` → `notStarted`, null → `notFound`), rồi `joinChannel(..., { rejoin: true })`. Thành công vào thẳng `started`, không qua `lobby`, không bật poll lobby.
+- `sendRide` chỉ gửi khi `started`; lỗi hoặc chưa bắt đầu trả `false`, không đặt `error`. `onRide` đăng ký listener và trả hàm huỷ; chuyển payload trực tiếp ngoài state Zustand để tránh render theo nhịp vị trí. Generation chặn callback kênh cũ sau leave hoặc lần vào phòng thất bại.
 - `start`: `startRoom`, rồi `sendStart`, rồi chuyển `started`.
 - `onStart` trong lúc `enter` chưa xong chỉ ghi nhận cần xác minh; sau khi `joinChannel` thành công và store đã ở `lobby` mới gọi `getRoom`. Không chuyển `started` ngược về `lobby`.
 - Khi nhận `onStart` (kể cả khi nối lại): gọi lại `getRoom`. Chỉ chuyển `started` khi phòng trả về có `status === 'riding'`, để một tin `start` giả không đẩy cả đoàn đi.
