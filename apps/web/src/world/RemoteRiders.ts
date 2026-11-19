@@ -24,21 +24,32 @@ class FriendModel {
   readonly texture: CanvasTexture;
   readonly label: Sprite;
   private readonly canvas = document.createElement('canvas');
-  private nickname = '';
+  private nickname: string | undefined;
+  private readonly labelColor: string;
   seen = false;
   km = 0;
 
   constructor(friend: FriendRide) {
     const palette = paletteFor(friend.userId);
     this.rider = new RiderModel(palette);
+    this.labelColor = palette.coral;
     this.canvas.width = 512;
     this.canvas.height = 128;
     this.texture = new CanvasTexture(this.canvas);
     this.texture.colorSpace = SRGBColorSpace;
     this.label = new Sprite(
-      new SpriteMaterial({ map: this.texture, depthWrite: false, fog: false }),
+      new SpriteMaterial({
+        map: this.texture,
+        depthWrite: false,
+        depthTest: false,
+        fog: false,
+        toneMapped: false,
+      }),
     );
-    this.label.position.y = 3.1;
+    // Anchor the bottom above the helmet so distance compensation never covers the rider.
+    this.label.center.set(0.5, 0);
+    this.label.position.y = 2.9;
+    this.label.renderOrder = 100;
     this.rider.group.add(this.label);
     this.rename(friend.nickname);
   }
@@ -48,19 +59,33 @@ class FriendModel {
     this.nickname = nickname;
     const ctx = this.canvas.getContext('2d')!;
     ctx.clearRect(0, 0, 512, 128);
-    ctx.fillStyle = 'rgba(25, 43, 62, 0.92)';
-    ctx.strokeStyle = '#e2eee9';
+    ctx.fillStyle = this.labelColor + 'dd';
+    ctx.strokeStyle = '#29364d';
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.roundRect(8, 10, 496, 108, 34);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#ffffff';
-    ctx.font = '600 52px sans-serif';
+    let fontSize = 68;
+    ctx.font = `800 ${fontSize}px sans-serif`;
+    while (fontSize > 40 && ctx.measureText(nickname).width > 444) {
+      fontSize -= 2;
+      ctx.font = `800 ${fontSize}px sans-serif`;
+    }
+    // Preserve Unicode code points and legible letter shapes instead of squeezing long names.
+    const characters = Array.from(nickname);
+    let text = nickname;
+    while (ctx.measureText(text).width > 444 && characters.length > 0) {
+      characters.pop();
+      text = characters.join('') + '…';
+    }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    // Canvas text treats nicknames literally, and maxWidth handles long Unicode names.
-    ctx.fillText(nickname, 256, 65, 452);
+    ctx.lineWidth = 8;
+    ctx.lineJoin = 'round';
+    ctx.strokeText(text, 256, 65);
+    ctx.fillText(text, 256, 65);
     this.texture.needsUpdate = true;
   }
 
@@ -153,11 +178,11 @@ export class RemoteRiders {
       const after = this.sample(route, friend.motion.distM + 15);
       const grade = after.distM === dist ? 0 : (after.elevM - elev) / (after.distM - dist);
       model.rider.update(friend.motion, this.sample(route, friend.motion.distM), grade);
-      // Bound perspective growth: readable nearby, without giant banners on distant hills.
-      const scale = Math.max(
-        2.4,
-        Math.min(60, camera.position.distanceTo(model.rider.group.position) * 0.18),
-      );
+      const cameraDistance = camera.position.distanceTo(model.rider.group.position);
+      // Nearby overlays stay readable through fog/terrain without revealing distant riders.
+      model.label.visible = cameraDistance <= 200;
+      // At the normal 65° FOV this keeps a ~48px-high badge at 768px viewport height.
+      const scale = Math.max(3.2, Math.min(64, cameraDistance * 0.32));
       model.label.scale.set(scale, scale / 4, 1);
     }
   }
