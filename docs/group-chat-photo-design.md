@@ -124,6 +124,10 @@ countdownSeconds(startedAtMs: number, nowMs: number): number   // 3, 2, 1, rồi
   - Khi đang ở chế độ chụp, nhắc lại mỗi `POSE_REPEAT_MS`.
   - Nhận dáng hợp lệ của người trong `members` thì lưu `poses: Map<userId, poseId>`. `null` hoặc người đã rời thì xoá.
   - `RemoteRiders` đọc map này và gọi `RiderModel.setPose(poseId, stance)` (stance lấy từ `photoOptions`).
+  - Dáng không được làm mới trong `POSE_STALE_MS = 9000` (3 lần nhắc) thì coi như đã thoát, vì Broadcast có thể rơi gói `null`.
+  - Gửi dáng thất bại (`false` hoặc reject) thì gửi lại dáng hiện tại (kể cả `null`), tối đa 1 lần mỗi `POSE_RETRY_MS = 1000`. Dáng đã đổi thì không gửi lại dáng cũ.
+- Yêu cầu chụp nhóm (`requestGroupCapture`) được giữ ở trạng thái chờ (`groupCapturePending`) tới khi máy rảnh (không đang chụp tay) thì chụp đúng một lần. Thoát chế độ chụp thì huỷ yêu cầu chờ.
+- Không chống giả danh: người gửi tự khai `userId`, chỉ kiểm tra có trong `members`. Chấp nhận vì chỉ chơi với nhóm bạn và không có server riêng (CLAUDE.md).
 
 ### 3.4 Giao diện
 
