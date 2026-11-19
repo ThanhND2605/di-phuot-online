@@ -1101,3 +1101,250 @@
     box-sizing: border-box;
   }
 }
+
+/* A paper journal keeps the arrival warm while the landscape remains visible. */
+.summary-backdrop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px 42px;
+  background: #374c4380;
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+}
+.trip-summary {
+  width: min(820px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 28px;
+  box-sizing: border-box;
+}
+.summary-heading {
+  text-align: center;
+}
+.summary-stamp {
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #e4ead4;
+  color: #65806a;
+  font-size: 34px;
+}
+.summary-route {
+  color: #8c644b;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  margin: 10px 0;
+}
+.summary-heading h2 {
+  font-size: clamp(24px, 4vw, 32px);
+  line-height: 1.2;
+  margin: 0;
+  color: #46624f;
+}
+.summary-heading > p:last-child {
+  max-width: 510px;
+  margin: 12px auto 24px;
+  line-height: 1.6;
+}
+.summary-metrics {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+  margin: 0;
+}
+.summary-metrics > div {
+  grid-column: span 2;
+  padding: 14px;
+  border-radius: 16px;
+  background: #eee9db;
+}
+.summary-metrics > div:nth-last-child(-n + 2) {
+  grid-column: span 3;
+  background: #e7ecdd;
+}
+.summary-metrics dt {
+  font-size: 12px;
+}
+.summary-metrics dd {
+  margin: 6px 0 0;
+  font-size: 18px;
+  font-weight: 900;
+}
+.summary-album h3 {
+  margin: 24px 0 4px;
+  font-size: 19px;
+}
+.summary-album h3 span {
+  display: inline-block;
+  border-radius: 12px;
+  padding: 2px 9px;
+  background: #e5d7c2;
+  font-size: 13px;
+}
+.summary-hint {
+  margin: 0 0 14px;
+  font-size: 12px;
+  color: #786456;
+}
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.summary-memory {
+  background: #fffdf6;
+  padding: 7px;
+  border: 1px solid #dfcfb9;
+  border-radius: 10px;
+  box-shadow: 0 3px 0 #6d574212;
+}
+.summary-memory button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: zoom-in;
+}
+.summary-memory img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/10;
+  object-fit: cover;
+  border-radius: 5px;
+}
+.summary-memory span {
+  display: block;
+  padding-top: 8px;
+  font-size: 12px;
+}
+.summary-memory-large {
+  grid-column: 1 / -1;
+}
+.summary-memory-large img {
+  aspect-ratio: auto;
+  max-height: 60vh;
+  object-fit: contain;
+}
+.summary-memory-large button {
+  cursor: zoom-out;
+}
+.summary-empty {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0;
+  padding: 22px;
+  border: 2px dashed #d8c5a8;
+  border-radius: 18px;
+  line-height: 1.6;
+}
+.summary-empty span {
+  font-size: 32px;
+  color: #b67a3e;
+}
+.summary-footer {
+  display: flex;
+  justify-content: center;
+  margin-top: 24px;
+}
+.summary-restart {
+  background: #ae573c;
+  color: #fffaf0;
+  border-color: #924831;
+  padding: 12px 32px;
+}
+.trip-summary button:focus-visible {
+  outline: 3px solid #46624f;
+  outline-offset: 4px;
+}
+.hud-save-failed {
+  position: absolute;
+  bottom: 44px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  font-size: 12px;
+  width: max-content;
+  max-width: 90%;
+}
+@media (max-width: 540px) {
+  .summary-backdrop {
+    padding: 12px 10px 36px;
+  }
+  .trip-summary {
+    padding: 18px 14px;
+    border-radius: 22px;
+  }
+  .summary-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .summary-metrics > div,
+  .summary-metrics > div:nth-last-child(-n + 2) {
+    grid-column: span 1;
+    padding: 10px;
+  }
+  .summary-metrics > div:last-child {
+    grid-column: span 2;
+  }
+  .summary-metrics dd {
+    font-size: 16px;
+  }
+  .summary-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .summary-heading > p:last-child {
+    font-size: 14px;
+    margin-bottom: 18px;
+  }
+  .summary-restart {
+    width: 100%;
+  }
+}
+
+.summary-heading h2,
+.summary-album h3 {
+  font-weight: 900;
+}
+/* Keep the title and focused departure button together on shorter desktop screens. */
+@media (min-width: 541px) {
+  .trip-summary {
+    padding: 20px 28px;
+  }
+  .summary-stamp {
+    width: 36px;
+    height: 36px;
+    font-size: 28px;
+  }
+  .summary-route {
+    margin: 6px 0;
+  }
+  .summary-heading > p:last-child {
+    margin: 8px auto 16px;
+    font-size: 14px;
+  }
+  .summary-metrics > div {
+    padding: 10px 14px;
+  }
+  .summary-album h3 {
+    margin-top: 16px;
+  }
+  .summary-memory img {
+    aspect-ratio: 16/9;
+  }
+  .summary-memory-large img {
+    aspect-ratio: auto;
+  }
+  .summary-footer {
+    margin-top: 16px;
+  }
+}

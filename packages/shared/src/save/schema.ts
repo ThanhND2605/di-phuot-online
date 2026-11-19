@@ -1,0 +1,127 @@
+import { z } from 'zod';
+import { SIM_CONSTANTS } from '../sim/types.ts';
+
+export const SAVE_VERSION = 1;
+export const SAVE_MAX_PENDING_EVENTS = 10;
+
+// Keep identifiers compatible with route and content identifiers.
+const slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Must be a lowercase slug');
+const nonnegative = z.number().finite().nonnegative();
+const count = z.number().int().nonnegative();
+const uint32 = z.number().int().min(0).max(4_294_967_295);
+const condition = z.number().finite().min(0).max(100);
+const itemCount = z.number().int().min(1);
+
+export const SimStateSchema = z
+  .object({
+    clockMin: nonnegative,
+    startWeekday: z.number().int().min(0).max(6),
+    fuelL: z.number().finite().min(0).max(SIM_CONSTANTS.tankL),
+    stamina: condition,
+    satiety: condition,
+    hydration: condition,
+    bike: z
+      .object({ tyre: condition, brake: condition, chain: condition, oil: condition })
+      .strict(),
+    faults: z
+      .array(z.enum(['flatTyre', 'brakeFade', 'brokenChain', 'overheat']))
+      .refine((faults) => new Set(faults).size === faults.length, 'Fault IDs must be unique'),
+    moneyVnd: count,
+    rngSeed: uint32,
+    odometerM: nonnegative,
+  })
+  .strict();
+
+export const InventorySchema = z
+  .object({
+    raincoat: itemCount,
+    'patch-kit': itemCount,
+    'tool-kit': itemCount,
+    'fuel-can': itemCount,
+    water: itemCount,
+    'dry-food': itemCount,
+    'warm-jacket': itemCount,
+    'first-aid': itemCount,
+    'power-bank': itemCount,
+    camera: itemCount,
+  })
+  .partial()
+  .strict();
+
+export const EventStateSchema = z
+  .object({
+    rngSeed: uint32,
+    lastEventM: nonnegative,
+    counts: z.record(slug, count),
+    fogSeen: z.boolean(),
+  })
+  .strict();
+
+export const TripStatsSchema = z
+  .object({
+    startClockMin: nonnegative,
+    breakdowns: count,
+    playS: nonnegative,
+    finished: z.boolean(),
+  })
+  .strict();
+
+export const SaveGameSchema = z
+  .object({
+    version: z.literal(SAVE_VERSION),
+    savedAt: count,
+    tripId: z.string().min(1).max(64),
+    seed: z.number().refine(Number.isSafeInteger, 'Seed must be a safe integer'),
+    difficultyId: z.enum(['relaxed', 'phuot', 'real']),
+    bikeId: slug,
+    realWeather: z.boolean(),
+    sim: SimStateSchema,
+    ride: z.object({ distM: nonnegative, lateralM: z.number().finite() }).strict(),
+    inventory: InventorySchema,
+    eventState: EventStateSchema,
+    pendingEventIds: z.array(slug).max(SAVE_MAX_PENDING_EVENTS),
+    stats: TripStatsSchema,
+  })
+  .strict()
+  // A restored clock must allow a nonnegative elapsed trip time.
+  .refine((save) => save.sim.clockMin >= save.stats.startClockMin, {
+    path: ['sim', 'clockMin'],
+    message: 'Clock must not precede the trip start',
+  });
+
+export type SaveGame = z.infer<typeof SaveGameSchema>;
+
+export function parseSave(raw: string | null | undefined):
+  | { ok: true; save: SaveGame }
+  | {
+      ok: false;
+      reason: 'empty' | 'malformed' | 'version' | 'invalid';
+    } {
+  if (raw == null || raw.trim() === '') return { ok: false, reason: 'empty' };
+
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    return { ok: false, reason: 'malformed' };
+  }
+
+  // Detect incompatible versions before checking the current version's shape.
+  if (
+    typeof data === 'object' &&
+    data !== null &&
+    'version' in data &&
+    typeof data.version === 'number' &&
+    data.version !== SAVE_VERSION
+  ) {
+    return { ok: false, reason: 'version' };
+  }
+
+  const result = SaveGameSchema.safeParse(data);
+  return result.success ? { ok: true, save: result.data } : { ok: false, reason: 'invalid' };
+}
+
+export function serializeSave(save: SaveGame): string {
+  SaveGameSchema.parse(save);
+  return JSON.stringify(save);
+}

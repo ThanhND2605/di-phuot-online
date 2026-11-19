@@ -115,7 +115,7 @@ Các hệ số đặt trong `packages/content/difficulty.ts`, không viết cứ
 
 ### Mốc 3, ngày 10–12: Chụp ảnh và lưu tiến độ
 - [x] **T12 Chế độ chụp ảnh.** Như mục 6 (phần chơi một người), tải PNG về và lưu album.
-- [ ] **T13 Lưu và tải tiến độ.** Lưu vào localStorage (bọc try/catch). Màn tổng kết khi về đích: quãng đường, thời gian, số lần hỏng xe, album ảnh.
+- [x] **T13 Lưu và tải tiến độ.** Lưu vào localStorage (bọc try/catch). Màn tổng kết khi về đích: quãng đường, thời gian, số lần hỏng xe, album ảnh.
 
 ### Mốc 4, ngày 12–14 (có thể kéo sang tuần 3): Chơi nhóm và phát hành
 - [ ] **T14 Supabase.** Auth ẩn danh, nickname, phòng có mã 6 ký tự, Presence.

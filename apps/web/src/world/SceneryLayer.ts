@@ -161,6 +161,14 @@ export class SceneryLayer {
     this.exclusions = exclusions;
   }
 
+  setSeed(seed: number) {
+    if (seed === this.seed) return;
+    // Resume can replace the preparation seed. Release GPU resources and pending
+    // placement together so normal streaming rebuilds only scenery for the new trip.
+    this.dispose();
+    this.seed = seed;
+  }
+
   update(terrain: Pick<TerrainStreamer, 'tiles' | 'meshes'>, camera: Camera) {
     const frameMs = performance.now() - this.lastUpdate;
     this.lastUpdate = performance.now();
@@ -468,5 +476,6 @@ export class SceneryLayer {
     this.blocks.clear();
     this.pending = undefined;
     this.count = 0;
+    for (const kind of sceneryKinds) this.counts[kind] = 0;
   }
 }

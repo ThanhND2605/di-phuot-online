@@ -114,6 +114,12 @@ class RideSession {
   };
   state: RideState;
   readonly sim: SimSession;
+  private saveOnPageHide = () => {
+    this.sim.saveNow();
+  };
+  private saveOnHidden = () => {
+    if (document.visibilityState === 'hidden') this.sim.saveNow();
+  };
   private context: RideContext;
   private route: Route;
 
@@ -145,6 +151,8 @@ class RideSession {
       content,
       route,
     );
+    window.addEventListener('pagehide', this.saveOnPageHide);
+    document.addEventListener('visibilitychange', this.saveOnHidden);
     this.context = {
       dtS: 0,
       grade: 0,
@@ -247,6 +255,8 @@ class RideSession {
   }
 
   dispose() {
+    window.removeEventListener('pagehide', this.saveOnPageHide);
+    document.removeEventListener('visibilitychange', this.saveOnHidden);
     window.removeEventListener('keydown', this.photoKey);
     this.photoCamera.dispose();
     this.look.dispose();
@@ -330,6 +340,8 @@ class WorldRuntime {
     this.water.update(this.terrain);
     if (this.ride) this.ride.draw(camera, frameDt, this.terrain);
     else this.fly?.update(camera, frameDt, false);
+    // Continuing a saved trip changes sim.seed after the world was constructed.
+    if (this.ride) this.scenery.setSeed(this.ride.sim.seed);
     this.scenery.update(this.terrain, camera);
     this.landmarks.update(camera, this.terrain.group);
     this.markers.update(distM, camera, this.terrain.group);

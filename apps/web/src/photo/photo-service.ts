@@ -82,6 +82,11 @@ export async function deleteFromAlbum(id: string): Promise<{ ok: boolean }> {
   return { ok };
 }
 
+// Dev URLs never start a saved trip, so their photos group by seed instead.
+export function albumTripId(session: { tripId: string; seed: number }): string {
+  return session.tripId || `trip-${session.seed}`;
+}
+
 let sequence = 0;
 function uniqueId(): string {
   return (
@@ -119,7 +124,7 @@ export async function takePhoto(
     const createdAt = Date.now();
     const metaBase = {
       id: uniqueId(),
-      tripId: `trip-${session.seed}`,
+      tripId: albumTripId(session),
       createdAt,
       clockMin: sim.clockMin,
       distM,
