@@ -7,7 +7,8 @@ export const SYNC_DIST_ERROR_M = 2;
 export const SYNC_LATERAL_ERROR_M = 0.3;
 export const SYNC_SPEED_ERROR_MPS = 1;
 export const SYNC_INTERP_DELAY_MS = 250;
-export const SYNC_MAX_EXTRAPOLATE_MS = 1000;
+export const SYNC_MAX_EXTRAPOLATE_MS = 4000;
+export const SYNC_TRACK_RESET_MS = 6000;
 export const SYNC_BUFFER_SIZE = 10;
 
 export const RideSnapshotSchema = z
@@ -61,8 +62,15 @@ export function shouldSend(
 }
 
 export function pushSample(track: Track, sample: TrackSample): Track {
+  let latestAtMs = -Infinity;
+  let stale = false;
+  for (const entry of track) {
+    latestAtMs = Math.max(latestAtMs, entry.atMs);
+    if (entry.seq >= sample.seq) stale = true;
+  }
+  // Reloads restart seq at 0; a live track's 3 s heartbeats prevent this long silence.
+  if (sample.atMs - latestAtMs > SYNC_TRACK_RESET_MS) return [sample];
   // Sequence order rejects stale packets even if their local receipt time is newer.
-  const stale = track.some((entry) => entry.seq >= sample.seq);
   const next = stale ? [...track] : [...track, sample];
   return next.sort((a, b) => a.atMs - b.atMs).slice(-SYNC_BUFFER_SIZE);
 }
