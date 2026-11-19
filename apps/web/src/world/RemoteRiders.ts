@@ -13,7 +13,7 @@ const palettes: readonly RiderPalette[] = [
   { coral: '#d4b6e6', teal: '#b9dfac', yellow: '#f7c3a8' },
 ];
 
-function paletteFor(userId: string): RiderPalette {
+export function paletteFor(userId: string): RiderPalette {
   let hash = 0;
   for (let i = 0; i < userId.length; i++) hash = (Math.imul(hash, 31) + userId.charCodeAt(i)) | 0;
   return palettes[(hash >>> 0) % palettes.length]!;

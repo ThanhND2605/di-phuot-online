@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { createLocalProjection, sampleRouteAt } from '@phuot/shared';
 import type { AddProtocolResponseData, GeoJSONSource, Map as LibreMap, Marker } from 'maplibre-gl';
 import { t } from '../i18n';
+import type { FriendRide } from '../net/group-ride-sync';
+import { paletteFor } from '../world/RemoteRiders';
 import { useGameStore } from '../state/game-store';
 
 // Worker fetches keep browser-generated HTTP errors out of the game console as well.
@@ -24,7 +26,14 @@ self.onmessage = async ({ data: { url }, ports: [port] }) => {
 const MAP_PROTOCOL = 'hud-map';
 const OPEN_FREE_MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 
-export function MiniMap() {
+export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
+  const slot = useRef<HTMLDivElement>(null);
+  const latestFriends = useRef(friends);
+  const paintFriends = useRef<((friends: readonly FriendRide[]) => void) | undefined>(undefined);
+  useEffect(() => {
+    latestFriends.current = friends;
+    paintFriends.current?.(friends);
+  }, [friends]);
   const container = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
 
@@ -36,6 +45,7 @@ export function MiniMap() {
     let loaded = false;
     let map: LibreMap | undefined;
     let marker: Marker | undefined;
+    const friendMarkers = new Map<string, Marker>();
     let network: Worker | undefined;
     let removeProtocol: (() => void) | undefined;
     let timer: ReturnType<typeof setInterval> | undefined;
@@ -60,8 +70,8 @@ export function MiniMap() {
     ])
       .then(([libre, , { haGiangRoute, haGiangPois }, worker]) => {
         const projection = createLocalProjection(haGiangRoute.origin);
-        const coordinates = (): [number, number] => {
-          const point = projection.toLatLon(sampleRouteAt(haGiangRoute.points, km * 1000));
+        const coordinates = (distM = km * 1000): [number, number] => {
+          const point = projection.toLatLon(sampleRouteAt(haGiangRoute.points, distM));
           return [point.lon, point.lat];
         };
         const update = () => {
@@ -228,6 +238,33 @@ export function MiniMap() {
             const dot = document.createElement('div');
             dot.className = 'hud-map-player';
             marker = new libre.Marker({ element: dot }).setLngLat(coordinates()).addTo(map);
+            paintFriends.current = (friends) => {
+              if (disposed || !map) return;
+              const present = new Set(friends.map(({ userId }) => userId));
+              for (const [id, dot] of friendMarkers) {
+                if (!present.has(id)) {
+                  dot.remove();
+                  friendMarkers.delete(id);
+                }
+              }
+              // Use all synced friends, including riders outside the world's 1.5 km radius.
+              for (const friend of friends) {
+                let dot = friendMarkers.get(friend.userId);
+                if (!dot) {
+                  const element = document.createElement('div');
+                  element.className = 'hud-map-friend';
+                  element.style.backgroundColor = paletteFor(friend.userId).coral;
+                  dot = new libre.Marker({ element })
+                    .setLngLat(coordinates(friend.motion.distM))
+                    .addTo(map);
+                  friendMarkers.set(friend.userId, dot);
+                }
+                dot.getElement().title = friend.nickname;
+                dot.setLngLat(coordinates(friend.motion.distM));
+              }
+              if (slot.current) slot.current.dataset.friendDots = String(friendMarkers.size);
+            };
+            paintFriends.current(latestFriends.current);
             update();
             timer = setInterval(update, 200);
             const route = map.getSource<GeoJSONSource>('hud-route');
@@ -250,6 +287,9 @@ export function MiniMap() {
       clearTimeout(timeout);
       clearInterval(timer);
       unsubscribe();
+      paintFriends.current = undefined;
+      for (const dot of friendMarkers.values()) dot.remove();
+      friendMarkers.clear();
       marker?.remove();
       map?.remove();
       network?.terminate();
@@ -259,7 +299,9 @@ export function MiniMap() {
 
   return (
     <div
+      ref={slot}
       className="hud-map hud-panel"
+      data-friend-dots="0"
       data-testid="minimap-slot"
       data-minimap-status={status}
       aria-label={t('hud.map')}

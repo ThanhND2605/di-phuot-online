@@ -1,4 +1,7 @@
 export const vi = {
+  'hud.groupLagSelf': 'Bạn đang tụt lại {km} km so với đoàn',
+  'hud.groupLagFriend': '{nickname} đang tụt lại {km} km',
+  'hud.groupLagMore': '+{count}',
   'group.entry': '👥 Đi nhóm',
   'group.title': 'Đi cùng nhau nhé!',
   'group.subtitle': 'Đặt tên nhỏ, hẹn nhau một chuyến đi lớn.',

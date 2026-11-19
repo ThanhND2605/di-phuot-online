@@ -1,6 +1,9 @@
 import type { vi } from './vi';
 
 export const en: Record<keyof typeof vi, string> = {
+  'hud.groupLagSelf': 'You are {km} km behind the group',
+  'hud.groupLagFriend': '{nickname} is {km} km behind',
+  'hud.groupLagMore': '+{count}',
   'group.entry': '👥 Group ride',
   'group.title': 'Let’s ride together!',
   'group.subtitle': 'Pick a little name for a big adventure.',
