@@ -14,6 +14,7 @@ import {
 } from '@phuot/shared';
 import type {
   SaveGame,
+  Room,
   TripStats,
   Choice,
   EventDef,
@@ -67,7 +68,11 @@ import { fetchWeather } from '../lib/weather';
 import { parseStartHour } from './start-hour';
 
 export class SimSession {
-  readonly persistent: boolean;
+  private readonly persistentUrl: boolean;
+  group: { code: string; difficultyId: DifficultyId; seed: number } | undefined;
+  get persistent() {
+    return this.persistentUrl && !this.group;
+  }
   tripId = '';
   stats: TripStats;
   finished = false;
@@ -89,11 +94,11 @@ export class SimSession {
   private get fogCenterM() {
     return this.route.stops.find((stop) => stop.id === 'ma-pi-leng')?.distM ?? Infinity;
   }
-  private weatherAt() {
+  private weatherAt(state = this.state) {
     return (
       this.forcedWeather ??
-      (this.forecast && forecastWeather(this.forecast, this.state.clockMin)) ??
-      seededWeather(this.seed, this.state.clockMin, this.ride.distM, this.fogCenterM)
+      (this.forecast && forecastWeather(this.forecast, state.clockMin)) ??
+      seededWeather(this.seed, state.clockMin, this.ride.distM, this.fogCenterM)
     );
   }
   private schedule(prevDistM: number, prevWeather: Weather, simEvents: SimEvent[] = []) {
@@ -235,7 +240,7 @@ export class SimSession {
   ) {
     this.storage = storage;
     this.difficulties = difficulties;
-    this.persistent = ![
+    this.persistentUrl = ![
       'km',
       'fuel',
       'difficulty',
@@ -271,19 +276,14 @@ export class SimSession {
     const weather = query.get('weather');
     if (weather === 'clear' || weather === 'rain' || weather === 'fog')
       this.forcedWeather = { raining: weather === 'rain', fog: weather === 'fog' };
-    this.eventState = initEventState(this.seed);
-    this.state = createInitialState(this.difficulty, Number.isSafeInteger(seed) ? seed : 1, 6);
-    if (this.startHour !== undefined) this.state.clockMin = this.startHour * 60;
-    this.state.moneyVnd -= bikes.find((bike) => bike.id === 'wave')!.rentalVnd;
-    // Play-test override, like ?km=, for quickly trying the out-of-fuel behavior.
-    const fuel = query.get('fuel');
-    if (fuel !== null && fuel.trim() !== '' && Number.isFinite(Number(fuel))) {
-      this.state.fuelL = Math.max(0, Math.min(SIM_CONSTANTS.tankL, Number(fuel)));
-    }
-    this.stats = initTripStats(this.state.clockMin);
-    this.limits = rideLimits(this.state);
-    this.params = applyRideLimits(this.baseParams, this.limits);
-    this.weather = this.weatherAt();
+    ({
+      eventState: this.eventState,
+      state: this.state,
+      stats: this.stats,
+      limits: this.limits,
+      params: this.params,
+      weather: this.weather,
+    } = this.initialState(query.get('fuel')));
     const forced = eventDefs.find((entry) => entry.id === query.get('event'));
     if (forced) {
       this.pendingEvents.push(forced);
@@ -293,6 +293,45 @@ export class SimSession {
     }
     this.showPending();
     this.publish(ride);
+  }
+
+  private initialState(fuel: string | null = null) {
+    // Share preparation defaults so entering a room cannot drift from a fresh solo trip.
+    const state = createInitialState(this.difficulty, this.seed, 6);
+    if (this.startHour !== undefined) state.clockMin = this.startHour * 60;
+    state.moneyVnd -= bikes.find((bike) => bike.id === 'wave')!.rentalVnd;
+    // Keep the dev override before deriving limits, so out-of-fuel previews stay consistent.
+    if (fuel !== null && fuel.trim() !== '' && Number.isFinite(Number(fuel))) {
+      state.fuelL = Math.max(0, Math.min(SIM_CONSTANTS.tankL, Number(fuel)));
+    }
+    const limits = rideLimits(state);
+    return {
+      state,
+      eventState: initEventState(this.seed),
+      stats: initTripStats(state.clockMin),
+      limits,
+      params: applyRideLimits(this.baseParams, limits),
+      weather: this.weatherAt(state),
+    };
+  }
+
+  enterGroup(room: Room): boolean {
+    if (!this.preparing || this.tripId) return false;
+    this.group = { code: room.code, difficultyId: room.difficultyId, seed: room.seed };
+    this.tripSeed = room.seed;
+    this.difficulty = this.difficulties[room.difficultyId];
+    this.event = undefined;
+    this.pendingEvents = [];
+    ({
+      eventState: this.eventState,
+      state: this.state,
+      stats: this.stats,
+      limits: this.limits,
+      params: this.params,
+      weather: this.weather,
+    } = this.initialState());
+    this.publish(this.ride);
+    return true;
   }
 
   startPrepared(
