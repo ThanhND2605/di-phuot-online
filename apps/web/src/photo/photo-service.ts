@@ -12,7 +12,7 @@ import { useGameStore } from '../state/game-store';
 import { downloadBlob, renderPhoto, type PhotoRenderer } from './capture';
 
 interface PhotoState {
-  groupCaptureSeq: number;
+  groupCapturePending: boolean;
   filterId: string;
   frameId: string;
   album: AlbumPhoto[];
@@ -26,7 +26,7 @@ const defaultFrame = photoOptions.frames.find((frame) => frame.style === 'none')
 if (!defaultFilter || !defaultFrame) throw new Error('Missing default photo options');
 
 export const usePhotoStore = create<PhotoState>(() => ({
-  groupCaptureSeq: 0,
+  groupCapturePending: false,
   filterId: defaultFilter.id,
   frameId: defaultFrame.id,
   album: [],
@@ -36,7 +36,25 @@ export const usePhotoStore = create<PhotoState>(() => ({
 
 // PhotoPanel supplies localized labels when it handles this capture request.
 export function requestGroupCapture(): void {
-  usePhotoStore.setState((state) => ({ groupCaptureSeq: state.groupCaptureSeq + 1 }));
+  if (useGameStore.getState()?.session.photo) usePhotoStore.setState({ groupCapturePending: true });
+}
+
+export function takeGroupCapture(): boolean {
+  if (!useGameStore.getState()?.session.photo) {
+    cancelGroupCapture();
+    return false;
+  }
+  const { status, groupCapturePending } = usePhotoStore.getState();
+  // Keep one request while a manual capture is busy, then consume before notifying listeners.
+  if (status === 'capturing' || !groupCapturePending) return false;
+  cancelGroupCapture();
+  return true;
+}
+
+export function cancelGroupCapture(): void {
+  // Avoid recursive store notifications when a subscriber checks an already cleared request.
+  if (usePhotoStore.getState().groupCapturePending)
+    usePhotoStore.setState({ groupCapturePending: false });
 }
 
 export function setPhotoFilter(id: string): void {

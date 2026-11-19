@@ -9,6 +9,9 @@ import {
 import type { SignalRoomStore } from './chat-store';
 import type { FriendRide } from './group-ride-sync';
 
+export const POSE_STALE_MS = 3 * POSE_REPEAT_MS;
+export const POSE_RETRY_MS = 1000;
+
 export interface PhotoSession {
   photo: { poseId: string } | undefined;
   enterPhoto(): void;
@@ -39,12 +42,25 @@ export function createGroupPhoto(
     cooldownUntilMs: 0,
   };
   const poses = new Map<string, string>();
+  const poseReceivedAt = new Map<string, number>();
+  const removePose = (userId: string) => {
+    poses.delete(userId);
+    poseReceivedAt.delete(userId);
+  };
+  const expirePoses = (now: number) => {
+    // Broadcast can lose the exit packet, so silence must also clear remote poses.
+    for (const [userId, receivedAt] of poseReceivedAt) {
+      if (now - receivedAt >= POSE_STALE_MS) removePose(userId);
+    }
+  };
   let disposed = false;
   let generation = 0;
   let pending = false;
   let lastPhotoId: string | undefined;
   let lastPose: string | null = null;
   let lastPoseAt = -Infinity;
+  let poseSendSeq = 0;
+  let poseRetryPending = false;
   let noticeAt = 0;
   const offSignal = roomStore.getState().onSignal((kind, data) => {
     if (disposed) return;
@@ -55,8 +71,11 @@ export function createGroupPhoto(
       if (!parsed.success || !room.members.some(({ userId }) => userId === parsed.data.userId))
         return;
       const { userId, poseId } = parsed.data;
-      if (poseId === null) poses.delete(userId);
-      else poses.set(userId, poseId);
+      if (poseId === null) removePose(userId);
+      else {
+        poses.set(userId, poseId);
+        poseReceivedAt.set(userId, deps.now());
+      }
     }
     if (kind !== 'photo') return;
     const parsed = GroupPhotoSchema.safeParse(data);
@@ -99,18 +118,23 @@ export function createGroupPhoto(
       lastPhotoId = undefined;
       lastPose = null;
       lastPoseAt = -Infinity;
+      poseRetryPending = false;
       poses.clear();
+      poseReceivedAt.clear();
       if (state.countdown || state.notice || state.cooldownUntilMs) {
         state = { countdown: undefined, notice: undefined, cooldownUntilMs: 0 };
       }
     }
     for (const userId of poses.keys()) {
-      if (!room.members.some((member) => member.userId === userId)) poses.delete(userId);
+      if (!room.members.some((member) => member.userId === userId)) removePose(userId);
     }
   });
   return {
     getState: () => state,
-    poses: () => poses,
+    poses: () => {
+      expirePoses(deps.now());
+      return poses;
+    },
     start: async () => {
       const room = roomStore.getState();
       const now = deps.now();
@@ -142,15 +166,35 @@ export function createGroupPhoto(
     tick: () => {
       if (disposed) return;
       const now = deps.now();
+      expirePoses(now);
       if (state.notice && now - noticeAt >= 4000) state = { ...state, notice: undefined };
       const room = roomStore.getState();
       if (room.status !== 'started' || !room.userId) return;
       const poseId = session.photo?.poseId ?? null;
-      if (poseId !== lastPose || (poseId !== null && now - lastPoseAt >= POSE_REPEAT_MS)) {
+      if (
+        poseId !== lastPose ||
+        (poseId !== null && now - lastPoseAt >= POSE_REPEAT_MS) ||
+        (poseRetryPending && now - lastPoseAt >= POSE_RETRY_MS)
+      ) {
         // Commit before sending because a tick can run again before the promise settles.
         lastPose = poseId;
         lastPoseAt = now;
-        void room.sendSignal('pose', { userId: room.userId, poseId }).catch(() => {});
+        poseRetryPending = false;
+        const token = generation;
+        const sendSeq = ++poseSendSeq;
+        const retry = () => {
+          // A late failure must not revive a send superseded by another pose or room.
+          if (
+            !disposed &&
+            token === generation &&
+            sendSeq === poseSendSeq &&
+            (session.photo?.poseId ?? null) === poseId
+          )
+            poseRetryPending = true;
+        };
+        void room.sendSignal('pose', { userId: room.userId, poseId }).then((sent) => {
+          if (!sent) retry();
+        }, retry); // Intentionally consume rejection: tick retries with backoff, including exits.
       }
       if (state.countdown && countdownSeconds(state.countdown.startedAtMs, now) === 0) {
         state = { ...state, countdown: undefined };
@@ -164,6 +208,7 @@ export function createGroupPhoto(
       offSignal();
       offRoom();
       poses.clear();
+      poseReceivedAt.clear();
     },
   };
 }

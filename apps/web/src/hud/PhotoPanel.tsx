@@ -10,6 +10,8 @@ import {
   setPhotoFrame,
   takePhoto,
   deleteFromAlbum,
+  takeGroupCapture,
+  cancelGroupCapture,
 } from '../photo/photo-service';
 import type { AlbumPhoto } from '../lib/album-db';
 
@@ -136,15 +138,15 @@ export function PhotoPanel() {
     );
   }, []);
   useEffect(() => {
-    // Subscribe to edges, ignoring the mount value and marking each request before capture.
-    // This also avoids replaying an old group shot after leaving and reopening photo mode.
-    return usePhotoStore.subscribe((state, previous) => {
-      if (
-        state.groupCaptureSeq > previous.groupCaptureSeq &&
-        useGameStore.getState()?.session.photo
-      )
-        void capture();
+    // Recheck on idle as well as new requests so a busy manual capture cannot lose a group shot.
+    const unsubscribe = usePhotoStore.subscribe(() => {
+      if (takeGroupCapture()) void capture();
     });
+    return () => {
+      unsubscribe();
+      // Leaving photo mode must not replay a queued shot when the panel opens again.
+      cancelGroupCapture();
+    };
   }, [capture]);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
