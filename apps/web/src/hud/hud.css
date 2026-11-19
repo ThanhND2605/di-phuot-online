@@ -51,6 +51,18 @@
   width: 100%;
   height: 100%;
   visibility: hidden;
+  pointer-events: none;
+}
+.hud-map .maplibregl-ctrl-bottom-right {
+  width: 100%;
+}
+.hud-map .maplibregl-ctrl-attrib {
+  max-width: calc(100% - 20px);
+  max-height: 100px;
+  overflow-y: auto;
+  font-size: 10px;
+  line-height: 14px;
+  pointer-events: auto;
 }
 .hud-map[data-minimap-status='ready'] .hud-map-canvas {
   visibility: visible;
@@ -266,6 +278,39 @@
   background: #fff9ebdc;
   border-radius: 8px;
   padding: 3px 7px;
+}
+.hud-credits {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hud-credits .hud-credits-toggle {
+  pointer-events: auto;
+  padding: 2px 6px;
+  font-size: inherit;
+}
+.hud-credits-popover {
+  position: fixed;
+  inset: auto auto 44px 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 14px 18px;
+  width: min(340px, calc(100vw - 24px));
+  max-height: calc(100dvh - 88px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+  pointer-events: auto;
+}
+.hud-credits-popover p {
+  margin: 8px 0 0;
+}
+.hud-credits a {
+  color: #8d472d;
+  text-decoration: underline;
 }
 .hud-debug {
   font-size: 10px;

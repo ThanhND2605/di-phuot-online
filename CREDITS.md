@@ -34,9 +34,3 @@ Thư viện runtime trực tiếp trong `apps/web` và `packages/*`; giấy phé
 | [Zustand](https://github.com/pmndrs/zustand) | `apps/web` | MIT |
 | [Zod](https://github.com/colinhacks/zod) | `packages/shared` | MIT |
 | [pngjs](https://github.com/pngjs/pngjs) | `scripts` (xử lý dữ liệu) | MIT |
-
-## Ghi nguồn còn thiếu trong giao diện
-
-- MiniMap tắt attribution mặc định (`apps/web/src/hud/MiniMap.tsx:143`) và không bổ sung credit cạnh bản đồ. Cần hiển thị credit OpenFreeMap/OpenMapTiles/OSM trên bản đồ mini; hiện HUD chỉ hiện OSM ở `apps/web/src/hud/Hud.tsx:407`.
-- Terrain được dùng để dựng địa hình nhưng dòng đang lưu trong dữ liệu chỉ là `Elevation: AWS Terrain Tiles (Mapzen Terrarium)`; giao diện không hiển thị attribution các nguồn thành phần. Nên bổ sung credit theo yêu cầu Tilezen/Mapzen cạnh HUD/bản đồ (`apps/web/src/hud/Hud.tsx:407` là vị trí attribution hiện có).
-- Open-Meteo yêu cầu ghi nguồn CC BY 4.0. Chưa thấy credit trong giao diện; có thể đặt cạnh khu vực thời tiết, hiện thời tiết do `apps/web/src/lib/weather.ts:8` gọi API và HUD ở `apps/web/src/hud/Hud.tsx`.
