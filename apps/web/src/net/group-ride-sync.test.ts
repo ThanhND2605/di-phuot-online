@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { StoreApi } from 'zustand/vanilla';
+import { predictDistM, SYNC_INTERP_DELAY_MS } from '@phuot/shared';
 import type { LobbyMember, RideMotion, RideSnapshot, RideState } from '@phuot/shared';
 import { GroupRideSync } from './group-ride-sync';
 import type { RoomStoreState } from './room-store';
@@ -75,6 +76,61 @@ function setup(status: RoomStoreState['status'] = 'started') {
 }
 
 describe('GroupRideSync acceptance (§3.2)', () => {
+  it('accepts seq 0 after 6001 ms silence without a members change', () => {
+    const { sync, receive, at } = setup();
+    receive(packet({ seq: 1200 }));
+    at(7001);
+    receive(packet({ seq: 0, distM: 500 }));
+    at(7001 + SYNC_INTERP_DELAY_MS + 100);
+    expect(sync.friends()).toEqual([
+      { userId: lan, nickname: 'Lan', motion: { ...motion, distM: 503 } },
+    ]);
+  });
+
+  it('rejects seq 0 after only 5000 ms silence and keeps predicting the old track', () => {
+    const { sync, receive, at } = setup();
+    receive(packet({ seq: 1200 }));
+    at(6000);
+    receive(packet({ seq: 0, distM: 500 }));
+    at(6000 + SYNC_INTERP_DELAY_MS + 100);
+    // Old track is 5100 ms old at delayed time: cap at the specified 4000 ms.
+    expect(sync.friends()).toEqual([
+      { userId: lan, nickname: 'Lan', motion: { ...motion, distM: 220 } },
+    ]);
+  });
+
+  it('keeps moving 2900 ms after each heartbeat at 10 m/s', () => {
+    const { sync, receive, at } = setup();
+    for (let seq = 0; seq < 4; seq++) {
+      const receivedAt = 1000 + seq * 3000;
+      const distM = 100 + seq * 90;
+      at(receivedAt);
+      receive(packet({ seq, distM }));
+      at(receivedAt + 2800);
+      expect(sync.friends()).toEqual([
+        {
+          userId: lan,
+          nickname: 'Lan',
+          motion: {
+            ...motion,
+            distM: predictDistM({ ...motion, distM }, 2800 - SYNC_INTERP_DELAY_MS),
+          },
+        },
+      ]);
+      at(receivedAt + 2900);
+      expect(sync.friends()).toEqual([
+        {
+          userId: lan,
+          nickname: 'Lan',
+          motion: {
+            ...motion,
+            distM: predictDistM({ ...motion, distM }, 2900 - SYNC_INTERP_DELAY_MS),
+          },
+        },
+      ]);
+    }
+  });
+
   it('sends seq 0, rate limits at 100 ms, heartbeats at 3000 ms, then sends braking', () => {
     const { sync, sendRide, at } = setup();
     // Leave sends pending: last and seq must be committed synchronously.

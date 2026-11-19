@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { SPEED_SCALE } from '../ride/motorbike';
+import * as sync from './sync';
+import { lagWarnings } from './lag';
 import {
   SYNC_MIN_INTERVAL_MS,
   SYNC_HEARTBEAT_MS,
@@ -47,9 +49,15 @@ describe('sync constants (group-sync-design §2.1)', () => {
     expect(SYNC_LATERAL_ERROR_M).toBe(0.3);
     expect(SYNC_SPEED_ERROR_MPS).toBe(1);
     expect(SYNC_INTERP_DELAY_MS).toBe(250);
-    expect(SYNC_MAX_EXTRAPOLATE_MS).toBe(1000);
+    expect(SYNC_MAX_EXTRAPOLATE_MS).toBe(4000);
     expect(SYNC_BUFFER_SIZE).toBe(10);
     expect(SPEED_SCALE).toBe(3);
+  });
+});
+
+describe('track reset constant (group-sync-design §2.1)', () => {
+  it('exports SYNC_TRACK_RESET_MS as 6000', () => {
+    expect((sync as Record<string, unknown>)['SYNC_TRACK_RESET_MS']).toBe(6000);
   });
 });
 
@@ -212,6 +220,49 @@ describe('shouldSend, in priority order (group-sync-design §2.1)', () => {
 });
 
 describe('pushSample (group-sync-design §2.2)', () => {
+  it.each([
+    { atMs: 6001, reset: true },
+    { atMs: 6000, reset: false },
+  ])('resets seq 1200 to 0 only beyond 6000 ms (receipt $atMs)', ({ atMs, reset }) => {
+    const first = sample(0, 1200);
+    const track = Object.freeze([first]);
+    const next = sample(atMs, 0, { distM: 500 });
+    const result = pushSample(track, next);
+    expect(result).toEqual(reset ? [next] : [first]);
+    expect(result).not.toBe(track);
+    expect(track).toEqual([first]);
+    expect(next).toEqual(sample(atMs, 0, { distM: 500 }));
+  });
+
+  it.each([
+    { atMs: 11001, reset: true, reversed: false },
+    { atMs: 10999, reset: false, reversed: false },
+    { atMs: 11001, reset: true, reversed: true },
+    { atMs: 10999, reset: false, reversed: true },
+  ])(
+    'measures reset silence from the maximum receipt time (receipt $atMs, reversed $reversed)',
+    ({ atMs, reset, reversed }) => {
+      // The maximum receipt time must win over array order and maximum seq.
+      const first = sample(0, 1200);
+      const latest = sample(5000, 1199);
+      const input = reversed ? [latest, first] : [first, latest];
+      const track = Object.freeze([...input]);
+      const next = sample(atMs, 0, { distM: 500 });
+      const result = pushSample(track, next);
+      expect(result).toEqual(reset ? [next] : [first, latest]);
+      expect(result).not.toBe(track);
+      expect(track).toEqual(input);
+    },
+  );
+
+  it('appends a higher seq within the reset window without mutating input', () => {
+    const first = sample(0, 1200);
+    const track = Object.freeze([first]);
+    const next = sample(5000, 1201, { distM: 250 });
+    expect(pushSample(track, next)).toEqual([first, next]);
+    expect(track).toEqual([first]);
+  });
+
   it('returns a new sorted array without mutating frozen input or sample', () => {
     const first = Object.freeze({ ...sample(1200, 0), motion: Object.freeze(motion()) });
     const next = Object.freeze({ ...sample(1000, 1), motion: Object.freeze(motion()) });
@@ -282,9 +333,14 @@ describe('sampleTrack (group-sync-design §2.2)', () => {
     expect(sampleTrack([last], 1750)).toEqual({ ...last.motion, distM: 115 });
   });
 
-  it('caps extrapolation at 1000 ms even when delayed time is 3750 ms later', () => {
+  it('caps extrapolation at 4000 ms even when delayed time is 10000 ms later', () => {
     const last = sample(1000, 0);
-    expect(sampleTrack([last], 5000)).toEqual({ ...last.motion, distM: 130 });
+    expect(sampleTrack([last], 11250)).toEqual({ ...last.motion, distM: 220 });
+  });
+
+  it('extrapolates a full 3000 ms heartbeat by 10 × 3 × 3 = 90 m', () => {
+    const last = sample(1000, 0);
+    expect(sampleTrack([last], 4250)).toEqual({ ...last.motion, distM: 190 });
   });
 
   it('clamps a negative input distance to zero', () => {
@@ -336,6 +392,86 @@ describe('sampleTrack (group-sync-design §2.2)', () => {
           }
         },
       ),
+    );
+  });
+});
+
+// Schedule by send time; only deliver packets whose fixed latency has elapsed.
+function uniformRideFrames(speedMps: number, latencyMs: number) {
+  let last: { motion: RideMotion; atMs: number } | undefined;
+  let track: Track = [];
+  let seq = 0;
+  const pending: TrackSample[] = [];
+  const frames: { nowMs: number; distM: number; trueDistM: number; delayedDistM: number }[] = [];
+  for (let nowMs = 0; nowMs <= 12_000; nowMs += 16) {
+    const trueDistM = (speedMps * SPEED_SCALE * nowMs) / 1000;
+    const current = motion({ distM: trueDistM, speedMps });
+    if (shouldSend(last, current, nowMs)) {
+      pending.push({ atMs: nowMs + latencyMs, seq: seq++, motion: current });
+      last = { motion: current, atMs: nowMs };
+    }
+    while (pending[0] !== undefined && pending[0].atMs <= nowMs) {
+      const arrived = pending.shift();
+      if (arrived === undefined) throw new Error('Expected a queued packet');
+      track = pushSample(track, arrived);
+    }
+    const estimated = sampleTrack(track, nowMs);
+    if (estimated === null) {
+      if (nowMs >= latencyMs) throw new Error('Expected the initial packet to have arrived');
+      continue;
+    }
+    frames.push({
+      nowMs,
+      distM: estimated.distM,
+      trueDistM,
+      delayedDistM: (speedMps * SPEED_SCALE * (nowMs - SYNC_INTERP_DELAY_MS - latencyMs)) / 1000,
+    });
+  }
+  return frames;
+}
+
+const uniformSpeedArb = fc.double({ min: 0, max: 25, noNaN: true, noDefaultInfinity: true });
+const latencyArb = fc.integer({ min: 0, max: 200 });
+const uniformRideOptions = {
+  seed: 20261119,
+  numRuns: 100,
+  endOnFailure: true,
+  examples: [
+    [25, 200],
+    [0, 0],
+    [10, 0],
+  ],
+};
+
+describe('uniform multiplayer ride acceptance (§2.1–2.3)', () => {
+  it('keeps every frame from 1000 ms within 3 m of the true delayed position for 12 s', () => {
+    fc.assert(
+      fc.property(uniformSpeedArb, latencyArb, (speedMps, latencyMs) => {
+        for (const frame of uniformRideFrames(speedMps, latencyMs)) {
+          if (frame.nowMs >= 1000) {
+            expect(Math.abs(frame.distM - frame.delayedDistM)).toBeLessThanOrEqual(3);
+          }
+        }
+      }),
+      uniformRideOptions,
+    );
+  });
+
+  it('never warns over 12 s for equal-speed riders truly 1900 m apart', () => {
+    fc.assert(
+      fc.property(uniformSpeedArb, latencyArb, (speedMps, latencyMs) => {
+        let previous = new Set<string>();
+        for (const frame of uniformRideFrames(speedMps, latencyMs)) {
+          // Local rider leads by 1900 m; the remote rider uses the received track.
+          previous = lagWarnings(
+            { userId: 'self', distM: frame.trueDistM + 1900 },
+            [{ userId: USER, distM: frame.distM }],
+            previous,
+          );
+          expect([...previous]).toEqual([]);
+        }
+      }),
+      uniformRideOptions,
     );
   });
 });

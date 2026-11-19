@@ -28,7 +28,8 @@ SYNC_DIST_ERROR_M = 2
 SYNC_LATERAL_ERROR_M = 0.3
 SYNC_SPEED_ERROR_MPS = 1
 SYNC_INTERP_DELAY_MS = 250
-SYNC_MAX_EXTRAPOLATE_MS = 1000
+SYNC_MAX_EXTRAPOLATE_MS = 4000  // > heartbeat + trễ mạng, để xe chạy đều không bị đứng giữa hai heartbeat
+SYNC_TRACK_RESET_MS = 6000      // track im lặng lâu hơn 2 heartbeat là đã chết (người gửi tải lại trang)
 SYNC_BUFFER_SIZE = 10
 
 RideSnapshotSchema (strict) = {
@@ -67,7 +68,7 @@ sampleTrack(track: Track, nowMs: number): RideMotion | null
 ```
 
 - Dùng giờ nhận trên máy mình, không dùng giờ máy gửi, để không phụ thuộc lệch đồng hồ giữa các máy.
-- `pushSample`: trả mảng **mới**, sắp theo `atMs` tăng dần. Bỏ mẫu có `seq` ≤ `seq` lớn nhất đang có (tin đến trễ, đến lặp). Giữ tối đa `SYNC_BUFFER_SIZE` mẫu mới nhất. Không sửa đầu vào.
+- `pushSample`: trả mảng **mới**, sắp theo `atMs` tăng dần. Nếu `sample.atMs − atMs lớn nhất trong track > SYNC_TRACK_RESET_MS` thì trả `[sample]` bất kể `seq` (người gửi tải lại trang nên `seq` đếm lại từ 0, mà bên nhận có thể chưa thấy họ rời phòng). Ngược lại bỏ mẫu có `seq` ≤ `seq` lớn nhất đang có (tin đến trễ, đến lặp). Giữ tối đa `SYNC_BUFFER_SIZE` mẫu mới nhất. Không sửa đầu vào.
 - `sampleTrack` với `t = nowMs − SYNC_INTERP_DELAY_MS`:
   - Mảng rỗng → `null`.
   - `t` ≤ mẫu đầu → motion mẫu đầu.
