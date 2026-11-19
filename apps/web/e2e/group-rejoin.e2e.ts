@@ -86,6 +86,8 @@ test('reload restores group progress and presence; expired room can be discarded
   expect(Math.abs(restored - saved.save.ride.distM / 1000)).toBeLessThan(0.015);
   await expect(world(b)).toHaveAttribute('data-friends', '1');
   await expect.poll(async () => Math.abs((await friendKm(b, id)) - restored)).toBeLessThan(0.02);
+  // Tabs share localStorage, so B's own group saves would race with the fixture below.
+  await b.close();
 
   // Edit while preparing so the live session's pagehide save cannot overwrite the fixture.
   await a.reload();
