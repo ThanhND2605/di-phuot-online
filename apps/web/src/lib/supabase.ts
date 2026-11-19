@@ -98,7 +98,11 @@ export function createSupabaseRoomTransport(injected?: SupabaseRoomClient): Room
   const rpc = async (name: string, params: Record<string, string>, nullable = false) => {
     const result = await withTimeout(client().rpc(name, params));
     if (result.error) throw new RoomTransportError(mapServerError(result.error));
-    if (nullable && result.data === null) return null;
+    // PostgREST returns a NULL composite as an object whose fields are all null.
+    const empty =
+      typeof result.data === 'object' &&
+      (result.data === null || Object.values(result.data).every((value) => value === null));
+    if (nullable && empty) return null;
     return mapRoomRow(result.data);
   };
   const transport: RoomTransport = {

@@ -153,6 +153,12 @@ describe('Supabase transport', () => {
     expect(f.client.rpc).toHaveBeenLastCalledWith('start_room', { p_code: 'ABCDEF' });
     f.client.rpc.mockResolvedValue({ data: null, error: null });
     expect(await t.getRoom('ABCDEF')).toBeNull();
+    // PostgREST serializes a NULL composite return as an object whose fields are all null.
+    const nullRow = { code: null, host_id: null, difficulty_id: null, seed: null, status: null };
+    f.client.rpc.mockResolvedValue({ data: nullRow, error: null });
+    expect(await t.getRoom('ABCDEF')).toBeNull();
+    f.client.rpc.mockResolvedValue({ data: { ...nullRow, code: 'ABCDEF' }, error: null });
+    await expect(t.getRoom('ABCDEF')).rejects.toMatchObject({ code: 'network' });
     f.client.rpc.mockResolvedValue({ data: null, error: { message: 'not_host' } });
     await expect(t.startRoom('ABCDEF')).rejects.toMatchObject({ code: 'notHost' });
   });
