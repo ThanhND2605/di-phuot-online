@@ -38,7 +38,8 @@ canSendChat(sentAtMs: readonly number[], nowMs: number): boolean
 ```
 
 - `normalizeChatText`:
-  - Bỏ ký tự điều khiển (`\p{Cc}`, kể cả xuống dòng và tab) và ký tự định dạng vô hình `\p{Cf}`, **trừ** ZWJ U+200D và variation selector U+FE0F để giữ nguyên emoji ghép.
+  - Đổi xuống dòng, tab và mọi khoảng trắng (`\s`) thành dấu cách.
+  - Bỏ các ký tự điều khiển còn lại (`\p{Cc}`) và ký tự định dạng vô hình `\p{Cf}`, **trừ** ZWJ U+200D và variation selector U+FE0F để giữ nguyên emoji ghép.
   - Gộp các khoảng trắng liên tiếp thành một dấu cách, rồi trim.
   - Cắt còn tối đa `CHAT_MAX_CHARS` code point, rồi trim lại.
   - Kết quả rỗng thì trả `null`.
