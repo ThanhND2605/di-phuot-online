@@ -1,3 +1,4 @@
+import { createGroupPhoto, type GroupPhoto, type PhotoSession } from './group-photo';
 import { GroupRideSync } from './group-ride-sync';
 import { createChatStore } from './chat-store';
 import { createRoomStore } from './room-store';
@@ -22,6 +23,15 @@ export function getRoomStore() {
         if (state.status === 'idle' || state.room?.code !== syncRoom || state.userId !== syncUser) {
           sync?.dispose();
           sync = undefined;
+        }
+        if (
+          state.status === 'idle' ||
+          state.room?.code !== photoRoom ||
+          state.userId !== photoUser
+        ) {
+          groupPhoto?.dispose();
+          groupPhoto = undefined;
+          photoSession = undefined;
         }
       });
     }
@@ -60,4 +70,31 @@ export function getGroupRideSync(): GroupRideSync | undefined {
     sync = new GroupRideSync(current, state.userId);
   }
   return sync;
+}
+
+let groupPhoto: GroupPhoto | undefined;
+let photoSession: PhotoSession | undefined;
+let photoRoom: string | undefined;
+let photoUser: string | undefined;
+
+export function getGroupPhoto(session: PhotoSession): GroupPhoto | undefined {
+  const current = getRoomStore();
+  const state = current?.getState();
+  if (!current || state?.status !== 'started' || !state.userId || !state.room) return;
+  // A remounted World must not leave the controller reading a disposed ride session.
+  if (photoSession !== session) {
+    groupPhoto?.dispose();
+    groupPhoto = undefined;
+  }
+  if (!groupPhoto) {
+    photoRoom = state.room.code;
+    photoUser = state.userId;
+    photoSession = session;
+    groupPhoto = createGroupPhoto(current, session, {
+      now: Date.now,
+      randomUUID: () => crypto.randomUUID(),
+      syncFriends: () => getGroupRideSync()?.friends() ?? [],
+    });
+  }
+  return groupPhoto;
 }

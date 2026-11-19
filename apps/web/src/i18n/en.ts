@@ -79,6 +79,12 @@ export const en: Record<keyof typeof vi, string> = {
   'summary.enlarge': 'Enlarge',
   'summary.collapse': 'Collapse',
 
+  'groupPhoto.start': '📸 Group photo',
+  'groupPhoto.pose': 'Strike a pose!',
+  'groupPhoto.tooFar': 'The group is taking a photo at km {km}, but you are too far away',
+  'groupPhoto.busy': 'The group is taking a photo. Finish what you’re doing and join next time',
+  'groupPhoto.cooldown': 'Wait a moment before taking another photo',
+
   'photo.title': 'Trip photo corner',
   'photo.entry': '📸 Photo mode (P)',
   'photo.controls':

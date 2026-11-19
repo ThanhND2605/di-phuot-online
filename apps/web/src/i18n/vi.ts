@@ -77,6 +77,12 @@ export const vi = {
   'summary.enlarge': 'Xem lớn',
   'summary.collapse': 'Thu nhỏ',
 
+  'groupPhoto.start': '📸 Chụp chung',
+  'groupPhoto.pose': 'Tạo dáng nào!',
+  'groupPhoto.tooFar': 'Đoàn đang chụp chung ở km {km}, bạn ở xa quá',
+  'groupPhoto.busy': 'Đoàn đang chụp chung, xong việc rồi chụp sau nhé',
+  'groupPhoto.cooldown': 'Chờ chút rồi chụp tiếp',
+
   'photo.title': 'Góc ảnh chuyến đi',
   'photo.entry': '📸 Chụp ảnh (P)',
   'photo.controls':

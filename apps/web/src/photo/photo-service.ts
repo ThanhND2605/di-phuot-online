@@ -12,6 +12,7 @@ import { useGameStore } from '../state/game-store';
 import { downloadBlob, renderPhoto, type PhotoRenderer } from './capture';
 
 interface PhotoState {
+  groupCaptureSeq: number;
   filterId: string;
   frameId: string;
   album: AlbumPhoto[];
@@ -25,12 +26,18 @@ const defaultFrame = photoOptions.frames.find((frame) => frame.style === 'none')
 if (!defaultFilter || !defaultFrame) throw new Error('Missing default photo options');
 
 export const usePhotoStore = create<PhotoState>(() => ({
+  groupCaptureSeq: 0,
   filterId: defaultFilter.id,
   frameId: defaultFrame.id,
   album: [],
   persisted: false,
   status: 'idle',
 }));
+
+// PhotoPanel supplies localized labels when it handles this capture request.
+export function requestGroupCapture(): void {
+  usePhotoStore.setState((state) => ({ groupCaptureSeq: state.groupCaptureSeq + 1 }));
+}
 
 export function setPhotoFilter(id: string): void {
   if (photoOptions.filters.some((filter) => filter.id === id))
