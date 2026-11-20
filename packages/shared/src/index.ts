@@ -291,10 +291,19 @@ export {
   GROUP_PHOTO_RADIUS_M,
   GROUP_PHOTO_COUNTDOWN_MS,
   GROUP_PHOTO_COOLDOWN_MS,
+  GROUP_PHOTO_POSING_TIMEOUT_MS,
   POSE_REPEAT_MS,
   GroupPhotoSchema,
   PoseSignalSchema,
   groupPhotoJoin,
   countdownSeconds,
+  groupPhotoStep,
+  groupPhotoPoseLocked,
+  groupPhotoReadyCount,
 } from './group/group-photo.ts';
-export type { GroupPhoto, PoseSignal } from './group/group-photo.ts';
+export type {
+  GroupPhoto,
+  PoseSignal,
+  GroupPhotoPhase,
+  GroupPhotoEvent,
+} from './group/group-photo.ts';
