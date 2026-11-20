@@ -194,7 +194,10 @@ export class SimSession {
     this.showPending();
     this.publish(this.ride);
   }
+  // World injects the live group lock so panel and keyboard share this guard.
+  photoPoseLocked: () => boolean = () => false;
   setPhotoPose(id: string) {
+    if (this.photoPoseLocked()) return;
     if (!this.photo || !this.content.photoOptions.poses.some((pose) => pose.id === id)) return;
     this.photo = { poseId: id };
     this.publish(this.ride);

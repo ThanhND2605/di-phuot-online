@@ -1,5 +1,5 @@
 import type { PhotoSession } from '../net/group-photo';
-import { getGroupPhoto, getGroupRideSync } from '../net/room-client';
+import { currentGroupPhoto, getGroupPhoto, getGroupRideSync } from '../net/room-client';
 import { RemoteRiders } from './RemoteRiders';
 import { SkyWeather } from './SkyWeather';
 import type { RefObject } from 'react';
@@ -158,6 +158,7 @@ class RideSession {
       content,
       route,
     );
+    this.sim.photoPoseLocked = () => currentGroupPhoto()?.poseLocked() ?? false;
     const sim = this.sim;
     // Keep live getters: photo and ride state are replaced as the session advances.
     this.groupPhotoSession = {

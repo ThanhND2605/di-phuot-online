@@ -60,7 +60,7 @@ export function GroupPhotoHud({ room }: { room: NonNullable<ReturnType<typeof ge
                 ? t('groupPhoto.cooldown')
                 : undefined
           }
-          onClick={() => void currentGroupPhoto()?.start()}
+          onClick={() => void currentGroupPhoto()?.open()}
         >
           {t('groupPhoto.start')}
         </button>

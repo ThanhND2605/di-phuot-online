@@ -100,6 +100,8 @@ export function getGroupPhoto(session: PhotoSession): GroupPhoto | undefined {
 }
 
 // HUD must reuse World's adapter; getGroupPhoto with another session would dispose it.
-export function currentGroupPhoto(): Pick<GroupPhoto, 'getState' | 'start'> | undefined {
+export function currentGroupPhoto():
+  | Pick<GroupPhoto, 'getState' | 'open' | 'shoot' | 'cancel' | 'setReady' | 'poseLocked'>
+  | undefined {
   return groupPhoto;
 }
