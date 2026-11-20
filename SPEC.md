@@ -120,7 +120,7 @@ Các hệ số đặt trong `packages/content/difficulty.ts`, không viết cứ
 ### Mốc 4, ngày 12–14 (có thể kéo sang tuần 3): Chơi nhóm và phát hành
 - [x] **T14 Supabase.** Auth ẩn danh, nickname, phòng có mã 6 ký tự, Presence.
 - [x] **T15 Đồng bộ vị trí.** Broadcast tối đa 5 lần/giây, nội suy, hiển thị nhân vật bạn bè kèm tên trên đầu, cảnh báo tụt lại.
-- [ ] **T16 Chat và chụp ảnh nhóm.** Chat chữ và emoji nhanh, "chụp chung" có đếm ngược.
+- [x] **T16 Chat và chụp ảnh nhóm.** Chat chữ và emoji nhanh, "chụp chung" có đếm ngược.
 - [ ] **T17 Phát hành.** Deploy lên Cloudflare Pages, viết `CREDITS.md` và README cách chơi.
 
 ## 11. Định nghĩa "MVP thành công"

@@ -34,15 +34,30 @@ export class RoomTransportError extends Error {
     this.name = 'RoomTransportError';
   }
 }
+export type SignalKind = 'chat' | 'photo' | 'pose';
+export interface RoomSignal {
+  kind: SignalKind;
+  data: unknown;
+}
+export function isRoomSignal(value: unknown): value is RoomSignal {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const envelope = value as Record<string, unknown>;
+  return (
+    (envelope.kind === 'chat' || envelope.kind === 'photo' || envelope.kind === 'pose') &&
+    Object.hasOwn(envelope, 'data')
+  );
+}
 export interface RoomChannel {
   leave(): Promise<void>;
   sendStart(): Promise<void>;
-  // Optional so lobby-only channels (and T14 fakes) need no ride support.
+  // Optional so older lobby and ride channels remain usable.
+  sendSignal?(kind: SignalKind, data: unknown): Promise<void>;
   sendRide?(snapshot: RideSnapshot): Promise<void>;
 }
 export interface RoomHandlers {
   onMembers(members: LobbyMember[]): void;
   onStart(): void;
+  onSignal?(kind: SignalKind, data: unknown): void;
   onRide?(payload: unknown): void;
 }
 export interface RoomTransport {
@@ -247,6 +262,17 @@ export function createLocalRoomTransport(deps?: LocalRoomDeps): RoomTransport {
         };
         channel.onmessage = (event) => {
           if (closed) return;
+          if (
+            typeof event.data === 'object' &&
+            event.data !== null &&
+            'type' in event.data &&
+            event.data.type === 'signal'
+          ) {
+            if (active && 'payload' in event.data && isRoomSignal(event.data.payload)) {
+              handlers.onSignal?.(event.data.payload.kind, event.data.payload.data);
+            }
+            return;
+          }
           // Ride envelopes have their own schema; they must never enter Presence handling.
           const ride = RideMessageSchema.safeParse(event.data);
           if (ride.success) {
@@ -293,6 +319,13 @@ export function createLocalRoomTransport(deps?: LocalRoomDeps): RoomTransport {
           }, 1000);
           return {
             leave: () => run(leave),
+            sendSignal: (kind, data) =>
+              run(() => {
+                if (closed) throw new RoomTransportError('network');
+                channel.postMessage({ type: 'signal', payload: { kind, data } });
+                // Native BroadcastChannel excludes its sender; match Supabase self echo.
+                handlers.onSignal?.(kind, data);
+              }),
             sendRide: (snapshot) =>
               run(() => {
                 if (closed) throw new RoomTransportError('network');

@@ -11,3 +11,5 @@ export { landmarks, LandmarkSchema } from './landmarks.ts';
 export type { LandmarkDef } from './landmarks.ts';
 export { haGiangWater } from './water.ts';
 export { photoOptions } from './photo.ts';
+export { quickReactions } from './chat.ts';
+export type { QuickReaction } from './chat.ts';

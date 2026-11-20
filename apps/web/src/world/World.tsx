@@ -1,4 +1,5 @@
-import { getGroupRideSync } from '../net/room-client';
+import type { PhotoSession } from '../net/group-photo';
+import { currentGroupPhoto, getGroupPhoto, getGroupRideSync } from '../net/room-client';
 import { RemoteRiders } from './RemoteRiders';
 import { SkyWeather } from './SkyWeather';
 import type { RefObject } from 'react';
@@ -24,7 +25,7 @@ import type { Camera, Scene as ThreeScene } from 'three';
 import { Quaternion, Vector3 } from 'three';
 import { t } from '../i18n';
 import { useGameStore } from '../state/game-store';
-import { registerPhotoRenderer } from '../photo/photo-service';
+import { registerPhotoRenderer, requestGroupCapture } from '../photo/photo-service';
 import { RideKeyboard } from '../ride/input';
 import { SimSession } from '../ride/sim-session';
 import { Hud, SimTelemetry } from '../hud/Hud';
@@ -45,6 +46,7 @@ import { TERRAIN_CARVE } from './terrain-config';
 type Stats = WorldStats & {
   friends: number;
   friendKm: string;
+  friendPoses: string;
   initialized: boolean;
   speedKmh: number;
   markers: number;
@@ -118,6 +120,7 @@ class RideSession {
   };
   state: RideState;
   readonly sim: SimSession;
+  readonly groupPhotoSession: PhotoSession;
   private saveOnPageHide = () => {
     this.sim.saveNow();
   };
@@ -155,6 +158,23 @@ class RideSession {
       content,
       route,
     );
+    this.sim.photoPoseLocked = () => currentGroupPhoto()?.poseLocked() ?? false;
+    const sim = this.sim;
+    // Keep live getters: photo and ride state are replaced as the session advances.
+    this.groupPhotoSession = {
+      get photo() {
+        return sim.photo;
+      },
+      enterPhoto: () => sim.enterPhoto(),
+      isBusy: () => {
+        const game = useGameStore.getState();
+        return Boolean(
+          game &&
+          (game.preparing || game.menu || game.event || game.backpack || game.session.finished),
+        );
+      },
+      selfDistM: () => this.state.distM,
+    };
     window.addEventListener('pagehide', this.saveOnPageHide);
     document.addEventListener('visibilitychange', this.saveOnHidden);
     this.context = {
@@ -350,14 +370,17 @@ class WorldRuntime {
     if (this.ride) this.ride.draw(camera, frameDt, this.terrain);
     else this.fly?.update(camera, frameDt, false);
     if (this.ride?.sim.group) {
+      const groupPhoto = getGroupPhoto(this.ride.groupPhotoSession);
+      // Countdown and pose broadcasts run even while photo mode pauses the simulation.
+      if (groupPhoto?.tick() === 'capture') requestGroupCapture();
       const sync = getGroupRideSync();
       if (sync) {
         if (!this.remoteRiders) {
-          this.remoteRiders = new RemoteRiders();
+          this.remoteRiders = new RemoteRiders(this.ride.sim.content.photoOptions.poses);
           this.scene.add(this.remoteRiders.group);
         }
         sync.tick(this.ride.state, this.ride.sim.paused);
-        this.remoteRiders.update(sync.friends(), this.route, distM, camera);
+        this.remoteRiders.update(sync.friends(), this.route, distM, camera, groupPhoto?.poses());
       } else this.clearRemoteRiders();
     } else this.clearRemoteRiders();
     // Continuing a saved trip changes sim.seed after the world was constructed.
@@ -371,6 +394,7 @@ class WorldRuntime {
       report({
         friends: this.remoteRiders?.count ?? 0,
         friendKm: this.remoteRiders?.friendKm ?? '',
+        friendPoses: this.remoteRiders?.friendPoses ?? '',
         sceneryInstances: this.scenery.count,
         waterPieces: this.water.visible,
         landmarks: this.landmarks.visible.join(','),
@@ -467,6 +491,7 @@ export function World() {
   const [stats, setStats] = useState<Stats>({
     friends: 0,
     friendKm: '',
+    friendPoses: '',
     sceneryInstances: 0,
     waterPieces: 0,
     landmarks: '',
@@ -511,6 +536,7 @@ export function World() {
       className="h-full w-full"
       data-friends={stats.friends}
       data-friend-km={stats.friendKm}
+      data-friend-poses={stats.friendPoses}
       data-photo-mode="0"
       data-world-ready={stats.ready && !stats.failed}
       data-poi-markers={stats.markers}

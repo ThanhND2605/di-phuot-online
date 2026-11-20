@@ -28,6 +28,7 @@ class FriendModel {
   private readonly labelColor: string;
   seen = false;
   km = 0;
+  poseId: string | null = null;
 
   constructor(friend: FriendRide) {
     const palette = paletteFor(friend.userId);
@@ -105,6 +106,12 @@ export class RemoteRiders {
   private headings: number[] = [];
   private readonly point: RouteSample = { x: 0, y: 0, elevM: 0, distM: 0, headingRad: 0 };
   count = 0;
+  private readonly poseStances = new Map<string, 'mounted' | 'standing'>();
+
+  constructor(poses: readonly { id: string; stance: 'mounted' | 'standing' }[]) {
+    // Cache content lookup once; pose updates reuse the existing rider and route sample.
+    for (const pose of poses) this.poseStances.set(pose.id, pose.stance);
+  }
 
   // Reuse the sample object. Cached vertex headings reproduce routeHeadingAt without
   // creating its helper closures or route sample/frame objects nine times per frame.
@@ -140,7 +147,13 @@ export class RemoteRiders {
     return this.point;
   }
 
-  update(friends: readonly FriendRide[], route: Route, selfDistM: number, camera: Camera) {
+  update(
+    friends: readonly FriendRide[],
+    route: Route,
+    selfDistM: number,
+    camera: Camera,
+    poses?: ReadonlyMap<string, string>,
+  ) {
     if (this.route !== route) {
       this.route = route;
       this.headings = route.points.map((point) => routeHeadingAt(route.points, point.distM));
@@ -169,6 +182,8 @@ export class RemoteRiders {
       model.seen = true;
       model.km = friend.motion.distM / 1000;
       model.rename(friend.nickname);
+      model.poseId = poses?.get(friend.userId) ?? null;
+      model.rider.setPose(model.poseId, this.poseStances.get(model.poseId ?? ''));
       model.rider.group.visible = Math.abs(friend.motion.distM - selfDistM) <= 1500;
       if (!model.rider.group.visible) continue;
       this.count++;
@@ -185,6 +200,15 @@ export class RemoteRiders {
       const scale = Math.max(3.2, Math.min(64, cameraDistance * 0.32));
       model.label.scale.set(scale, scale / 4, 1);
     }
+  }
+
+  get friendPoses() {
+    // Serialize only at telemetry cadence, with deterministic ordering across clients.
+    return [...this.models]
+      .filter(([, model]) => model.poseId !== null)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([id, model]) => `${id}:${model.poseId}`)
+      .join(',');
   }
 
   get friendKm() {

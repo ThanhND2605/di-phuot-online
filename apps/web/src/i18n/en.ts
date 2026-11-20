@@ -1,6 +1,19 @@
 import type { vi } from './vi';
 
 export const en: Record<keyof typeof vi, string> = {
+  'chat.title': 'Group chat',
+  'chat.open': 'Open group chat',
+  'chat.openUnread': 'Open group chat, {count} unread messages',
+  'chat.close': 'Close chat',
+  'chat.messages': 'Group messages',
+  'chat.empty': 'Say hello to your group!',
+  'chat.reactions': 'Quick emoji',
+  'chat.sendReaction': 'Send {emoji}',
+  'chat.input': 'Message',
+  'chat.placeholder': 'Message your group…',
+  'chat.send': 'Send',
+  'chat.failed': '⚠ could not send',
+  'chat.rateLimited': 'Slow down a little…',
   'hud.groupLagSelf': 'You are {km} km behind the group',
   'hud.groupLagFriend': '{nickname} is {km} km behind',
   'hud.groupLagMore': '+{count}',
@@ -65,6 +78,18 @@ export const en: Record<keyof typeof vi, string> = {
   'summary.memory': 'Memory at km {km}',
   'summary.enlarge': 'Enlarge',
   'summary.collapse': 'Collapse',
+
+  'groupPhoto.start': '📸 Group photo',
+  'groupPhoto.shoot': '📸 Shoot ({count} ready)',
+  'groupPhoto.cancel': 'Cancel',
+  'groupPhoto.readyHint': 'Strike a pose, then press Ready',
+  'groupPhoto.ready': 'Ready',
+  'groupPhoto.unready': 'Not ready',
+  'groupPhoto.poseLocked': 'Unready to change your pose',
+  'groupPhoto.pose': 'Strike a pose!',
+  'groupPhoto.tooFar': 'The group is taking a photo at km {km}, but you are too far away',
+  'groupPhoto.busy': 'The group is taking a photo. Finish what you’re doing and join next time',
+  'groupPhoto.cooldown': 'Wait a moment before taking another photo',
 
   'photo.title': 'Trip photo corner',
   'photo.entry': '📸 Photo mode (P)',

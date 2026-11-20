@@ -4,6 +4,8 @@ import { difficulties } from '@phuot/content';
 import type { DifficultyId } from '@phuot/shared';
 import type { createRoomStore } from '../net/room-store';
 import { t } from '../i18n';
+import { ChatPanel } from '../hud/ChatPanel';
+import { getChatStore } from '../net/room-client';
 
 type Store = ReturnType<typeof createRoomStore>;
 export function GroupBanner({ store }: { store: Store }) {
@@ -44,6 +46,8 @@ export function GroupLobby({ store, onBack }: { store: Store; onBack: () => void
   useEffect(() => {
     title.current?.focus();
   }, [state.room?.code]);
+  // Allocate chat only after joining a lobby, never on the solo/entry screen.
+  const chat = state.status === 'lobby' ? getChatStore() : undefined;
   const busy = state.status === 'busy';
   const remember = () => {
     try {
@@ -113,6 +117,7 @@ export function GroupLobby({ store, onBack }: { store: Store; onBack: () => void
               </li>
             ))}
           </ol>
+          {chat && <ChatPanel store={chat} variant="lobby" />}
           {state.hostLeft ? (
             <p role="alert">{t('group.hostLeft')}</p>
           ) : state.userId === state.room.hostId ? (

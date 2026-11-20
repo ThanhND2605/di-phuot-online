@@ -276,3 +276,34 @@ export {
   serializeGroupSave,
 } from './group/group-save.ts';
 export type { GroupSave } from './group/group-save.ts';
+export {
+  CHAT_MAX_CHARS,
+  CHAT_HISTORY_SIZE,
+  CHAT_RATE_LIMIT,
+  CHAT_RATE_WINDOW_MS,
+  ChatMessageSchema,
+  normalizeChatText,
+  appendChat,
+  canSendChat,
+} from './group/chat.ts';
+export type { ChatMessage, ChatEntry } from './group/chat.ts';
+export {
+  GROUP_PHOTO_RADIUS_M,
+  GROUP_PHOTO_COUNTDOWN_MS,
+  GROUP_PHOTO_COOLDOWN_MS,
+  GROUP_PHOTO_POSING_TIMEOUT_MS,
+  POSE_REPEAT_MS,
+  GroupPhotoSchema,
+  PoseSignalSchema,
+  groupPhotoJoin,
+  countdownSeconds,
+  groupPhotoStep,
+  groupPhotoPoseLocked,
+  groupPhotoReadyCount,
+} from './group/group-photo.ts';
+export type {
+  GroupPhoto,
+  PoseSignal,
+  GroupPhotoPhase,
+  GroupPhotoEvent,
+} from './group/group-photo.ts';

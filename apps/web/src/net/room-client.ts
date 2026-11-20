@@ -1,4 +1,6 @@
+import { createGroupPhoto, type GroupPhoto, type PhotoSession } from './group-photo';
 import { GroupRideSync } from './group-ride-sync';
+import { createChatStore } from './chat-store';
 import { createRoomStore } from './room-store';
 import { createLocalRoomTransport } from './room-transport';
 import { createSupabaseRoomTransport, isSupabaseConfigured } from '../lib/supabase';
@@ -22,6 +24,15 @@ export function getRoomStore() {
           sync?.dispose();
           sync = undefined;
         }
+        if (
+          state.status === 'idle' ||
+          state.room?.code !== photoRoom ||
+          state.userId !== photoUser
+        ) {
+          groupPhoto?.dispose();
+          groupPhoto = undefined;
+          photoSession = undefined;
+        }
       });
     }
   }
@@ -29,6 +40,20 @@ export function getRoomStore() {
 }
 export function groupAvailable() {
   return getRoomStore() !== undefined;
+}
+
+let chat: ReturnType<typeof createChatStore> | undefined;
+
+export function getChatStore(): ReturnType<typeof createChatStore> | undefined {
+  const current = getRoomStore();
+  // The chat store clears its history on room changes and keeps its own subscriptions.
+  if (current && !chat) {
+    chat = createChatStore(current, {
+      now: Date.now,
+      randomUUID: () => crypto.randomUUID(),
+    });
+  }
+  return chat;
 }
 
 let sync: GroupRideSync | undefined;
@@ -45,4 +70,38 @@ export function getGroupRideSync(): GroupRideSync | undefined {
     sync = new GroupRideSync(current, state.userId);
   }
   return sync;
+}
+
+let groupPhoto: GroupPhoto | undefined;
+let photoSession: PhotoSession | undefined;
+let photoRoom: string | undefined;
+let photoUser: string | undefined;
+
+export function getGroupPhoto(session: PhotoSession): GroupPhoto | undefined {
+  const current = getRoomStore();
+  const state = current?.getState();
+  if (!current || state?.status !== 'started' || !state.userId || !state.room) return;
+  // A remounted World must not leave the controller reading a disposed ride session.
+  if (photoSession !== session) {
+    groupPhoto?.dispose();
+    groupPhoto = undefined;
+  }
+  if (!groupPhoto) {
+    photoRoom = state.room.code;
+    photoUser = state.userId;
+    photoSession = session;
+    groupPhoto = createGroupPhoto(current, session, {
+      now: Date.now,
+      randomUUID: () => crypto.randomUUID(),
+      syncFriends: () => getGroupRideSync()?.friends() ?? [],
+    });
+  }
+  return groupPhoto;
+}
+
+// HUD must reuse World's adapter; getGroupPhoto with another session would dispose it.
+export function currentGroupPhoto():
+  | Pick<GroupPhoto, 'getState' | 'open' | 'shoot' | 'cancel' | 'setReady' | 'poseLocked'>
+  | undefined {
+  return groupPhoto;
 }
