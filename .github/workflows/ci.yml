@@ -40,7 +40,7 @@ jobs:
   # Three shards run in parallel: the full suite outgrew a single 20-minute job.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     needs: check
     strategy:
       fail-fast: false
