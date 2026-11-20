@@ -97,10 +97,14 @@ export function createGroupPhoto(
     }
     refreshCount();
   };
-  const applyPhase = (phase: GroupPhotoPhase) => {
+  const applyPhase = (phase: GroupPhotoPhase, closePrevious = true) => {
     const previous = state.phase;
     if (previous === phase) return;
-    if (previous.kind !== 'idle' && (phase.kind === 'idle' || phase.id !== previous.id))
+    if (
+      closePrevious &&
+      previous.kind !== 'idle' &&
+      (phase.kind === 'idle' || phase.id !== previous.id)
+    )
       closed.add(previous.id);
     const sameSession =
       previous.kind !== 'idle' && phase.kind !== 'idle' && previous.id === phase.id;
@@ -115,8 +119,16 @@ export function createGroupPhoto(
   };
   const step = (event: GroupPhotoEvent) => {
     const result = groupPhotoStep(state.phase, event, deps.now());
-    applyPhase(result.phase);
+    // A local posing timeout still allows a late shoot to go through join checks.
+    const timedOut =
+      event.type === 'tick' && state.phase.kind === 'posing' && result.phase.kind === 'idle';
+    applyPhase(result.phase, !timedOut);
     return result.capture;
+  };
+  const checkPhotoExit = () => {
+    // Session has no subscription: observe exits before signals or pending captures.
+    if (hadPhoto && !session.photo) applyPhase({ kind: 'idle' });
+    hadPhoto = Boolean(session.photo);
   };
   const currentReadyFor = () =>
     state.ready && session.photo && state.phase.kind !== 'idle' ? state.phase.id : null;
@@ -169,6 +181,7 @@ export function createGroupPhoto(
       return;
     }
     if (kind !== 'photo') return;
+    checkPhotoExit();
     const parsed = GroupPhotoSchema.safeParse(data);
     if (
       !parsed.success ||
@@ -285,9 +298,7 @@ export function createGroupPhoto(
       const now = deps.now();
       expirePoses(now);
       if (state.notice && now - noticeAt >= 4000) state = { ...state, notice: undefined };
-      // Session has no subscription: poll the exit before advancing a pending capture.
-      if (hadPhoto && !session.photo) applyPhase({ kind: 'idle' });
-      hadPhoto = Boolean(session.photo);
+      checkPhotoExit();
       const capture = step({ type: 'tick' });
       const room = roomStore.getState();
       if (room.status !== 'started' || !room.userId) return;
