@@ -105,7 +105,7 @@ describe('group photo pose health acceptance (§3.3)', () => {
 
   it('expires a received pose at exactly 9000ms without a null packet', () => {
     const s = setup();
-    s.receive('pose', { userId: host, poseId: 'ngoi-xe' });
+    s.receive('pose', { userId: host, poseId: 'ngoi-xe', readyFor: null });
     expect(s.photo.poses()).toEqual(new Map([[host, 'ngoi-xe']]));
     s.at(9999);
     s.photo.tick();
@@ -117,9 +117,9 @@ describe('group photo pose health acceptance (§3.3)', () => {
 
   it('refreshes the expiry timestamp when the same pose arrives again', () => {
     const s = setup();
-    s.receive('pose', { userId: host, poseId: 'ngoi-xe' });
+    s.receive('pose', { userId: host, poseId: 'ngoi-xe', readyFor: null });
     s.at(5000);
-    s.receive('pose', { userId: host, poseId: 'ngoi-xe' });
+    s.receive('pose', { userId: host, poseId: 'ngoi-xe', readyFor: null });
     s.at(10000);
     s.photo.tick();
     expect(s.photo.poses().get(host)).toBe('ngoi-xe');
@@ -133,10 +133,10 @@ describe('group photo pose health acceptance (§3.3)', () => {
 
   it('expires each member independently of another member refreshing their pose', () => {
     const s = setup();
-    s.receive('pose', { userId: host, poseId: 'ngoi-xe' });
-    s.receive('pose', { userId: guest, poseId: 'dang-tay' });
+    s.receive('pose', { userId: host, poseId: 'ngoi-xe', readyFor: null });
+    s.receive('pose', { userId: guest, poseId: 'dang-tay', readyFor: null });
     s.at(5000);
-    s.receive('pose', { userId: guest, poseId: 'dang-tay' });
+    s.receive('pose', { userId: guest, poseId: 'dang-tay', readyFor: null });
     s.at(9999);
     s.photo.tick();
     expect(s.photo.poses()).toEqual(
@@ -166,6 +166,7 @@ describe('group photo pose health acceptance (§3.3)', () => {
       expect(s.sendSignal).toHaveBeenCalledExactlyOnceWith('pose', {
         userId: guest,
         poseId: 'ngoi-xe',
+        readyFor: null,
       });
       s.at(2000);
       s.session.photo = undefined;
@@ -173,7 +174,11 @@ describe('group photo pose health acceptance (§3.3)', () => {
       else s.sendSignal.mockRejectedValueOnce(new Error('offline'));
       s.photo.tick();
       await settleSend();
-      expect(s.sendSignal).toHaveBeenNthCalledWith(2, 'pose', { userId: guest, poseId: null });
+      expect(s.sendSignal).toHaveBeenNthCalledWith(2, 'pose', {
+        userId: guest,
+        poseId: null,
+        readyFor: null,
+      });
       s.at(2999);
       s.photo.tick();
       await settleSend();
@@ -182,7 +187,11 @@ describe('group photo pose health acceptance (§3.3)', () => {
       s.photo.tick();
       await settleSend();
       expect(s.sendSignal).toHaveBeenCalledTimes(3);
-      expect(s.sendSignal).toHaveBeenNthCalledWith(3, 'pose', { userId: guest, poseId: null });
+      expect(s.sendSignal).toHaveBeenNthCalledWith(3, 'pose', {
+        userId: guest,
+        poseId: null,
+        readyFor: null,
+      });
       for (let ms = 3100; ms <= 20000; ms += 100) {
         s.at(ms);
         s.photo.tick();
@@ -203,7 +212,7 @@ describe('group photo pose health acceptance (§3.3)', () => {
     let tickAt = 2000;
     s.sendSignal.mockImplementation(async (kind, data) => {
       expect(kind).toBe('pose');
-      expect(data).toEqual({ userId: guest, poseId: null });
+      expect(data).toEqual({ userId: guest, poseId: null, readyFor: null });
       nullSentAt.push(tickAt);
       return false;
     });
@@ -229,6 +238,7 @@ describe('group photo pose health acceptance (§3.3)', () => {
     expect(s.sendSignal).toHaveBeenCalledExactlyOnceWith('pose', {
       userId: guest,
       poseId: 'ngoi-xe',
+      readyFor: null,
     });
     s.at(1500);
     s.session.photo = { poseId: 'vay-tay' };
@@ -237,6 +247,7 @@ describe('group photo pose health acceptance (§3.3)', () => {
     expect(s.sendSignal).toHaveBeenNthCalledWith(2, 'pose', {
       userId: guest,
       poseId: 'vay-tay',
+      readyFor: null,
     });
     for (let ms = 1600; ms <= 2900; ms += 100) {
       s.at(ms);
@@ -244,7 +255,7 @@ describe('group photo pose health acceptance (§3.3)', () => {
       await settleSend();
     }
     expect(s.sendSignal.mock.calls.slice(1)).toEqual([
-      ['pose', { userId: guest, poseId: 'vay-tay' }],
+      ['pose', { userId: guest, poseId: 'vay-tay', readyFor: null }],
     ]);
   });
 
@@ -258,7 +269,11 @@ describe('group photo pose health acceptance (§3.3)', () => {
     s.sendSignal.mockResolvedValueOnce(false);
     s.photo.tick();
     await settleSend();
-    expect(s.sendSignal).toHaveBeenNthCalledWith(2, 'pose', { userId: guest, poseId: null });
+    expect(s.sendSignal).toHaveBeenNthCalledWith(2, 'pose', {
+      userId: guest,
+      poseId: null,
+      readyFor: null,
+    });
     s.room.setState({ status: 'idle' });
     for (let ms = 2100; ms <= 20000; ms += 100) {
       s.at(ms);

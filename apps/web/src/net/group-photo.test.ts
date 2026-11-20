@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStore, type StoreApi } from 'zustand/vanilla';
-import type { LobbyMember, Room } from '@phuot/shared';
+import type { GroupPhotoPhase, LobbyMember, Room } from '@phuot/shared';
 import type { FriendRide } from './group-ride-sync';
 
 type Kind = 'chat' | 'photo' | 'pose';
@@ -20,13 +20,15 @@ interface PhotoSession {
   selfDistM(): number;
 }
 interface PhotoState {
+  phase: GroupPhotoPhase;
   countdown: { id: string; startedAtMs: number } | undefined;
   notice: 'tooFar' | 'busy' | undefined;
   cooldownUntilMs: number;
 }
 interface GroupPhoto {
   getState(): PhotoState;
-  start(): Promise<boolean>;
+  open(): Promise<boolean>;
+  shoot(): Promise<boolean>;
   // Caller runs each frame; capture occurs exactly once, then countdown is cleared.
   tick(): 'capture' | undefined;
   poses(): Map<string, string>;
@@ -45,7 +47,11 @@ const host = '00000000-0000-4000-8000-000000000001';
 const guest = '00000000-0000-4000-8000-000000000002';
 const stranger = '00000000-0000-4000-8000-000000000003';
 const uuid = (n: number) => `11111111-1111-4111-8111-${String(n).padStart(12, '0')}`;
-const packet = (n = 1) => ({ id: uuid(n), userId: host });
+const packet = (n = 1, action: 'open' | 'shoot' = 'shoot') => ({
+  id: uuid(n),
+  userId: host,
+  action,
+});
 const cleanups: (() => void)[] = [];
 afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
@@ -92,11 +98,22 @@ function setup(self = guest) {
   };
   expect(mod.createGroupPhoto, 'missing createGroupPhoto').toBeTypeOf('function');
   if (!mod.createGroupPhoto) throw new Error('Missing createGroupPhoto');
-  const photo = mod.createGroupPhoto(room, session, {
+  const controller = mod.createGroupPhoto(room, session, {
     now: () => now,
     randomUUID: () => uuid(serial++),
     syncFriends: () => friends,
   });
+  const photo = {
+    ...controller,
+    open: () => {
+      expect(controller.open, 'missing open()').toBeTypeOf('function');
+      return controller.open();
+    },
+    shoot: () => {
+      expect(controller.shoot, 'missing shoot()').toBeTypeOf('function');
+      return controller.shoot();
+    },
+  };
   cleanups.push(() => photo.dispose());
   return {
     photo,
@@ -122,29 +139,31 @@ function setup(self = guest) {
   };
 }
 describe('group photo acceptance (§3.3)', () => {
-  it('allows host to start once per 10 seconds, even if no echo arrives', async () => {
-    const { photo, sendSignal, at } = setup(host);
-    expect(await photo.start()).toBe(true);
-    expect(sendSignal).toHaveBeenCalledExactlyOnceWith('photo', { id: uuid(100), userId: host });
+  it('allows host to shoot once per 10 seconds, even if no shoot echo arrives', async () => {
+    const { photo, receive, sendSignal, at } = setup(host);
+    receive('photo', packet(1, 'open'));
+    expect(await photo.shoot()).toBe(true);
+    expect(sendSignal).toHaveBeenCalledExactlyOnceWith('photo', packet(1, 'shoot'));
     expect(photo.getState().cooldownUntilMs).toBe(11000);
-    expect(await photo.start()).toBe(false);
+    receive('photo', { ...packet(), action: 'cancel' });
+    expect(await photo.open()).toBe(false);
     at(10999);
-    expect(await photo.start()).toBe(false);
+    expect(await photo.open()).toBe(false);
     expect(sendSignal).toHaveBeenCalledTimes(1);
     at(11000);
-    expect(await photo.start()).toBe(true);
-    expect(sendSignal).toHaveBeenNthCalledWith(2, 'photo', { id: uuid(101), userId: host });
+    expect(await photo.open()).toBe(true);
+    expect(sendSignal).toHaveBeenNthCalledWith(2, 'photo', packet(100, 'open'));
   });
-  it('prevents guests from starting', async () => {
+  it('prevents guests from opening', async () => {
     const { photo, sendSignal } = setup();
-    expect(await photo.start()).toBe(false);
+    expect(await photo.open()).toBe(false);
     expect(sendSignal).not.toHaveBeenCalled();
   });
-  it('rejects start while a countdown is active even after cooldown expires', async () => {
+  it('rejects open while a countdown is active even after cooldown expires', async () => {
     const { photo, receive, at, sendSignal } = setup(host);
     receive('photo', packet());
     at(12000);
-    expect(await photo.start()).toBe(false);
+    expect(await photo.open()).toBe(false);
     expect(sendSignal).not.toHaveBeenCalled();
   });
   it.each([40, 100, 160])(
@@ -222,9 +241,9 @@ describe('group photo acceptance (§3.3)', () => {
   it('allows host self echo without a friends entry', async () => {
     const s = setup(host);
     s.friends([]);
-    expect(await s.photo.start()).toBe(true);
-    s.receive('photo', { id: uuid(100), userId: host });
-    expect(s.photo.getState().countdown).toEqual({ id: uuid(100), startedAtMs: 1000 });
+    expect(await s.photo.open()).toBe(true);
+    s.receive('photo', { id: uuid(100), userId: host, action: 'open' });
+    expect(s.photo.getState().phase).toEqual({ kind: 'posing', id: uuid(100), openedAtMs: 1000 });
     expect(s.session.enterPhoto).toHaveBeenCalledOnce();
   });
   it('tick captures exactly once at 3000ms then clears countdown, keeping photo mode', () => {
@@ -253,6 +272,7 @@ describe('group photo acceptance (§3.3)', () => {
     expect(sendSignal).toHaveBeenCalledExactlyOnceWith('pose', {
       userId: guest,
       poseId: 'ngoi-xe',
+      readyFor: null,
     });
     at(3999);
     photo.tick();
@@ -261,42 +281,54 @@ describe('group photo acceptance (§3.3)', () => {
     photo.tick();
     photo.tick();
     expect(sendSignal).toHaveBeenCalledTimes(2);
-    expect(sendSignal).toHaveBeenLastCalledWith('pose', { userId: guest, poseId: 'ngoi-xe' });
+    expect(sendSignal).toHaveBeenLastCalledWith('pose', {
+      userId: guest,
+      poseId: 'ngoi-xe',
+      readyFor: null,
+    });
     at(4100);
     session.photo = { poseId: 'vay-tay' };
     photo.tick();
     session.photo = { poseId: 'vay-tay' };
     photo.tick();
     expect(sendSignal).toHaveBeenCalledTimes(3);
-    expect(sendSignal).toHaveBeenLastCalledWith('pose', { userId: guest, poseId: 'vay-tay' });
+    expect(sendSignal).toHaveBeenLastCalledWith('pose', {
+      userId: guest,
+      poseId: 'vay-tay',
+      readyFor: null,
+    });
     at(5000);
     session.photo = undefined;
     photo.tick();
     photo.tick();
     expect(sendSignal).toHaveBeenCalledTimes(4);
-    expect(sendSignal).toHaveBeenLastCalledWith('pose', { userId: guest, poseId: null });
+    expect(sendSignal).toHaveBeenLastCalledWith('pose', {
+      userId: guest,
+      poseId: null,
+      readyFor: null,
+    });
     at(15000);
     photo.tick();
     expect(sendSignal).toHaveBeenCalledTimes(4);
   });
   it('keeps valid member poses, replaces them, removes on null and member departure', () => {
     const { photo, room, receive } = setup();
-    receive('pose', { userId: host, poseId: 'ngoi-xe' });
+    receive('pose', { userId: host, poseId: 'ngoi-xe', readyFor: null });
     expect(photo.poses()).toEqual(new Map([[host, 'ngoi-xe']]));
-    receive('pose', { userId: host, poseId: 'vay-tay' });
+    receive('pose', { userId: host, poseId: 'vay-tay', readyFor: null });
     expect(photo.poses().get(host)).toBe('vay-tay');
-    receive('pose', { userId: host, poseId: null });
+    receive('pose', { userId: host, poseId: null, readyFor: null });
     expect(photo.poses().size).toBe(0);
-    receive('pose', { userId: host, poseId: 'chu-v' });
-    receive('pose', { userId: guest, poseId: 'dang-tay' });
+    receive('pose', { userId: host, poseId: 'chu-v', readyFor: null });
+    receive('pose', { userId: guest, poseId: 'dang-tay', readyFor: null });
     room.setState({ members: room.getState().members.filter(({ userId }) => userId !== host) });
     expect(photo.poses()).toEqual(new Map([[guest, 'dang-tay']]));
   });
   it.each([
-    { userId: stranger, poseId: 'vay-tay' },
-    { userId: host, poseId: 'Bad Slug!' },
+    { userId: stranger, poseId: 'vay-tay', readyFor: null },
+    { userId: host, poseId: 'Bad Slug!', readyFor: null },
     { userId: host },
-    { userId: host, poseId: 'vay-tay', extra: true },
+    { userId: host, poseId: 'vay-tay', readyFor: null, extra: true },
     null,
   ])('ignores invalid pose %j', (data) => {
     const { photo, receive } = setup();
