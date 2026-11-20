@@ -140,13 +140,16 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
           center: coordinates(),
           zoom: 11,
           interactive: false,
-          attributionControl: false,
+          attributionControl: { compact: true, customAttribution: t('world.attribution') },
+          locale: { 'AttributionControl.ToggleAttribution': t('credits.title') },
           transformRequest: (url) => ({
             url: /^https?:/.test(url) ? `${MAP_PROTOCOL}://${url}` : url,
           }),
           // Attach the error listener before starting any style or tile requests.
           style: undefined,
         });
+        // Hide the decorative map and markers without hiding attribution links.
+        map.getCanvasContainer().setAttribute('aria-hidden', 'true');
         map.on('error', () => {
           // Keep this listener after load to consume recoverable resource errors without
           // MapLibre logging them or stopping the route and player position updates.
@@ -155,6 +158,17 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
         map.on('load', () => {
           if (disposed || failed || !map) return;
           loaded = true;
+          // Keep compact credits closed initially.
+          const attribution = host.querySelector<HTMLDetailsElement>('.maplibregl-ctrl-attrib');
+          if (attribution) {
+            attribution.querySelectorAll('a').forEach((link) => {
+              link.target = '_blank';
+              link.rel = 'noopener noreferrer';
+            });
+            if (attribution.classList.contains('maplibregl-compact-show')) {
+              attribution.querySelector<HTMLElement>('summary')?.click();
+            }
+          }
           try {
             map.addSource('hud-route', {
               type: 'geojson',
@@ -306,7 +320,7 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
       data-minimap-status={status}
       aria-label={t('hud.map')}
     >
-      <div ref={container} className="hud-map-canvas" aria-hidden="true" />
+      <div ref={container} className="hud-map-canvas" />
       {status !== 'ready' && (
         <div className="hud-map-placeholder" aria-live="polite">
           <span aria-hidden="true">⌁</span>
