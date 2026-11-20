@@ -20,8 +20,8 @@ interface GroupPhotoModule {
   GROUP_PHOTO_COUNTDOWN_MS: number;
   GROUP_PHOTO_COOLDOWN_MS: number;
   POSE_REPEAT_MS: number;
-  GroupPhotoSchema: Schema<{ id: string; userId: string }>;
-  PoseSignalSchema: Schema<{ userId: string; poseId: string | null }>;
+  GroupPhotoSchema: Schema<{ id: string; userId: string; action: 'open' | 'shoot' | 'cancel' }>;
+  PoseSignalSchema: Schema<{ userId: string; poseId: string | null; readyFor: string | null }>;
   groupPhotoJoin(input: JoinInput): 'join' | 'notHost' | 'busy' | 'tooFar';
   countdownSeconds(startedAtMs: number, nowMs: number): number;
 }
@@ -47,8 +47,8 @@ const SELF = '11111111-1111-4111-8111-111111111111';
 const HOST = '22222222-2222-4222-8222-222222222222';
 const OTHER = '33333333-3333-4333-8333-333333333333';
 const ID = '44444444-4444-4444-8444-444444444444';
-const photo = { id: ID, userId: HOST };
-const pose = { userId: SELF, poseId: 'vay-tay' };
+const photo = { id: ID, userId: HOST, action: 'open' as const };
+const pose = { userId: SELF, poseId: 'vay-tay', readyFor: ID };
 
 function joinInput(patch: Partial<JoinInput> = {}): JoinInput {
   return {
@@ -74,14 +74,17 @@ describe('group photo constants (group-chat-photo-design §2.2)', () => {
 });
 
 describe('GroupPhotoSchema (group-chat-photo-design §2.2)', () => {
-  it('parses exactly id and userId UUIDs', () => {
+  it.each(['open', 'shoot', 'cancel'] as const)('accepts action %s', (action) => {
     const schema = requireSchema(mod.GroupPhotoSchema);
-    expect(schema.parse(photo)).toEqual(photo);
+    const input = { ...photo, action };
+    expect(schema.parse(input)).toEqual(input);
   });
 
   it.each([
-    ['missing id', { userId: HOST }],
-    ['missing userId', { id: ID }],
+    ['missing action', { id: ID, userId: HOST }],
+    ['unknown action', { ...photo, action: 'start' }],
+    ['missing id', { userId: HOST, action: 'open' }],
+    ['missing userId', { id: ID, action: 'open' }],
     ['extra field', { ...photo, atMs: 1000 }],
     ['invalid id', { ...photo, id: 'not-a-uuid' }],
     ['invalid userId', { ...photo, userId: 'not-a-uuid' }],
@@ -92,18 +95,27 @@ describe('GroupPhotoSchema (group-chat-photo-design §2.2)', () => {
 });
 
 describe('PoseSignalSchema (group-chat-photo-design §2.2)', () => {
-  it.each(['vay-tay', null])('accepts poseId %j', (poseId) => {
+  it.each([
+    { poseId: 'vay-tay', readyFor: ID },
+    { poseId: 'vay-tay', readyFor: null },
+    { poseId: null, readyFor: ID },
+    { poseId: null, readyFor: null },
+  ])('accepts poseId=$poseId, readyFor=$readyFor', ({ poseId, readyFor }) => {
     const schema = requireSchema(mod.PoseSignalSchema);
-    const input = { ...pose, poseId };
+    const input = { ...pose, poseId, readyFor };
     expect(schema.parse(input)).toEqual(input);
   });
 
   it.each([
+    ['missing readyFor', { userId: SELF, poseId: 'vay-tay' }],
+    ['invalid readyFor', { ...pose, readyFor: 'not-a-uuid' }],
     ['uppercase and spaces', { ...pose, poseId: 'Vay Tay' }],
+    ['uppercase poseId', { ...pose, poseId: 'VAY-TAY' }],
+    ['spaces in poseId', { ...pose, poseId: 'vay tay' }],
     ['empty poseId', { ...pose, poseId: '' }],
-    ['missing poseId', { userId: SELF }],
+    ['missing poseId', { userId: SELF, readyFor: ID }],
     ['extra field', { ...pose, atMs: 1000 }],
-    ['missing userId', { poseId: 'vay-tay' }],
+    ['missing userId', { poseId: 'vay-tay', readyFor: ID }],
     ['invalid userId', { ...pose, userId: 'not-a-uuid' }],
   ])('rejects %s', (_label, input) => {
     const schema = requireSchema(mod.PoseSignalSchema);
