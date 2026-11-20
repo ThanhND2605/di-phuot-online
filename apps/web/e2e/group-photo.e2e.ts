@@ -109,8 +109,9 @@ test('host invites both tabs to pose and captures exactly once per tab', async (
     );
   }
   await mkdir('screenshots', { recursive: true });
+  // Click first: at CI frame rates actionability alone can outlast the 5 s countdown waits.
+  await groupButton(a).click();
   await Promise.all([
-    groupButton(a).click(),
     ...[a, b].map(async (page) => {
       await expect(page.locator('html')).toHaveAttribute(
         'data-photo-countdown-history',
