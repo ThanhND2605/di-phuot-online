@@ -78,6 +78,12 @@ export const vi = {
   'summary.collapse': 'Thu nhỏ',
 
   'groupPhoto.start': '📸 Chụp chung',
+  'groupPhoto.shoot': '📸 Chụp ({count} sẵn sàng)',
+  'groupPhoto.cancel': 'Huỷ',
+  'groupPhoto.readyHint': 'Tạo dáng rồi bấm Sẵn sàng',
+  'groupPhoto.ready': 'Sẵn sàng',
+  'groupPhoto.unready': 'Bỏ sẵn sàng',
+  'groupPhoto.poseLocked': 'Bỏ sẵn sàng để đổi dáng',
   'groupPhoto.pose': 'Tạo dáng nào!',
   'groupPhoto.tooFar': 'Đoàn đang chụp chung ở km {km}, bạn ở xa quá',
   'groupPhoto.busy': 'Đoàn đang chụp chung, xong việc rồi chụp sau nhé',

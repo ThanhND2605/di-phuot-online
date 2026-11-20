@@ -13,6 +13,7 @@ import {
   takeGroupCapture,
   cancelGroupCapture,
 } from '../photo/photo-service';
+import { currentGroupPhoto } from '../net/room-client';
 import type { AlbumPhoto } from '../lib/album-db';
 
 const days: MessageKey[] = [
@@ -95,6 +96,16 @@ export function PhotoPanel() {
   const session = useGameStore((s) => s?.session);
   const poseId = useGameStore((s) => s?.session.photo?.poseId);
   const { filterId, frameId, album, status } = usePhotoStore();
+  const [poseLocked, setPoseLocked] = useState(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const update = () => {
+      setPoseLocked(currentGroupPhoto()?.poseLocked() ?? false);
+      timer = setTimeout(update, 100);
+    };
+    update();
+    return () => clearTimeout(timer);
+  }, []);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<string>();
   const [toast, setToast] = useState('');
@@ -244,6 +255,7 @@ export function PhotoPanel() {
                   {group.items.map((item, index) => (
                     <button
                       key={item.id}
+                      disabled={group.key === 'photo.poses' && poseLocked}
                       aria-pressed={group.value === item.id}
                       onClick={() => group.select(item.id)}
                     >
@@ -256,6 +268,9 @@ export function PhotoPanel() {
                     </button>
                   ))}
                 </div>
+                {group.key === 'photo.poses' && poseLocked && (
+                  <p className="photo-pose-hint">{t('groupPhoto.poseLocked')}</p>
+                )}
               </div>
             ))}
           </div>

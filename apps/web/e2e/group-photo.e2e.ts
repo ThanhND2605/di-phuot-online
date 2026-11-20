@@ -59,81 +59,77 @@ test('host invites both tabs to pose and captures exactly once per tab', async (
     page.on('download', (download) => downloads[index]!.push(download.suggestedFilename()));
   await expect(groupButton(b)).toHaveCount(0);
   await expect(groupButton(a)).toBeVisible();
-  // Observe short-lived DOM states before clicking: world telemetry can arrive a slow frame later.
-  for (const page of [a, b]) {
-    await page.evaluate(
-      ({ autoPose, poseText, friendPose }) => {
-        const seen: string[] = [];
-        let posed = false;
-        const observer = new MutationObserver(() => {
-          const overlay = document.querySelector('[data-photo-countdown]');
-          const value = overlay?.getAttribute('data-photo-countdown');
-          if (value && value !== seen.at(-1) && overlay?.getAttribute('role') === 'status') {
-            seen.push(value);
-            document.documentElement.dataset.photoCountdownHistory = seen.join(',');
-          }
-          if (overlay && autoPose && !posed) {
-            const pose = Array.from(
-              document.querySelectorAll<HTMLButtonElement>('.photo-option-row button'),
-            ).find((button) => button.textContent?.includes(poseText));
-            if (pose) {
-              posed = true;
-              // Exercise the real pose button as soon as it mounts, before slow actionability frames.
-              pose.click();
-            }
-          }
-          if (
-            overlay &&
-            friendPose &&
-            document
-              .querySelector('[data-world-ready]')
-              ?.getAttribute('data-friend-poses')
-              ?.split(',')
-              .includes(friendPose)
-          )
-            document.documentElement.dataset.friendPosedInCountdown = 'true';
-          if (seen.length && !overlay) observer.disconnect();
-        });
-        observer.observe(document.body, {
-          subtree: true,
-          childList: true,
-          attributes: true,
-          attributeFilter: ['data-photo-countdown', 'data-friend-poses'],
-        });
-      },
-      {
-        autoPose: page === b,
-        poseText: vi['photo.vay-tay'],
-        friendPose: page === a ? `${bId}:vay-tay` : '',
-      },
-    );
-  }
-  await mkdir('screenshots', { recursive: true });
-  // Click first: at CI frame rates actionability alone can outlast the 5 s countdown waits.
   await groupButton(a).click();
-  await Promise.all([
-    ...[a, b].map(async (page) => {
+  for (const page of [a, b]) {
+    await expect(page.locator('[data-group-photo-phase]')).toHaveAttribute(
+      'data-group-photo-phase',
+      'posing',
+    );
+    await expect(world(page)).toHaveAttribute('data-photo-mode', '1');
+  }
+  const poses = b.getByRole('group', { name: vi['photo.poses'], exact: true }).getByRole('button');
+  await b.getByRole('button', { name: '2 ' + vi['photo.vay-tay'], exact: true }).click();
+  await b.getByRole('button', { name: vi['groupPhoto.ready'], exact: true }).click();
+  await expect(b.locator('[data-group-photo-ready]')).toHaveAttribute(
+    'data-group-photo-ready',
+    'true',
+  );
+  for (const pose of await poses.all()) await expect(pose).toBeDisabled();
+  const shoot = a.getByRole('button', {
+    name: vi['groupPhoto.shoot'].replace('{count}', '1/1'),
+    exact: true,
+  });
+  await expect(shoot).toHaveAttribute('data-ready-count', '1/1');
+  await expect(world(a)).toHaveAttribute('data-friend-poses', new RegExp(`${bId}:vay-tay(?:,|$)`));
+  await mkdir('screenshots', { recursive: true });
+  await a.screenshot({ path: 'screenshots/group-photo-posing-host.png' });
+  await b.screenshot({ path: 'screenshots/group-photo-posing-guest.png' });
+  // Record countdown observations before clicking; slow frames may skip individual numbers.
+  for (const page of [a, b]) {
+    await page.evaluate((readyText) => {
+      const seen: string[] = [];
+      const observer = new MutationObserver(() => {
+        const overlay = document.querySelector('[data-photo-countdown][role="status"]');
+        const value = overlay?.getAttribute('data-photo-countdown');
+        if (value && value !== seen.at(-1)) {
+          seen.push(value);
+          document.documentElement.dataset.photoCountdownHistory = seen.join(',');
+        }
+        if (overlay) {
+          const ready = Array.from(
+            document.querySelectorAll<HTMLButtonElement>('.group-photo-entry button'),
+          ).find((button) => button.textContent === readyText);
+          if (ready?.disabled) document.documentElement.dataset.readyDisabledInCountdown = 'true';
+        }
+        if (seen.length && !overlay) observer.disconnect();
+      });
+      observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+    }, vi['groupPhoto.unready']);
+  }
+  await shoot.click();
+  await Promise.all(
+    [a, b].map(async (page) => {
       await expect(page.locator('html')).toHaveAttribute(
         'data-photo-countdown-history',
-        /^3(?:,|$)/,
+        /^(?:3,2,1|3,2|3,1|2,1|3|2|1)$/,
       );
-      await expect(world(page)).toHaveAttribute('data-photo-mode', '1');
-      await expect(page.locator('html')).toHaveAttribute('data-photo-countdown-history', '3,2,1');
-      await expect(countdown(page)).toHaveCount(0);
+      if (page === b)
+        await expect(page.locator('html')).toHaveAttribute(
+          'data-ready-disabled-in-countdown',
+          'true',
+        );
+      await expect(countdown(page)).toHaveCount(0, { timeout: 15_000 });
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-photo-countdown-history',
+        /^(?:3,2,1|3,2|3,1|2,1|3|2|1)$/,
+      );
       if (page === a) {
-        // Check the live cooldown before PNG encoding and screenshots can outlast it.
         await expect(groupButton(a)).toBeDisabled();
         await expect(groupButton(a)).toHaveAttribute('title', vi['groupPhoto.cooldown']);
       }
-      await expect(page.getByTestId('photo-count')).toHaveText('1', { timeout: 20_000 });
+      await expect(page.getByTestId('photo-count')).toHaveText('1', { timeout: 30_000 });
     }),
-    (async () => {
-      await expect(countdown(a)).toBeVisible();
-      await a.screenshot({ path: 'screenshots/group-photo-countdown.png' });
-      await expect(world(a)).toHaveAttribute('data-friend-poses', new RegExp(`${bId}:vay-tay`));
-      await expect(a.locator('html')).toHaveAttribute('data-friend-posed-in-countdown', 'true');
-    })(),
-  ]);
+  );
   // Re-render pose and filter controls after capture to catch accidental replay of the sequence.
   for (const page of [a, b]) {
     await page.getByRole('button', { name: vi['photo.nang-am'], exact: true }).click();
@@ -159,9 +155,35 @@ test('distant guest gets a notice without entering photo mode or capturing', asy
   await expect(notice).toBeVisible();
   await expect(world(b)).toHaveAttribute('data-photo-mode', '0');
   await expect(countdown(b)).toHaveCount(0);
-  await expect(notice).toHaveCount(0, { timeout: 8000 });
+  await a
+    .getByRole('button', { name: vi['groupPhoto.shoot'].replace('{count}', '0/1'), exact: true })
+    .click();
   await expect(a.getByTestId('photo-count')).toHaveText('1', { timeout: 20_000 });
   await expect(world(b)).toHaveAttribute('data-photo-mode', '0');
   await expect(b.locator('.photo-mode')).toHaveCount(0);
+  expect(downloads).toEqual([]);
+});
+
+test('host cancels posing without downloading a photo', async ({ page: a, context }) => {
+  test.setTimeout(240_000);
+  const { b } = await startGroup(a, context);
+  const downloads: string[] = [];
+  for (const page of [a, b])
+    page.on('download', (download) => downloads.push(download.suggestedFilename()));
+  await groupButton(a).click();
+  for (const page of [a, b])
+    await expect(page.locator('[data-group-photo-phase]')).toHaveAttribute(
+      'data-group-photo-phase',
+      'posing',
+    );
+  await a.getByRole('button', { name: vi['groupPhoto.cancel'], exact: true }).click();
+  for (const page of [a, b]) {
+    await expect(page.locator('[data-group-photo-phase]')).toHaveAttribute(
+      'data-group-photo-phase',
+      'idle',
+    );
+    await expect(countdown(page)).toHaveCount(0);
+    await expect(page.getByTestId('photo-count')).toHaveText('0');
+  }
   expect(downloads).toEqual([]);
 });

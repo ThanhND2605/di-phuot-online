@@ -17,7 +17,14 @@ export function GroupPhotoHud({ room }: { room: NonNullable<ReturnType<typeof ge
     ),
   );
   const photo = useGameStore((s) => Boolean(s?.session.photo));
-  const [view, setView] = useState({ seconds: 0, cooling: false, notice: '' });
+  const [view, setView] = useState({
+    seconds: 0,
+    cooling: false,
+    notice: '',
+    phase: 'idle',
+    ready: false,
+    readyCount: '0/0',
+  });
   useEffect(() => {
     if (!started) return;
     let timer: ReturnType<typeof setTimeout>;
@@ -37,10 +44,18 @@ export function GroupPhotoHud({ room }: { room: NonNullable<ReturnType<typeof ge
             hostKm === undefined ? '—' : (hostKm / 1000).toFixed(1),
           )
         : '';
+      const phase = state?.phase.kind ?? 'idle';
+      const ready = state?.ready ?? false;
+      const readyCount = `${state?.readyCount?.ready ?? 0}/${state?.readyCount?.total ?? 0}`;
       setView((previous) =>
-        previous.seconds === seconds && previous.cooling === cooling && previous.notice === notice
+        previous.seconds === seconds &&
+        previous.cooling === cooling &&
+        previous.notice === notice &&
+        previous.phase === phase &&
+        previous.ready === ready &&
+        previous.readyCount === readyCount
           ? previous
-          : { seconds, cooling, notice },
+          : { seconds, cooling, notice, phase, ready, readyCount },
       );
       timer = setTimeout(update, state?.countdown ? 50 : 200);
     };
@@ -49,21 +64,57 @@ export function GroupPhotoHud({ room }: { room: NonNullable<ReturnType<typeof ge
   }, [room, started]);
   return (
     <>
-      {started && host && available && (
-        <button
-          className={`hud-panel poi-button group-photo-entry${photo ? ' group-photo-in-mode' : ''}`}
-          disabled={view.cooling || view.seconds > 0}
-          title={
-            view.seconds > 0
-              ? t('groupPhoto.pose')
-              : view.cooling
-                ? t('groupPhoto.cooldown')
-                : undefined
-          }
-          onClick={() => void currentGroupPhoto()?.open()}
-        >
-          {t('groupPhoto.start')}
-        </button>
+      {started && (
+        <div data-group-photo-phase={view.phase} data-group-photo-ready={String(view.ready)}>
+          {available && (host || view.phase !== 'idle') && (
+            <div className={`hud-panel group-photo-entry${photo ? ' group-photo-in-mode' : ''}`}>
+              {host ? (
+                <>
+                  <button
+                    className="poi-button"
+                    data-ready-count={view.readyCount}
+                    disabled={view.cooling || view.phase === 'countdown'}
+                    title={
+                      view.phase === 'countdown'
+                        ? t('groupPhoto.pose')
+                        : view.cooling
+                          ? t('groupPhoto.cooldown')
+                          : undefined
+                    }
+                    onClick={() =>
+                      void (view.phase === 'posing'
+                        ? currentGroupPhoto()?.shoot()
+                        : currentGroupPhoto()?.open())
+                    }
+                  >
+                    {view.phase === 'idle'
+                      ? t('groupPhoto.start')
+                      : t('groupPhoto.shoot').replace('{count}', view.readyCount)}
+                  </button>
+                  {view.phase === 'posing' && (
+                    <button
+                      className="poi-button"
+                      onClick={() => void currentGroupPhoto()?.cancel()}
+                    >
+                      {t('groupPhoto.cancel')}
+                    </button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p>{t('groupPhoto.readyHint')}</p>
+                  <button
+                    className="poi-button"
+                    disabled={view.phase === 'countdown'}
+                    onClick={() => currentGroupPhoto()?.setReady(!view.ready)}
+                  >
+                    {t(view.ready ? 'groupPhoto.unready' : 'groupPhoto.ready')}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
       )}
       {started && view.seconds > 0 && (
         <div className="group-photo-countdown" data-photo-countdown={view.seconds} role="status">

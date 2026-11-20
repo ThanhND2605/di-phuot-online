@@ -1761,8 +1761,32 @@
   top: 238px;
   right: 24px;
   pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  max-width: calc(100vw - 48px);
+  flex-wrap: wrap;
 }
-.group-photo-entry:disabled {
+.group-photo-entry p {
+  margin: 0;
+  font-size: 13px;
+}
+.photo-option-row:has(.photo-pose-hint) {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.photo-option-row:has(.photo-pose-hint) .photo-chips {
+  flex: 1;
+  min-width: 0;
+}
+.photo-pose-hint {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+.photo-chips button:disabled,
+.group-photo-entry button:disabled {
   opacity: 0.6;
   cursor: default;
 }
