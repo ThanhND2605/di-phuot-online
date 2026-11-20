@@ -611,3 +611,115 @@ describe('session readiness on pose traffic (§3.3)', () => {
     expect(s.photo.tick()).toBeUndefined();
   });
 });
+
+describe('group photo exit races and local timeout acceptance (§3.3)', () => {
+  it.each([
+    { action: 'shoot', ready: false },
+    { action: 'shoot', ready: true },
+    { action: 'open', ready: false },
+    { action: 'open', ready: true },
+  ] as const)(
+    'processes exit before same-id $action arriving before the next tick (ready=$ready)',
+    ({ action, ready }) => {
+      const s = setup();
+      s.receive('photo', packet(1, 'open'));
+      expect(s.photo.setReady(ready)).toBe(true);
+      s.photo.tick();
+      expect(s.photo.getState()).toMatchObject({ phase: posing(), ready });
+      expect(s.session.enterPhoto).toHaveBeenCalledOnce();
+      s.sendSignal.mockClear();
+
+      s.at(1200);
+      s.session.photo = undefined;
+      // No tick between the local exit and this delayed broadcast.
+      s.receive('photo', packet(1, action));
+      expect.soft(s.photo.getState()).toMatchObject({
+        phase: idle,
+        ready: false,
+        countdown: undefined,
+      });
+      expect.soft(s.session.enterPhoto).toHaveBeenCalledOnce();
+      expect.soft(s.session.photo).toBeUndefined();
+
+      expect.soft(s.photo.tick()).toBeUndefined();
+      expect.soft(s.sendSignal).toHaveBeenLastCalledWith('pose', {
+        userId: guest,
+        poseId: null,
+        readyFor: null,
+      });
+      s.at(4200);
+      expect.soft(s.photo.tick()).toBeUndefined();
+      expect.soft(s.photo.getState()).toMatchObject({ phase: idle, ready: false });
+      expect.soft(s.session.enterPhoto).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each([true, false])(
+    'joins a late shoot after local timeout and captures once (photo still present=%s)',
+    (hasPhoto) => {
+      const s = setup();
+      s.receive('photo', packet(1, 'open'));
+      expect(s.photo.setReady(true)).toBe(true);
+      s.at(61000);
+      expect(s.photo.tick()).toBeUndefined();
+      expect(s.photo.getState()).toMatchObject({
+        phase: idle,
+        ready: false,
+        countdown: undefined,
+      });
+      if (!hasPhoto) s.session.photo = undefined;
+      vi.mocked(s.session.enterPhoto).mockClear();
+
+      s.at(61200);
+      s.receive('photo', packet(1, 'shoot'));
+      expect.soft(s.photo.getState()).toMatchObject({
+        phase: { kind: 'countdown', id: uuid(1), startedAtMs: 61200 },
+        countdown: { id: uuid(1), startedAtMs: 61200 },
+        ready: false,
+        notice: undefined,
+      });
+      expect.soft(s.session.enterPhoto).toHaveBeenCalledTimes(hasPhoto ? 0 : 1);
+      expect.soft(s.session.photo).toEqual({ poseId: 'ngoi-xe' });
+      s.at(64199);
+      expect.soft(s.photo.tick()).toBeUndefined();
+      s.at(64200);
+      expect.soft(s.photo.tick()).toBe('capture');
+      expect.soft(s.photo.getState()).toMatchObject({ phase: idle, countdown: undefined });
+      expect.soft(s.photo.tick()).toBeUndefined();
+      s.receive('photo', packet(1, 'shoot'));
+      expect.soft(s.photo.getState().phase).toEqual(idle);
+      s.at(67200);
+      expect.soft(s.photo.tick()).toBeUndefined();
+      expect.soft(s.session.enterPhoto).toHaveBeenCalledTimes(hasPhoto ? 0 : 1);
+    },
+  );
+
+  it.each(['tooFar', 'busy'] as const)(
+    'rechecks join for a late shoot after local timeout and shows %s without entering photo',
+    (notice) => {
+      const s = setup();
+      s.receive('photo', packet(1, 'open'));
+      s.at(61000);
+      expect(s.photo.tick()).toBeUndefined();
+      expect(s.photo.getState().phase).toEqual(idle);
+      s.session.photo = undefined;
+      vi.mocked(s.session.enterPhoto).mockClear();
+      if (notice === 'tooFar') s.distance(161);
+      else s.busy();
+
+      s.at(61200);
+      s.receive('photo', packet(1, 'shoot'));
+      expect.soft(s.photo.getState()).toMatchObject({
+        phase: idle,
+        ready: false,
+        countdown: undefined,
+        notice,
+      });
+      expect.soft(s.session.enterPhoto).not.toHaveBeenCalled();
+      expect.soft(s.session.photo).toBeUndefined();
+      s.at(64200);
+      expect.soft(s.photo.tick()).toBeUndefined();
+      expect.soft(s.session.enterPhoto).not.toHaveBeenCalled();
+    },
+  );
+});
