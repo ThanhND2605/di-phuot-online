@@ -4,3 +4,4 @@ packages/shared/vitest.config.ts 324eda8c4ea4 # T06: bật coverage-v8 với ng�
 .github/workflows/ci.yml 2551e4b012d9 # Chia e2e thành 3 shard song song (2026-11-13); nâng giới hạn lên 40 phút/shard vì shard 1 gánh 6 test chơi nhóm hai tab (người dùng cho phép ngày 2026-11-20)
 packages/shared/src/scenery/sky.test.ts 5b53073b079a # Bỏ khối skyAt cũ ghim mặt trời 70° và chuyển ngày/đêm tuyến tính; thay bằng sky.daycycle.test.ts (commit 9caa5bd, người dùng duyệt 2026-11-13)
 packages/content/src/water.test.ts 30df55236816 # Test hành lang địa hình so với tuyến JSON gốc thay vì spline 57k điểm (quá giờ 5 s); assertion giữ nguyên (commit 21e4bda, người dùng duyệt 2026-11-13)
+apps/web/vite.config.ts beff5c814181 # T17: chỉ đăng ký plugin build sinh third-party-notices.txt (yêu cầu giấy phép MIT/BSD), không đổi cấu hình test; người dùng duyệt 2026-11-19
