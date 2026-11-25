@@ -1,14 +1,67 @@
 import { TERRAIN_TILE_SIZE_M } from '../terrain/tiles.ts';
 import { createRoadRibbonBuilder } from './road-ribbon.ts';
 import { routePointAt } from './route-sampling.ts';
-import type { RoadCarveOptions } from './terrain-mesh.ts';
+import type { NetworkRoadCarveOptions, TerrainCarveOptions } from './terrain-mesh.ts';
 import type { RoutePointLike } from './route-sampling.ts';
 
-// Internal shared projector: cull once, then reuse for raw-height carving and refinement.
+// Index only within a configuration's lifetime. Legacy calls get a fresh wrapper;
+// the worker keeps one network configuration until the next road message.
+const roadIndices = new WeakMap<NetworkRoadCarveOptions, ReturnType<typeof indexRoads>>();
+function indexRoads(carve: NetworkRoadCarveOptions, cacheEdges = true) {
+  return carve.polylines.map((points) => ({
+    points,
+    ribbon: createRoadRibbonBuilder(points, { halfWidthM: carve.halfWidthM, liftM: 0 }),
+    edges: cacheEdges
+      ? points.slice(1).map((b, i) => ({ a: routePointAt(points, i), b }))
+      : undefined,
+  }));
+}
+
 export function createTerrainCarver(
   origin: { x: number; y: number },
-  carve?: RoadCarveOptions,
+  options?: TerrainCarveOptions,
   extraRadius = 0,
+) {
+  const carve =
+    options === undefined
+      ? undefined
+      : 'points' in options
+        ? { ...options, polylines: [options.points] }
+        : options;
+  let index = carve === undefined ? undefined : roadIndices.get(carve);
+  if (carve !== undefined && index === undefined) {
+    index = indexRoads(carve, options !== undefined && !('points' in options));
+    roadIndices.set(carve, index);
+  }
+  const carvers = (index ?? []).map((road) =>
+    createPolylineCarver(origin, carve, road, extraRadius),
+  );
+  const single = carvers.length === 1 ? carvers[0] : undefined;
+  if (single !== undefined) {
+    return {
+      near: single.near,
+      height: (x: number, y: number, raw: number) => single.height(x, y, raw) ?? raw,
+    };
+  }
+  return {
+    near: (x: number, y: number, limit: number) => carvers.some((c) => c.near(x, y, limit)),
+    height: (x: number, y: number, raw: number) => {
+      let result: number | undefined;
+      for (const carver of carvers) {
+        const height = carver.height(x, y, raw);
+        if (height !== undefined) result = result === undefined ? height : Math.min(result, height);
+      }
+      return result ?? raw;
+    },
+  };
+}
+
+// Cull once per tile and polyline, reusing the message's edge index and ribbon cache.
+function createPolylineCarver(
+  origin: { x: number; y: number },
+  carve: NetworkRoadCarveOptions | undefined,
+  road: ReturnType<typeof indexRoads>[number],
+  extraRadius: number,
 ) {
   const core = carve === undefined ? 0 : carve.halfWidthM + carve.shoulderM;
   const radius = core + (carve?.blendM ?? 0);
@@ -26,14 +79,12 @@ export function createTerrainCarver(
     planes: { x: number; y: number; h: number }[];
   }[] = [];
   if (carve !== undefined) {
-    const ribbon = createRoadRibbonBuilder(carve.points, {
-      halfWidthM: carve.halfWidthM,
-      liftM: 0,
-    });
-    // Cull once per tile, so each grid vertex only projects onto nearby route segments.
-    for (let i = 1; i < carve.points.length; i += 1) {
-      const a = routePointAt(carve.points, i - 1);
-      const b = routePointAt(carve.points, i);
+    const { ribbon } = road;
+    // Each edge belongs to exactly one polyline; never flatten route point arrays.
+    for (let i = 1; i < road.points.length; i++) {
+      const edge = road.edges?.[i - 1];
+      const a = edge?.a ?? routePointAt(road.points, i - 1);
+      const b = edge?.b ?? routePointAt(road.points, i);
       if (
         Math.max(a.x, b.x) < origin.x - cullRadius ||
         Math.min(a.x, b.x) > origin.x + TERRAIN_TILE_SIZE_M + cullRadius ||
@@ -170,8 +221,9 @@ export function createTerrainCarver(
         // Sink the terrain below the road to prevent coplanar z-fighting.
         const target = Math.min(roadHeight, surfaceHeight) - carve.sinkM;
         height = target + (height - target) * weight;
+        return height;
       }
-      return height;
+      return undefined;
     },
   };
 }

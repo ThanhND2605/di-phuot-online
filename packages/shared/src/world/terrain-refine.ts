@@ -7,7 +7,7 @@ import {
 import type { TerrainTile } from '../terrain/tiles.ts';
 import type { MeshData } from './road-ribbon.ts';
 import { createTerrainCarver } from './terrain-carve.ts';
-import type { RoadCarveOptions } from './terrain-mesh.ts';
+import type { TerrainCarveOptions } from './terrain-mesh.ts';
 
 export interface RefineOptions {
   refineRadiusM: number;
@@ -16,7 +16,7 @@ export interface RefineOptions {
 
 export function buildRefinedTerrainTileMesh(
   tile: TerrainTile,
-  carve: RoadCarveOptions,
+  carve: TerrainCarveOptions,
   refine: RefineOptions,
 ): MeshData {
   if (

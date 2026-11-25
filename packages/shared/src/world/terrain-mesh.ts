@@ -15,13 +15,20 @@ export interface RoadCarveOptions {
   sinkM: number;
 }
 
+// Reuse this immutable options object across tiles to reuse the road edge index.
+export interface NetworkRoadCarveOptions extends Omit<RoadCarveOptions, 'points'> {
+  polylines: readonly (readonly RoutePointLike[])[];
+}
+
+export type TerrainCarveOptions = RoadCarveOptions | NetworkRoadCarveOptions;
+
 function valueAt(values: Int16Array | Float32Array, index: number): number {
   const value = values[index];
   if (value === undefined) throw new RangeError('missing grid component');
   return value;
 }
 
-export function buildTerrainTileMesh(tile: TerrainTile, carve?: RoadCarveOptions): MeshData {
+export function buildTerrainTileMesh(tile: TerrainTile, carve?: TerrainCarveOptions): MeshData {
   const size = TERRAIN_GRID_SIZE;
   const step = TERRAIN_GRID_STEP_M;
   if (tile.heightsDm.length !== size * size) throw new RangeError('invalid height grid length');
