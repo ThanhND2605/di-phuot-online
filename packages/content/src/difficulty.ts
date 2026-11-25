@@ -38,3 +38,14 @@ export const difficulties: Record<DifficultyId, DifficultyParams> = {
     startMoneyVnd: 1_500_000,
   }),
 };
+
+// Assist is steering tuning, not part of the saved difficulty schema, so it lives beside it.
+function assist(value: number): number {
+  if (!(value >= 0 && value <= 1)) throw new RangeError(`Lane assist must be 0..1: ${value}`);
+  return value;
+}
+export const laneAssist: Record<DifficultyId, number> = {
+  relaxed: assist(1), // Bám làn mạnh để người chơi tập trung ngắm cảnh.
+  phuot: assist(0.7), // Cân bằng hỗ trợ và quyền điều khiển đầu xe.
+  real: assist(0.35), // Giữ hỗ trợ nhẹ, đòi hỏi người chơi tự sửa hướng.
+};

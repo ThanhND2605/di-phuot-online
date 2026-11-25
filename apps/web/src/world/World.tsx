@@ -13,16 +13,17 @@ import {
   advance,
   preferSameSegment,
   sampleRouteAt,
-  stepNetworkRide,
+  initSteerRide,
+  stepSteerRide,
 } from '@phuot/shared';
 import type {
   DifficultyId,
   DifficultyParams,
   MotorbikeParams,
-  NetRideContext,
+  SteerRideContext,
   NetPos,
   NetworkSegment,
-  NetRideState,
+  SteerRideState,
   Route,
   RoadNetwork,
 } from '@phuot/shared';
@@ -73,6 +74,7 @@ type Data = Awaited<ReturnType<typeof loadWorld>> & {
     | 'haGiangWater'
     | 'photoOptions'
     | 'haGiangNetwork'
+    | 'laneAssist'
   >;
   params: MotorbikeParams;
   difficulties: Record<DifficultyId, DifficultyParams>;
@@ -130,7 +132,11 @@ class RideSession {
       if (pose) this.sim.setPhotoPose(pose.id);
     }
   };
-  state: NetRideState;
+  state: SteerRideState;
+  private projectedSegment = '';
+  private projectedDist = NaN;
+  private projectedLateral = NaN;
+  private projectedDir = 0;
   readonly sim: SimSession;
   readonly groupPhotoSession: PhotoSession;
   private saveOnPageHide = () => {
@@ -139,7 +145,8 @@ class RideSession {
   private saveOnHidden = () => {
     if (document.visibilityState === 'hidden') this.sim.saveNow();
   };
-  private context: NetRideContext;
+  private context: SteerRideContext;
+  private laneAssist: Data['content']['laneAssist'];
   private readonly segments: Map<string, NetworkSegment>;
   private grade = 0;
 
@@ -151,6 +158,7 @@ class RideSession {
     canvas: HTMLElement,
   ) {
     this.canvas = canvas;
+    this.laneAssist = content.laneAssist;
     this.photoCamera = new PhotoCamera(canvas);
     window.addEventListener('keydown', this.photoKey);
     this.segments = new Map(
@@ -161,7 +169,7 @@ class RideSession {
     const query = new URLSearchParams(window.location.search);
     const segment = this.segments.get(query.get('segment') ?? '') ?? this.segments.get(route.id)!;
     const km = Number(query.get('km') ?? 0);
-    this.state = {
+    this.state = initSteerRide(content.haGiangNetwork, {
       distM: Number.isFinite(km) ? Math.max(0, Math.min(segment.lengthM, km * 1000)) : 0,
       segmentId: segment.id,
       dir: query.get('dir') === '-1' ? -1 : 1,
@@ -169,7 +177,7 @@ class RideSession {
       lateralM: 0,
       speedMps: 0,
       leanRad: 0,
-    };
+    });
     this.sim = new SimSession(
       params,
       difficulties,
@@ -199,6 +207,7 @@ class RideSession {
     document.addEventListener('visibilitychange', this.saveOnHidden);
     this.context = {
       dtS: 0,
+      assist: this.laneAssist[this.sim.difficulty.id],
       network: content.haGiangNetwork,
       gradeAt: (segment, distM) => routeFrameAt(segment.points, distM).grade,
       curvatureAt: (segment, distM) => routeFrameAt(segment.points, distM).curvaturePerM,
@@ -207,7 +216,28 @@ class RideSession {
     };
   }
 
+  private rememberProjection() {
+    this.projectedSegment = this.state.segmentId;
+    this.projectedDist = this.state.distM;
+    this.projectedLateral = this.state.lateralM;
+    this.projectedDir = this.state.dir;
+  }
+
+  private syncPose() {
+    // Save loading and fast travel mutate the simulation's shared ride object.
+    if (
+      this.projectedSegment !== this.state.segmentId ||
+      this.projectedDist !== this.state.distM ||
+      this.projectedLateral !== this.state.lateralM ||
+      this.projectedDir !== this.state.dir
+    ) {
+      Object.assign(this.state, initSteerRide(this.context.network, this.state));
+      this.rememberProjection();
+    }
+  }
+
   propose(dtS: number) {
+    this.syncPose();
     if (this.sim.paused) {
       this.keyboard.release();
       return this.state;
@@ -217,22 +247,29 @@ class RideSession {
     this.context.dtS = dtS;
     this.grade = frame.grade * this.state.dir;
     this.context.params = this.sim.params;
-    return stepNetworkRide(
+    this.context.assist = this.laneAssist[this.sim.difficulty.id];
+    return stepSteerRide(
       this.state,
       this.sim.steering(this.keyboard.update(this.context.dtS)),
       this.context,
     ).state;
   }
 
-  commit(next: NetRideState) {
+  commit(next: SteerRideState) {
     this.sim.commit(this.state, next, this.context.dtS, this.grade, this.keyboard.input.brake);
     this.state = next;
+    this.rememberProjection();
   }
 
   draw(camera: Camera, dtS: number, terrain: TerrainStreamer) {
     const segment = this.segments.get(this.state.segmentId)!;
+    this.syncPose();
     const point = directedSampleAt(segment.points, this.state.distM, this.state.dir);
-    this.headingRad = point.headingRad;
+    this.headingRad = this.state.headingRad;
+    point.headingRad = this.state.headingRad;
+    // RiderModel adds lateral offset; remove it from the anchor so world XY stays authoritative.
+    point.x = this.state.x - Math.cos(point.headingRad) * this.state.lateralM;
+    point.y = this.state.y + Math.sin(point.headingRad) * this.state.lateralM;
     const pose =
       this.sim.content.photoOptions.poses.find((entry) => entry.id === this.sim.photo?.poseId) ??
       this.sim.mountedPhotoPose;
@@ -241,6 +278,11 @@ class RideSession {
     const photo = Boolean(this.sim.photo);
     const target = (this.photoTarget ??= this.canvas.closest<HTMLElement>('[data-world-ready]'));
     if (target) {
+      this.writePhotoValue(target, 'rideSegment', this.state.segmentId);
+      this.writePhotoValue(target, 'rideDir', this.state.dir);
+      this.writePhotoValue(target, 'rideHeadingRad', this.state.headingRad);
+      this.writePhotoValue(target, 'rideLateral', this.state.lateralM);
+      this.writePhotoValue(target, 'rideKm', this.state.distM / 1000);
       this.writePhotoValue(target, 'photoMode', photo ? '1' : '0');
       this.writePhotoValue(target, 'photoPose', pose.id);
       this.writePhotoValue(target, 'photoRider', this.model.standing ? 'standing' : 'mounted');

@@ -355,3 +355,11 @@ export {
 export type { Local, Actor, Shot, Cutscene } from './cutscene/schema.ts';
 export { cutsceneDurationS, evaluateCutscene, cutsceneProgress } from './cutscene/timeline.ts';
 export type { CutsceneState } from './cutscene/timeline.ts';
+
+export {
+  initSteerRide,
+  stepSteerRide,
+  minTurnRadiusM,
+  STEER_SHOULDER_M,
+} from './ride/steer-ride.ts';
+export type { SteerRideState, SteerRideContext } from './ride/steer-ride.ts';

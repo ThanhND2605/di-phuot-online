@@ -48,7 +48,11 @@ export class ChaseCamera {
     // Smooth the boom relative to the bike so SPEED_SCALE cannot leave the camera behind.
     this.boom.lerp(this.desired, alpha);
     this.offset.copy(this.boom);
-    this.desired.set(ahead.x - point.x, ahead.elevM - point.elevM + 1.15, point.y - ahead.y);
+    this.desired.set(
+      Math.sin(headingRad) * 9,
+      ahead.elevM - point.elevM + 1.15,
+      -Math.cos(headingRad) * 9,
+    );
     this.look.lerp(this.desired, alpha);
     this.aim.copy(this.look);
     if (look.yawRad !== 0 || look.pitchRad !== 0) {
