@@ -13,16 +13,18 @@ describe('Ha Giang route', () => {
     const { points } = haGiangRoute;
     expect(points.length).toBeGreaterThan(1000);
 
+    // Collect offending indices and assert once: ~16k separate expect() calls overran 5 s on busy CI runners.
+    // Negated range checks keep NaN failing, as the per-point matchers did.
+    const badElevations: number[] = [];
+    const longGaps: number[] = [];
     for (const [index, point] of points.entries()) {
-      expect(point.elevM).toBeGreaterThanOrEqual(50);
-      expect(point.elevM).toBeLessThanOrEqual(2000);
-
+      if (!(point.elevM >= 50 && point.elevM <= 2000)) badElevations.push(index);
       const previous = points[index - 1];
-      if (previous) {
-        const distanceM = Math.hypot(point.x - previous.x, point.y - previous.y);
-        expect(distanceM).toBeLessThanOrEqual(50.5);
-      }
+      if (previous && !(Math.hypot(point.x - previous.x, point.y - previous.y) <= 50.5))
+        longGaps.push(index);
     }
+    expect(badElevations).toEqual([]);
+    expect(longGaps).toEqual([]);
   });
 
   it('has the nine stops in route order and near their intended positions', () => {
