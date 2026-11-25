@@ -159,6 +159,9 @@ Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 → T19 → T21 → T20
     - [x] D2 (M2): khoét địa hình nhận nhiều polyline, không nối giả; worker nhận `{ polylines }`.
     - [x] D3: vẽ xe/camera theo segment và dir; streamer địa hình gửi polylines; readiness không dùng max(distM). Tham số debug `?segment=&dir=`. Adapter API cũ (TerrainStreamer nhận distM, `frontier.require`) chỉ còn cho test cũ: dọn ở D5.
     - [ ] D4: cảnh vật và biển POI theo mạng đường; seed cảnh vật đoạn chính giữ nguyên (ảnh cũ, nhóm thấy giống nhau).
+      - [x] D4a (M2): cảnh vật né mọi segment, không nối giả giữa các polyline; ô xa nhánh giữ input cũ từng byte.
+      - [ ] D4b (M2): biển POI/điểm dừng gắn segment; cùng segment lọc theo Δdist, khác segment lọc theo XY ≤ 1500 m; biển Cột cờ trên nhánh.
+      - [ ] D4c (M3): mô hình Cột cờ Lũng Cú (procedural, chibi); `placeLandmarks` tìm điểm gần nhất trên mọi segment.
     - [ ] D5: mini-map các nhánh, RemoteRiders, e2e + ảnh chụp, đo 60fps.
   - [ ] T22E: HUD chọn hướng, phím `U`; đồng bộ nhóm có `segmentId`/`dir`; cảnh báo tụt lại theo khoảng cách đường; e2e.
   - [ ] T22F: vòng Du Già bằng dữ liệu; điểm dừng Du Già; về đích TP Hà Giang.
