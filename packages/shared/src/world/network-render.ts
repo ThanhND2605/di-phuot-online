@@ -118,6 +118,51 @@ function lineDistance(x: number, y: number, ax: number, ay: number, bx: number, 
   return Math.hypot(x - ax - t * dx, y - ay - t * dy);
 }
 
+/** Desired junction cut, before endpoint and neighbouring-junction limits. */
+export function junctionCutReach(
+  network: RoadNetwork,
+  junction: RoadNetwork['junctions'][number],
+  halfWidthM = 3.5,
+): number {
+  const directions: { x: number; y: number }[] = [];
+  for (const attachment of junction.attachments) {
+    const segment = network.segments.find((s) => s.id === attachment.segmentId)!;
+    const center = sampleRouteAt(segment.points, attachment.distM);
+    // Interior attachments have two outgoing arms; endpoints have only one.
+    for (const step of [-1, 1]) {
+      for (
+        let i = step === 1 ? 0 : segment.points.length - 1;
+        i >= 0 && i < segment.points.length;
+        i += step
+      ) {
+        const point = segment.points[i]!;
+        if (step * (point.distM - attachment.distM) <= 0) continue;
+        const dx = point.x - center.x;
+        const dy = point.y - center.y;
+        const length = Math.hypot(dx, dy);
+        if (length === 0) continue;
+        directions.push({ x: dx / length, y: dy / length });
+        break;
+      }
+    }
+  }
+  let minAngle = Math.PI / 2;
+  for (let i = 0; i < directions.length; i++)
+    for (let j = i + 1; j < directions.length; j++) {
+      const a = directions[i]!;
+      const b = directions[j]!;
+      minAngle = Math.min(
+        minAngle,
+        Math.atan2(Math.abs(a.x * b.y - a.y * b.x), a.x * b.x + a.y * b.y),
+      );
+    }
+  // Two ribbons separate when d*sin(theta) >= 2*halfWidth. Add 25 cm for
+  // attachment XY tolerance and Float32 gates; obtuse arms already diverge.
+  // Keep legacy 20 m cuts where sufficient. Cap at 50 m so near-parallel
+  // V junctions cannot consume a chunk, even when theta approaches zero.
+  return Math.min(50, Math.max(20, (2 * halfWidthM) / Math.sin(minAngle) + 0.25));
+}
+
 export class NetworkRender {
   readonly chunks: NetworkChunk[] = [];
   readonly segments = new Map<string, NetworkSegment>();
@@ -180,10 +225,11 @@ export class NetworkRender {
     }
     for (const junction of network.junctions) {
       const vertices: Vertex[] = [];
+      const junctionReach = junctionCutReach(network, junction, halfWidthM);
       for (const attachment of junction.attachments) {
         const segment = this.segments.get(attachment.segmentId)!;
-        // Keep the entire junction edit within 50 m and avoid neighbouring cuts.
-        let reach = 20;
+        // Avoid neighbouring cuts even if the desired geometric reach is longer.
+        let reach = junctionReach;
         for (const other of network.junctions)
           for (const a of other.attachments)
             if (other !== junction && a.segmentId === segment.id)
