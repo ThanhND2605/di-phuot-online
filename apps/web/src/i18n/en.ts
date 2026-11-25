@@ -1,6 +1,9 @@
 import type { vi } from './vi';
 
 export const en: Record<keyof typeof vi, string> = {
+  'cutscene.skip': 'Skip',
+  'cutscene.skipHint': 'Space / Esc',
+  'cutscene.restStop.line1': 'Time for a short break; a villager waves hello.',
   'locale.label': 'Language',
   'locale.vi': 'VI',
   'locale.en': 'EN',

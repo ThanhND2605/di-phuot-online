@@ -1,4 +1,5 @@
 import { useStore } from 'zustand';
+import { CutsceneOverlay } from './CutsceneOverlay';
 import { ChatPanel } from './ChatPanel';
 import { openChat } from './chat-focus';
 import { TripSummary } from './TripSummary';
@@ -433,6 +434,7 @@ function DataCredits() {
 
 export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   const group = useGroupHud();
+  const cutscene = useGameStore((s) => Boolean(s?.session.cutscene));
   const inGroup = useGameStore((s) => Boolean(s?.session.group));
   const room = inGroup && !fly ? getRoomStore() : undefined;
   const finished = useGameStore((s) => Boolean(s?.session.finished));
@@ -447,7 +449,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   );
   return (
     <div className="hud">
-      <div hidden={photo || finished}>
+      <div hidden={photo || finished || cutscene}>
         {!fly && <Vision />}
         <header className="hud-map-area">
           <h1>
@@ -474,7 +476,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
           </section>
         )}
         {!fly && !paused && <StopMenu />}
-        {!fly && !photo && <BackpackPanel />}
+        {!fly && !photo && !cutscene && <BackpackPanel />}
         {!fly && canPhoto && (
           <button
             className="hud-panel poi-button photo-entry"
@@ -493,13 +495,14 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
           {stats.failed ? t('world.error') : !stats.ready ? t('app.loading') : ''}
         </div>
       </div>
-      {room && !finished && <GroupChat room={room} />}
-      {room && !finished && <GroupPhotoHud room={room} />}
-      {saveFailed && !finished && (
+      {room && !finished && !cutscene && <GroupChat room={room} />}
+      {room && !finished && !cutscene && <GroupPhotoHud room={room} />}
+      {saveFailed && !finished && !cutscene && (
         <p className="hud-save-failed hud-panel" role="status">
           {t('hud.saveFailed')}
         </p>
       )}
+      <CutsceneOverlay />
       {finished && (
         <>
           <TripSummary />
@@ -508,7 +511,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
           </footer>
         </>
       )}
-      {photo && !finished && (
+      {photo && !finished && !cutscene && (
         <>
           <PhotoPanel />
           <footer className="hud-footer photo-attribution">

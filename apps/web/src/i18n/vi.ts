@@ -1,4 +1,7 @@
 export const vi = {
+  'cutscene.skip': 'Bỏ qua',
+  'cutscene.skipHint': 'Space / Esc',
+  'cutscene.restStop.line1': 'Nghỉ chân chút đã, bà con bản vẫy tay chào.',
   'locale.label': 'Ngôn ngữ',
   'locale.vi': 'VI',
   'locale.en': 'EN',

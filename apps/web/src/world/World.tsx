@@ -1,3 +1,4 @@
+import { CutsceneStage } from '../cutscene/CutsceneStage';
 import type { PhotoSession } from '../net/group-photo';
 import { currentGroupPhoto, getGroupPhoto, getGroupRideSync } from '../net/room-client';
 import { RemoteRiders } from './RemoteRiders';
@@ -75,6 +76,7 @@ type Data = Awaited<ReturnType<typeof loadWorld>> & {
     | 'photoOptions'
     | 'haGiangNetwork'
     | 'laneAssist'
+    | 'cutscenes'
   >;
   params: MotorbikeParams;
   difficulties: Record<DifficultyId, DifficultyParams>;
@@ -88,11 +90,14 @@ class RideSession {
   look: LookInput;
   readonly photoCamera: PhotoCamera;
   private photoActive = false;
+  private cutsceneStage: CutsceneStage | undefined;
+  private stagedCutscene: NonNullable<SimSession['cutscene']>['definition'] | undefined;
   private returningCamera = false;
   private returnPosition = new Vector3();
   private returnRotation = new Quaternion();
   private returnWeight = 0;
   private canvas: HTMLElement;
+  private readonly scene: ThreeScene;
   private photoTarget: HTMLElement | null = null;
   private photoValues = new Map<string, string | number>();
   private photoVectors = new Map<string, Vector3>();
@@ -117,6 +122,7 @@ class RideSession {
         (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)))
     )
       return;
+    if (this.sim.cutscene) return;
     if (event.code === 'KeyP') {
       event.preventDefault();
       if (this.sim.photo) this.sim.exitPhoto();
@@ -156,8 +162,10 @@ class RideSession {
     difficulties: Data['difficulties'],
     content: Data['content'],
     canvas: HTMLElement,
+    scene: ThreeScene,
   ) {
     this.canvas = canvas;
+    this.scene = scene;
     this.laneAssist = content.laneAssist;
     this.photoCamera = new PhotoCamera(canvas);
     window.addEventListener('keydown', this.photoKey);
@@ -288,6 +296,38 @@ class RideSession {
       this.writePhotoValue(target, 'photoRider', this.model.standing ? 'standing' : 'mounted');
       this.writePhotoVector(target, 'photoRiderOffset', this.model.poseOffset);
     }
+    const active = this.sim.cutscene;
+    if (active) {
+      if (!this.cutsceneStage || this.stagedCutscene !== active.definition) {
+        this.cutsceneStage?.dispose();
+        this.cutsceneStage = new CutsceneStage(active.definition, {
+          x: this.state.x,
+          y: this.state.y,
+          elevM: this.model.group.position.y,
+          headingRad: this.state.headingRad,
+        });
+        this.stagedCutscene = active.definition;
+        this.scene.add(this.cutsceneStage.group);
+      }
+      this.model.group.visible = false;
+      const state = this.cutsceneStage.update(
+        camera,
+        (performance.now() - active.startedAtMs) / 1000,
+      );
+      this.sim.setCutsceneSubtitles(state.subtitleKeys);
+      if (!state.done) return;
+      this.sim.endCutscene();
+    }
+    if (this.cutsceneStage) {
+      this.cutsceneStage.dispose();
+      this.cutsceneStage = undefined;
+      this.stagedCutscene = undefined;
+      this.model.group.visible = true;
+      this.returningCamera = true;
+      this.returnWeight = 1;
+      this.returnPosition.copy(camera.position);
+      this.returnRotation.copy(camera.quaternion);
+    }
     if (photo) {
       if (!this.photoActive) {
         const lookState = this.look.state;
@@ -338,6 +378,7 @@ class RideSession {
     window.removeEventListener('pagehide', this.saveOnPageHide);
     document.removeEventListener('visibilitychange', this.saveOnHidden);
     window.removeEventListener('keydown', this.photoKey);
+    this.cutsceneStage?.dispose();
     this.photoCamera.dispose();
     this.look.dispose();
     this.keyboard.dispose();
@@ -368,6 +409,7 @@ class WorldRuntime {
   private loggedError = false;
   private elapsed = 0;
   private frames = 0;
+  private debugCutscene = new URLSearchParams(window.location.search).get('cutscene');
 
   constructor(data: Data, scene: ThreeScene, canvas: HTMLElement) {
     this.route = data.route;
@@ -389,7 +431,14 @@ class WorldRuntime {
       this.fly = new FlyCamera(data.route);
       window.addEventListener('keydown', this.fly.key);
     } else {
-      this.ride = new RideSession(data.route, data.params, data.difficulties, data.content, canvas);
+      this.ride = new RideSession(
+        data.route,
+        data.params,
+        data.difficulties,
+        data.content,
+        canvas,
+        scene,
+      );
       scene.add(this.ride.model.group);
     }
     const seed =
@@ -409,6 +458,10 @@ class WorldRuntime {
   }
 
   update(camera: Camera, dt: number, report: (stats: Stats) => void, drawCalls: number) {
+    if (this.debugCutscene && this.areaReady && this.ride && !this.ride.sim.paused) {
+      this.ride.sim.playCutscene(this.debugCutscene);
+      this.debugCutscene = null;
+    }
     const steps = frameSteps(dt);
     const frameDt = steps.reduce((sum, step) => sum + step, 0);
     const wasReady = this.areaReady;

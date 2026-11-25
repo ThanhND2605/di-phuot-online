@@ -14,6 +14,7 @@ import {
   forecastWeather,
 } from '@phuot/shared';
 import type {
+  Cutscene,
   SaveGame,
   Room,
   TripStats,
@@ -186,6 +187,33 @@ export class SimSession {
   get mountedPhotoPose() {
     return this.content.photoOptions.poses.find((pose) => pose.stance === 'mounted')!;
   }
+  cutscene: { definition: Cutscene; startedAtMs: number; subtitleKeys: string[] } | undefined;
+  playCutscene(id: string): boolean {
+    if (this.paused) return false;
+    const definition = this.content.cutscenes.find((entry) => entry.id === id);
+    if (!definition) return false;
+    this.cutscene = { definition, startedAtMs: performance.now(), subtitleKeys: [] };
+    this.input.throttle = this.input.brake = this.input.steer = 0;
+    this.publish(this.ride);
+    return true;
+  }
+  setCutsceneSubtitles(keys: string[]) {
+    const active = this.cutscene;
+    if (
+      !active ||
+      (active.subtitleKeys.length === keys.length &&
+        active.subtitleKeys.every((key, index) => key === keys[index]))
+    )
+      return;
+    this.cutscene = { ...active, subtitleKeys: keys };
+    this.publish(this.ride);
+  }
+  endCutscene() {
+    if (!this.cutscene) return;
+    this.cutscene = undefined;
+    this.showPending();
+    this.publish(this.ride);
+  }
   photo: { poseId: string } | undefined;
   enterPhoto() {
     if (this.paused) return;
@@ -220,6 +248,7 @@ export class SimSession {
       this.backpack ||
       Boolean(this.menu) ||
       Boolean(this.event) ||
+      Boolean(this.cutscene) ||
       Boolean(this.photo)
     );
   }
@@ -247,6 +276,7 @@ export class SimSession {
     economy: typeof economy;
     haGiangPois: typeof haGiangPois;
     photoOptions: typeof photoOptions;
+    cutscenes: readonly Cutscene[];
     network?: RoadNetwork;
   };
   readonly route: Route;
@@ -269,6 +299,7 @@ export class SimSession {
       economy: typeof economy;
       haGiangPois: typeof haGiangPois;
       photoOptions?: typeof photoOptions;
+      cutscenes?: readonly Cutscene[];
       network?: RoadNetwork;
     },
     route: Route,
@@ -295,7 +326,11 @@ export class SimSession {
     ].some((key) => query.has(key));
     // Local transport can resume group trips; solo persistence keeps its existing URL guard.
     this.persistentUrl = this.groupPersistentUrl && !query.has('net');
-    this.content = { ...content, photoOptions: content.photoOptions ?? photoOptions };
+    this.content = {
+      ...content,
+      photoOptions: content.photoOptions ?? photoOptions,
+      cutscenes: content.cutscenes ?? [],
+    };
     this.route = route;
     this.segments = new Map(
       (content.network?.segments ?? [route]).map((segment) => [segment.id, segment]),
@@ -521,7 +556,7 @@ export class SimSession {
   }
 
   toggleBackpack() {
-    if (this.preparing || this.menu || this.event || this.photo) return;
+    if (this.preparing || this.menu || this.event || this.photo || this.cutscene) return;
     this.backpack = !this.backpack;
     this.showPending();
     this.ride.speedMps = 0;
