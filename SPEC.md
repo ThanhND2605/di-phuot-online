@@ -155,8 +155,8 @@ Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 → T19 → T21 → T20
   - [x] T22A: pipeline `pnpm data:network` xuất mạng đường có nhánh Lũng Cú; địa hình phủ nhánh; sông giữ trong 2,2 km quanh đoạn chính và luôn dưới mặt mọi đường; điểm dừng Cột cờ Lũng Cú (bỏ Lô Lô Chải: cách đường 655 m). Test trước.
   - [x] T22C: xe và mô phỏng chạy hai chiều trên mạng đường; save giữ phiên bản 1, thêm trường tuỳ chọn `segmentId`/`dir`/`odometerM` (thiếu thì → đoạn `ha-giang`, `dir = +1`, odometer = distM). Test trước.
   - [ ] T22D: dựng đường, cảnh vật, POI, khoét địa hình cho mọi đoạn quanh người chơi; ngã rẽ liền mạch; mini-map vẽ các nhánh.
-    - [ ] D1 (M3): chunk đường mọi đoạn theo XY + lookahead theo dir; ngã rẽ không chồng mặt, không hở; đoạn chính xa ngã rẽ giữ y hệt.
-    - [ ] D2 (M2): khoét địa hình nhận nhiều polyline, không nối giả; worker nhận `{ polylines }`.
+    - [x] D1 (M3): chunk đường mọi đoạn theo XY + lookahead theo dir; ngã rẽ không chồng mặt, không hở; đoạn chính xa ngã rẽ giữ y hệt.
+    - [x] D2 (M2): khoét địa hình nhận nhiều polyline, không nối giả; worker nhận `{ polylines }`.
     - [ ] D3: vẽ xe/camera theo segment và dir; streamer địa hình gửi polylines; readiness không dùng max(distM).
     - [ ] D4: cảnh vật và biển POI theo mạng đường; seed cảnh vật đoạn chính giữ nguyên (ảnh cũ, nhóm thấy giống nhau).
     - [ ] D5: mini-map các nhánh, RemoteRiders, e2e + ảnh chụp, đo 60fps.
