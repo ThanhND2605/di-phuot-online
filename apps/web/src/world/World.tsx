@@ -343,7 +343,7 @@ class WorldRuntime {
     const landmarks = placeLandmarks(data.route, data.content.landmarks);
     this.landmarks = new LandmarkLayer(landmarks);
     this.scenery = new SceneryLayer(
-      data.route,
+      data.content.haGiangNetwork,
       Number.isSafeInteger(seed) ? seed : 1,
       landmarks.map((l) => ({ x: l.x, z: l.y, radiusM: l.exclusionM })),
     );
