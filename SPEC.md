@@ -136,14 +136,17 @@ Các hệ số đặt trong `packages/content/difficulty.ts`, không viết cứ
 
 ## 13. Mốc 5 (sau MVP): Hà Giang trọn vẹn
 
-Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 → T19 → T21 → T20; T18 chạy song song bất kỳ lúc nào.
+Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 (T23 C1 làm song song với T22E-1, cần xong trước E3/E4) → T19 → T21 → T20; T18 chạy song song bất kỳ lúc nào.
 
 ### Mạng đường (thay cho "một tuyến thẳng")
 
 - Đoạn chính `ha-giang` (TP Hà Giang → Mèo Vạc) **giữ nguyên id và distM** để save cũ, POI và test cũ vẫn đúng. Nhánh là các đoạn (segment) mới, nối nhau tại ngã rẽ (junction). Ngã rẽ được gắn vào giữa một đoạn (không cắt đoạn chính).
 - Vị trí xe: `(segmentId, distM, dir)` với `dir = +1` đi xuôi chiều distM, `-1` đi ngược.
-- Gần ngã rẽ (~150 m) HUD hiện các hướng (ví dụ "← Lũng Cú | Đồng Văn ↑"); giữ A/D hoặc bấm để chọn; không chọn thì đi tiếp trên đường đang đi (ví dụ vẫn theo QL4C ở ngã rẽ Sà Phìn), hết đường thì theo hướng lệch góc ít nhất.
-- Quay đầu: dừng hẳn hoặc chạy ≤ 1,5 m/s (≈ 5 km/h) rồi bấm `U`. Cuối đường cụt xe dừng lại, phải quay đầu.
+- **Lái tự nhiên (duyệt 2026-11-25, thay cho HUD chọn hướng và phím `U`):** xe có hướng riêng; A/D là bẻ lái (bán kính cua theo tốc độ, chậm thì ~2,5–3 m). Quay đầu bằng cách lái vòng cung: hướng xe lệch quá 90° so với đường thì đổi `dir`. Gần như đứng yên vẫn xoay chậm tại chỗ (chống chân dắt xe). Ở ngã rẽ, xe vào nhánh có hướng gần nhất với hướng đầu xe lúc qua điểm giao; không lái thì đi tiếp đường đang đi. Không bấm lái thì xe tự bám đường (hỗ trợ giữ làn; độ khó Thật hỗ trợ yếu hơn). Vị trí xe là toạ độ thế giới, suy ra `(segmentId, distM, dir)` bằng cách chiếu lên đường.
+- **Ra ngoài đường ≤ 50 m:** độ cao/độ dốc lấy từ dữ liệu địa hình. Bằng hoặc dốc nhẹ (< 15°): đi chậm, tối đa ~25 km/h. Dốc 15–30°: lên rất chậm, xuống bị trôi. Vách > 35° đi lên = đâm: < 8 km/h chỉ bị chặn, nhanh hơn thì ngã. Gần 50 m: bụi rậm dày dần, xe dừng, HUD gợi ý quay lại đường. Đâm cây, đá, nhà (vị trí theo seed, cả nhóm giống nhau) cũng ngã; làm sau phần vực.
+- **Ngã xe theo tốc độ:** < 15 km/h ngã nhẹ (dựng xe ~5 s, độ bền xe giảm nhẹ); 15–35 km/h trầy xước (thể lực giảm, xe giảm vừa, có thể hỏng ngay một bộ phận); > 35 km/h ngã nặng (xe hỏng nặng, chấn thương). **Chấn thương** là trạng thái mới: giảm thể lực tối đa và tốc độ cho đến khi nghỉ homestay hoặc dùng thuốc/băng gạc (vật phẩm mới). Có cảnh ngã (xe đổ, nhân vật lộn, camera rung, màn tối dần) rồi dựng xe tại chỗ. Bạn cùng nhóm thấy trạng thái ngã.
+- **Vực:** phát hiện khi phía trước hụt sâu > ~3 m trong 2 m hoặc dốc xuống > 40°. Cảnh báo trước ~5 m (rung xe, tiếng sỏi, chữ "Vực sâu!"). Có tường hộ lan đá thấp và cọc tiêu ở đoạn sát vực (tự nhận từ địa hình); đâm tường ở tốc độ cao cũng ngã. Dễ: rào mềm vô hình, không rơi được. Phượt: rơi thì có hoạt cảnh cứu hộ của người dân bản (mất 2–3 giờ trong game, tiền kéo xe và sửa, xe hỏng nặng, chấn thương nặng), chơi tiếp từ mép đường gần nhất. Thật: cứu hộ đắt và lâu hơn; đang chấn thương nặng mà rơi tiếp thì kết thúc chuyến ở màn tổng kết.
+- Cuối đường cụt xe dừng lại, phải quay đầu.
 - Về đích: Mèo Vạc (về bằng xe khách như MVP) hoặc TP Hà Giang sau khi đi vòng Du Già.
 - Dữ liệu OSM (điều tra 2026-11-25): rẽ Sà Phìn tại km 128,5 (10,7 km tới ngã ba chung); rẽ ĐT.182B gần Đồng Văn tại km 140,6 (6,9 km qua Ma Lé tới ngã ba chung); ngã ba chung → Cột cờ Lũng Cú 16,3 km (đường cụt). Vòng về Mèo Vạc → Du Già → QL34 → TP Hà Giang 139,3 km. Địa hình tăng ~2,6 MB.
 
@@ -163,8 +166,17 @@ Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 → T19 → T21 → T20
       - [x] D4b (M2): biển POI/điểm dừng gắn segment; cùng segment lọc theo Δdist, khác segment lọc theo XY ≤ 1500 m; biển Cột cờ trên nhánh.
       - [x] D4c (M3): mô hình Cột cờ Lũng Cú (procedural, chibi); `placeLandmarks` tìm điểm gần nhất trên mọi segment.
     - [ ] D5: mini-map các nhánh, RemoteRiders, e2e + ảnh chụp, đo 60fps.
-  - [ ] T22E: HUD chọn hướng, phím `U`; đồng bộ nhóm có `segmentId`/`dir`; cảnh báo tụt lại theo khoảng cách đường; e2e.
+  - [ ] T22E: lái tự nhiên, ra ngoài đường, ngã xe, vực (xem mục Mạng đường ở trên).
+    - [ ] E1 (M3, test trước): lái có hướng, quay đầu bằng vòng cung, rẽ theo hướng đầu xe, hỗ trợ giữ làn, vị trí theo toạ độ thế giới.
+    - [ ] E2 (M2/M3, test trước): ra ngoài đường ≤ 50 m: độ cao/độ dốc địa hình trong logic thuần, giảm tốc, chặn ở 50 m.
+    - [ ] E3: ngã xe theo tốc độ, trạng thái chấn thương, vật phẩm thuốc/băng gạc, cảnh ngã, camera.
+    - [ ] E4: vực: phát hiện, cảnh báo, tường hộ lan và cọc tiêu, cứu hộ (hoạt cảnh T23), quy tắc theo độ khó.
+    - [ ] E5: đồng bộ nhóm có `segmentId`/`dir`/hướng xe/trạng thái ngã; cảnh báo tụt lại theo khoảng cách đường; e2e; checklist chơi thử.
+    - [ ] E6: đâm cây, đá, nhà ngoài lề đường.
   - [ ] T22F: vòng Du Già bằng dữ liệu; điểm dừng Du Già; về đích TP Hà Giang.
+- [ ] **T23 Hoạt cảnh (duyệt 2026-11-25).** Những khoảng thời gian trôi qua có một đoạn hoạt cảnh ngắn cho sinh động; người chơi bấm "Bỏ qua" (hoặc Space/Esc) để qua ngay. Kết quả (thời gian, tiền, chỉ số) do mô phỏng quyết định trước; hoạt cảnh chỉ để xem, bỏ qua không đổi kết quả. Hoạt cảnh là dữ liệu trong `packages/content` (Zod schema): các cảnh quay (thời lượng, đường camera quanh người chơi, nhân vật và đạo cụ, động tác, phụ đề theo khoá i18n). NPC người dân bản chibi và đạo cụ dựng bằng code. Khi chơi nhóm, hoạt cảnh chỉ chạy ở máy mình; bạn bè thấy mình đang bận.
+  - [ ] C1 (M3): bộ phát hoạt cảnh: schema, player trong `apps/web`, ẩn HUD, tạm dừng mô phỏng, nút Bỏ qua, e2e + ảnh chụp.
+  - [ ] C2 (M3): hoạt cảnh mẫu: mua ngô nướng ven đường, sơ cứu/chăm sóc chấn thương, người dân kéo xe lên từ vực, sửa xe. Gắn vào các hành động có sẵn (ăn ở điểm dừng, sửa xe, ngủ homestay) và các sự kiện mới của T22E.
 - [ ] **T19 Hộ chiếu cột mốc và tài khoản.** Đóng dấu khi tới điểm dừng, lưu Supabase (bảng mới có RLS, schema phải được duyệt trước). Màn tạo tài khoản email + mật khẩu nâng cấp từ tài khoản ẩn danh (giữ nguyên user id) và màn đăng nhập trên máy khác. Người dùng tắt "Confirm email" trên Supabase Dashboard; chưa có quên mật khẩu.
 - [ ] **T21 Mùa.** Người chơi chọn mùa ở màn chuẩn bị (mặc định theo tháng thật); chơi nhóm theo chủ phòng. Mỗi mùa có đặc trưng riêng (hoa đào/mận, nước đổ, lúa chín, tam giác mạch, hoa cải vàng): bảng màu, ruộng hoa bằng instancing, sự kiện theo mùa. Thông số mùa là dữ liệu trong `packages/content`.
 - [ ] **T20 Lofi tự lái.** Tự lái trên mạng đường (giảm tốc vào cua/dốc, giữ làn, dừng ở điểm dừng), nhạc lofi CC0 phát bằng HTMLAudioElement, phím `L`, không có ở độ khó Thật.
