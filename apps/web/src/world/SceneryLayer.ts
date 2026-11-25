@@ -134,13 +134,14 @@ export class SceneryLayer {
     route: Pick<Route, 'points'> | RoadNetwork,
     seed: number,
     exclusions: readonly { x: number; z: number; radiusM: number }[] = [],
+    mainSegmentId?: string,
   ) {
     // Keep the main road first so distant tiles receive the legacy placement input.
     const routes =
       'segments' in route
         ? [
-            ...route.segments.filter((s) => s.id === 'ha-giang'),
-            ...route.segments.filter((s) => s.id !== 'ha-giang'),
+            ...route.segments.filter((s) => s.id === mainSegmentId),
+            ...route.segments.filter((s) => s.id !== mainSegmentId),
           ]
         : [route];
     this.roadSources = routes.map(({ points }) => ({ points, cells: new Map() }));

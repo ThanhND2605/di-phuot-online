@@ -4,7 +4,7 @@ import { RemoteRiders } from './RemoteRiders';
 import { SkyWeather } from './SkyWeather';
 import type { RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   frameSteps,
   ReadinessFrontier,
@@ -20,6 +20,7 @@ import type {
   DifficultyParams,
   MotorbikeParams,
   NetRideContext,
+  NetPos,
   NetworkSegment,
   NetRideState,
   Route,
@@ -32,6 +33,7 @@ import { useGameStore } from '../state/game-store';
 import { registerPhotoRenderer, requestGroupCapture } from '../photo/photo-service';
 import { RideKeyboard } from '../ride/input';
 import { SimSession } from '../ride/sim-session';
+import { MiniMapProvider } from '../hud/MiniMap';
 import { Hud, SimTelemetry } from '../hud/Hud';
 import { RiderModel } from '../ride/RiderModel';
 import { PhotoCamera } from '../ride/PhotoCamera';
@@ -359,6 +361,7 @@ class WorldRuntime {
       data.content.haGiangNetwork,
       Number.isSafeInteger(seed) ? seed : 1,
       landmarks.map((l) => ({ x: l.x, z: l.y, radiusM: l.exclusionM })),
+      data.route.id,
     );
     scene.add(this.roads.group, this.terrain.group, this.scenery.group, this.landmarks.group);
   }
@@ -397,7 +400,6 @@ class WorldRuntime {
       this.loggedError = true;
     }
     const changed = this.areaReady !== wasReady || this.failed !== hadFailed;
-    const distM = this.ride?.state.distM ?? this.fly?.distM ?? 0;
     this.water.update(this.terrain);
     if (this.ride) this.ride.draw(camera, frameDt, this.terrain);
     else this.fly?.update(camera, frameDt, false);
@@ -412,7 +414,14 @@ class WorldRuntime {
           this.scene.add(this.remoteRiders.group);
         }
         sync.tick(this.ride.state, this.ride.sim.paused);
-        this.remoteRiders.update(sync.friends(), this.route, distM, camera, groupPhoto?.poses());
+        this.remoteRiders.update(
+          sync.friends(),
+          this.network,
+          this.route.id,
+          this.ride.state,
+          camera,
+          groupPhoto?.poses(),
+        );
       } else this.clearRemoteRiders();
     } else this.clearRemoteRiders();
     // Continuing a saved trip changes sim.seed after the world was constructed.
@@ -479,8 +488,10 @@ function Scene({
   data,
   report,
   target,
+  positionRef,
 }: {
   data: Data;
+  positionRef: RefObject<NetPos | null>;
   report: (stats: Stats) => void;
   target: RefObject<HTMLDivElement | null>;
 }) {
@@ -506,6 +517,7 @@ function Scene({
   }, [data, scene, gl]);
   useFrame(({ camera, gl }, dt) => {
     runtime.current?.update(camera, dt, report, gl.info.render.calls);
+    positionRef.current = runtime.current?.ride?.state ?? null;
   });
   return (
     <SkyWeather
@@ -520,6 +532,19 @@ export function World() {
   const worldRef = useRef<HTMLDivElement>(null);
   const fly = new URLSearchParams(window.location.search).get('fly') === '1';
   const [data, setData] = useState<Data>();
+  const positionRef = useRef<NetPos | null>(null);
+  const miniMap = useMemo(
+    () =>
+      data
+        ? {
+            network: data.content.haGiangNetwork,
+            route: data.route,
+            pois: data.content.haGiangPois.pois,
+            position: positionRef,
+          }
+        : null,
+    [data],
+  );
   const [stats, setStats] = useState<Stats>({
     friends: 0,
     friendKm: '',
@@ -589,10 +614,14 @@ export function World() {
         camera={{ near: 0.5, far: 2500, fov: 65 }}
         gl={{ antialias: true }}
       >
-        {data && <Scene data={data} report={setStats} target={worldRef} />}
+        {data && (
+          <Scene data={data} report={setStats} target={worldRef} positionRef={positionRef} />
+        )}
       </Canvas>
       <SimTelemetry target={worldRef} fly={fly} />
-      <Hud stats={stats} fly={fly} />
+      <MiniMapProvider value={miniMap}>
+        <Hud stats={stats} fly={fly} />
+      </MiniMapProvider>
       {stats.initialized && !stats.ready && !stats.failed && (
         <p
           role="status"

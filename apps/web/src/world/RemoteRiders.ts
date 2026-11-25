@@ -1,4 +1,5 @@
-import { routeHeadingAt, type Route, type RouteSample } from '@phuot/shared';
+import { directedSampleAt, sampleRouteAt } from '@phuot/shared';
+import type { NetPos, RoadNetwork, RideMotion } from '@phuot/shared';
 import { CanvasTexture, Group, Sprite, SpriteMaterial, SRGBColorSpace } from 'three';
 import type { Camera } from 'three';
 import type { FriendRide } from '../net/group-ride-sync';
@@ -17,6 +18,35 @@ export function paletteFor(userId: string): RiderPalette {
   let hash = 0;
   for (let i = 0; i < userId.length; i++) hash = (Math.imul(hash, 31) + userId.charCodeAt(i)) | 0;
   return palettes[(hash >>> 0) % palettes.length]!;
+}
+
+/** Optional network metadata keeps legacy broadcast motions compatible. */
+export type NetworkMotion = RideMotion & Partial<Pick<NetPos, 'segmentId' | 'dir'>>;
+
+export function sampleRemoteRider(
+  network: RoadNetwork,
+  mainSegmentId: string,
+  motion: NetworkMotion,
+) {
+  const segmentId = motion.segmentId ?? mainSegmentId;
+  const segment = network.segments.find((s) => s.id === segmentId);
+  // An unknown explicit segment must not place a rider on an unrelated road.
+  if (!segment) return undefined;
+  const dir = motion.dir ?? 1;
+  return {
+    segmentId,
+    distM: motion.distM,
+    point: directedSampleAt(segment.points, motion.distM, dir),
+  };
+}
+
+export function isRemoteRiderActive(
+  rider: NonNullable<ReturnType<typeof sampleRemoteRider>>,
+  position: NetPos,
+  point: { x: number; y: number },
+) {
+  if (rider.segmentId === position.segmentId) return Math.abs(rider.distM - position.distM) <= 1500;
+  return Math.hypot(rider.point.x - point.x, rider.point.y - point.y) <= 1500;
 }
 
 class FriendModel {
@@ -102,9 +132,6 @@ class FriendModel {
 export class RemoteRiders {
   readonly group = new Group();
   private readonly models = new Map<string, FriendModel>();
-  private route: Route | undefined;
-  private headings: number[] = [];
-  private readonly point: RouteSample = { x: 0, y: 0, elevM: 0, distM: 0, headingRad: 0 };
   count = 0;
   private readonly poseStances = new Map<string, 'mounted' | 'standing'>();
 
@@ -113,51 +140,16 @@ export class RemoteRiders {
     for (const pose of poses) this.poseStances.set(pose.id, pose.stance);
   }
 
-  // Reuse the sample object. Cached vertex headings reproduce routeHeadingAt without
-  // creating its helper closures or route sample/frame objects nine times per frame.
-  private sample(route: Route, distM: number) {
-    const points = route.points;
-    const first = points[0]!;
-    const last = points[points.length - 1]!;
-    const d = Math.max(first.distM, Math.min(last.distM, distM));
-    let low = 0;
-    let high = points.length;
-    while (low < high) {
-      const mid = (low + high) >>> 1;
-      if (points[mid]!.distM <= d) low = mid + 1;
-      else high = mid;
-    }
-    let end = low;
-    let start = end - 1;
-    if (end === points.length) {
-      end--;
-      start = end - 1;
-      while (start >= 0 && points[start]!.distM === last.distM) start--;
-    }
-    const a = points[Math.max(0, start)]!;
-    const b = points[end]!;
-    const t = b.distM === a.distM ? 0 : (d - a.distM) / (b.distM - a.distM);
-    const heading = this.headings[Math.max(0, start)]!;
-    const delta = this.headings[end]! - heading;
-    this.point.x = a.x + t * (b.x - a.x);
-    this.point.y = a.y + t * (b.y - a.y);
-    this.point.elevM = a.elevM + t * (b.elevM - a.elevM);
-    this.point.distM = d;
-    this.point.headingRad = heading + t * Math.atan2(Math.sin(delta), Math.cos(delta));
-    return this.point;
-  }
-
   update(
-    friends: readonly FriendRide[],
-    route: Route,
-    selfDistM: number,
+    friends: readonly (FriendRide & { motion: NetworkMotion })[],
+    network: RoadNetwork,
+    mainSegmentId: string,
+    position: NetPos,
     camera: Camera,
     poses?: ReadonlyMap<string, string>,
   ) {
-    if (this.route !== route) {
-      this.route = route;
-      this.headings = route.points.map((point) => routeHeadingAt(route.points, point.distM));
-    }
+    const selfSegment = network.segments.find((s) => s.id === position.segmentId);
+    const selfPoint = selfSegment && sampleRouteAt(selfSegment.points, position.distM);
     for (const model of this.models.values()) model.seen = false;
     // Remove departures before admitting newcomers so the cap cannot delay replacement.
     for (const [id, model] of this.models) {
@@ -184,15 +176,13 @@ export class RemoteRiders {
       model.rename(friend.nickname);
       model.poseId = poses?.get(friend.userId) ?? null;
       model.rider.setPose(model.poseId, this.poseStances.get(model.poseId ?? ''));
-      model.rider.group.visible = Math.abs(friend.motion.distM - selfDistM) <= 1500;
-      if (!model.rider.group.visible) continue;
+      const rider = sampleRemoteRider(network, mainSegmentId, friend.motion);
+      model.rider.group.visible = Boolean(
+        rider && selfPoint && isRemoteRiderActive(rider, position, selfPoint),
+      );
+      if (!model.rider.group.visible || !rider) continue;
       this.count++;
-      const before = this.sample(route, friend.motion.distM - 15);
-      const elev = before.elevM;
-      const dist = before.distM;
-      const after = this.sample(route, friend.motion.distM + 15);
-      const grade = after.distM === dist ? 0 : (after.elevM - elev) / (after.distM - dist);
-      model.rider.update(friend.motion, this.sample(route, friend.motion.distM), grade);
+      model.rider.update(friend.motion, rider.point, rider.point.grade);
       const cameraDistance = camera.position.distanceTo(model.rider.group.position);
       // Nearby overlays stay readable through fog/terrain without revealing distant riders.
       model.label.visible = cameraDistance <= 200;
