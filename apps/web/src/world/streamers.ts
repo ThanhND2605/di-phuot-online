@@ -1,16 +1,20 @@
 import {
   blockCoordOf,
   blockKey,
-  buildRoadRibbon,
-  chunkRange,
-  chunksInRange,
-  ROUTE_CHUNK_LENGTH_M,
+  NetworkRender,
   sampleRouteAt,
   tileKey,
   tilesWithinRadius,
   TERRAIN_TILE_SIZE_M,
 } from '@phuot/shared';
-import type { MeshData, Route, TerrainIndex, TerrainTile } from '@phuot/shared';
+import type {
+  MeshData,
+  NetworkChunk,
+  RoadNetwork,
+  Route,
+  TerrainIndex,
+  TerrainTile,
+} from '@phuot/shared';
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial } from 'three';
 import { TERRAIN_CARVE } from './terrain-config';
 import { TerrainCache } from './loader';
@@ -54,36 +58,32 @@ class MeshStream {
 }
 
 export class RoadStreamer extends MeshStream {
-  private route: Route;
-  constructor(route: Route) {
+  private render: NetworkRender;
+  private wanted: NetworkChunk[] = [];
+  private keys = new Set<string>();
+  constructor(network: RoadNetwork) {
     super(new MeshLambertMaterial({ color: '#a59b8f' }));
-    this.route = route;
+    this.render = new NetworkRender(network, TERRAIN_CARVE.halfWidthM);
   }
-  update(distM: number) {
-    const wanted = chunksInRange(distM, 1500, this.route.lengthM);
-    this.prune(new Set(wanted.map(String)));
-    wanted.sort(
-      (a, b) =>
-        Math.abs((a + 0.5) * ROUTE_CHUNK_LENGTH_M - distM) -
-        Math.abs((b + 0.5) * ROUTE_CHUNK_LENGTH_M - distM),
-    );
+  update(segmentId: string, distM: number, dir: number) {
+    const segment = this.render.segments.get(segmentId);
+    if (!segment) return false;
+    const point = sampleRouteAt(segment.points, distM);
+    this.render.query(point.x, point.y, 1500, this.wanted, segmentId, distM, dir);
+    this.keys.clear();
+    for (const chunk of this.wanted) this.keys.add(chunk.key);
+    this.prune(this.keys);
     let budget = 2;
-    for (const index of wanted) {
-      if (this.meshes.has(String(index))) continue;
-      if (budget-- <= 0) break;
-      const range = chunkRange(index, this.route.lengthM);
-      this.add(
-        String(index),
-        buildRoadRibbon(this.route.points, range.fromDistM, range.toDistM, {
-          halfWidthM: TERRAIN_CARVE.halfWidthM,
-          liftM: 0.15,
-        }),
-      );
+    let ready = true;
+    for (const chunk of this.wanted) {
+      if (!this.meshes.has(chunk.key) && budget > 0) {
+        this.add(chunk.key, this.render.build(chunk));
+        budget--;
+      }
+      if ((chunk.priority === 0 || chunk.distance < 400) && !this.meshes.has(chunk.key))
+        ready = false;
     }
-    // Cover 400 m behind and 800 m ahead, including the terrain lookahead footprint.
-    return chunksInRange(distM + 200, 600, this.route.lengthM).every((index) =>
-      this.meshes.has(String(index)),
-    );
+    return ready;
   }
 }
 

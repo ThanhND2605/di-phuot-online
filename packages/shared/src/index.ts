@@ -337,3 +337,6 @@ export type {
   JunctionAhead,
   ChooseExit,
 } from './network/position.ts';
+
+export { NetworkRender } from './world/network-render.ts';
+export type { NetworkChunk } from './world/network-render.ts';

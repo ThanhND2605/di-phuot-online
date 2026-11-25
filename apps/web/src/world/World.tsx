@@ -318,7 +318,7 @@ class WorldRuntime {
     this.scene = scene;
     this.markers = new PoiMarkers(data.route, data.content.haGiangPois.pois);
     scene.add(this.markers.group);
-    this.roads = new RoadStreamer(data.route);
+    this.roads = new RoadStreamer(data.content.haGiangNetwork);
     this.terrain = new TerrainStreamer(data.route, data.index);
     this.water = new WaterLayer(data.content.haGiangWater.rivers);
     scene.add(this.water.group);
@@ -352,7 +352,11 @@ class WorldRuntime {
       const distM = this.ride?.state.distM ?? this.fly?.distM ?? 0;
       const nextDistM = nextRide?.distM ?? this.fly?.nextDistance(step) ?? distM;
       const requiredDistM = this.readinessFrontier.require(nextDistM);
-      const roadReady = this.roads.update(requiredDistM);
+      const roadReady = this.roads.update(
+        nextRide?.segmentId ?? this.ride?.state.segmentId ?? this.route.id,
+        nextDistM,
+        nextRide?.dir ?? this.ride?.state.dir ?? 1,
+      );
       const terrainReady = this.terrain.update(distM, requiredDistM + 400);
       this.failed = Boolean(this.terrain.error);
       this.areaReady = roadReady && terrainReady && !this.failed;
