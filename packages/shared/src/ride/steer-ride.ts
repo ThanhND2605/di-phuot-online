@@ -1,5 +1,15 @@
-import type { RoadNetwork } from '../network/schema.ts';
-import type { MotorbikeParams, RideInput } from './motorbike.ts';
+import { clamp } from '../math/clamp.ts';
+import { advance, junctionAhead } from '../network/position.ts';
+import type { NetworkSegment, RoadNetwork } from '../network/schema.ts';
+import { routeHeadingAt } from '../world/route-heading.ts';
+import { routeUpperBound, sampleRouteAt } from '../world/route-sampling.ts';
+import {
+  MAX_STEP_S,
+  SPEED_SCALE,
+  stepRide,
+  type MotorbikeParams,
+  type RideInput,
+} from './motorbike.ts';
 import type { NetRideContext, NetRideState } from './network-ride.ts';
 
 export interface SteerRideState extends NetRideState {
@@ -13,26 +23,195 @@ export interface SteerRideContext extends NetRideContext {
 }
 
 export const STEER_SHOULDER_M = 1.5;
+const DIRECTION_HYSTERESIS = Math.sin((5 * Math.PI) / 180);
+const wrap = (angle: number): number => {
+  const result = Math.atan2(Math.sin(angle), Math.cos(angle));
+  return result <= -Math.PI ? Math.PI : result;
+};
+
+function roadFor(network: RoadNetwork, id: string): NetworkSegment {
+  const road = network.segments.find((segment) => segment.id === id);
+  if (!road) throw new RangeError(`Unknown segment: ${id}`);
+  return road;
+}
+
+// Search only reachable chainage, not the whole polyline: a nearby hairpin must
+// never steal the pose. Binary search and scalar candidates avoid per-point arrays.
+function project(road: NetworkSegment, x: number, y: number, oldM: number, windowM: number) {
+  const lo = Math.max(0, oldM - windowM);
+  const hi = Math.min(road.lengthM, oldM + windowM);
+  let best = Infinity;
+  let distM = oldM;
+  for (let i = Math.max(1, routeUpperBound(road.points, lo)); i < road.points.length; i++) {
+    const a = road.points[i - 1]!;
+    const b = road.points[i]!;
+    if (a.distM > hi) break;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const lengthSq = dx * dx + dy * dy;
+    const t =
+      lengthSq === 0
+        ? 0
+        : clamp(
+            ((x - a.x) * dx + (y - a.y) * dy) / lengthSq,
+            Math.max(0, (lo - a.distM) / (b.distM - a.distM)),
+            Math.min(1, (hi - a.distM) / (b.distM - a.distM)),
+          );
+    const error = (x - a.x - t * dx) ** 2 + (y - a.y - t * dy) ** 2;
+    if (error < best) {
+      best = error;
+      distM = a.distM + t * (b.distM - a.distM);
+    }
+  }
+  const point = sampleRouteAt(road.points, distM);
+  const heading = routeHeadingAt(road.points, distM);
+  const lateral = (x - point.x) * Math.cos(heading) - (y - point.y) * Math.sin(heading);
+  // Retain endpoint overshoot for junction crossing and dead-end detection.
+  const along = (x - point.x) * Math.sin(heading) + (y - point.y) * Math.cos(heading);
+  const extendedM = distM + (distM === 0 || distM === road.lengthM ? along : 0);
+  return { distM, extendedM, lateral, heading, point };
+}
 
 export function stepSteerRide(
   state: SteerRideState,
   input: RideInput,
   ctx: SteerRideContext,
 ): { state: SteerRideState; blocked: boolean; crossedJunctionIds: string[] } {
-  void state;
-  void input;
-  void ctx;
-  throw new Error('not implemented');
+  if (
+    ![state.x, state.y, state.headingRad, ctx.assist].every(Number.isFinite) ||
+    ctx.assist < 0 ||
+    ctx.assist > 1
+  )
+    throw new RangeError('Invalid pose or assist');
+  let road = roadFor(ctx.network, state.segmentId);
+  const ride = stepRide({ ...state, distM: 0 }, input, {
+    dtS: ctx.dtS,
+    grade: ctx.gradeAt(road, state.distM) * state.dir,
+    curvaturePerM: ctx.curvatureAt(road, state.distM) * state.dir,
+    routeLengthM: Number.MAX_SAFE_INTEGER,
+    roadHalfWidthM: ctx.roadHalfWidthM,
+    params: ctx.params,
+  });
+  const dt = Math.min(ctx.dtS, MAX_STEP_S);
+  const distance = ride.speedMps * SPEED_SCALE * dt;
+  const roadHeading = routeHeadingAt(road.points, state.distM);
+  const directedHeading = wrap(roadHeading + (state.dir === -1 ? Math.PI : 0));
+  // Heading feedback also aims slightly toward the centre, so assist corrects
+  // accumulated lane error rather than merely matching the road's tangent.
+  const target = directedHeading - Math.atan(state.lateralM / 8);
+  const yawLimit = distance / minTurnRadiusM(ride.speedMps, ctx.params);
+  const assistYaw =
+    distance > 0
+      ? wrap(target - state.headingRad) *
+        (1 - Math.exp(-4 * ctx.assist * dt)) *
+        (1 - Math.abs(input.steer))
+      : 0;
+  // Pivot only at rest; while rolling the geometric radius remains a hard limit.
+  const pivot = ride.speedMps === 0 ? 0.8 * dt : 0;
+  let headingRad = wrap(
+    state.headingRad +
+      clamp(input.steer * yawLimit + assistYaw, -yawLimit, yawLimit) +
+      input.steer * pivot,
+  );
+  let x = state.x + Math.sin(headingRad) * distance;
+  let y = state.y + Math.cos(headingRad) * distance;
+  const windowM = distance + 2 * (ctx.roadHalfWidthM + STEER_SHOULDER_M) + 1;
+  let projection = project(road, x, y, state.distM, windowM);
+  const delta = projection.extendedM - state.distM;
+  // Actual longitudinal motion, not the hysteretic display direction, decides
+  // which junction was crossed near a perpendicular heading.
+  const movement = advance(
+    ctx.network,
+    { ...state, dir: delta < 0 ? -1 : 1 },
+    Math.abs(delta),
+    (exits) => {
+      let chosen = exits[0];
+      let best = Infinity;
+      for (const exit of exits) {
+        const segment = roadFor(ctx.network, exit.segmentId);
+        const h = routeHeadingAt(segment.points, exit.distM) + (exit.dir === -1 ? Math.PI : 0);
+        const error = Math.abs(wrap(h - headingRad));
+        if (error < best) {
+          best = error;
+          chosen = exit;
+        }
+      }
+      return chosen;
+    },
+  );
+  let dir = state.dir;
+  if (movement.pos.segmentId !== road.id) {
+    road = roadFor(ctx.network, movement.pos.segmentId);
+    projection = project(road, x, y, movement.pos.distM, windowM);
+    dir = movement.pos.dir;
+  }
+  const alignment = Math.cos(headingRad - projection.heading);
+  if (alignment > DIRECTION_HYSTERESIS) dir = 1;
+  else if (alignment < -DIRECTION_HYSTERESIS) dir = -1;
+  let speedMps = ride.speedMps;
+  const limit = ctx.roadHalfWidthM + STEER_SHOULDER_M;
+  const lateral = clamp(projection.lateral, -limit, limit);
+  if (lateral !== projection.lateral) {
+    // Remove only the penetration; tangential motion survives contact. Squared
+    // normal velocity gives a grazing impact little loss, a direct hit full loss.
+    const error = wrap(headingRad - projection.heading);
+    speedMps *= Math.cos(error) ** 2;
+    headingRad = wrap(projection.heading + (alignment < 0 ? Math.PI : 0));
+    x += (lateral - projection.lateral) * Math.cos(projection.heading);
+    y -= (lateral - projection.lateral) * Math.sin(projection.heading);
+  }
+  const outwardEndpoint =
+    (projection.distM === 0 && alignment < 0) ||
+    (projection.distM === road.lengthM && alignment > 0);
+  const blocked =
+    movement.blocked ||
+    (distance > 0 &&
+      outwardEndpoint &&
+      junctionAhead(
+        ctx.network,
+        { segmentId: road.id, distM: projection.distM, dir: alignment < 0 ? -1 : 1 },
+        0,
+      ) === null);
+  if (blocked) {
+    x = projection.point.x + lateral * Math.cos(projection.heading);
+    y = projection.point.y - lateral * Math.sin(projection.heading);
+    speedMps = 0;
+  }
+  return {
+    state: {
+      ...state,
+      segmentId: road.id,
+      distM: projection.distM,
+      dir,
+      lateralM: lateral * dir,
+      x,
+      y,
+      headingRad,
+      speedMps,
+      leanRad: ride.leanRad,
+      odometerM: state.odometerM + Math.hypot(x - state.x, y - state.y),
+    },
+    blocked,
+    crossedJunctionIds: movement.crossedJunctionIds,
+  };
 }
 
 export function initSteerRide(network: RoadNetwork, ride: NetRideState): SteerRideState {
-  void network;
-  void ride;
-  throw new Error('not implemented');
+  const road = roadFor(network, ride.segmentId);
+  const point = sampleRouteAt(road.points, ride.distM);
+  const headingRad = wrap(
+    routeHeadingAt(road.points, ride.distM) + (ride.dir === -1 ? Math.PI : 0),
+  );
+  return {
+    ...ride,
+    x: point.x + ride.lateralM * Math.cos(headingRad),
+    y: point.y - ride.lateralM * Math.sin(headingRad),
+    headingRad,
+  };
 }
 
 export function minTurnRadiusM(speedMps: number, params: MotorbikeParams): number {
-  void speedMps;
-  void params;
-  throw new Error('not implemented');
+  // Geometric walking radius plus speed-squared growth from a lateral acceleration
+  // budget. Use the bike's lean limit so different bikes retain their handling.
+  return 2.5 + speedMps ** 2 / (9.81 * Math.max(0.25, Math.tan(params.maxLeanRad)));
 }
