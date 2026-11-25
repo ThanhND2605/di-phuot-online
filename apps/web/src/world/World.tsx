@@ -325,7 +325,11 @@ class WorldRuntime {
     this.segments = new Map(this.network.segments.map((segment) => [segment.id, segment]));
     this.flyPosition.segmentId = data.route.id;
     this.scene = scene;
-    this.markers = new PoiMarkers(data.route, data.content.haGiangPois.pois);
+    this.markers = new PoiMarkers(
+      data.content.haGiangNetwork,
+      data.route.id,
+      data.content.haGiangPois.pois,
+    );
     scene.add(this.markers.group);
     this.roads = new RoadStreamer(data.content.haGiangNetwork);
     this.terrain = new TerrainStreamer(this.network, data.index);
@@ -406,7 +410,7 @@ class WorldRuntime {
     if (this.ride) this.scenery.setSeed(this.ride.sim.seed);
     this.scenery.update(this.terrain, camera);
     this.landmarks.update(camera, this.terrain.group);
-    this.markers.update(distM, camera, this.terrain.group);
+    this.markers.update(this.ride?.state ?? this.flyPosition, camera, this.terrain.group);
     this.elapsed += dt;
     this.frames++;
     if (this.elapsed >= 1 || changed) {

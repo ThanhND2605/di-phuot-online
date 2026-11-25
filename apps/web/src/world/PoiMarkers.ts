@@ -1,5 +1,5 @@
 import { createLocalProjection, POI_KINDS, sampleRouteAt } from '@phuot/shared';
-import type { Poi, PoiKind, Route } from '@phuot/shared';
+import type { NetPos, NetworkSegment, Poi, PoiKind, RoadNetwork } from '@phuot/shared';
 import {
   CanvasTexture,
   CapsuleGeometry,
@@ -26,6 +26,8 @@ const colors: Record<PoiKind, string> = {
 };
 const icons: Record<PoiKind, string> = { food: '🍜', fuel: '⛽', lodging: '🛏', repair: '🔧' };
 type Marker = {
+  id: string;
+  segmentId: string;
   distM: number;
   x: number;
   z: number;
@@ -35,7 +37,68 @@ type Marker = {
   large: boolean;
 };
 
-/** Four board batches plus one rounded wooden post batch, including named main stops. */
+/** Build signs without a canvas so placement and selection share the same tested data. */
+export function buildPoiMarkers(
+  network: RoadNetwork,
+  poiSegmentId: string,
+  pois: readonly Poi[],
+): Marker[] {
+  const projection = createLocalProjection(network.origin);
+  let row = 0;
+  return network.segments.flatMap((segment) => {
+    const entries = [
+      ...(segment.id === poiSegmentId ? pois : []).map((p) => ({ ...p, large: false, row: 0 })),
+      ...segment.stops.map((p) => ({ ...p, kind: 'lodging' as const, large: true, row: ++row })),
+    ];
+    const occupied: { distM: number; side: number }[] = [];
+    return entries.map((p) => {
+      const point = sampleRouteAt(segment.points, p.distM);
+      const local = projection.toLocal(p);
+      const rightX = Math.cos(point.headingRad);
+      const rightY = -Math.sin(point.headingRad);
+      const side = (local.x - point.x) * rightX + (local.y - point.y) * rightY < 0 ? -1 : 1;
+      // Separate colocated destinations along the shoulder so boards do not hide one another.
+      let displayDistM = p.distM;
+      while (
+        occupied.some((other) => other.side === side && Math.abs(other.distM - displayDistM) < 5)
+      ) {
+        displayDistM += p.distM > segment.lengthM - 50 ? -5 : 5;
+      }
+      occupied.push({ distM: displayDistM, side });
+      const display = sampleRouteAt(segment.points, displayDistM);
+      const displayRightX = Math.cos(display.headingRad);
+      const displayRightY = -Math.sin(display.headingRad);
+      // Keep the complete board outside the asphalt, on the carved shoulder.
+      const offset = side * (TERRAIN_CARVE.halfWidthM + 2.1);
+      return {
+        id: p.id,
+        segmentId: segment.id,
+        distM: p.distM,
+        x: display.x + displayRightX * offset,
+        z: -(display.y + displayRightY * offset),
+        elevM: display.elevM,
+        kind: p.kind,
+        row: p.row,
+        large: p.large,
+      };
+    });
+  });
+}
+
+/** Local distances are comparable only on the same segment; nearby roads use world XY. */
+export function isPoiMarkerActive(
+  marker: Pick<Marker, 'segmentId' | 'distM' | 'x' | 'z'>,
+  position: NetPos,
+  point: { x: number; y: number },
+): boolean {
+  if (marker.segmentId === position.segmentId)
+    return Math.abs(marker.distM - position.distM) <= 1500;
+  const dx = marker.x - point.x;
+  const dy = -marker.z - point.y;
+  return dx * dx + dy * dy <= 1500 * 1500;
+}
+
+/** Four board batches plus one rounded wooden post batch, including network stops. */
 export class PoiMarkers {
   readonly group = new Group();
   private readonly markers: Marker[];
@@ -46,56 +109,27 @@ export class PoiMarkers {
   private readonly ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
   private active: Marker[] = [];
   private heights: number[] = [];
-  private signature = '';
+  private readonly selected: Marker[] = [];
+  private readonly segments: Map<string, NetworkSegment>;
   private terrainVersion = '';
   count = 0;
 
-  constructor(route: Route, pois: readonly Poi[]) {
-    const projection = createLocalProjection(route.origin);
-    const entries = [
-      ...pois.map((p) => ({ ...p, large: false, row: 0 })),
-      ...route.stops.map((p, i) => ({ ...p, kind: 'lodging' as const, large: true, row: i + 1 })),
-    ];
-    const occupied: { distM: number; side: number }[] = [];
-    this.markers = entries.map((p) => {
-      const point = sampleRouteAt(route.points, p.distM);
-      const local = projection.toLocal(p);
-      const rightX = Math.cos(point.headingRad);
-      const rightY = -Math.sin(point.headingRad);
-      const side = (local.x - point.x) * rightX + (local.y - point.y) * rightY < 0 ? -1 : 1;
-      // Separate colocated destinations along the shoulder so boards do not hide one another.
-      let displayDistM = p.distM;
-      while (
-        occupied.some((other) => other.side === side && Math.abs(other.distM - displayDistM) < 5)
-      ) {
-        displayDistM += p.distM > route.lengthM - 50 ? -5 : 5;
-      }
-      occupied.push({ distM: displayDistM, side });
-      const display = sampleRouteAt(route.points, displayDistM);
-      const displayRightX = Math.cos(display.headingRad);
-      const displayRightY = -Math.sin(display.headingRad);
-      // Keep the complete board outside the asphalt, on the carved shoulder.
-      const offset = side * (TERRAIN_CARVE.halfWidthM + 2.1);
-      return {
-        distM: p.distM,
-        x: display.x + displayRightX * offset,
-        z: -(display.y + displayRightY * offset),
-        elevM: display.elevM,
-        kind: p.kind,
-        row: p.row,
-        large: p.large,
-      };
-    });
+  constructor(network: RoadNetwork, poiSegmentId: string, pois: readonly Poi[]) {
+    this.segments = new Map(network.segments.map((segment) => [segment.id, segment]));
+    this.markers = buildPoiMarkers(network, poiSegmentId, pois);
     this.posts = new InstancedMesh(
       new CapsuleGeometry(0.16, 2.7, 4, 8),
       new MeshLambertMaterial({ color: '#bd9470' }),
-      entries.length,
+      this.markers.length,
     );
     this.posts.count = 0;
     this.posts.frustumCulled = false;
     this.group.add(this.posts);
     for (const kind of POI_KINDS) {
-      const names = kind === 'lodging' ? ['', ...route.stops.map((s) => s.name)] : [''];
+      const names =
+        kind === 'lodging'
+          ? ['', ...network.segments.flatMap((segment) => segment.stops.map((s) => s.name))]
+          : [''];
       const canvas = document.createElement('canvas');
       canvas.width = 512;
       canvas.height = 512 * names.length;
@@ -138,7 +172,7 @@ export class PoiMarkers {
       const geometry = new CircleGeometry(1, 32);
       geometry.setAttribute(
         'atlasRow',
-        new InstancedBufferAttribute(new Float32Array(entries.length), 1),
+        new InstancedBufferAttribute(new Float32Array(this.markers.length), 1),
       );
       const material = new MeshBasicMaterial({ map: texture, side: DoubleSide });
       material.onBeforeCompile = (shader) => {
@@ -149,7 +183,7 @@ export class PoiMarkers {
         );
       };
       material.customProgramCacheKey = () => `poi-atlas-${names.length}`;
-      const mesh = new InstancedMesh(geometry, material, entries.length);
+      const mesh = new InstancedMesh(geometry, material, this.markers.length);
       mesh.count = 0;
       mesh.frustumCulled = false;
       this.boards.set(kind, mesh);
@@ -157,14 +191,22 @@ export class PoiMarkers {
     }
   }
 
-  update(distM: number, camera: Camera, terrain: Group) {
-    const active = this.markers.filter((p) => Math.abs(p.distM - distM) <= 1500);
-    const signature = active.map((p) => `${p.kind}:${p.distM}:${p.row}`).join('|');
+  update(position: NetPos, camera: Camera, terrain: Group) {
+    const segment = this.segments.get(position.segmentId)!;
+    const point = sampleRouteAt(segment.points, position.distM);
+    // Reuse selection storage: unchanged visibility must not allocate arrays every frame.
+    const active = this.selected;
+    active.length = 0;
+    for (const marker of this.markers) {
+      if (isPoiMarkerActive(marker, position, point)) active.push(marker);
+    }
+    let changed = active.length !== this.active.length;
+    for (let i = 0; !changed && i < active.length; i++) changed = active[i] !== this.active[i];
     const terrainVersion = terrain.children.map((child) => child.id).join(',');
-    if (signature !== this.signature || terrainVersion !== this.terrainVersion) {
-      this.signature = signature;
+    if (changed || terrainVersion !== this.terrainVersion) {
       this.terrainVersion = terrainVersion;
-      this.active = active;
+      this.active.length = 0;
+      for (const marker of active) this.active.push(marker);
       this.heights = [];
       terrain.updateMatrixWorld(true);
       for (const p of active) {
