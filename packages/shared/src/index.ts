@@ -74,6 +74,13 @@ export type { RefineOptions } from './world/terrain-refine.ts';
 export { stepRide, SPEED_SCALE, MAX_STEP_S } from './ride/motorbike.ts';
 export { frameSteps, MAX_FRAME_CATCHUP_S } from './ride/frame-steps.ts';
 export type { RideState, RideInput, RideContext, MotorbikeParams } from './ride/motorbike.ts';
+export {
+  stepNetworkRide,
+  UTURN_MAX_SPEED_MPS,
+  uTurnRide,
+  preferSameSegment,
+} from './ride/network-ride.ts';
+export type { NetRideState, NetRideContext } from './ride/network-ride.ts';
 export { applyRideLimits, shakeSteer, simInputFromRide } from './ride/sim-bridge.ts';
 export {
   TIME_SCALE,
@@ -222,6 +229,7 @@ export {
   SaveGameSchema,
   parseSave,
   serializeSave,
+  normalizeSaveRide,
 } from './save/schema.ts';
 export type { SaveGame } from './save/schema.ts';
 export {

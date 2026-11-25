@@ -76,7 +76,15 @@ export const SaveGameSchema = z
     bikeId: slug,
     realWeather: z.boolean(),
     sim: SimStateSchema,
-    ride: z.object({ distM: nonnegative, lateralM: z.number().finite() }).strict(),
+    ride: z
+      .object({
+        distM: nonnegative,
+        lateralM: z.number().finite(),
+        segmentId: slug.optional(),
+        dir: z.union([z.literal(1), z.literal(-1)]).optional(),
+        odometerM: nonnegative.optional(),
+      })
+      .strict(),
     inventory: InventorySchema,
     eventState: EventStateSchema,
     pendingEventIds: z.array(slug).max(SAVE_MAX_PENDING_EVENTS),
@@ -90,6 +98,17 @@ export const SaveGameSchema = z
   });
 
 export type SaveGame = z.infer<typeof SaveGameSchema>;
+
+export function normalizeSaveRide(ride: SaveGame['ride'], defaultSegmentId: string) {
+  // Apply legacy defaults only when restoring, so parsing preserves version 1 save shapes.
+  return {
+    segmentId: ride.segmentId ?? defaultSegmentId,
+    distM: ride.distM,
+    lateralM: ride.lateralM,
+    dir: ride.dir ?? (1 as const),
+    odometerM: ride.odometerM ?? ride.distM,
+  };
+}
 
 export function parseSave(raw: string | null | undefined):
   | { ok: true; save: SaveGame }
