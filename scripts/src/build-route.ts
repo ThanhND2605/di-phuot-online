@@ -38,9 +38,10 @@ export async function buildRoute(input: {
   config: RouteConfig;
   sampleElevations: (points: readonly LatLon[]) => Promise<number[]>;
   generatedAt: string;
+  origin?: LatLon;
 }): Promise<Route> {
   const { path, config } = input;
-  const origin = path[0];
+  const origin = input.origin ?? path[0];
   if (origin === undefined) throw new Error('Route path needs at least two distinct points');
   const projection = createLocalProjection(origin);
 
