@@ -11,14 +11,15 @@ import {
   routeFrameAt,
   routeHeadingAt,
   sampleRouteAt,
-  stepRide,
+  stepNetworkRide,
 } from '@phuot/shared';
 import type {
   DifficultyId,
   DifficultyParams,
   MotorbikeParams,
-  RideContext,
-  RideState,
+  NetRideContext,
+  NetworkSegment,
+  NetRideState,
   Route,
 } from '@phuot/shared';
 import type { Camera, Scene as ThreeScene } from 'three';
@@ -60,7 +61,7 @@ type Stats = WorldStats & {
 type Data = Awaited<ReturnType<typeof loadWorld>> & {
   content: Pick<
     typeof import('@phuot/content'),
-    'economy' | 'haGiangPois' | 'landmarks' | 'haGiangWater' | 'photoOptions'
+    'economy' | 'haGiangPois' | 'landmarks' | 'haGiangWater' | 'photoOptions' | 'haGiangNetwork'
   >;
   params: MotorbikeParams;
   difficulties: Record<DifficultyId, DifficultyParams>;
@@ -118,7 +119,7 @@ class RideSession {
       if (pose) this.sim.setPhotoPose(pose.id);
     }
   };
-  state: RideState;
+  state: NetRideState;
   readonly sim: SimSession;
   readonly groupPhotoSession: PhotoSession;
   private saveOnPageHide = () => {
@@ -127,7 +128,9 @@ class RideSession {
   private saveOnHidden = () => {
     if (document.visibilityState === 'hidden') this.sim.saveNow();
   };
-  private context: RideContext;
+  private context: NetRideContext;
+  private readonly segments: Map<string, NetworkSegment>;
+  private grade = 0;
   private route: Route;
 
   constructor(
@@ -141,11 +144,17 @@ class RideSession {
     this.photoCamera = new PhotoCamera(canvas);
     window.addEventListener('keydown', this.photoKey);
     this.route = route;
+    this.segments = new Map(
+      content.haGiangNetwork.segments.map((segment) => [segment.id, segment]),
+    );
     this.look = new LookInput(canvas);
     this.chase = new ChaseCamera(params.maxSpeedMps);
     const km = Number(new URLSearchParams(window.location.search).get('km') ?? 0);
     this.state = {
       distM: Number.isFinite(km) ? Math.max(0, Math.min(route.lengthM, km * 1000)) : 0,
+      segmentId: route.id,
+      dir: 1,
+      odometerM: Number.isFinite(km) ? Math.max(0, Math.min(route.lengthM, km * 1000)) : 0,
       lateralM: 0,
       speedMps: 0,
       leanRad: 0,
@@ -155,7 +164,7 @@ class RideSession {
       difficulties,
       new URLSearchParams(window.location.search),
       this.state,
-      content,
+      { ...content, network: content.haGiangNetwork },
       route,
     );
     this.sim.photoPoseLocked = () => currentGroupPhoto()?.poseLocked() ?? false;
@@ -179,9 +188,9 @@ class RideSession {
     document.addEventListener('visibilitychange', this.saveOnHidden);
     this.context = {
       dtS: 0,
-      grade: 0,
-      curvaturePerM: 0,
-      routeLengthM: route.lengthM,
+      network: content.haGiangNetwork,
+      gradeAt: (segment, distM) => routeFrameAt(segment.points, distM).grade,
+      curvatureAt: (segment, distM) => routeFrameAt(segment.points, distM).curvaturePerM,
       roadHalfWidthM: TERRAIN_CARVE.halfWidthM - 0.6,
       params: this.sim.params,
     };
@@ -192,26 +201,20 @@ class RideSession {
       this.keyboard.release();
       return this.state;
     }
-    const frame = routeFrameAt(this.route.points, this.state.distM);
+    const segment = this.segments.get(this.state.segmentId)!;
+    const frame = routeFrameAt(segment.points, this.state.distM);
     this.context.dtS = dtS;
-    this.context.grade = frame.grade;
-    this.context.curvaturePerM = frame.curvaturePerM;
+    this.grade = frame.grade * this.state.dir;
     this.context.params = this.sim.params;
-    return stepRide(
+    return stepNetworkRide(
       this.state,
       this.sim.steering(this.keyboard.update(this.context.dtS)),
       this.context,
-    );
+    ).state;
   }
 
-  commit(next: RideState) {
-    this.sim.commit(
-      this.state,
-      next,
-      this.context.dtS,
-      this.context.grade,
-      this.keyboard.input.brake,
-    );
+  commit(next: NetRideState) {
+    this.sim.commit(this.state, next, this.context.dtS, this.grade, this.keyboard.input.brake);
     this.state = next;
   }
 

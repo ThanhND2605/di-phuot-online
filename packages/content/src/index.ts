@@ -13,3 +13,4 @@ export { haGiangWater } from './water.ts';
 export { photoOptions } from './photo.ts';
 export { quickReactions } from './chat.ts';
 export type { QuickReaction } from './chat.ts';
+export { haGiangNetwork } from './network.ts';
