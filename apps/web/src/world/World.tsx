@@ -64,7 +64,13 @@ type Stats = WorldStats & {
 type Data = Awaited<ReturnType<typeof loadWorld>> & {
   content: Pick<
     typeof import('@phuot/content'),
-    'economy' | 'haGiangPois' | 'landmarks' | 'haGiangWater' | 'photoOptions' | 'haGiangNetwork'
+    | 'economy'
+    | 'haGiangPois'
+    | 'landmarks'
+    | 'branchLandmarks'
+    | 'haGiangWater'
+    | 'photoOptions'
+    | 'haGiangNetwork'
   >;
   params: MotorbikeParams;
   difficulties: Record<DifficultyId, DifficultyParams>;
@@ -344,7 +350,10 @@ class WorldRuntime {
     }
     const seed =
       this.ride?.sim.seed ?? Number(new URLSearchParams(window.location.search).get('seed') ?? 1);
-    const landmarks = placeLandmarks(data.route, data.content.landmarks);
+    const landmarks = placeLandmarks(data.content.haGiangNetwork, [
+      ...data.content.landmarks,
+      ...data.content.branchLandmarks,
+    ]);
     this.landmarks = new LandmarkLayer(landmarks);
     this.scenery = new SceneryLayer(
       data.content.haGiangNetwork,
