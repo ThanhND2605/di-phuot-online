@@ -132,4 +132,31 @@ Các hệ số đặt trong `packages/content/difficulty.ts`, không viết cứ
 
 ## 12. Ý tưởng sau MVP
 
-Ô tô, xe khách giường nằm, máy bay kết hợp thuê xe · cung Đà Lạt, Hải Vân, Tây Bắc · mùa hoa tam giác mạch và mùa lúa chín · dấu "hộ chiếu" các cột mốc · tuỳ biến nhân vật và xe · bưu thiếp gửi bạn · chế độ thư giãn tự lái kèm nhạc lofi · xuất lịch trình để đi thật.
+Ô tô, xe khách giường nằm, máy bay kết hợp thuê xe · cung Đà Lạt, Hải Vân, Tây Bắc · tuỳ biến nhân vật và xe · bưu thiếp gửi bạn · xuất lịch trình để đi thật. (Mùa hoa, hộ chiếu cột mốc, lofi tự lái, tiếng Anh, rẽ nhánh Lũng Cú và vòng Du Già đã đưa vào Mốc 5.)
+
+## 13. Mốc 5 (sau MVP): Hà Giang trọn vẹn
+
+Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 → T19 → T21 → T20; T18 chạy song song bất kỳ lúc nào.
+
+### Mạng đường (thay cho "một tuyến thẳng")
+
+- Đoạn chính `ha-giang` (TP Hà Giang → Mèo Vạc) **giữ nguyên id và distM** để save cũ, POI và test cũ vẫn đúng. Nhánh là các đoạn (segment) mới, nối nhau tại ngã rẽ (junction). Ngã rẽ được gắn vào giữa một đoạn (không cắt đoạn chính).
+- Vị trí xe: `(segmentId, distM, dir)` với `dir = +1` đi xuôi chiều distM, `-1` đi ngược.
+- Gần ngã rẽ (~150 m) HUD hiện các hướng (ví dụ "← Lũng Cú | Đồng Văn ↑"); giữ A/D hoặc bấm để chọn, không chọn thì đi thẳng (hướng lệch góc ít nhất).
+- Quay đầu: dừng xe rồi bấm `U`. Cuối đường cụt xe dừng lại, phải quay đầu.
+- Về đích: Mèo Vạc (về bằng xe khách như MVP) hoặc TP Hà Giang sau khi đi vòng Du Già.
+- Dữ liệu OSM (điều tra 2026-11-25): rẽ Sà Phìn tại km 128,5 (10,7 km tới ngã ba chung); rẽ ĐT.182B gần Đồng Văn tại km 140,6 (6,9 km qua Ma Lé tới ngã ba chung); ngã ba chung → Cột cờ Lũng Cú 16,3 km (đường cụt). Vòng về Mèo Vạc → Du Già → QL34 → TP Hà Giang 139,3 km. Địa hình tăng ~2,6 MB.
+
+### Task
+
+- [ ] **T18 Tiếng Anh.** T18A: store ngôn ngữ, `t()` đọc locale hiện tại, nút VI/EN ở màn chuẩn bị (nhớ trong localStorage, mặc định theo trình duyệt). T18B: tên/mô tả tiếng Anh cho POI, sự kiện, vật phẩm trong `packages/content` (có Zod schema). *Xong khi:* đổi ngôn ngữ thì mọi màn đổi theo, không thiếu bản dịch.
+- [ ] **T22 Mạng đường, rẽ nhánh và quay đầu.**
+  - [ ] T22B: logic mạng đường thuần trong `packages/shared/src/network` (schema, đi qua ngã rẽ, quay đầu, khoảng cách theo đường, ngã rẽ phía trước). Test trước.
+  - [ ] T22A: pipeline xuất mạng đường có nhánh Lũng Cú; tạo lại địa hình, sông; điểm dừng Cột cờ Lũng Cú, Ma Lé. Test trước.
+  - [ ] T22C: xe và mô phỏng chạy hai chiều trên mạng đường; save phiên bản 2 (save cũ → đoạn `ha-giang`, `dir = +1`). Test trước.
+  - [ ] T22D: dựng đường, cảnh vật, POI, khoét địa hình cho mọi đoạn quanh người chơi; ngã rẽ liền mạch; mini-map vẽ các nhánh.
+  - [ ] T22E: HUD chọn hướng, phím `U`; đồng bộ nhóm có `segmentId`/`dir`; cảnh báo tụt lại theo khoảng cách đường; e2e.
+  - [ ] T22F: vòng Du Già bằng dữ liệu; điểm dừng Du Già; về đích TP Hà Giang.
+- [ ] **T19 Hộ chiếu cột mốc và tài khoản.** Đóng dấu khi tới điểm dừng, lưu Supabase (bảng mới có RLS, schema phải được duyệt trước). Màn tạo tài khoản email + mật khẩu nâng cấp từ tài khoản ẩn danh (giữ nguyên user id) và màn đăng nhập trên máy khác. Người dùng tắt "Confirm email" trên Supabase Dashboard; chưa có quên mật khẩu.
+- [ ] **T21 Mùa.** Người chơi chọn mùa ở màn chuẩn bị (mặc định theo tháng thật); chơi nhóm theo chủ phòng. Mỗi mùa có đặc trưng riêng (hoa đào/mận, nước đổ, lúa chín, tam giác mạch, hoa cải vàng): bảng màu, ruộng hoa bằng instancing, sự kiện theo mùa. Thông số mùa là dữ liệu trong `packages/content`.
+- [ ] **T20 Lofi tự lái.** Tự lái trên mạng đường (giảm tốc vào cua/dốc, giữ làn, dừng ở điểm dừng), nhạc lofi CC0 phát bằng HTMLAudioElement, phím `L`, không có ở độ khó Thật.
