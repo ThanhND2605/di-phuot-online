@@ -1,3 +1,4 @@
+import { routeHeadingAt } from './route-heading.ts';
 import { sampleRouteAt } from './route-sampling.ts';
 import type { RoutePointLike } from './route-sampling.ts';
 
@@ -38,4 +39,30 @@ export function routeFrameAt(
     throw new RangeError('route frame must be finite');
   }
   return { grade, curvaturePerM };
+}
+
+/** Preserve the smoothed forward heading used by the rider and camera at bends. */
+export function directedSampleAt(points: readonly RoutePointLike[], distM: number, dir: 1 | -1) {
+  const point = sampleRouteAt(points, distM);
+  const frame = routeFrameAt(points, distM);
+  let headingRad = routeHeadingAt(points, distM);
+  if (dir === -1) {
+    headingRad += Math.PI;
+    if (headingRad > Math.PI) headingRad -= 2 * Math.PI;
+  }
+  return Object.assign(point, {
+    headingRad,
+    grade: frame.grade * dir,
+    curvaturePerM: frame.curvaturePerM * dir,
+  });
+}
+
+/** Signed offset along travel, clipped by sampleRouteAt at segment endpoints. */
+export function sampleAlongDirection(
+  points: readonly RoutePointLike[],
+  distM: number,
+  dir: 1 | -1,
+  offsetM: number,
+) {
+  return sampleRouteAt(points, distM + dir * offsetM);
 }

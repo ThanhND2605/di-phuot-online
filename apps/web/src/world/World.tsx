@@ -9,7 +9,9 @@ import {
   frameSteps,
   ReadinessFrontier,
   routeFrameAt,
-  routeHeadingAt,
+  directedSampleAt,
+  advance,
+  preferSameSegment,
   sampleRouteAt,
   stepNetworkRide,
 } from '@phuot/shared';
@@ -21,6 +23,7 @@ import type {
   NetworkSegment,
   NetRideState,
   Route,
+  RoadNetwork,
 } from '@phuot/shared';
 import type { Camera, Scene as ThreeScene } from 'three';
 import { Quaternion, Vector3 } from 'three';
@@ -131,7 +134,6 @@ class RideSession {
   private context: NetRideContext;
   private readonly segments: Map<string, NetworkSegment>;
   private grade = 0;
-  private route: Route;
 
   constructor(
     route: Route,
@@ -143,18 +145,19 @@ class RideSession {
     this.canvas = canvas;
     this.photoCamera = new PhotoCamera(canvas);
     window.addEventListener('keydown', this.photoKey);
-    this.route = route;
     this.segments = new Map(
       content.haGiangNetwork.segments.map((segment) => [segment.id, segment]),
     );
     this.look = new LookInput(canvas);
     this.chase = new ChaseCamera(params.maxSpeedMps);
-    const km = Number(new URLSearchParams(window.location.search).get('km') ?? 0);
+    const query = new URLSearchParams(window.location.search);
+    const segment = this.segments.get(query.get('segment') ?? '') ?? this.segments.get(route.id)!;
+    const km = Number(query.get('km') ?? 0);
     this.state = {
-      distM: Number.isFinite(km) ? Math.max(0, Math.min(route.lengthM, km * 1000)) : 0,
-      segmentId: route.id,
-      dir: 1,
-      odometerM: Number.isFinite(km) ? Math.max(0, Math.min(route.lengthM, km * 1000)) : 0,
+      distM: Number.isFinite(km) ? Math.max(0, Math.min(segment.lengthM, km * 1000)) : 0,
+      segmentId: segment.id,
+      dir: query.get('dir') === '-1' ? -1 : 1,
+      odometerM: Number.isFinite(km) ? Math.max(0, Math.min(segment.lengthM, km * 1000)) : 0,
       lateralM: 0,
       speedMps: 0,
       leanRad: 0,
@@ -219,15 +222,14 @@ class RideSession {
   }
 
   draw(camera: Camera, dtS: number, terrain: TerrainStreamer) {
-    const point = sampleRouteAt(this.route.points, this.state.distM);
-    this.headingRad = routeHeadingAt(this.route.points, this.state.distM);
-    point.headingRad = this.headingRad;
-    const frame = routeFrameAt(this.route.points, this.state.distM);
+    const segment = this.segments.get(this.state.segmentId)!;
+    const point = directedSampleAt(segment.points, this.state.distM, this.state.dir);
+    this.headingRad = point.headingRad;
     const pose =
       this.sim.content.photoOptions.poses.find((entry) => entry.id === this.sim.photo?.poseId) ??
       this.sim.mountedPhotoPose;
     this.model.setPose(this.sim.photo ? pose.id : null, pose.stance);
-    this.model.update(this.state, point, frame.grade);
+    this.model.update(this.state, point, point.grade);
     const photo = Boolean(this.sim.photo);
     const target = (this.photoTarget ??= this.canvas.closest<HTMLElement>('[data-world-ready]'));
     if (target) {
@@ -266,7 +268,8 @@ class RideSession {
       camera,
       dtS,
       this.state,
-      this.route,
+      segment.points,
+      point,
       this.model.group.position,
       terrain.group,
       this.sim.paused ? this.look.state : this.look.update(dtS, this.state.speedMps),
@@ -304,6 +307,9 @@ class WorldRuntime {
   readonly ride: RideSession | undefined;
   private remoteRiders: RemoteRiders | undefined;
   private readonly route: Route;
+  private readonly network: RoadNetwork;
+  private readonly segments: Map<string, NetworkSegment>;
+  private readonly flyPosition = { segmentId: '', distM: 0, dir: 1 as const, odometerM: 0 };
   private readonly scene: ThreeScene;
   private initialized = false;
   private areaReady = false;
@@ -315,11 +321,14 @@ class WorldRuntime {
 
   constructor(data: Data, scene: ThreeScene, canvas: HTMLElement) {
     this.route = data.route;
+    this.network = data.content.haGiangNetwork;
+    this.segments = new Map(this.network.segments.map((segment) => [segment.id, segment]));
+    this.flyPosition.segmentId = data.route.id;
     this.scene = scene;
     this.markers = new PoiMarkers(data.route, data.content.haGiangPois.pois);
     scene.add(this.markers.group);
     this.roads = new RoadStreamer(data.content.haGiangNetwork);
-    this.terrain = new TerrainStreamer(data.route, data.index);
+    this.terrain = new TerrainStreamer(this.network, data.index);
     this.water = new WaterLayer(data.content.haGiangWater.rivers);
     scene.add(this.water.group);
     if (new URLSearchParams(window.location.search).get('fly') === '1') {
@@ -351,13 +360,16 @@ class WorldRuntime {
       const nextRide = this.ride?.propose(step);
       const distM = this.ride?.state.distM ?? this.fly?.distM ?? 0;
       const nextDistM = nextRide?.distM ?? this.fly?.nextDistance(step) ?? distM;
-      const requiredDistM = this.readinessFrontier.require(nextDistM);
-      const roadReady = this.roads.update(
-        nextRide?.segmentId ?? this.ride?.state.segmentId ?? this.route.id,
-        nextDistM,
-        nextRide?.dir ?? this.ride?.state.dir ?? 1,
-      );
-      const terrainReady = this.terrain.update(distM, requiredDistM + 400);
+      this.flyPosition.distM = nextDistM;
+      this.flyPosition.odometerM = nextDistM;
+      const required = this.readinessFrontier.requirePosition(nextRide ?? this.flyPosition);
+      const roadReady = this.roads.update(required.segmentId, required.distM, required.dir);
+      const current = this.ride?.state ?? this.flyPosition;
+      const point = sampleRouteAt(this.segments.get(current.segmentId)!.points, distM);
+      // Lookahead follows junctions instead of interpreting another segment's distance locally.
+      const ahead = advance(this.network, required, 400, preferSameSegment(required.segmentId)).pos;
+      const aheadPoint = sampleRouteAt(this.segments.get(ahead.segmentId)!.points, ahead.distM);
+      const terrainReady = this.terrain.update(point, aheadPoint);
       this.failed = Boolean(this.terrain.error);
       this.areaReady = roadReady && terrainReady && !this.failed;
       this.readinessFrontier.resolve(this.areaReady);

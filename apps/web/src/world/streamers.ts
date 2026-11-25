@@ -116,14 +116,19 @@ export class TerrainStreamer extends MeshStream {
   private pending = new Set<string>();
   private completed = new Map<string, MeshData>();
   private workerError: unknown;
-  private route: Route;
-  constructor(route: Route, index: TerrainIndex) {
+  private readonly legacyRoute: Route | undefined;
+  constructor(network: RoadNetwork | Route, index: TerrainIndex) {
     super(createTerrainMaterial());
-    this.route = route;
+    this.legacyRoute = 'segments' in network ? undefined : network;
     this.blocks = new Set(index.blocks);
     // Carving/refinement runs off the render thread to keep streaming frames responsive.
     this.worker = new Worker(new URL('./terrain.worker.ts', import.meta.url), { type: 'module' });
-    this.worker.postMessage({ points: route.points });
+    this.worker.postMessage({
+      polylines:
+        'segments' in network
+          ? network.segments.map((segment) => segment.points)
+          : [network.points],
+    });
     this.worker.onmessage = (
       event: MessageEvent<{ key: string; mesh?: MeshData; error?: string }>,
     ) => {
@@ -138,13 +143,24 @@ export class TerrainStreamer extends MeshStream {
   get error() {
     return this.cache.error || this.workerError;
   }
-  update(distM: number, aheadDistM = distM + 400) {
-    const point = sampleRouteAt(this.route.points, distM);
+  update(point: { x: number; y: number }, ahead: { x: number; y: number }): boolean;
+  update(distM: number, aheadDistM?: number): boolean;
+  update(center: { x: number; y: number } | number, lookahead?: { x: number; y: number } | number) {
+    // Retain the single-route adapter for callers migrating to world coordinates.
+    if (typeof center === 'number' && !this.legacyRoute)
+      throw new Error('XY center required for network terrain');
+    const point =
+      typeof center === 'number' ? sampleRouteAt(this.legacyRoute!.points, center) : center;
+    const ahead =
+      typeof lookahead === 'object'
+        ? lookahead
+        : typeof center === 'number'
+          ? sampleRouteAt(this.legacyRoute!.points, lookahead ?? center + 400)
+          : point;
     const wanted = tilesWithinRadius(point, 1500).filter((coord) =>
       this.blocks.has(blockKey(blockCoordOf(coord))),
     );
     // Require the nearby view and 400 m along the route, while prefetching the wider window.
-    const ahead = sampleRouteAt(this.route.points, aheadDistM);
     const required = new Set(
       [...tilesWithinRadius(point, 400), ...tilesWithinRadius(ahead, 400)].map(tileKey),
     );
