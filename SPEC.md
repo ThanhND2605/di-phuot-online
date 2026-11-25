@@ -151,8 +151,8 @@ Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 → T19 → T21 → T20
 
 - [ ] **T18 Tiếng Anh.** T18A: store ngôn ngữ, `t()` đọc locale hiện tại, nút VI/EN ở màn chuẩn bị (nhớ trong localStorage, mặc định theo trình duyệt). T18B: tên/mô tả tiếng Anh cho POI, sự kiện, vật phẩm trong `packages/content` (có Zod schema). *Xong khi:* đổi ngôn ngữ thì mọi màn đổi theo, không thiếu bản dịch.
 - [ ] **T22 Mạng đường, rẽ nhánh và quay đầu.**
-  - [ ] T22B: logic mạng đường thuần trong `packages/shared/src/network` (schema, đi qua ngã rẽ, quay đầu, khoảng cách theo đường, ngã rẽ phía trước). Test trước.
-  - [ ] T22A: pipeline xuất mạng đường có nhánh Lũng Cú; tạo lại địa hình, sông; điểm dừng Cột cờ Lũng Cú, Ma Lé. Test trước.
+  - [x] T22B: logic mạng đường thuần trong `packages/shared/src/network` (schema, đi qua ngã rẽ, quay đầu, khoảng cách theo đường, ngã rẽ phía trước). Test trước.
+  - [x] T22A: pipeline xuất mạng đường có nhánh Lũng Cú; tạo lại địa hình, sông; điểm dừng Cột cờ Lũng Cú, Ma Lé. Test trước.
   - [ ] T22C: xe và mô phỏng chạy hai chiều trên mạng đường; save phiên bản 2 (save cũ → đoạn `ha-giang`, `dir = +1`). Test trước.
   - [ ] T22D: dựng đường, cảnh vật, POI, khoét địa hình cho mọi đoạn quanh người chơi; ngã rẽ liền mạch; mini-map vẽ các nhánh.
   - [ ] T22E: HUD chọn hướng, phím `U`; đồng bộ nhóm có `segmentId`/`dir`; cảnh báo tụt lại theo khoảng cách đường; e2e.
