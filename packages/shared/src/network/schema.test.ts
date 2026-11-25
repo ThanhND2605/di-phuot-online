@@ -277,4 +277,30 @@ describe('1–3. Road network schema acceptance', () => {
     net.segments[0]!.points.at(-1)!.distM += offset;
     expectValid(net);
   });
+
+  it('rejects different junctions attached to the same segment at the same distance', () => {
+    const net = fixture();
+    net.segments.push(segment('north-turn-2-branch', 300, 0, 0, 250));
+    net.junctions.push({
+      id: 'north-turn-2',
+      attachments: [
+        { segmentId: 'main', distM: 300 },
+        { segmentId: 'north-turn-2-branch', distM: 0 },
+      ],
+    });
+    expectInvalid(net);
+  });
+
+  it('accepts different junctions attached to the same segment at distinct distances', () => {
+    const net = fixture();
+    net.segments.push(segment('north-turn-2-branch', 300.5, 0, 0, 250));
+    net.junctions.push({
+      id: 'north-turn-2',
+      attachments: [
+        { segmentId: 'main', distM: 300.5 },
+        { segmentId: 'north-turn-2-branch', distM: 0 },
+      ],
+    });
+    expectValid(net);
+  });
 });

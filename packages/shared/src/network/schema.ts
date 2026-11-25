@@ -108,6 +108,7 @@ export const RoadNetworkSchema = z
       }
     }
     const junctionIds = new Set<string>();
+    const attachmentOwners = new Map<string, string>();
     for (const [i, junction] of network.junctions.entries()) {
       if (junctionIds.has(junction.id)) {
         ctx.addIssue({
@@ -121,6 +122,17 @@ export const RoadNetworkSchema = z
       const locations: { x: number; y: number }[] = [];
       for (const [j, attachment] of junction.attachments.entries()) {
         const path = ['junctions', i, 'attachments', j];
+        const locationKey = `${attachment.segmentId}\0${attachment.distM}`;
+        const previousJunctionId = attachmentOwners.get(locationKey);
+        if (previousJunctionId !== undefined && previousJunctionId !== junction.id) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [...path, 'distM'],
+            message: 'Different junctions cannot attach to the same segment at the same distance',
+          });
+        } else {
+          attachmentOwners.set(locationKey, junction.id);
+        }
         if (attached.has(attachment.segmentId)) {
           ctx.addIssue({
             code: 'custom',
