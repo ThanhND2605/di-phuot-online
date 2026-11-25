@@ -307,3 +307,25 @@ export type {
   GroupPhotoPhase,
   GroupPhotoEvent,
 } from './group/group-photo.ts';
+export {
+  NetworkSegmentSchema,
+  JunctionSchema,
+  RoadNetworkSchema,
+  parseRoadNetwork,
+} from './network/schema.ts';
+export type { NetworkSegment, Junction, RoadNetwork } from './network/schema.ts';
+export {
+  advance,
+  junctionAhead,
+  junctionExits,
+  networkDistanceM,
+  uTurn,
+} from './network/position.ts';
+export type {
+  Dir,
+  NetPos,
+  JunctionExit,
+  AdvanceResult,
+  JunctionAhead,
+  ChooseExit,
+} from './network/position.ts';
