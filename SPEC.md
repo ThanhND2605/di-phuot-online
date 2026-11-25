@@ -165,7 +165,7 @@ Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 (T23 C1 làm song song 
       - [x] D4a (M2): cảnh vật né mọi segment, không nối giả giữa các polyline; ô xa nhánh giữ input cũ từng byte.
       - [x] D4b (M2): biển POI/điểm dừng gắn segment; cùng segment lọc theo Δdist, khác segment lọc theo XY ≤ 1500 m; biển Cột cờ trên nhánh.
       - [x] D4c (M3): mô hình Cột cờ Lũng Cú (procedural, chibi); `placeLandmarks` tìm điểm gần nhất trên mọi segment.
-    - [ ] D5: mini-map các nhánh, RemoteRiders, e2e + ảnh chụp, đo 60fps.
+    - [x] D5: mini-map các nhánh, RemoteRiders, e2e + ảnh chụp. Fps headless (SwiftShader) chỉ 3–7 nên 60fps kiểm bằng chơi thử; broadcast segmentId/dir để ở E5.
   - [ ] T22E: lái tự nhiên, ra ngoài đường, ngã xe, vực (xem mục Mạng đường ở trên).
     - [ ] E1 (M3, test trước): lái có hướng, quay đầu bằng vòng cung, rẽ theo hướng đầu xe, hỗ trợ giữ làn, vị trí theo toạ độ thế giới.
     - [ ] E2 (M2/M3, test trước): ra ngoài đường ≤ 50 m: độ cao/độ dốc địa hình trong logic thuần, giảm tốc, chặn ở 50 m.
