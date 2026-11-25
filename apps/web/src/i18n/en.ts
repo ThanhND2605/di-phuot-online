@@ -1,6 +1,11 @@
 import type { vi } from './vi';
 
 export const en: Record<keyof typeof vi, string> = {
+  'locale.label': 'Language',
+  'locale.vi': 'VI',
+  'locale.en': 'EN',
+  'locale.viLabel': 'Choose Vietnamese',
+  'locale.enLabel': 'Choose English',
   'chat.title': 'Group chat',
   'chat.open': 'Open group chat',
   'chat.openUnread': 'Open group chat, {count} unread messages',

@@ -1,4 +1,9 @@
 export const vi = {
+  'locale.label': 'Ngôn ngữ',
+  'locale.vi': 'VI',
+  'locale.en': 'EN',
+  'locale.viLabel': 'Chọn tiếng Việt',
+  'locale.enLabel': 'Chọn tiếng Anh',
   'chat.title': 'Chat nhóm',
   'chat.open': 'Mở chat nhóm',
   'chat.openUnread': 'Mở chat nhóm, {count} tin chưa đọc',

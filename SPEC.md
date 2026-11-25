@@ -152,7 +152,7 @@ Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 (T23 C1 làm song song 
 
 ### Task
 
-- [ ] **T18 Tiếng Anh.** T18A: store ngôn ngữ, `t()` đọc locale hiện tại, nút VI/EN ở màn chuẩn bị (nhớ trong localStorage, mặc định theo trình duyệt). T18B: tên/mô tả tiếng Anh cho POI, sự kiện, vật phẩm trong `packages/content` (có Zod schema). *Xong khi:* đổi ngôn ngữ thì mọi màn đổi theo, không thiếu bản dịch.
+- [ ] **T18 Tiếng Anh.** T18A: store ngôn ngữ, `t()` đọc locale hiện tại, nút VI/EN ở màn chuẩn bị (mặc định tiếng Việt; nhớ lựa chọn EN/VI). T18B: tên/mô tả tiếng Anh cho POI, sự kiện, vật phẩm trong `packages/content` (có Zod schema). *Xong khi:* đổi ngôn ngữ thì mọi màn đổi theo, không thiếu bản dịch.
 - [ ] **T22 Mạng đường, rẽ nhánh và quay đầu.**
   - [x] T22B: logic mạng đường thuần trong `packages/shared/src/network` (schema, đi qua ngã rẽ, quay đầu, khoảng cách theo đường, ngã rẽ phía trước). Test trước.
   - [x] T22A: pipeline `pnpm data:network` xuất mạng đường có nhánh Lũng Cú; địa hình phủ nhánh; sông giữ trong 2,2 km quanh đoạn chính và luôn dưới mặt mọi đường; điểm dừng Cột cờ Lũng Cú (bỏ Lô Lô Chải: cách đường 655 m). Test trước.
