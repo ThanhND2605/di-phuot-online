@@ -28,6 +28,30 @@ export const OFFROAD_MAX_M = 50;
 export const OFFROAD_SPEED_CAP_MPS = 25 / 3.6;
 export const CRASH_MIN_SPEED_MPS = 8 / 3.6;
 export const WALL_SLOPE_DEG = 35;
+const OFFROAD_DECEL_MPS2 = 6;
+const BRUSH_DEPTH_M = 10;
+const GENTLE_SLOPE_RAD = (15 * Math.PI) / 180;
+
+function groundSlope(
+  ground: NonNullable<SteerRideContext['offRoad']>,
+  x: number,
+  y: number,
+  heading: number,
+): number {
+  const here = ground.groundElevM(x, y);
+  const ahead = ground.groundElevM(x + Math.sin(heading), y + Math.cos(heading));
+  if (!Number.isFinite(here) || !Number.isFinite(ahead)) {
+    throw new RangeError('Invalid ground elevation');
+  }
+  return Math.atan(ahead - here);
+}
+
+function terrainCap(slope: number): number {
+  // Continuous power loss above 15 degrees: about 2 m/s at 20 degrees,
+  // approaching walking speed at 35. Gentle terrain adds no passive drag.
+  return OFFROAD_SPEED_CAP_MPS * Math.exp(-Math.max(0, slope - GENTLE_SLOPE_RAD) * 14);
+}
+
 const DIRECTION_HYSTERESIS = Math.sin((5 * Math.PI) / 180);
 const wrap = (angle: number): number => {
   const result = Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -95,16 +119,28 @@ export function stepSteerRide(
   )
     throw new RangeError('Invalid pose or assist');
   let road = roadFor(ctx.network, state.segmentId);
+  const shoulder = ctx.roadHalfWidthM + STEER_SHOULDER_M;
+  const limit = shoulder + (ctx.offRoad ? OFFROAD_MAX_M : 0);
+  const initial = ctx.offRoad ? project(road, state.x, state.y, state.distM, 2 * limit + 1) : null;
+  const offroad = initial !== null && Math.abs(initial.lateral) > shoulder;
+  const slope = ctx.offRoad ? groundSlope(ctx.offRoad, state.x, state.y, state.headingRad) : 0;
   const ride = stepRide({ ...state, distM: 0 }, input, {
     dtS: ctx.dtS,
-    grade: ctx.gradeAt(road, state.distM) * state.dir,
+    // Downhill gravity belongs inside stepRide so braking is integrated before
+    // its zero-speed clamp. Uphill power is handled by the terrain cap below.
+    grade: offroad
+      ? slope < -GENTLE_SLOPE_RAD
+        ? Math.tan(slope)
+        : 0
+      : ctx.gradeAt(road, state.distM) * state.dir,
     curvaturePerM: ctx.curvatureAt(road, state.distM) * state.dir,
     routeLengthM: Number.MAX_SAFE_INTEGER,
     roadHalfWidthM: ctx.roadHalfWidthM,
     params: ctx.params,
   });
   const dt = Math.min(ctx.dtS, MAX_STEP_S);
-  const distance = ride.speedMps * SPEED_SCALE * dt;
+  let speedMps = ride.speedMps;
+  let distance = speedMps * SPEED_SCALE * dt;
   const roadHeading = routeHeadingAt(road.points, state.distM);
   const directedHeading = wrap(roadHeading + (state.dir === -1 ? Math.PI : 0));
   // Heading feedback also aims slightly toward the centre, so assist corrects
@@ -126,8 +162,41 @@ export function stepSteerRide(
   );
   let x = state.x + Math.sin(headingRad) * distance;
   let y = state.y + Math.cos(headingRad) * distance;
-  const windowM = distance + 2 * (ctx.roadHalfWidthM + STEER_SHOULDER_M) + 1;
+  // A bounded chainage neighbourhood covers the corridor without a global
+  // nearest-road search that could teleport the projection across a hairpin.
+  const windowM = distance + 2 * limit + 1;
   let projection = project(road, x, y, state.distM, windowM);
+  let impact: { kind: 'wall'; speedMps: number } | null = null;
+  if (ctx.offRoad && (offroad || Math.abs(projection.lateral) > shoulder)) {
+    const travelSlope = groundSlope(ctx.offRoad, state.x, state.y, headingRad);
+    const aheadSlope = groundSlope(ctx.offRoad, x, y, headingRad);
+    if (Math.max(travelSlope, aheadSlope) > (WALL_SLOPE_DEG * Math.PI) / 180) {
+      // Reject this step before entering a wall. No stored collision flag is
+      // needed: the stopped state cannot emit another impact on the next step.
+      if (state.speedMps >= CRASH_MIN_SPEED_MPS) {
+        impact = { kind: 'wall', speedMps: state.speedMps };
+      }
+      speedMps = 0;
+    } else {
+      const cap = terrainCap(travelSlope);
+      // Suppress thrust above the cap, but bleed entry momentum over time.
+      speedMps = Math.min(speedMps, Math.max(cap, state.speedMps - OFFROAD_DECEL_MPS2 * dt));
+      const brush = clamp(
+        (limit - Math.abs(initial?.lateral ?? projection.lateral)) / BRUSH_DEPTH_M,
+        0,
+        1,
+      );
+      if (brush < 1) speedMps = Math.min(speedMps, cap * brush);
+    }
+    distance = speedMps * SPEED_SCALE * dt;
+    x = state.x + Math.sin(headingRad) * distance;
+    y = state.y + Math.cos(headingRad) * distance;
+    projection = project(road, x, y, state.distM, windowM);
+    // Report the cap at the resulting pose too; brush density changes during
+    // this step, so the next frame must not start above its local brush cap.
+    const brush = clamp((limit - Math.abs(projection.lateral)) / BRUSH_DEPTH_M, 0, 1);
+    if (brush < 1) speedMps = Math.min(speedMps, terrainCap(travelSlope) * brush);
+  }
   const delta = projection.extendedM - state.distM;
   // Actual longitudinal motion, not the hysteretic display direction, decides
   // which junction was crossed near a perpendicular heading.
@@ -159,14 +228,12 @@ export function stepSteerRide(
   const alignment = Math.cos(headingRad - projection.heading);
   if (alignment > DIRECTION_HYSTERESIS) dir = 1;
   else if (alignment < -DIRECTION_HYSTERESIS) dir = -1;
-  let speedMps = ride.speedMps;
-  const limit = ctx.roadHalfWidthM + STEER_SHOULDER_M;
   const lateral = clamp(projection.lateral, -limit, limit);
   if (lateral !== projection.lateral) {
     // Remove only the penetration; tangential motion survives contact. Squared
     // normal velocity gives a grazing impact little loss, a direct hit full loss.
     const error = wrap(headingRad - projection.heading);
-    speedMps *= Math.cos(error) ** 2;
+    speedMps = ctx.offRoad ? 0 : speedMps * Math.cos(error) ** 2;
     headingRad = wrap(projection.heading + (alignment < 0 ? Math.PI : 0));
     x += (lateral - projection.lateral) * Math.cos(projection.heading);
     y -= (lateral - projection.lateral) * Math.sin(projection.heading);
@@ -207,10 +274,10 @@ export function stepSteerRide(
     surface:
       Math.abs(lateral) <= ctx.roadHalfWidthM
         ? 'road'
-        : Math.abs(lateral) <= limit
+        : Math.abs(lateral) <= shoulder
           ? 'shoulder'
           : 'offroad',
-    impact: null,
+    impact,
   };
 }
 
