@@ -142,8 +142,8 @@ Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 → T19 → T21 → T20
 
 - Đoạn chính `ha-giang` (TP Hà Giang → Mèo Vạc) **giữ nguyên id và distM** để save cũ, POI và test cũ vẫn đúng. Nhánh là các đoạn (segment) mới, nối nhau tại ngã rẽ (junction). Ngã rẽ được gắn vào giữa một đoạn (không cắt đoạn chính).
 - Vị trí xe: `(segmentId, distM, dir)` với `dir = +1` đi xuôi chiều distM, `-1` đi ngược.
-- Gần ngã rẽ (~150 m) HUD hiện các hướng (ví dụ "← Lũng Cú | Đồng Văn ↑"); giữ A/D hoặc bấm để chọn, không chọn thì đi thẳng (hướng lệch góc ít nhất).
-- Quay đầu: dừng xe rồi bấm `U`. Cuối đường cụt xe dừng lại, phải quay đầu.
+- Gần ngã rẽ (~150 m) HUD hiện các hướng (ví dụ "← Lũng Cú | Đồng Văn ↑"); giữ A/D hoặc bấm để chọn; không chọn thì đi tiếp trên đường đang đi (ví dụ vẫn theo QL4C ở ngã rẽ Sà Phìn), hết đường thì theo hướng lệch góc ít nhất.
+- Quay đầu: dừng hẳn hoặc chạy ≤ 1,5 m/s (≈ 5 km/h) rồi bấm `U`. Cuối đường cụt xe dừng lại, phải quay đầu.
 - Về đích: Mèo Vạc (về bằng xe khách như MVP) hoặc TP Hà Giang sau khi đi vòng Du Già.
 - Dữ liệu OSM (điều tra 2026-11-25): rẽ Sà Phìn tại km 128,5 (10,7 km tới ngã ba chung); rẽ ĐT.182B gần Đồng Văn tại km 140,6 (6,9 km qua Ma Lé tới ngã ba chung); ngã ba chung → Cột cờ Lũng Cú 16,3 km (đường cụt). Vòng về Mèo Vạc → Du Già → QL34 → TP Hà Giang 139,3 km. Địa hình tăng ~2,6 MB.
 
@@ -152,8 +152,8 @@ Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 → T19 → T21 → T20
 - [ ] **T18 Tiếng Anh.** T18A: store ngôn ngữ, `t()` đọc locale hiện tại, nút VI/EN ở màn chuẩn bị (nhớ trong localStorage, mặc định theo trình duyệt). T18B: tên/mô tả tiếng Anh cho POI, sự kiện, vật phẩm trong `packages/content` (có Zod schema). *Xong khi:* đổi ngôn ngữ thì mọi màn đổi theo, không thiếu bản dịch.
 - [ ] **T22 Mạng đường, rẽ nhánh và quay đầu.**
   - [x] T22B: logic mạng đường thuần trong `packages/shared/src/network` (schema, đi qua ngã rẽ, quay đầu, khoảng cách theo đường, ngã rẽ phía trước). Test trước.
-  - [x] T22A: pipeline xuất mạng đường có nhánh Lũng Cú; tạo lại địa hình, sông; điểm dừng Cột cờ Lũng Cú, Ma Lé. Test trước.
-  - [ ] T22C: xe và mô phỏng chạy hai chiều trên mạng đường; save phiên bản 2 (save cũ → đoạn `ha-giang`, `dir = +1`). Test trước.
+  - [x] T22A: pipeline `pnpm data:network` xuất mạng đường có nhánh Lũng Cú; địa hình phủ nhánh; sông giữ trong 2,2 km quanh đoạn chính và luôn dưới mặt mọi đường; điểm dừng Cột cờ Lũng Cú (bỏ Lô Lô Chải: cách đường 655 m). Test trước.
+  - [ ] T22C: xe và mô phỏng chạy hai chiều trên mạng đường; save giữ phiên bản 1, thêm trường tuỳ chọn `segmentId`/`dir`/`odometerM` (thiếu thì → đoạn `ha-giang`, `dir = +1`, odometer = distM). Test trước.
   - [ ] T22D: dựng đường, cảnh vật, POI, khoét địa hình cho mọi đoạn quanh người chơi; ngã rẽ liền mạch; mini-map vẽ các nhánh.
   - [ ] T22E: HUD chọn hướng, phím `U`; đồng bộ nhóm có `segmentId`/`dir`; cảnh báo tụt lại theo khoảng cách đường; e2e.
   - [ ] T22F: vòng Du Già bằng dữ liệu; điểm dừng Du Già; về đích TP Hà Giang.
