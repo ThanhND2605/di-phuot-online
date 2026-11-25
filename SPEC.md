@@ -157,7 +157,7 @@ Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 → T19 → T21 → T20
   - [ ] T22D: dựng đường, cảnh vật, POI, khoét địa hình cho mọi đoạn quanh người chơi; ngã rẽ liền mạch; mini-map vẽ các nhánh.
     - [x] D1 (M3): chunk đường mọi đoạn theo XY + lookahead theo dir; ngã rẽ không chồng mặt, không hở; đoạn chính xa ngã rẽ giữ y hệt.
     - [x] D2 (M2): khoét địa hình nhận nhiều polyline, không nối giả; worker nhận `{ polylines }`.
-    - [ ] D3: vẽ xe/camera theo segment và dir; streamer địa hình gửi polylines; readiness không dùng max(distM).
+    - [x] D3: vẽ xe/camera theo segment và dir; streamer địa hình gửi polylines; readiness không dùng max(distM). Tham số debug `?segment=&dir=`. Adapter API cũ (TerrainStreamer nhận distM, `frontier.require`) chỉ còn cho test cũ: dọn ở D5.
     - [ ] D4: cảnh vật và biển POI theo mạng đường; seed cảnh vật đoạn chính giữ nguyên (ảnh cũ, nhóm thấy giống nhau).
     - [ ] D5: mini-map các nhánh, RemoteRiders, e2e + ảnh chụp, đo 60fps.
   - [ ] T22E: HUD chọn hướng, phím `U`; đồng bộ nhóm có `segmentId`/`dir`; cảnh báo tụt lại theo khoảng cách đường; e2e.
