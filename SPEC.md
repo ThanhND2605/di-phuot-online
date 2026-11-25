@@ -153,7 +153,7 @@ Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 → T19 → T21 → T20
 - [ ] **T22 Mạng đường, rẽ nhánh và quay đầu.**
   - [x] T22B: logic mạng đường thuần trong `packages/shared/src/network` (schema, đi qua ngã rẽ, quay đầu, khoảng cách theo đường, ngã rẽ phía trước). Test trước.
   - [x] T22A: pipeline `pnpm data:network` xuất mạng đường có nhánh Lũng Cú; địa hình phủ nhánh; sông giữ trong 2,2 km quanh đoạn chính và luôn dưới mặt mọi đường; điểm dừng Cột cờ Lũng Cú (bỏ Lô Lô Chải: cách đường 655 m). Test trước.
-  - [ ] T22C: xe và mô phỏng chạy hai chiều trên mạng đường; save giữ phiên bản 1, thêm trường tuỳ chọn `segmentId`/`dir`/`odometerM` (thiếu thì → đoạn `ha-giang`, `dir = +1`, odometer = distM). Test trước.
+  - [x] T22C: xe và mô phỏng chạy hai chiều trên mạng đường; save giữ phiên bản 1, thêm trường tuỳ chọn `segmentId`/`dir`/`odometerM` (thiếu thì → đoạn `ha-giang`, `dir = +1`, odometer = distM). Test trước.
   - [ ] T22D: dựng đường, cảnh vật, POI, khoét địa hình cho mọi đoạn quanh người chơi; ngã rẽ liền mạch; mini-map vẽ các nhánh.
   - [ ] T22E: HUD chọn hướng, phím `U`; đồng bộ nhóm có `segmentId`/`dir`; cảnh báo tụt lại theo khoảng cách đường; e2e.
   - [ ] T22F: vòng Du Già bằng dữ liệu; điểm dừng Du Già; về đích TP Hà Giang.
