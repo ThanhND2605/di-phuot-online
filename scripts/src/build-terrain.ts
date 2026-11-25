@@ -6,6 +6,7 @@ import {
   heightToDm,
   TERRAIN_GRID_SIZE,
   tileGridPoint,
+  tileKey,
   type LatLon,
   type TerrainTile,
   type TileCoord,
@@ -20,6 +21,7 @@ export interface TerrainBlock {
 
 export interface BuildTerrainInput {
   points: readonly Vec2[];
+  extraPolylines?: readonly (readonly Vec2[])[];
   origin: LatLon;
   radiusM: number;
   sampleElevations: (points: readonly LatLon[]) => Promise<number[]>;
@@ -35,10 +37,17 @@ export async function buildTerrainBlocks(input: BuildTerrainInput): Promise<Terr
     throw new RangeError('batchSize must be a positive safe integer');
   }
   const sampleCount = TERRAIN_GRID_SIZE * TERRAIN_GRID_SIZE;
-  const tiles = corridorTiles(input.points, input.radiusM).map((coord) => ({
-    coord,
-    heightsDm: new Int16Array(sampleCount),
-  }));
+  // Union independent corridors so disconnected roads never create artificial connectors.
+  const coords = new Map<string, TileCoord>();
+  for (const points of [input.points, ...(input.extraPolylines ?? [])]) {
+    for (const coord of corridorTiles(points, input.radiusM)) coords.set(tileKey(coord), coord);
+  }
+  const tiles = [...coords.values()]
+    .sort((a, b) => a.iy - b.iy || a.ix - b.ix)
+    .map((coord) => ({
+      coord,
+      heightsDm: new Int16Array(sampleCount),
+    }));
   const projection = createLocalProjection(input.origin);
   const totalSamples = tiles.length * sampleCount;
   // Flatten tile grids so batches can cross tile boundaries without changing sample order.
