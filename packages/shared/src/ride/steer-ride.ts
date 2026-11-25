@@ -20,9 +20,14 @@ export interface SteerRideState extends NetRideState {
 
 export interface SteerRideContext extends NetRideContext {
   assist: number;
+  offRoad?: { groundElevM(x: number, y: number): number };
 }
 
 export const STEER_SHOULDER_M = 1.5;
+export const OFFROAD_MAX_M = 50;
+export const OFFROAD_SPEED_CAP_MPS = 25 / 3.6;
+export const CRASH_MIN_SPEED_MPS = 8 / 3.6;
+export const WALL_SLOPE_DEG = 35;
 const DIRECTION_HYSTERESIS = Math.sin((5 * Math.PI) / 180);
 const wrap = (angle: number): number => {
   const result = Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -76,7 +81,13 @@ export function stepSteerRide(
   state: SteerRideState,
   input: RideInput,
   ctx: SteerRideContext,
-): { state: SteerRideState; blocked: boolean; crossedJunctionIds: string[] } {
+): {
+  state: SteerRideState;
+  blocked: boolean;
+  crossedJunctionIds: string[];
+  surface: 'road' | 'shoulder' | 'offroad';
+  impact: { kind: 'wall'; speedMps: number } | null;
+} {
   if (
     ![state.x, state.y, state.headingRad, ctx.assist].every(Number.isFinite) ||
     ctx.assist < 0 ||
@@ -193,6 +204,13 @@ export function stepSteerRide(
     },
     blocked,
     crossedJunctionIds: movement.crossedJunctionIds,
+    surface:
+      Math.abs(lateral) <= ctx.roadHalfWidthM
+        ? 'road'
+        : Math.abs(lateral) <= limit
+          ? 'shoulder'
+          : 'offroad',
+    impact: null,
   };
 }
 
