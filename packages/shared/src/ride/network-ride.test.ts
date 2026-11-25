@@ -289,4 +289,84 @@ describe('network ride acceptance', () => {
       { numRuns: 100 },
     );
   });
+
+  it('10. keeps the current segment preference across multiple junctions', () => {
+    const network: RoadNetwork = {
+      ...fixture(),
+      segments: [
+        segment('A', [
+          [0, 0],
+          [10, 0],
+        ]),
+        // B bends left at j2 while C continues straight east, so only a tracked preference keeps B.
+        segment('B', [
+          [10, 0],
+          [60, 0],
+          [60, 40],
+        ]),
+        segment('C', [
+          [60, 0],
+          [100, 0],
+        ]),
+      ],
+      junctions: [
+        {
+          id: 'j1',
+          attachments: [
+            { segmentId: 'A', distM: 10 },
+            { segmentId: 'B', distM: 0 },
+          ],
+        },
+        {
+          id: 'j2',
+          attachments: [
+            { segmentId: 'B', distM: 50 },
+            { segmentId: 'C', distM: 0 },
+          ],
+        },
+      ],
+    };
+    const start = state({ segmentId: 'A', distM: 9, speedMps: 190 });
+    const result = stepNetworkRide(
+      start,
+      input,
+      context({ network, dtS: 1, params: { ...params, maxSpeedMps: 200 } }),
+    );
+    expect(result.state.segmentId).toBe('B');
+    expect(result.crossedJunctionIds).toEqual(['j1', 'j2']);
+  });
+
+  it.each([1, -1] as const)(
+    '11. blocks when arriving exactly at a dead-end endpoint in direction %s',
+    (dir) => {
+      const network = fixture();
+      const road = network.segments.find((entry) => entry.id === (dir === 1 ? 'branch' : 'main'))!;
+      const ctx = context({ network });
+      const segmentId = dir === 1 ? 'branch' : 'main';
+      const referenceStart = state({ segmentId, dir, distM: 0 });
+      const expected = reference(referenceStart, ctx);
+      const distance = expected.distM;
+      const start = state({
+        segmentId,
+        dir,
+        distM: dir === 1 ? road.lengthM - distance : distance,
+      });
+      const result = stepNetworkRide(start, input, ctx);
+      expect(result.state.distM).toBe(dir === 1 ? road.lengthM : 0);
+      expect(result.state.speedMps).toBe(0);
+      expect(result.blocked).toBe(true);
+    },
+  );
+
+  it('12. does not stop when arriving exactly at an endpoint with a junction', () => {
+    const network = fixture();
+    const ctx = context({ network });
+    const distance = reference(state({ distM: 0 }), ctx).distM;
+    const start = state({ distM: 40 - distance });
+    const expected = reference(start, ctx);
+    const result = stepNetworkRide(start, input, ctx);
+    expect(result.state.distM).toBe(40);
+    expect(result.state.speedMps).toBe(expected.speedMps);
+    expect(result.blocked).toBe(false);
+  });
 });

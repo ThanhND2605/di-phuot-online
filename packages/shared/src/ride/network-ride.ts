@@ -1,4 +1,4 @@
-import { advance, type ChooseExit, type NetPos } from '../network/position.ts';
+import { advance, junctionAhead, type ChooseExit, type NetPos } from '../network/position.ts';
 import type { NetworkSegment, RoadNetwork } from '../network/schema.ts';
 import { stepRide, type MotorbikeParams, type RideInput, type RideState } from './motorbike.ts';
 
@@ -36,21 +36,33 @@ export function stepNetworkRide(state: NetRideState, input: RideInput, ctx: NetR
     roadHalfWidthM: ctx.roadHalfWidthM,
     params: ctx.params,
   });
+  let currentSegmentId = state.segmentId;
+  const defaultChoose: ChooseExit = (exits) => {
+    const chosen = preferSameSegment(currentSegmentId)(exits);
+    if (chosen) currentSegmentId = chosen.segmentId;
+    return chosen;
+  };
   const movement = advance(
     ctx.network,
     { segmentId: state.segmentId, distM: state.distM, dir: state.dir },
     ride.distM,
-    ctx.choose ?? preferSameSegment(state.segmentId),
+    ctx.choose ?? defaultChoose,
   );
+  const endSegment = ctx.network.segments.find((entry) => entry.id === movement.pos.segmentId)!;
+  const atEndpoint =
+    (movement.pos.dir === 1 && movement.pos.distM === endSegment.lengthM) ||
+    (movement.pos.dir === -1 && movement.pos.distM === 0);
+  const blocked =
+    movement.blocked || (atEndpoint && junctionAhead(ctx.network, movement.pos, 0) === null);
   return {
     state: {
       ...ride,
       ...movement.pos,
       // A dead end can consume only part of the distance requested by the physics step.
       odometerM: state.odometerM + movement.travelledM,
-      speedMps: movement.blocked ? 0 : ride.speedMps,
+      speedMps: blocked ? 0 : ride.speedMps,
     },
-    blocked: movement.blocked,
+    blocked,
     crossedJunctionIds: movement.crossedJunctionIds,
   };
 }
