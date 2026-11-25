@@ -345,3 +345,13 @@ export type {
 
 export { NetworkRender } from './world/network-render.ts';
 export type { NetworkChunk } from './world/network-render.ts';
+export {
+  LocalSchema,
+  ActorSchema,
+  ShotSchema,
+  CutsceneSchema,
+  parseCutscene,
+} from './cutscene/schema.ts';
+export type { Local, Actor, Shot, Cutscene } from './cutscene/schema.ts';
+export { cutsceneDurationS, evaluateCutscene, cutsceneProgress } from './cutscene/timeline.ts';
+export type { CutsceneState } from './cutscene/timeline.ts';
