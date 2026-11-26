@@ -8,6 +8,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   frameSteps,
+  createGuardRailLookup,
   ReadinessFrontier,
   routeFrameAt,
   directedSampleAt,
@@ -47,6 +48,7 @@ import { LookInput } from '../ride/look-around';
 import { loadWorld } from './loader';
 import { RoadStreamer, TerrainStreamer } from './streamers';
 import { SceneryLayer } from './SceneryLayer';
+import { GuardRailLayer } from './GuardRailLayer';
 import { WaterLayer } from './WaterLayer';
 import { LandmarkLayer, placeLandmarks } from './LandmarkLayer';
 import { PoiMarkers } from './PoiMarkers';
@@ -67,6 +69,8 @@ type Stats = WorldStats & {
   drawCalls: number;
   sceneryInstances: number;
   waterPieces: number;
+  guardRails: number;
+  guardNear: number;
   landmarks: string;
   lookYawDeg: number;
   rideHeadingDeg: number;
@@ -79,6 +83,7 @@ type Data = Awaited<ReturnType<typeof loadWorld>> & {
     | 'landmarks'
     | 'branchLandmarks'
     | 'haGiangWater'
+    | 'haGiangGuardRails'
     | 'photoOptions'
     | 'haGiangNetwork'
     | 'cliffRules'
@@ -164,6 +169,7 @@ class RideSession {
   private laneAssist: Data['content']['laneAssist'];
   private readonly segments: Map<string, NetworkSegment>;
   private grade = 0;
+  private guardRails: Data['content']['haGiangGuardRails'];
   surface: ReturnType<typeof stepSteerRide>['surface'] = 'road';
   hazard: ReturnType<typeof stepSteerRide>['hazard'] = null;
   impact: ReturnType<typeof stepSteerRide>['impact'] = null;
@@ -221,6 +227,7 @@ class RideSession {
     terrain: TerrainStreamer,
   ) {
     this.canvas = canvas;
+    this.guardRails = content.haGiangGuardRails;
     this.scene = scene;
     this.sampler = createGroundSampler((key) => terrain.tiles.get(key), {
       polylines: content.haGiangNetwork.segments.map((segment) => segment.points),
@@ -237,12 +244,17 @@ class RideSession {
     this.chase = new ChaseCamera(params.maxSpeedMps);
     const query = new URLSearchParams(window.location.search);
     const segment = this.segments.get(query.get('segment') ?? '') ?? this.segments.get(route.id)!;
-    const km = Number(query.get('km') ?? 0);
+    const wall =
+      query.get('wall') === '1'
+        ? content.haGiangGuardRails.segments.find((entry) => entry.id === route.id)?.spans[0]
+        : undefined;
+    const startSegment = wall ? this.segments.get(route.id)! : segment;
+    const km = wall ? (wall.fromM + wall.toM) / 2000 : Number(query.get('km') ?? 0);
     this.state = initSteerRide(content.haGiangNetwork, {
-      distM: Number.isFinite(km) ? Math.max(0, Math.min(segment.lengthM, km * 1000)) : 0,
-      segmentId: segment.id,
+      distM: Number.isFinite(km) ? Math.max(0, Math.min(startSegment.lengthM, km * 1000)) : 0,
+      segmentId: startSegment.id,
       dir: query.get('dir') === '-1' ? -1 : 1,
-      odometerM: Number.isFinite(km) ? Math.max(0, Math.min(segment.lengthM, km * 1000)) : 0,
+      odometerM: Number.isFinite(km) ? Math.max(0, Math.min(startSegment.lengthM, km * 1000)) : 0,
       lateralM: 0,
       speedMps: 0,
       leanRad: 0,
@@ -283,6 +295,7 @@ class RideSession {
       roadHalfWidthM: RIDE_ROAD_HALF_WIDTH_M,
       params: this.sim.params,
       offRoad: { groundElevM: this.groundElevM },
+      guardRail: createGuardRailLookup(content.haGiangGuardRails),
     };
   }
 
@@ -342,6 +355,25 @@ class RideSession {
     this.state = next;
     if (this.impact?.kind === 'wall') this.sim.crash(this.impact.speedMps * 3.6);
     else if (this.impact?.kind === 'fall') this.cliffFall();
+    this.rememberProjection();
+  }
+
+  wallApproach() {
+    const span = this.guardRails.segments.find((entry) => entry.id === this.state.segmentId)
+      ?.spans[0];
+    if (!span) return;
+    Object.assign(
+      this.state,
+      initSteerRide(this.context.network, {
+        ...this.state,
+        distM: (span.fromM + span.toM) / 2,
+        lateralM: 0,
+        dir: 1,
+        speedMps: 12,
+        leanRad: 0,
+      }),
+    );
+    this.state.headingRad += (span.side * Math.PI) / 4;
     this.rememberProjection();
   }
 
@@ -535,6 +567,7 @@ class RideSession {
 class WorldRuntime {
   readonly scenery: SceneryLayer;
   readonly water: WaterLayer;
+  readonly guardRails: GuardRailLayer;
   readonly landmarks: LandmarkLayer;
   readonly markers: PoiMarkers;
   readonly roads: RoadStreamer;
@@ -554,6 +587,7 @@ class WorldRuntime {
   private loggedError = false;
   private elapsed = 0;
   private frames = 0;
+  private debugWall = new URLSearchParams(window.location.search).get('wall') === '1';
   private debugCrash = new URLSearchParams(window.location.search).get('crash');
   private debugCliff = (() => {
     const value = new URLSearchParams(window.location.search).get('cliff') ?? '';
@@ -577,6 +611,12 @@ class WorldRuntime {
     this.terrain = new TerrainStreamer(this.network, data.index);
     this.water = new WaterLayer(data.content.haGiangWater.rivers);
     scene.add(this.water.group);
+    this.guardRails = new GuardRailLayer(
+      this.network,
+      data.content.haGiangGuardRails,
+      this.terrain,
+    );
+    scene.add(this.guardRails.group);
     if (new URLSearchParams(window.location.search).get('fly') === '1') {
       this.fly = new FlyCamera(data.route);
       window.addEventListener('keydown', this.fly.key);
@@ -612,6 +652,10 @@ class WorldRuntime {
     if (this.debugCutscene && this.areaReady && this.ride && !this.ride.sim.paused) {
       this.ride.sim.playCutscene(this.debugCutscene);
       this.debugCutscene = null;
+    }
+    if (this.debugWall && this.areaReady && this.ride && !this.ride.sim.paused) {
+      this.ride.wallApproach();
+      this.debugWall = false;
     }
     const rescue = this.ride?.sim.activeRescue;
     if (rescue && performance.now() - rescue.startedAtMs >= RESCUE_SCREEN_MS)
@@ -663,6 +707,7 @@ class WorldRuntime {
     }
     const changed = this.areaReady !== wasReady || this.failed !== hadFailed;
     this.water.update(this.terrain);
+    this.guardRails.update(this.terrain);
     if (this.ride) this.ride.draw(camera, frameDt, this.terrain);
     else this.fly?.update(camera, frameDt, false);
     if (this.ride?.sim.group) {
@@ -700,6 +745,8 @@ class WorldRuntime {
         friendPoses: this.remoteRiders?.friendPoses ?? '',
         sceneryInstances: this.scenery.count,
         waterPieces: this.water.visible,
+        guardRails: this.guardRails.visible,
+        guardNear: this.ride ? this.guardRails.near(this.ride.state.x, this.ride.state.y) : 0,
         landmarks: this.landmarks.visible.join(','),
         lookYawDeg: Math.round(((this.ride?.look.state.yawRad ?? 0) * 180) / Math.PI),
         rideHeadingDeg: ((this.ride?.headingRad ?? 0) * 180) / Math.PI,
@@ -737,6 +784,8 @@ class WorldRuntime {
     scene.remove(this.scenery.group, this.landmarks.group);
     scene.remove(this.water.group);
     this.water.dispose();
+    scene.remove(this.guardRails.group);
+    this.guardRails.dispose();
     this.scenery.dispose();
     this.landmarks.dispose();
     scene.remove(this.markers.group);
@@ -815,6 +864,8 @@ export function World() {
     friendPoses: '',
     sceneryInstances: 0,
     waterPieces: 0,
+    guardRails: 0,
+    guardNear: 0,
     landmarks: '',
     lookYawDeg: 0,
     rideHeadingDeg: 0,
@@ -866,6 +917,8 @@ export function World() {
       data-ride-heading={stats.rideHeadingDeg.toFixed(1)}
       data-scenery-instances={stats.sceneryInstances}
       data-water-pieces={stats.waterPieces}
+      data-guard-rails={stats.guardRails}
+      data-guard-near={stats.guardNear}
       data-landmarks-visible={stats.landmarks}
       data-look-yaw={stats.lookYawDeg}
       ref={worldRef}
