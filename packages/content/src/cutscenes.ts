@@ -50,6 +50,7 @@ function homestay(care: boolean) {
   const key = care ? 'homestayCare' : 'homestay';
   return parseCutscene({
     id: care ? 'ngu-homestay-cham-soc' : 'ngu-homestay',
+    groupActivity: 'sleeping',
     shots: [
       shot(
         2,
@@ -230,6 +231,7 @@ export const cutscenes = [
 
   parseCutscene({
     id: 'ngo-nuong',
+    groupActivity: 'eating',
     shots: [
       // Hands reach the grill from its far edge, then turn towards the waiting rider.
       shot(2, 'cutscene.cornGrill.line1', [
@@ -314,6 +316,7 @@ export const cutscenes = [
   }),
   parseCutscene({
     id: 'so-cuu',
+    groupActivity: 'first-aid',
     shots: [
       shot(4, 'cutscene.firstAid.line1', [
         prop('bike', -1.8, 0),
@@ -331,6 +334,7 @@ export const cutscenes = [
   }),
   parseCutscene({
     id: 'keo-xe',
+    groupActivity: 'rescue',
     shots: [
       // The bike's tyres sit on the 0.535 m cart deck; every moving actor climbs together.
       shot(
@@ -387,6 +391,7 @@ export const cutscenes = [
   }),
   parseCutscene({
     id: 'sua-xe',
+    groupActivity: 'repairing',
     shots: [
       shot(4, 'cutscene.repair.line1', [
         prop('bike', 0, 0),

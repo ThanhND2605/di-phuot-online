@@ -48,6 +48,7 @@ import {
   rideLimits,
   shakeSteer,
   SIM_CONSTANTS,
+  rideActivity,
   simInputFromRide,
   stepSim,
 } from '@phuot/shared';
@@ -69,6 +70,7 @@ import type {
   SimState,
   SimEvent,
   ObstacleKind,
+  GroupActivity,
 } from '@phuot/shared';
 import { useGameStore } from '../state/game-store';
 import type { TimedSimEvent } from '../state/game-store';
@@ -362,6 +364,17 @@ export class SimSession {
       Boolean(this.activeRescue) ||
       Boolean(this.photo)
     );
+  }
+  // Share the activity precedence with the sync protocol instead of duplicating it here.
+  get groupActivity(): { activity: GroupActivity; crashTier?: CrashTier } {
+    return rideActivity({
+      crashTier: this.activeCrash?.tier ?? null,
+      rescue: Boolean(this.activeRescue),
+      cutsceneActivity: this.cutscene?.definition.groupActivity ?? null,
+      cutscene: Boolean(this.cutscene),
+      photo: Boolean(this.photo),
+      paused: this.paused,
+    });
   }
   menu: Poi | RouteStop | undefined;
   private ride: NetRideState;
