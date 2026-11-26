@@ -11,7 +11,14 @@ import {
   type RideInput,
 } from './motorbike.ts';
 import type { NetRideContext, NetRideState } from './network-ride.ts';
-import type { Obstacle, ObstacleKind } from './obstacles.ts';
+import {
+  BIKE_RADIUS_M,
+  CORN_MAX_SPEED_MPS,
+  insideObstacle,
+  sweepObstacles,
+  type Obstacle,
+  type ObstacleKind,
+} from './obstacles.ts';
 
 export interface SteerRideState extends NetRideState {
   x: number;
@@ -229,7 +236,7 @@ export function stepSteerRide(
   // nearest-road search that could teleport the projection across a hairpin.
   const windowM = distance + 2 * limit + 1;
   let projection = project(road, x, y, state.distM, windowM);
-  let impact: { kind: 'wall' | 'fall'; speedMps: number } | null = null;
+  let impact: { kind: 'wall' | 'fall'; speedMps: number; hit?: ObstacleKind } | null = null;
   let hazard: { kind: 'cliff'; distM: number } | null = null;
   let guardContact = false;
   if (ctx.offRoad && ctx.guardRail && !offroad && Math.abs(projection.lateral) > shoulder) {
@@ -329,6 +336,44 @@ export function stepSteerRide(
           y = state.y + Math.cos(headingRad) * distance;
           projection = project(road, x, y, state.distM, windowM);
         }
+      }
+    }
+  }
+  if (ctx.offRoad && ctx.obstacles) {
+    // Terrain caps, guard walls and cliff stops define the segment actually travelled.
+    const dx = x - state.x;
+    const dy = y - state.y;
+    const travelM = Math.hypot(dx, dy);
+    const obstacles = ctx.obstacles(
+      state.x + dx / 2,
+      state.y + dy / 2,
+      travelM / 2 + BIKE_RADIUS_M + 1,
+    );
+    const hit = sweepObstacles(obstacles, state.x, state.y, x, y);
+    if (hit) {
+      const approach = Math.max(0, -(dx * hit.normalX + dy * hit.normalY) / travelM);
+      const normalSpeed = speedMps * approach;
+      // Back off by one micrometre along travel so a later step cannot skip this
+      // obstacle as initial containment. Never move backwards past the start.
+      const fraction = Math.max(0, hit.t - 1e-6 / travelM);
+      x = state.x + dx * fraction;
+      y = state.y + dy * fraction;
+      distance = travelM * fraction;
+      projection = project(road, x, y, state.distM, windowM);
+      if (normalSpeed >= CRASH_MIN_SPEED_MPS) {
+        impact = { kind: 'wall', speedMps: normalSpeed, hit: hit.obstacle.kind };
+        speedMps = 0;
+      } else {
+        speedMps *= 1 - approach * approach;
+        // The two tangent headings differ by pi; choose the one closest to the
+        // rider's heading, preserving forward travel through glancing contacts.
+        const tangent = Math.atan2(hit.normalY, -hit.normalX);
+        headingRad = wrap(tangent + (Math.cos(tangent - headingRad) < 0 ? Math.PI : 0));
+      }
+    }
+    for (const obstacle of obstacles) {
+      if (obstacle.kind === 'corn' && insideObstacle(obstacle, x, y)) {
+        speedMps = Math.min(speedMps, CORN_MAX_SPEED_MPS);
       }
     }
   }
