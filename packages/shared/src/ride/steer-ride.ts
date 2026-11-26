@@ -11,6 +11,7 @@ import {
   type RideInput,
 } from './motorbike.ts';
 import type { NetRideContext, NetRideState } from './network-ride.ts';
+import type { Obstacle, ObstacleKind } from './obstacles.ts';
 
 export interface SteerRideState extends NetRideState {
   x: number;
@@ -22,6 +23,7 @@ export interface SteerRideState extends NetRideState {
 
 export interface SteerRideContext extends NetRideContext {
   assist: number;
+  obstacles?: (x: number, y: number, radiusM: number) => readonly Obstacle[];
   offRoad?: { groundElevM(x: number, y: number): number; cliff?: 'barrier' | 'fall' };
   guardRail?: (segmentId: string, distM: number, side: 1 | -1) => boolean;
 }
@@ -163,7 +165,10 @@ export function stepSteerRide(
   blocked: boolean;
   crossedJunctionIds: string[];
   surface: 'road' | 'shoulder' | 'offroad';
-  impact: { kind: 'wall'; speedMps: number } | { kind: 'fall'; speedMps: number } | null;
+  impact:
+    | { kind: 'wall'; speedMps: number; hit?: ObstacleKind }
+    | { kind: 'fall'; speedMps: number }
+    | null;
   hazard: { kind: 'cliff'; distM: number } | null;
 } {
   const hold = state.holdLateralM ?? state.lateralM;

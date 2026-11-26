@@ -403,3 +403,12 @@ export {
   createGuardRailLookup,
 } from './world/guard-rail-file.ts';
 export type { GuardRailFile, GuardRailSegment } from './world/guard-rail-file.ts';
+
+export {
+  BIKE_RADIUS_M,
+  CORN_MAX_SPEED_MPS,
+  isSolidObstacle,
+  sweepObstacles,
+  insideObstacle,
+} from './ride/obstacles.ts';
+export type { ObstacleKind, Obstacle } from './ride/obstacles.ts';
