@@ -288,7 +288,7 @@ function useGroupHud() {
       const sync = getGroupRideSync();
       setGroup({
         friends: sync?.friends() ?? [],
-        warnings: sync?.warnings((useGameStore.getState()?.km ?? 0) * 1000) ?? [],
+        warnings: sync?.networkWarnings() ?? [],
       });
     };
     const changed = () => {

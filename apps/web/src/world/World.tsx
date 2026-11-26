@@ -1,4 +1,5 @@
 import { CutsceneStage } from '../cutscene/CutsceneStage';
+import type { GroupRideSync } from '../net/group-ride-sync';
 import type { PhotoSession } from '../net/group-photo';
 import { currentGroupPhoto, getGroupPhoto, getGroupRideSync } from '../net/room-client';
 import { RemoteRiders } from './RemoteRiders';
@@ -616,6 +617,7 @@ class WorldRuntime {
   readonly terrain: TerrainStreamer;
   readonly fly: FlyCamera | undefined;
   readonly ride: RideSession | undefined;
+  private readonly configuredSyncs = new WeakSet<GroupRideSync>();
   private remoteRiders: RemoteRiders | undefined;
   private readonly route: Route;
   private readonly network: RoadNetwork;
@@ -774,11 +776,16 @@ class WorldRuntime {
       if (groupPhoto?.tick() === 'capture') requestGroupCapture();
       const sync = getGroupRideSync();
       if (sync) {
+        // A room change creates a new sync; configure each instance once, not every frame.
+        if (!this.configuredSyncs.has(sync)) {
+          sync.setNetwork(this.network, { segmentId: this.route.id, distM: 0, dir: 1 });
+          this.configuredSyncs.add(sync);
+        }
         if (!this.remoteRiders) {
           this.remoteRiders = new RemoteRiders(this.ride.sim.content.photoOptions.poses);
           this.scene.add(this.remoteRiders.group);
         }
-        sync.tick(this.ride.state, this.ride.sim.paused);
+        sync.tick(this.ride.state, this.ride.sim.paused, this.ride.sim.groupActivity);
         this.remoteRiders.update(
           sync.friends(),
           this.network,
