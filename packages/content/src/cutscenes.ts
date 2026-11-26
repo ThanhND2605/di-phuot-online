@@ -1,4 +1,107 @@
-import { parseCutscene } from '@phuot/shared';
+import { type Actor, type Shot, parseCutscene } from '@phuot/shared';
+
+// Shared blocking keeps feet on the ground and cameras outside the actors' silhouettes.
+const point = (right: number, forward: number, up = 0) => ({ right, up, forward });
+const frame = (
+  atS: number,
+  right: number,
+  forward: number,
+  action: Actor['keyframes'][number]['action'] = 'idle',
+  headingRad = 0,
+  up = 0,
+): Actor['keyframes'][number] => ({ atS, position: point(right, forward, up), headingRad, action });
+const actor = (
+  id: string,
+  kind: Actor['kind'],
+  look: string,
+  ...keyframes: Actor['keyframes']
+): Actor => ({ id, kind, look, keyframes });
+const prop = (look: string, right: number, forward: number, up = 0): Actor =>
+  actor(look, 'prop', look, frame(0, right, forward, 'idle', 0, up));
+const shot = (
+  durationS: number,
+  key: string,
+  actors: Actor[],
+  light: Shot['light'] = 'day',
+  wide = false,
+): Shot => ({
+  durationS,
+  light,
+  camera: {
+    keyframes: [
+      {
+        atS: 0,
+        position: point(4.8, 6.5, wide ? 4.6 : 3.8),
+        lookAt: point(0, 0, 0.9),
+      },
+      {
+        atS: durationS,
+        position: point(4.5, 6.2, wide ? 4.4 : 3.6),
+        lookAt: point(0, 0, 0.9),
+      },
+    ],
+  },
+  actors,
+  subtitles: [{ key, fromS: 0, toS: durationS }],
+});
+
+// Lying extends two metres towards local forward; the mat is centred under the body.
+function homestay(care: boolean) {
+  const key = care ? 'homestayCare' : 'homestay';
+  return parseCutscene({
+    id: care ? 'ngu-homestay-cham-soc' : 'ngu-homestay',
+    shots: [
+      shot(
+        2,
+        `cutscene.${key}.line1`,
+        [
+          prop('house-front', 0, -2),
+          prop('bike', 2.4, 0.4),
+          actor('host', 'villager', 'dao-red', frame(0, -1, -0.3, 'wave')),
+          actor(
+            'player',
+            'rider',
+            'rider',
+            frame(0, 1, 1.5, 'walk', Math.PI),
+            frame(2, 1, 0.2, 'idle', Math.PI),
+          ),
+        ],
+        'day',
+        true,
+      ),
+      shot(
+        3,
+        `cutscene.${key}.line2`,
+        [
+          prop('house-front', 0, -2),
+          prop('sleeping-mat', 0, 0.6),
+          prop('lantern', -1.2, 0),
+          prop('bike', 2.4, -0.2),
+          actor('player', 'rider', 'rider', frame(0, 0, -0.35, 'lie', 0, 0.06)),
+          ...(care
+            ? [
+                actor('host', 'villager', 'dao-red', frame(0, 0.95, 0.8, 'kneel', -Math.PI / 2)),
+                prop('first-aid-kit', 1.5, 1.5),
+              ]
+            : []),
+        ],
+        'night',
+      ),
+      shot(
+        2,
+        `cutscene.${key}.line3`,
+        [
+          prop('house-front', 0, -2),
+          actor('host', 'villager', 'dao-red', frame(0, -1, -0.3, 'wave')),
+          actor('player', 'rider', 'rider', frame(0, 0.7, 0.3, 'walk'), frame(2, 0.7, 2, 'walk')),
+          actor('bike', 'prop', 'bike', frame(0, 1.5, 0.3), frame(2, 1.5, 2)),
+        ],
+        'dawn',
+        true,
+      ),
+    ],
+  });
+}
 
 // Presentation only: no simulation time, money, or resource effects belong here.
 export const cutscenes = [
@@ -124,4 +227,127 @@ export const cutscenes = [
       },
     ],
   }),
+
+  parseCutscene({
+    id: 'ngo-nuong',
+    shots: [
+      // Hands reach the grill from its far edge, then turn towards the waiting rider.
+      shot(2, 'cutscene.cornGrill.line1', [
+        prop('corn-grill', -0.9, 0.3),
+        prop('bike', 2, 0),
+        actor(
+          'seller',
+          'villager',
+          'hmong-indigo',
+          frame(0, -0.9, -0.4, 'hand-over'),
+          frame(1, -0.9, -0.4, 'hand-over', 0.2),
+        ),
+        actor('player', 'rider', 'rider', frame(0, 0.7, 0.6, 'idle', -Math.PI / 2)),
+      ]),
+      shot(2, 'cutscene.cornGrill.line2', [
+        prop('corn-grill', -0.9, 0.3),
+        prop('bike', 2, 0),
+        actor('seller', 'villager', 'hmong-indigo', frame(0, -0.4, -0.5, 'hand-over', Math.PI / 3)),
+        actor('player', 'rider', 'rider', frame(0, 0.7, 0.6, 'hand-over', (-2 * Math.PI) / 3)),
+      ]),
+      shot(2, 'cutscene.cornGrill.line3', [
+        prop('corn-grill', -0.9, 0.3),
+        prop('bike', 2, 0),
+        actor('seller', 'villager', 'hmong-indigo', frame(0, -0.9, -0.4, 'wave')),
+        actor('player', 'rider', 'rider', frame(0, 0.7, 0.6, 'eat')),
+      ]),
+    ],
+  }),
+  parseCutscene({
+    id: 'so-cuu',
+    shots: [
+      shot(4, 'cutscene.firstAid.line1', [
+        prop('bike', -1.8, 0),
+        prop('first-aid-kit', 1.6, 1.1),
+        actor('player', 'rider', 'rider', frame(0, 0, -0.6, 'lie')),
+        actor('helper', 'villager', 'dao-red', frame(0, 0.95, 0.6, 'kneel', -Math.PI / 2)),
+      ]),
+      shot(2, 'cutscene.firstAid.line2', [
+        prop('bike', -1.8, 0),
+        prop('first-aid-kit', 1.6, 1.1),
+        actor('player', 'rider', 'rider', frame(0, 0, 0, 'wave')),
+        actor('helper', 'villager', 'dao-red', frame(0, 1.1, 0.3, 'wave')),
+      ]),
+    ],
+  }),
+  parseCutscene({
+    id: 'keo-xe',
+    shots: [
+      // The bike's tyres sit on the 0.535 m cart deck; every moving actor climbs together.
+      shot(
+        3.5,
+        'cutscene.rescue.line1',
+        [
+          actor('cart', 'prop', 'tow-cart', frame(0, 0, -1.4, 'idle', 0, -0.4), frame(3.5, 0, 0.5)),
+          actor(
+            'bike',
+            'prop',
+            'bike',
+            frame(0, 0, -1.4, 'idle', 0, 0.135),
+            frame(3.5, 0, 0.5, 'idle', 0, 0.535),
+          ),
+          actor(
+            'helper-left',
+            'villager',
+            'hmong-indigo',
+            frame(0, -1, -2.2, 'push', 0, -0.4),
+            frame(3.5, -1, -0.3, 'push'),
+          ),
+          actor(
+            'helper-right',
+            'villager',
+            'tay-plain',
+            frame(0, 1, -2.2, 'push', 0, -0.4),
+            frame(3.5, 1, -0.3, 'push'),
+          ),
+          actor(
+            'player',
+            'rider',
+            'rider',
+            frame(0, 2.2, -1.8, 'walk', 0, -0.4),
+            frame(3.5, 2.2, 0.1, 'walk'),
+          ),
+        ],
+        'day',
+        true,
+      ),
+      shot(
+        1.5,
+        'cutscene.rescue.line2',
+        [
+          prop('tow-cart', 0, 0.5),
+          prop('bike', 0, 0.5, 0.535),
+          actor('helper-left', 'villager', 'hmong-indigo', frame(0, -1, -0.3, 'wave')),
+          actor('helper-right', 'villager', 'tay-plain', frame(0, 1, -0.3, 'wave')),
+          actor('player', 'rider', 'rider', frame(0, 2.2, 0.1, 'wave')),
+        ],
+        'day',
+        true,
+      ),
+    ],
+  }),
+  parseCutscene({
+    id: 'sua-xe',
+    shots: [
+      shot(4, 'cutscene.repair.line1', [
+        prop('bike', 0, 0),
+        prop('toolbox', -1.5, 1),
+        actor('mechanic', 'villager', 'tay-plain', frame(0, -0.85, 0, 'fix', Math.PI / 2)),
+        actor('player', 'rider', 'rider', frame(0, 1.3, 0.2, 'idle', -Math.PI / 3)),
+      ]),
+      shot(2, 'cutscene.repair.line2', [
+        prop('bike', 0, 0),
+        prop('toolbox', -1.5, 1),
+        actor('mechanic', 'villager', 'tay-plain', frame(0, -0.85, 0, 'wave')),
+        actor('player', 'rider', 'rider', frame(0, 1.3, 0.2, 'wave')),
+      ]),
+    ],
+  }),
+  homestay(false),
+  homestay(true),
 ];
