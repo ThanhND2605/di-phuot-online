@@ -394,3 +394,12 @@ export { applyCliffRescue } from './sim/rescue.ts';
 
 export { GUARD_SAMPLE_M, GUARD_SCAN_M, GUARD_PAD_M, guardRailSpans } from './world/guard-rails.ts';
 export type { GuardSpan } from './world/guard-rails.ts';
+
+export {
+  GuardSpanSchema,
+  GuardRailFileSchema,
+  parseGuardRailFile,
+  buildGuardRailSegments,
+  createGuardRailLookup,
+} from './world/guard-rail-file.ts';
+export type { GuardRailFile, GuardRailSegment } from './world/guard-rail-file.ts';
