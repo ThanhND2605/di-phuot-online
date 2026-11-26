@@ -376,5 +376,13 @@ export {
   OFFROAD_SPEED_CAP_MPS,
   CRASH_MIN_SPEED_MPS,
   WALL_SLOPE_DEG,
+  CLIFF_DROP_M,
+  CLIFF_DROP_RUN_M,
+  CLIFF_SLOPE_DEG,
+  CLIFF_WARN_M,
+  cliffAhead,
+  rescueToRoad,
 } from './ride/steer-ride.ts';
 export type { SteerRideState, SteerRideContext } from './ride/steer-ride.ts';
+
+export { applyCliffRescue } from './sim/rescue.ts';

@@ -20,7 +20,7 @@ export interface SteerRideState extends NetRideState {
 
 export interface SteerRideContext extends NetRideContext {
   assist: number;
-  offRoad?: { groundElevM(x: number, y: number): number };
+  offRoad?: { groundElevM(x: number, y: number): number; cliff?: 'barrier' | 'fall' };
 }
 
 export const STEER_SHOULDER_M = 1.5;
@@ -28,6 +28,31 @@ export const OFFROAD_MAX_M = 50;
 export const OFFROAD_SPEED_CAP_MPS = 25 / 3.6;
 export const CRASH_MIN_SPEED_MPS = 8 / 3.6;
 export const WALL_SLOPE_DEG = 35;
+export const CLIFF_DROP_M = 3;
+export const CLIFF_DROP_RUN_M = 2;
+export const CLIFF_SLOPE_DEG = 40;
+export const CLIFF_WARN_M = 5;
+
+export function cliffAhead(
+  ground: (x: number, y: number) => number,
+  x: number,
+  y: number,
+  headingRad: number,
+  lookM: number,
+): number | null {
+  void [ground, x, y, headingRad, lookM];
+  throw new Error('not implemented');
+}
+
+export function rescueToRoad(
+  state: SteerRideState,
+  network: RoadNetwork,
+  roadHalfWidthM: number,
+): SteerRideState {
+  void [state, network, roadHalfWidthM];
+  throw new Error('not implemented');
+}
+
 const OFFROAD_DECEL_MPS2 = 6;
 const BRUSH_DEPTH_M = 10;
 const GENTLE_SLOPE_RAD = (15 * Math.PI) / 180;
@@ -110,7 +135,8 @@ export function stepSteerRide(
   blocked: boolean;
   crossedJunctionIds: string[];
   surface: 'road' | 'shoulder' | 'offroad';
-  impact: { kind: 'wall'; speedMps: number } | null;
+  impact: { kind: 'wall'; speedMps: number } | { kind: 'fall'; speedMps: number } | null;
+  hazard: { kind: 'cliff'; distM: number } | null;
 } {
   if (
     ![state.x, state.y, state.headingRad, ctx.assist].every(Number.isFinite) ||
@@ -278,6 +304,7 @@ export function stepSteerRide(
           ? 'shoulder'
           : 'offroad',
     impact,
+    hazard: null,
   };
 }
 
