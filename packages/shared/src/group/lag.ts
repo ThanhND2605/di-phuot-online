@@ -1,4 +1,4 @@
-import type { NetPos } from '../network/position.ts';
+import { networkDistanceM, type NetPos } from '../network/position.ts';
 import type { RoadNetwork } from '../network/schema.ts';
 
 export const LAG_WARN_M = 2000;
@@ -46,11 +46,37 @@ export function networkLagWarnings(
   friends: readonly NetLagInput[],
   previous: ReadonlyMap<string, number> | ReadonlySet<string>,
 ): Map<string, number> {
-  // Acceptance-test stub: keep the public contract without implementing E5 yet.
-  void network;
-  void origin;
-  void me;
-  void friends;
-  void previous;
-  throw new Error('not implemented');
+  const lengths = new Map(network.segments.map((segment) => [segment.id, segment.lengthM]));
+  if (!lengths.has(me.pos.segmentId)) throw new RangeError('Unknown local rider segment');
+  const warnings = new Map<string, number>();
+  if (friends.length === 0) return warnings;
+
+  const riders = new Map<string, { pos: NetPos; progress: number }>();
+  for (const rider of [me, ...friends]) {
+    const lengthM = lengths.get(rider.pos.segmentId);
+    if (lengthM === undefined) continue;
+    // Peer extrapolation can overshoot a dead end before the next packet arrives.
+    const pos = { ...rider.pos, distM: Math.min(Math.max(rider.pos.distM, 0), lengthM) };
+    const progress = networkDistanceM(network, origin, pos);
+    const existing = riders.get(rider.userId);
+    if (existing === undefined || progress > existing.progress) {
+      riders.set(rider.userId, { pos, progress });
+    }
+  }
+  // Map insertion order preserves me-first ties even when duplicate entries are replaced.
+  let leader: { userId: string; pos: NetPos; progress: number } | undefined;
+  for (const [userId, rider] of riders) {
+    if (leader === undefined || rider.progress > leader.progress) leader = { userId, ...rider };
+  }
+  if (leader === undefined) return warnings;
+  for (const [userId, rider] of riders) {
+    if (userId === leader.userId) continue;
+    // Progress selects the leader; the actual road gap also includes detours along branches.
+    // One query per input above and one per retained follower keeps calls within 2 per rider.
+    const behindM = networkDistanceM(network, leader.pos, rider.pos);
+    if (previous.has(userId) ? behindM >= LAG_CLEAR_M : behindM > LAG_WARN_M) {
+      warnings.set(userId, behindM);
+    }
+  }
+  return warnings;
 }

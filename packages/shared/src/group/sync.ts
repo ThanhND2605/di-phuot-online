@@ -86,7 +86,23 @@ export function predictDistM(
     throw new RangeError('Elapsed time must be finite and nonnegative');
   }
   // Match the simulation's distance scale so constant speed needs only heartbeats.
-  return motion.distM + (motion.speedMps * SPEED_SCALE * elapsedMs) / 1000;
+  return motion.distM + ((motion.dir ?? 1) * motion.speedMps * SPEED_SCALE * elapsedMs) / 1000;
+}
+
+function normalizeHeading(angle: number): number {
+  const wrapped = Math.atan2(Math.sin(angle), Math.cos(angle));
+  return wrapped <= -Math.PI ? Math.PI : wrapped;
+}
+
+function predictWorld(motion: RideMotion, elapsedMs: number): { x: number; y: number } | undefined {
+  if (motion.x === undefined || motion.y === undefined) return undefined;
+  const distanceM = (motion.speedMps * SPEED_SCALE * elapsedMs) / 1000;
+  // World heading already describes travel direction, including when reversing on a segment.
+  const heading = motion.headingRad ?? 0;
+  return {
+    x: motion.x + Math.sin(heading) * distanceM,
+    y: motion.y + Math.cos(heading) * distanceM,
+  };
 }
 
 export function shouldSend(
@@ -99,6 +115,28 @@ export function shouldSend(
   // Rate limiting comes first, including when the local clock moves backwards.
   if (elapsedMs < SYNC_MIN_INTERVAL_MS) return false;
   if (elapsedMs >= SYNC_HEARTBEAT_MS) return true;
+  const before = last.motion;
+  if (
+    current.segmentId !== before.segmentId ||
+    current.dir !== before.dir ||
+    current.activity !== before.activity ||
+    current.crashTier !== before.crashTier
+  )
+    return true;
+  if (
+    current.headingRad !== undefined &&
+    before.headingRad !== undefined &&
+    Math.abs(normalizeHeading(current.headingRad - before.headingRad)) > SYNC_HEADING_ERROR_RAD
+  )
+    return true;
+  const predicted = predictWorld(before, elapsedMs);
+  if (
+    predicted !== undefined &&
+    current.x !== undefined &&
+    current.y !== undefined &&
+    Math.hypot(current.x - predicted.x, current.y - predicted.y) > SYNC_DIST_ERROR_M
+  )
+    return true;
   return (
     Math.abs(current.distM - predictDistM(last.motion, elapsedMs)) > SYNC_DIST_ERROR_M ||
     Math.abs(current.lateralM - last.motion.lateralM) > SYNC_LATERAL_ERROR_M ||
@@ -132,19 +170,40 @@ export function sampleTrack(track: Track, nowMs: number): RideMotion | null {
       const ratio = (t - left.atMs) / (right.atMs - left.atMs);
       const a = left.motion;
       const b = right.motion;
+      const samePositionFrame = a.segmentId === b.segmentId && a.dir === b.dir;
+      // A branch switch cannot interpolate segment-local distance across unrelated origins.
+      const position = ratio < 0.5 ? a : b;
+      const heading =
+        a.headingRad === undefined
+          ? b.headingRad
+          : b.headingRad === undefined
+            ? a.headingRad
+            : a.headingRad + normalizeHeading(b.headingRad - a.headingRad) * ratio;
       return {
-        distM: Math.max(0, a.distM + (b.distM - a.distM) * ratio),
+        ...a,
+        segmentId: position.segmentId,
+        dir: position.dir,
+        distM: Math.max(
+          0,
+          samePositionFrame ? a.distM + (b.distM - a.distM) * ratio : position.distM,
+        ),
         lateralM: a.lateralM + (b.lateralM - a.lateralM) * ratio,
         speedMps: a.speedMps + (b.speedMps - a.speedMps) * ratio,
         leanRad: a.leanRad + (b.leanRad - a.leanRad) * ratio,
+        ...(a.x !== undefined && a.y !== undefined && b.x !== undefined && b.y !== undefined
+          ? { x: a.x + (b.x - a.x) * ratio, y: a.y + (b.y - a.y) * ratio }
+          : {}),
+        ...(heading === undefined ? {} : { headingRad: normalizeHeading(heading) }),
       };
     }
     left = right;
   }
 
   // A missing peer must stop advancing after a bounded prediction window.
+  const elapsedMs = Math.min(t - left.atMs, SYNC_MAX_EXTRAPOLATE_MS);
   return {
     ...left.motion,
-    distM: Math.max(0, predictDistM(left.motion, Math.min(t - left.atMs, SYNC_MAX_EXTRAPOLATE_MS))),
+    ...predictWorld(left.motion, elapsedMs),
+    distM: Math.max(0, predictDistM(left.motion, elapsedMs)),
   };
 }
