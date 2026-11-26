@@ -1882,3 +1882,16 @@
     top: 110px;
   }
 }
+
+.hud-crash small,
+.hud-injury small {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.hud-injury {
+  border-left: 4px solid #a14828;
+  padding-left: 10px;
+  color: #9c3f2d;
+}

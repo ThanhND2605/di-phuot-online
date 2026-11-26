@@ -1,4 +1,10 @@
 export const vi = {
+  'hud.crash.light': 'Ngã nhẹ, dựng xe dậy…',
+  'hud.crash.scrape': 'Ngã trầy xước, xe bị móp…',
+  'hud.crash.heavy': 'Ngã nặng! Bạn bị chấn thương.',
+  'hud.injury': 'Chấn thương',
+  'hud.injurySevere': 'Chấn thương nặng',
+  'hud.injuryHelp': 'Giảm thể lực tối đa và tốc độ. Dùng túi cứu thương hoặc ngủ homestay.',
   'cutscene.skip': 'Bỏ qua',
   'cutscene.skipHint': 'Space / Esc',
   'cutscene.restStop.line1': 'Nghỉ chân chút đã, bà con bản vẫy tay chào.',

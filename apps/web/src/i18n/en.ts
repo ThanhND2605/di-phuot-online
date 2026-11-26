@@ -1,6 +1,13 @@
 import type { vi } from './vi';
 
 export const en: Record<keyof typeof vi, string> = {
+  'hud.crash.light': 'Minor fall, picking up the bike…',
+  'hud.crash.scrape': 'Scraped up, the bike is dented…',
+  'hud.crash.heavy': 'Heavy crash! You are injured.',
+  'hud.injury': 'Injury',
+  'hud.injurySevere': 'Severe injury',
+  'hud.injuryHelp':
+    'Maximum stamina and speed reduced. Use a first-aid kit or sleep at a homestay.',
   'cutscene.skip': 'Skip',
   'cutscene.skipHint': 'Space / Esc',
   'cutscene.restStop.line1': 'Time for a short break; a villager waves hello.',

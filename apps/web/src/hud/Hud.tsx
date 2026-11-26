@@ -9,7 +9,7 @@ import { EventCard } from './EventCard';
 import { BackpackPanel } from './BackpackPanel';
 import { useEffect, useState } from 'react';
 import type { RefObject } from 'react';
-import { isNight, SIM_CONSTANTS, timeOfDay, weekday } from '@phuot/shared';
+import { INJURY_MAX_STAMINA, isNight, SIM_CONSTANTS, timeOfDay, weekday } from '@phuot/shared';
 import { t, type Locale } from '../i18n';
 import { getChatStore, getGroupRideSync, getRoomStore } from '../net/room-client';
 import type { FriendRide, RideWarning } from '../net/group-ride-sync';
@@ -150,7 +150,12 @@ function ResourceBar({
 }) {
   const value = useGameStore((s) => s?.sim[resource]);
   const fuel = resource === 'fuelL';
-  const max = fuel ? SIM_CONSTANTS.tankL : 100;
+  const injury = useGameStore((s) => s?.sim.injury ?? 'none');
+  const max = fuel
+    ? SIM_CONSTANTS.tankL
+    : resource === 'stamina'
+      ? INJURY_MAX_STAMINA[injury]
+      : 100;
   const percent = ((value ?? 0) / max) * 100;
   const danger =
     value !== undefined && (fuel ? percent < 15 : resource === 'stamina' && value < 30);
@@ -184,7 +189,26 @@ function ResourceBar({
   );
 }
 
+function InjuryBadge() {
+  const injury = useGameStore((s) => s?.sim.injury ?? 'none');
+  if (injury === 'none') return null;
+  return (
+    <div className="hud-injury" data-testid="hud-injury" role="status">
+      <strong>{t(injury === 'severe' ? 'hud.injurySevere' : 'hud.injury')}</strong>
+      <small>{t('hud.injuryHelp')}</small>
+    </div>
+  );
+}
+
+const crashFaultNames = {
+  flatTyre: 'event.flat-tyre.title',
+  brakeFade: 'event.brake-fade.title',
+  brokenChain: 'event.broken-chain.title',
+  overheat: 'event.overheat.title',
+} as const;
+
 function Alerts() {
+  const crash = useGameStore((s) => s?.session.activeCrash);
   const events = useGameStore((s) => s?.recentEvents);
   const fuelEmpty = useGameStore((s) => s?.sim.fuelL === 0);
   const exhausted = useGameStore((s) => s?.sim.stamina === 0);
@@ -201,10 +225,17 @@ function Alerts() {
           : undefined;
   return (
     <div className="hud-alerts" role="status" aria-live="polite">
-      {key && (
-        <div className="hud-toast">
-          <span aria-hidden="true">⚠</span> <span>{t(key)}</span>
+      {crash ? (
+        <div className="hud-toast hud-crash" data-testid="crash-banner" data-tier={crash.tier}>
+          <span>{t(`hud.crash.${crash.tier}`)}</span>
+          {crash.newFault && <small>{t(crashFaultNames[crash.newFault])}</small>}
         </div>
+      ) : (
+        key && (
+          <div className="hud-toast">
+            <span aria-hidden="true">⚠</span> <span>{t(key)}</span>
+          </div>
+        )
       )}
     </div>
   );
@@ -440,12 +471,15 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   const finished = useGameStore((s) => Boolean(s?.session.finished));
   const saveFailed = useGameStore((s) => Boolean(s?.session.saveFailed));
   const photo = useGameStore((s) => Boolean(s?.session.photo));
-  const canPhoto = useGameStore((s) =>
-    Boolean(s && !s.preparing && !s.backpack && !s.menu && !s.event),
-  );
+  const canPhoto = useGameStore((s) => Boolean(s && !s.session.paused));
   const preparing = useGameStore((s) => s?.preparing);
   const paused = useGameStore(
-    (s) => s?.preparing || s?.backpack || Boolean(s?.event) || Boolean(s?.session.photo),
+    (s) =>
+      s?.preparing ||
+      s?.backpack ||
+      Boolean(s?.event) ||
+      Boolean(s?.session.photo) ||
+      Boolean(s?.session.activeCrash),
   );
   return (
     <div className="hud">
@@ -469,6 +503,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
         {!fly && (
           <section className="hud-resources hud-panel" aria-label={t('hud.resources')}>
             {!preparing && <Wallet />}
+            <InjuryBadge />
             <ResourceBar resource="fuelL" icon="⛽" label="hud.fuel" />
             <ResourceBar resource="stamina" icon="ϟ" label="hud.stamina" />
             <ResourceBar resource="satiety" icon="🍙" label="hud.satiety" />

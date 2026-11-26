@@ -34,7 +34,7 @@ import { t } from '../i18n';
 import { useGameStore } from '../state/game-store';
 import { registerPhotoRenderer, requestGroupCapture } from '../photo/photo-service';
 import { RideKeyboard } from '../ride/input';
-import { SimSession } from '../ride/sim-session';
+import { CRASH_RECOVERY_MS, SimSession } from '../ride/sim-session';
 import { MiniMapProvider } from '../hud/MiniMap';
 import { Hud, SimTelemetry } from '../hud/Hud';
 import { RiderModel } from '../ride/RiderModel';
@@ -303,6 +303,7 @@ class RideSession {
   propose(dtS: number) {
     this.syncPose();
     if (this.sim.paused) {
+      this.impact = null;
       this.keyboard.release();
       return this.state;
     }
@@ -329,6 +330,7 @@ class RideSession {
   commit(next: SteerRideState) {
     this.sim.commit(this.state, next, this.context.dtS, this.grade, this.keyboard.input.brake);
     this.state = next;
+    if (this.impact) this.sim.crash(this.impact.speedMps * 3.6);
     this.rememberProjection();
   }
 
@@ -499,6 +501,7 @@ class WorldRuntime {
   private loggedError = false;
   private elapsed = 0;
   private frames = 0;
+  private debugCrash = new URLSearchParams(window.location.search).get('crash');
   private debugCutscene = new URLSearchParams(window.location.search).get('cutscene');
 
   constructor(data: Data, scene: ThreeScene, canvas: HTMLElement) {
@@ -552,6 +555,15 @@ class WorldRuntime {
     if (this.debugCutscene && this.areaReady && this.ride && !this.ride.sim.paused) {
       this.ride.sim.playCutscene(this.debugCutscene);
       this.debugCutscene = null;
+    }
+    const crash = this.ride?.sim.activeCrash;
+    if (crash && performance.now() - crash.startedAtMs >= CRASH_RECOVERY_MS[crash.tier])
+      this.ride?.sim.endCrash();
+    if (this.debugCrash !== null && this.areaReady && this.ride && !this.ride.sim.paused) {
+      const kmh = Number(this.debugCrash);
+      if (this.debugCrash.trim() !== '' && Number.isFinite(kmh) && kmh >= 0)
+        this.ride.sim.crash(kmh);
+      this.debugCrash = null;
     }
     const steps = frameSteps(dt);
     const frameDt = steps.reduce((sum, step) => sum + step, 0);

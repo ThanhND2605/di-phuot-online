@@ -8,6 +8,7 @@ import {
   SAVE_VERSION,
   SAVE_MAX_PENDING_EVENTS,
   applyChoice,
+  applyCrash,
   initEventState,
   nextEvent,
   seededWeather,
@@ -15,6 +16,7 @@ import {
 } from '@phuot/shared';
 import type {
   Cutscene,
+  CrashTier,
   SaveGame,
   Room,
   TripStats,
@@ -72,6 +74,12 @@ import { writeSave } from '../lib/save-storage';
 import { writeGroupSave } from '../lib/group-save-storage';
 import { fetchWeather } from '../lib/weather';
 import { parseStartHour } from './start-hour';
+
+export const CRASH_RECOVERY_MS: Readonly<Record<CrashTier, number>> = {
+  light: 3000,
+  scrape: 4000,
+  heavy: 6000,
+};
 
 export class SimSession {
   private readonly persistentUrl: boolean;
@@ -187,6 +195,34 @@ export class SimSession {
   get mountedPhotoPose() {
     return this.content.photoOptions.poses.find((pose) => pose.stance === 'mounted')!;
   }
+  activeCrash: { tier: CrashTier; newFault: FaultId | null; startedAtMs: number } | undefined;
+  crash(impactKmh: number): boolean {
+    if (this.paused || !Number.isFinite(impactKmh) || impactKmh < 0) return false;
+    const result = applyCrash(this.state, impactKmh, this.difficulty);
+    this.activeCrash = {
+      tier: result.tier,
+      newFault: result.newFault,
+      startedAtMs: performance.now(),
+    };
+    this.ride.speedMps = this.rideSource.speedMps = 0;
+    this.input.throttle = this.input.brake = this.input.steer = 0;
+    const events: SimEvent[] = result.newFault
+      ? [{ type: 'breakdown', fault: result.newFault }]
+      : [];
+    this.recentEvents = this.recentEvents
+      .concat(events.map((event) => ({ event, clockMin: result.state.clockMin })))
+      .slice(-5);
+    // Pause before scheduling so fault events wait until the bike is upright.
+    this.finish({ ok: true, state: result.state }, this.ride.odometerM, this.weather, events);
+    this.saveNow();
+    return true;
+  }
+  endCrash() {
+    if (!this.activeCrash) return;
+    this.activeCrash = undefined;
+    this.showPending();
+    this.publish(this.ride);
+  }
   cutscene: { definition: Cutscene; startedAtMs: number; subtitleKeys: string[] } | undefined;
   playCutscene(id: string): boolean {
     if (this.paused) return false;
@@ -249,6 +285,7 @@ export class SimSession {
       Boolean(this.menu) ||
       Boolean(this.event) ||
       Boolean(this.cutscene) ||
+      Boolean(this.activeCrash) ||
       Boolean(this.photo)
     );
   }
@@ -556,7 +593,15 @@ export class SimSession {
   }
 
   toggleBackpack() {
-    if (this.preparing || this.menu || this.event || this.photo || this.cutscene) return;
+    if (
+      this.preparing ||
+      this.menu ||
+      this.event ||
+      this.photo ||
+      this.cutscene ||
+      this.activeCrash
+    )
+      return;
     this.backpack = !this.backpack;
     this.showPending();
     this.ride.speedMps = 0;
