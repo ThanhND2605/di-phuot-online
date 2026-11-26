@@ -208,11 +208,12 @@ const crashFaultNames = {
 } as const;
 
 function RescueOverlay() {
+  const cutscene = useGameStore((s) => Boolean(s?.session.cutscene));
   const rescue = useGameStore((s) => s?.session.activeRescue);
   if (!rescue) return null;
   return (
     <section
-      className="rescue-overlay"
+      className={`rescue-overlay${cutscene ? ' rescue-overlay-compact' : ''}`}
       data-testid="rescue-overlay"
       role="status"
       aria-live="polite"

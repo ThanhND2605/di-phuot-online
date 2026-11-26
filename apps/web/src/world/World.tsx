@@ -68,6 +68,7 @@ type Stats = WorldStats & {
   initialized: boolean;
   speedKmh: number;
   markers: number;
+  poiMarkersVisible: boolean;
   drawCalls: number;
   sceneryInstances: number;
   waterPieces: number;
@@ -418,24 +419,25 @@ class RideSession {
   }
 
   cliffFall() {
+    if (this.sim.paused) return;
     const rule = this.cliffRules[this.sim.difficulty.id];
+    // Recover before cliffFall saves and anchors the scene, including a trip-ending fall.
+    // Preserve SimSession's shared ride reference for saves and recovery publication.
+    Object.assign(
+      this.state,
+      rescueToRoad(this.state, this.context.network, this.context.roadHalfWidthM),
+    );
+    this.rememberProjection();
+    this.drawnElevM = undefined;
+    this.settlingGround = false;
+    this.surface = 'road';
+    this.hazard = null;
+    this.impact = null;
     this.sim.cliffFall({ minutes: rule.rescueMinutes, priceVnd: rule.rescuePriceVnd });
   }
 
   endRescue() {
-    if (!this.sim.finished) {
-      // Preserve SimSession's shared ride reference for saves and recovery publication.
-      Object.assign(
-        this.state,
-        rescueToRoad(this.state, this.context.network, this.context.roadHalfWidthM),
-      );
-      this.rememberProjection();
-      this.drawnElevM = undefined;
-      this.settlingGround = false;
-      this.surface = 'road';
-      this.hazard = null;
-      this.impact = null;
-    }
+    // Recovery already happened before saving; repeated completion must not move the bike.
     this.sim.endRescue();
   }
 
@@ -714,7 +716,7 @@ class WorldRuntime {
         this.debugTree = false;
     }
     const rescue = this.ride?.sim.activeRescue;
-    if (rescue && performance.now() - rescue.startedAtMs >= RESCUE_SCREEN_MS)
+    if (rescue && !rescue.cutscene && performance.now() - rescue.startedAtMs >= RESCUE_SCREEN_MS)
       this.ride?.endRescue();
     if (this.debugCliff > 0 && this.areaReady && this.ride && !this.ride.sim.paused) {
       this.ride.cliffFall();
@@ -792,9 +794,13 @@ class WorldRuntime {
     this.scenery.update(this.terrain, camera);
     this.landmarks.update(camera, this.terrain.group);
     this.markers.update(this.ride?.state ?? this.flyPosition, camera, this.terrain.group);
+    // POI signs belong to navigation and can obscure actors at the scene origin.
+    const poiMarkersVisible = !this.ride?.sim.cutscene;
+    const markersChanged = this.markers.group.visible !== poiMarkersVisible;
+    this.markers.group.visible = poiMarkersVisible;
     this.elapsed += dt;
     this.frames++;
-    if (this.elapsed >= 1 || changed) {
+    if (this.elapsed >= 1 || changed || markersChanged) {
       report({
         friends: this.remoteRiders?.count ?? 0,
         friendKm: this.remoteRiders?.friendKm ?? '',
@@ -808,6 +814,7 @@ class WorldRuntime {
         lookYawDeg: Math.round(((this.ride?.look.state.yawRad ?? 0) * 180) / Math.PI),
         rideHeadingDeg: ((this.ride?.headingRad ?? 0) * 180) / Math.PI,
         markers: this.markers.count,
+        poiMarkersVisible,
         drawCalls,
         fps: Math.round(this.frames / this.elapsed),
         km: (this.ride?.state.distM ?? this.fly?.distM ?? 0) / 1000,
@@ -928,6 +935,7 @@ export function World() {
     lookYawDeg: 0,
     rideHeadingDeg: 0,
     markers: 0,
+    poiMarkersVisible: true,
     drawCalls: 0,
     initialized: false,
     fps: 0,
@@ -970,6 +978,7 @@ export function World() {
       data-photo-mode="0"
       data-world-ready={stats.ready && !stats.failed}
       data-poi-markers={stats.markers}
+      data-poi-markers-visible={stats.poiMarkersVisible ? '1' : '0'}
       data-draw-calls={stats.drawCalls}
       data-ride-speed={stats.speedKmh}
       data-ride-heading={stats.rideHeadingDeg.toFixed(1)}
