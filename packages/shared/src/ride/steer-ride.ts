@@ -27,6 +27,7 @@ export interface SteerRideContext extends NetRideContext {
 }
 
 export const STEER_SHOULDER_M = 1.5;
+export const ASSIST_RECOVER_M = 2;
 export const OFFROAD_MAX_M = 50;
 export const OFFROAD_SPEED_CAP_MPS = 25 / 3.6;
 export const CRASH_MIN_SPEED_MPS = 8 / 3.6;
