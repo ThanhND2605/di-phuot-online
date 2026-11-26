@@ -25,7 +25,16 @@ const ActorKeyframeSchema = z
     ]),
   })
   .strict();
-const propLooks = ['corn-grill', 'first-aid-kit', 'tow-cart', 'toolbox', 'bike'];
+const propLooks = [
+  'corn-grill',
+  'first-aid-kit',
+  'tow-cart',
+  'toolbox',
+  'bike',
+  'sleeping-mat',
+  'lantern',
+  'house-front',
+];
 export const ActorSchema = z
   .object({
     id: z.string().min(1),
@@ -42,6 +51,8 @@ export const ActorSchema = z
 
 export const ShotSchema = z
   .object({
+    // Omission preserves legacy data; the stage interprets it as daylight.
+    light: z.enum(['day', 'night', 'dawn']).optional(),
     durationS: finite
       .min(0.5, 'Shot duration must be at least 0.5 s')
       .max(20, 'Shot duration must be at most 20 s'),

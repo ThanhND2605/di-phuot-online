@@ -22,6 +22,7 @@ export class ActorResources {
   readonly ball = new SphereGeometry(1, 12, 8);
   readonly skirt = new CylinderGeometry(0.29, 0.46, 0.48, 12);
   readonly wheel = new TorusGeometry(0.27, 0.075, 8, 16);
+  readonly tile = new CylinderGeometry(0.12, 0.12, 0.48, 6, 1, true, 0, Math.PI);
   private readonly materials = new Map<string, MeshLambertMaterial>();
 
   part(
@@ -34,13 +35,22 @@ export class ActorResources {
     sx = 1,
     sy = 1,
     sz = 1,
+    glow = false,
   ) {
-    let material = this.materials.get(color);
+    const key = `${color}:${glow}`;
+    let material = this.materials.get(key);
     if (!material) {
-      material = new MeshLambertMaterial({ color });
-      this.materials.set(color, material);
+      material = new MeshLambertMaterial({
+        color,
+        emissive: glow ? '#ff9d42' : '#000000',
+        emissiveIntensity: glow ? 1.4 : 0,
+        transparent: glow,
+      });
+      this.materials.set(key, material);
     }
     const mesh = new Mesh(geometry, material);
+    // Glowing silk is drawn after the night grade, with depth testing still enabled.
+    if (glow) mesh.renderOrder = 1001;
     mesh.position.set(x, y, z);
     mesh.scale.set(sx, sy, sz);
     mesh.castShadow = mesh.receiveShadow = true;
@@ -53,6 +63,7 @@ export class ActorResources {
     this.ball.dispose();
     this.skirt.dispose();
     this.wheel.dispose();
+    this.tile.dispose();
     for (const material of this.materials.values()) material.dispose();
     this.materials.clear();
   }
@@ -74,17 +85,25 @@ export class VillagerModel implements StageModel {
   private readonly knees = [new Group(), new Group()];
 
   constructor(resources: ActorResources, look = 'hmong-indigo') {
+    const rider = look === 'rider';
     const red = look === 'dao-red';
-    const plain = look === 'tay-plain';
-    const cloth = red ? '#92566b' : plain ? '#5b707d' : '#58658d';
+    const plain = look === 'tay-plain' || rider;
+    const cloth = rider ? '#36c9bd' : red ? '#92566b' : plain ? '#5b707d' : '#58658d';
     const trim = red ? coral : plain ? cream : '#79c7bf';
     const p = resources.part.bind(resources);
     this.group.add(this.body);
     // A 0.74 m head above a short torso echoes RiderModel, without copying specific textiles.
     p(this.body, resources.ball, cloth, 0, 1.05, 0, 0.31, 0.36, 0.23);
     p(this.body, resources.ball, skin, 0, 1.65, 0, 0.37, 0.38, 0.34);
-    p(this.body, resources.ball, red ? coral : cloth, 0, 1.93, 0.03, 0.39, 0.15, 0.36);
-    p(this.body, resources.box, trim, 0, 1.94, -0.32, 0.57, 0.06, 0.05);
+    if (rider) {
+      p(this.body, resources.ball, coral, 0, 1.84, 0.03, 0.42, 0.27, 0.39);
+      p(this.body, resources.box, cream, 0, 2.08, -0.03, 0.1, 0.05, 0.55);
+      p(this.body, resources.ball, dark, 0, 1.69, -0.3, 0.31, 0.15, 0.12);
+      p(this.body, resources.box, yellow, 0, 1.08, 0.29, 0.4, 0.48, 0.22);
+    } else {
+      p(this.body, resources.ball, red ? coral : cloth, 0, 1.93, 0.03, 0.39, 0.15, 0.36);
+      p(this.body, resources.box, trim, 0, 1.94, -0.32, 0.57, 0.06, 0.05);
+    }
     if (red) p(this.body, resources.box, coral, 0.32, 1.64, 0.13, 0.15, 0.48, 0.12);
     for (const side of [-1, 1]) {
       p(this.body, resources.ball, dark, side * 0.13, 1.67, -0.32, 0.035, 0.045, 0.025);
@@ -182,6 +201,46 @@ export function createProp(resources: ActorResources, look = 'toolbox'): StageMo
     box(metal, 0, 0.72, -0.66, 0.12, 0.8, 0.12);
     box(dark, 0, 1.2, -0.66, 0.9, 0.08, 0.12);
     p(resources.ball, cream, 0, 0.96, -0.8, 0.18, 0.16, 0.1);
+  } else if (look === 'sleeping-mat') {
+    box('#c8a76d', 0, 0.025, 0, 1, 0.05, 2);
+    for (let i = -9; i <= 9; i++) box('#dfc58e', 0, 0.052, i * 0.1, 0.94, 0.008, 0.024);
+    for (const x of [-0.47, 0.47]) box('#92566b', x, 0.055, 0, 0.045, 0.012, 2);
+    p(resources.ball, cream, 0, 0.12, -0.72, 0.32, 0.09, 0.18);
+  } else if (look === 'lantern') {
+    box('#ad815c', 0.24, 0.8, 0, 0.07, 1.6, 0.07);
+    box('#ad815c', 0.09, 1.58, 0, 0.38, 0.06, 0.07);
+    box(dark, -0.05, 1.48, 0, 0.02, 0.18, 0.02);
+    p(resources.ball, '#d94d43', -0.05, 1.25, 0, 0.175, 0.2, 0.175, true);
+    for (const y of [1.06, 1.44]) box(yellow, -0.05, y, 0, 0.19, 0.04, 0.19);
+    box(coral, -0.05, 0.97, 0, 0.035, 0.16, 0.035);
+  } else if (look === 'house-front') {
+    // Local forward is -Z, matching the bike and geographic frame adapter.
+    box('#c6a077', 0, 1.15, 0.3, 3.8, 2.3, 0.32);
+    box('#735144', 0, 0.93, 0.12, 1.05, 1.86, 0.09);
+    for (const x of [-0.4, -0.2, 0, 0.2, 0.4]) box('#91634b', x, 0.93, 0.06, 0.025, 1.8, 0.035);
+    box('#d8ba92', 0, 0.08, -0.42, 4, 0.16, 1.4);
+    for (const x of [-1.7, 1.7]) box('#91634b', x, 1.18, -0.86, 0.12, 2.2, 0.12);
+    for (const side of [-1, 1]) {
+      const roof = box('#796b69', 0, 2.61, side * 0.53, 4.1, 0.1, 1.28);
+      roof.rotation.x = side * 0.48;
+      // Alternating convex/concave half-cylinders suggest âm dương clay tiles.
+      for (let col = -9; col <= 9; col++) {
+        for (let row = 0; row < 3; row++) {
+          const z = side * (0.18 + row * 0.36);
+          const tile = p(
+            resources.tile,
+            col % 2 ? '#887975' : '#a28a7b',
+            col * 0.21,
+            2.96 - Math.abs(z) * 0.52,
+            z,
+            1,
+            1,
+            1,
+          );
+          tile.rotation.set(Math.PI / 2 + side * 0.48, col % 2 ? Math.PI : 0, 0);
+        }
+      }
+    }
   } else if (look === 'corn-grill') {
     box(dark, 0, 0.65, 0, 0.95, 0.2, 0.6);
     for (const x of [-0.38, 0.38])
