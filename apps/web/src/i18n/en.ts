@@ -1,6 +1,7 @@
 import type { vi } from './vi';
 
 export const en: Record<keyof typeof vi, string> = {
+  'hud.denseBrush': 'The brush is too dense — head back to the road!',
   'hud.crash.light': 'Minor fall, picking up the bike…',
   'hud.crash.scrape': 'Scraped up, the bike is dented…',
   'hud.crash.heavy': 'Heavy crash! You are injured.',

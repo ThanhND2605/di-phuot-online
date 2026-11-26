@@ -65,3 +65,36 @@ test('light crash recovers after three seconds without injury', async ({ page })
   expect(Date.now() - started).toBeGreaterThanOrEqual(2000);
   await expect(page.getByTestId('hud-injury')).toBeHidden();
 });
+
+test('heavy fall is visible under the readable banner and fades back to normal', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.clock.install({ time: new Date('2030-01-01T00:00:00Z') });
+  await start(page, 50);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  const world = page.locator('[data-world-ready]');
+  await page.clock.runFor(500);
+  await expect
+    .poll(async () => Number(await world.getAttribute('data-crash-fade')))
+    .toBeGreaterThan(0);
+  await expect(page.getByTestId('crash-banner')).toBeVisible();
+  await page.screenshot({ path: 'screenshots/crash-fall.png' });
+  await page.clock.resume();
+  await expect(page.getByTestId('crash-banner')).toBeHidden({ timeout: 8500 });
+  await expect(world).toHaveAttribute('data-crash-fade', '0');
+});
+
+test('light fall stays almost undimmed throughout recovery', async ({ page }) => {
+  test.setTimeout(60_000);
+  await start(page, 10);
+  const world = page.locator('[data-world-ready]');
+  for (let sample = 0; sample < 35; sample++) {
+    const fade = Number(await world.getAttribute('data-crash-fade'));
+    expect(fade).toBeGreaterThanOrEqual(0);
+    expect(fade).toBeLessThanOrEqual(0.2);
+    await page.waitForTimeout(100);
+  }
+  await expect(world).toHaveAttribute('data-crash-fade', '0');
+});

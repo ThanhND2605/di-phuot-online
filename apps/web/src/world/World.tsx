@@ -16,6 +16,7 @@ import {
   sampleRouteAt,
   initSteerRide,
   stepSteerRide,
+  OFFROAD_MAX_M,
 } from '@phuot/shared';
 import type {
   DifficultyId,
@@ -37,6 +38,7 @@ import { RideKeyboard } from '../ride/input';
 import { CRASH_RECOVERY_MS, SimSession } from '../ride/sim-session';
 import { MiniMapProvider } from '../hud/MiniMap';
 import { Hud, SimTelemetry } from '../hud/Hud';
+import { crashPose } from '../ride/crash-animation';
 import { RiderModel } from '../ride/RiderModel';
 import { PhotoCamera } from '../ride/PhotoCamera';
 import { ChaseCamera } from '../ride/ChaseCamera';
@@ -86,6 +88,7 @@ type Data = Awaited<ReturnType<typeof loadWorld>> & {
 };
 
 class RideSession {
+  private readonly crashFrame = crashPose('light', CRASH_RECOVERY_MS.light / 1000);
   headingRad = 0;
   readonly keyboard = new RideKeyboard();
   readonly model = new RiderModel();
@@ -373,9 +376,26 @@ class RideSession {
       this.sim.mountedPhotoPose;
     this.model.setPose(this.sim.photo ? pose.id : null, pose.stance);
     this.model.update(this.state, point, point.grade);
+    const crash = this.sim.activeCrash;
+    const crashTimeS = crash ? Math.max(0, (performance.now() - crash.startedAtMs) / 1000) : 0;
+    crashPose(
+      crash?.tier ?? 'light',
+      crash ? crashTimeS : CRASH_RECOVERY_MS.light / 1000,
+      this.crashFrame,
+    );
+    this.model.applyCrash(this.crashFrame);
     const photo = Boolean(this.sim.photo);
     const target = (this.photoTarget ??= this.canvas.closest<HTMLElement>('[data-world-ready]'));
     if (target) {
+      this.writePhotoValue(target, 'crashFade', this.crashFrame.fade);
+      target.style.setProperty('--crash-fade', String(this.crashFrame.fade));
+      this.writePhotoValue(
+        target,
+        'denseBrush',
+        Math.abs(this.state.lateralM) > this.context.roadHalfWidthM + 1.5 + OFFROAD_MAX_M - 10
+          ? '1'
+          : '0',
+      );
       this.writePhotoValue(target, 'rideSegment', this.state.segmentId);
       this.writePhotoValue(target, 'rideDir', this.state.dir);
       this.writePhotoValue(target, 'rideHeadingRad', this.state.headingRad);
@@ -455,6 +475,8 @@ class RideSession {
       this.model.group.position,
       terrain.group,
       this.sim.paused ? this.look.state : this.look.update(dtS, this.state.speedMps),
+      this.crashFrame.shakeM,
+      crashTimeS,
     );
     if (this.returningCamera) {
       // Decay an offset from the moving chase view so returning cannot trail the bike forever.
@@ -695,7 +717,9 @@ function Scene({
 }) {
   const { scene, gl, camera, setFrameloop, invalidate } = useThree();
   useEffect(() => registerPhotoRenderer(() => ({ gl, scene, camera })), [gl, scene, camera]);
-  const paused = useGameStore((state) => Boolean(state?.session.paused && !state.session.photo));
+  const paused = useGameStore((state) =>
+    Boolean(state?.session.paused && !state.session.photo && !state.session.activeCrash),
+  );
   useEffect(() => {
     setFrameloop(paused ? 'demand' : 'always');
     if (!paused) return;
@@ -816,6 +840,7 @@ export function World() {
           <Scene data={data} report={setStats} target={worldRef} positionRef={positionRef} />
         )}
       </Canvas>
+      <div className="crash-shade" aria-hidden="true" />
       <SimTelemetry target={worldRef} fly={fly} />
       <MiniMapProvider value={miniMap}>
         <Hud stats={stats} fly={fly} />

@@ -483,6 +483,9 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   );
   return (
     <div className="hud">
+      <p className="brush-hint hud-panel" role="status">
+        {t('hud.denseBrush')}
+      </p>
       <div hidden={photo || finished || cutscene}>
         {!fly && <Vision />}
         <header className="hud-map-area">

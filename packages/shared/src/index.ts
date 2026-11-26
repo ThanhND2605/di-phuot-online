@@ -372,5 +372,9 @@ export {
   stepSteerRide,
   minTurnRadiusM,
   STEER_SHOULDER_M,
+  OFFROAD_MAX_M,
+  OFFROAD_SPEED_CAP_MPS,
+  CRASH_MIN_SPEED_MPS,
+  WALL_SLOPE_DEG,
 } from './ride/steer-ride.ts';
 export type { SteerRideState, SteerRideContext } from './ride/steer-ride.ts';

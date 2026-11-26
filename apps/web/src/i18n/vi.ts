@@ -1,4 +1,5 @@
 export const vi = {
+  'hud.denseBrush': 'Bụi rậm dày quá, quay lại đường thôi!',
   'hud.crash.light': 'Ngã nhẹ, dựng xe dậy…',
   'hud.crash.scrape': 'Ngã trầy xước, xe bị móp…',
   'hud.crash.heavy': 'Ngã nặng! Bạn bị chấn thương.',

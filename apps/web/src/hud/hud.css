@@ -1895,3 +1895,22 @@
   padding-left: 10px;
   color: #9c3f2d;
 }
+
+.crash-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #181b30;
+  opacity: var(--crash-fade, 0);
+}
+.brush-hint {
+  display: none;
+  position: absolute;
+  bottom: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px 20px;
+}
+[data-dense-brush='1'] .brush-hint {
+  display: block;
+}

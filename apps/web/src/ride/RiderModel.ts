@@ -1,3 +1,4 @@
+import type { CrashPose } from './crash-animation';
 import type { RideState, RouteSample } from '@phuot/shared';
 import {
   BoxGeometry,
@@ -20,6 +21,8 @@ export class RiderModel {
   readonly group = new Group();
   private lean = new Group();
   private body = new Group();
+  private riderRoot = new Group();
+  private tumble = new Group();
   private arms = [new Group(), new Group()];
   private legs = [new Group(), new Group()];
   private parent = this.lean;
@@ -56,7 +59,13 @@ export class RiderModel {
     this.part(box, dark, 0, 1.32, -0.77, 0.95, 0.09, 0.11);
     this.part(ball, cream, 0, 1.03, -0.84, 0.2, 0.18, 0.1);
     this.part(box, yellow, 0, 0.84, 0.69, 0.28, 0.15, 0.08);
-    this.lean.add(this.body);
+    this.group.add(this.riderRoot);
+    this.riderRoot.add(this.tumble);
+    this.tumble.position.y = 1.3;
+    const mount = new Group();
+    mount.position.y = -1.3;
+    this.tumble.add(mount);
+    mount.add(this.body);
     this.parent = this.body;
     // Oversized helmet and a contrasting backpack keep the rider readable from behind.
     this.part(ball, teal, 0, 1.38, 0.14, 0.31, 0.45, 0.25);
@@ -179,6 +188,18 @@ export class RiderModel {
     // Yaw then pitch keeps the lean pivot on the road, including on slopes.
     this.group.rotation.set(this.standing ? 0 : Math.atan(grade), -point.headingRad, 0, 'YXZ');
     this.lean.rotation.z = this.standing ? 0 : -state.leanRad;
+    this.riderRoot.rotation.z = this.lean.rotation.z;
+  }
+
+  applyCrash(pose: CrashPose) {
+    this.lean.rotation.z += pose.bikeRollRad;
+    this.lean.position.set(pose.bikeSlideM, Math.abs(Math.sin(pose.bikeRollRad)) * 0.3, 0);
+    this.riderRoot.position.set(
+      pose.riderOffset.right,
+      pose.riderOffset.up,
+      -pose.riderOffset.forward,
+    );
+    this.tumble.rotation.z = -pose.riderSpinRad;
   }
 
   dispose() {

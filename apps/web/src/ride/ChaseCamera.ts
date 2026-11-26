@@ -34,6 +34,8 @@ export class ChaseCamera {
     rider: Vector3,
     terrain: Group,
     look: Pick<LookState, 'yawRad' | 'pitchRad'> = { yawRad: 0, pitchRad: 0 },
+    shakeM = 0,
+    shakeTimeS = 0,
   ) {
     const headingRad = point.headingRad;
     const ahead = sampleAlongDirection(points, state.distM, state.dir, 9);
@@ -72,6 +74,10 @@ export class ChaseCamera {
     }
     camera.position.copy(rider).add(this.offset);
     this.target.copy(rider).add(this.aim);
+    // Apply before both terrain checks; never accumulate jitter into the chase boom.
+    camera.position.x += Math.sin(shakeTimeS * 43) * shakeM;
+    camera.position.y += Math.sin(shakeTimeS * 57) * shakeM;
+    camera.position.z += Math.cos(shakeTimeS * 37) * shakeM;
 
     // Test the rendered, carved terrain: route elevation alone misses the hillside on a bend.
     terrain.updateWorldMatrix(true, true);
