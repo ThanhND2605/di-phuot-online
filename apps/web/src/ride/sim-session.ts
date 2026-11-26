@@ -83,7 +83,7 @@ export const CRASH_RECOVERY_MS: Readonly<Record<CrashTier, number>> = {
   heavy: 6000,
 };
 
-// Màn cứu hộ tạm dùng thời gian thật, sẽ thay bằng hoạt cảnh kéo xe ở T23-C2.
+// Giữ thời gian cứu hộ dự phòng khi content chưa có hoạt cảnh kéo xe.
 export const RESCUE_SCREEN_MS = 4000;
 
 export class SimSession {
@@ -241,7 +241,8 @@ export class SimSession {
     this.ride.speedMps = this.rideSource.speedMps = 0;
     this.input.throttle = this.input.brake = this.input.steer = 0;
   }
-  activeRescue: { paidVnd: number; minutes: number; startedAtMs: number } | undefined;
+  activeRescue:
+    { paidVnd: number; minutes: number; startedAtMs: number; cutscene: boolean } | undefined;
   cliffFall(rules: { minutes: number; priceVnd: number }): {
     tripOver: boolean;
     paidVnd: number;
@@ -252,6 +253,7 @@ export class SimSession {
       paidVnd: result.paidVnd,
       minutes: rules.minutes,
       startedAtMs: performance.now(),
+      cutscene: false,
     };
     this.stopForRecovery();
     if (result.tripOver) {
@@ -262,17 +264,37 @@ export class SimSession {
     // Đặt trạng thái cứu hộ trước finish để sự kiện chờ tới khi cứu hộ xong.
     this.finish({ ok: true, state: result.state });
     this.saveNow();
+    // Rescue already pauses the session; presentation starts only after its result is saved.
+    this.activeRescue.cutscene = this.content.cutscenes.some((entry) => entry.id === 'keo-xe');
+    if (this.activeRescue.cutscene) this.startCutscene('keo-xe');
     return { tripOver: result.tripOver, paidVnd: result.paidVnd };
   }
   endRescue() {
     if (!this.activeRescue) return;
+    if (this.activeRescue.cutscene) this.cutscene = undefined;
     this.activeRescue = undefined;
     this.showPending();
     this.publish(this.ride);
   }
   cutscene: { definition: Cutscene; startedAtMs: number; subtitleKeys: string[] } | undefined;
+  private pendingCutscenes: string[] = [];
+  private queueCutscene(id: string) {
+    // Repeated actions in one panel share a scene, while each new visit can enqueue it again.
+    if (!this.pendingCutscenes.includes(id)) this.pendingCutscenes.push(id);
+  }
+  private showNextCutscene() {
+    if (this.paused) return false;
+    while (this.pendingCutscenes.length) {
+      const id = this.pendingCutscenes.shift();
+      if (id && this.startCutscene(id)) return true;
+    }
+    return false;
+  }
   playCutscene(id: string): boolean {
     if (this.paused) return false;
+    return this.startCutscene(id);
+  }
+  private startCutscene(id: string): boolean {
     const definition = this.content.cutscenes.find((entry) => entry.id === id);
     if (!definition) return false;
     this.cutscene = { definition, startedAtMs: performance.now(), subtitleKeys: [] };
@@ -294,7 +316,11 @@ export class SimSession {
   endCutscene() {
     if (!this.cutscene) return;
     this.cutscene = undefined;
-    this.showPending();
+    if (this.activeRescue?.cutscene) {
+      this.endRescue();
+      return;
+    }
+    if (!this.showNextCutscene()) this.showPending();
     this.publish(this.ride);
   }
   photo: { poseId: string } | undefined;
@@ -652,7 +678,7 @@ export class SimSession {
     )
       return;
     this.backpack = !this.backpack;
-    this.showPending();
+    if (this.backpack || !this.showNextCutscene()) this.showPending();
     this.ride.speedMps = 0;
     this.publish(this.ride);
   }
@@ -662,7 +688,9 @@ export class SimSession {
     const result = consumeItem(this.state, this.inventory, id);
     if (!result.ok) return result.reason;
     this.inventory = result.inventory;
-    return this.finish(result);
+    const status = this.finish(result);
+    if (status === 'success' && id === 'first-aid') this.queueCutscene('so-cuu');
+    return status;
   }
 
   openMenu(target: Poi | RouteStop) {
@@ -681,7 +709,7 @@ export class SimSession {
 
   closeMenu() {
     this.menu = undefined;
-    this.showPending();
+    if (!this.showNextCutscene()) this.showPending();
     this.saveNow();
     this.publish(this.ride);
   }
@@ -715,11 +743,14 @@ export class SimSession {
     const meal = this.content.economy.meals.find((item) => item.id === id);
     if (!meal || !this.menu || !('osmId' in this.menu) || this.menu.kind !== 'food')
       return 'unavailable';
-    return this.finish(buyMeal(this.state, meal));
+    const status = this.finish(buyMeal(this.state, meal));
+    if (status === 'success') this.queueCutscene('ngo-nuong');
+    return status;
   }
 
   stayOvernight() {
     if (!this.menu || !('osmId' in this.menu) || this.menu.kind !== 'lodging') return 'unavailable';
+    const injured = (this.state.injury ?? 'none') !== 'none';
     const status = this.finish(
       stayOvernight(
         this.state,
@@ -728,13 +759,20 @@ export class SimSession {
         this.content.economy.wakeMinuteOfDay,
       ),
     );
-    if (status === 'success') this.saveNow();
+    if (status === 'success') {
+      this.queueCutscene(injured ? 'ngu-homestay-cham-soc' : 'ngu-homestay');
+      this.saveNow();
+    }
     return status;
   }
 
   repair(fault: FaultId) {
     if (!this.menu || !('osmId' in this.menu) || this.menu.kind !== 'repair') return 'unavailable';
-    return this.finish(repairAtShop(this.state, fault, this.content.economy.repairPriceVnd[fault]));
+    const status = this.finish(
+      repairAtShop(this.state, fault, this.content.economy.repairPriceVnd[fault]),
+    );
+    if (status === 'success') this.queueCutscene('sua-xe');
+    return status;
   }
 
   rest() {
