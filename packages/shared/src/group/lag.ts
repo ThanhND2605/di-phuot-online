@@ -1,3 +1,6 @@
+import type { NetPos } from '../network/position.ts';
+import type { RoadNetwork } from '../network/schema.ts';
+
 export const LAG_WARN_M = 2000;
 export const LAG_CLEAR_M = 1800;
 
@@ -29,4 +32,25 @@ export function lagWarnings(
     }
   }
   return warnings;
+}
+
+export interface NetLagInput {
+  userId: string;
+  pos: NetPos;
+}
+
+export function networkLagWarnings(
+  network: RoadNetwork,
+  origin: NetPos,
+  me: NetLagInput,
+  friends: readonly NetLagInput[],
+  previous: ReadonlyMap<string, number> | ReadonlySet<string>,
+): Map<string, number> {
+  // Acceptance-test stub: keep the public contract without implementing E5 yet.
+  void network;
+  void origin;
+  void me;
+  void friends;
+  void previous;
+  throw new Error('not implemented');
 }

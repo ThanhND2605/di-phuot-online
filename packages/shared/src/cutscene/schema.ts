@@ -120,9 +120,19 @@ export const ShotSchema = z
     }
   });
 
+const CutsceneGroupActivitySchema = z.enum([
+  'eating',
+  'repairing',
+  'sleeping',
+  'first-aid',
+  'rescue',
+]);
+export type CutsceneGroupActivity = z.infer<typeof CutsceneGroupActivitySchema>;
+
 export const CutsceneSchema = z
   .object({
     id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Cutscene ID must be kebab-case'),
+    groupActivity: CutsceneGroupActivitySchema.optional(),
     shots: z.array(ShotSchema).min(1, 'Cutscene needs at least one shot'),
   })
   .strict();

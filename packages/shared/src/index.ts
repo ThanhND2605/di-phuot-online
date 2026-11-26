@@ -280,6 +280,8 @@ export {
 } from './room/room.ts';
 export type { Room, PresenceMember, LobbyMember, JoinCheck } from './room/room.ts';
 export {
+  GROUP_ACTIVITIES,
+  SYNC_HEADING_ERROR_RAD,
   SYNC_MIN_INTERVAL_MS,
   SYNC_HEARTBEAT_MS,
   SYNC_DIST_ERROR_M,
@@ -295,9 +297,9 @@ export {
   pushSample,
   sampleTrack,
 } from './group/sync.ts';
-export type { RideSnapshot, RideMotion, TrackSample, Track } from './group/sync.ts';
-export { LAG_WARN_M, LAG_CLEAR_M, lagWarnings } from './group/lag.ts';
-export type { LagInput } from './group/lag.ts';
+export type { GroupActivity, RideSnapshot, RideMotion, TrackSample, Track } from './group/sync.ts';
+export { LAG_WARN_M, LAG_CLEAR_M, lagWarnings, networkLagWarnings } from './group/lag.ts';
+export type { LagInput, NetLagInput } from './group/lag.ts';
 export {
   GROUP_SAVE_VERSION,
   GroupSaveSchema,
@@ -368,7 +370,7 @@ export {
   CutsceneSchema,
   parseCutscene,
 } from './cutscene/schema.ts';
-export type { Local, Actor, Shot, Cutscene } from './cutscene/schema.ts';
+export type { Local, Actor, Shot, Cutscene, CutsceneGroupActivity } from './cutscene/schema.ts';
 export { cutsceneDurationS, evaluateCutscene, cutsceneProgress } from './cutscene/timeline.ts';
 export type { CutsceneState } from './cutscene/timeline.ts';
 
@@ -412,3 +414,5 @@ export {
   insideObstacle,
 } from './ride/obstacles.ts';
 export type { ObstacleKind, Obstacle } from './ride/obstacles.ts';
+
+export { rideActivity } from './group/activity.ts';

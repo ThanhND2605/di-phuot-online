@@ -1,6 +1,20 @@
 import { z } from 'zod';
 import { SPEED_SCALE } from '../ride/motorbike.ts';
 
+export const GROUP_ACTIVITIES = [
+  'riding',
+  'crash',
+  'rescue',
+  'eating',
+  'repairing',
+  'sleeping',
+  'first-aid',
+  'photo',
+  'busy',
+] as const;
+export type GroupActivity = (typeof GROUP_ACTIVITIES)[number];
+
+export const SYNC_HEADING_ERROR_RAD = 0.15;
 export const SYNC_MIN_INTERVAL_MS = 200;
 export const SYNC_HEARTBEAT_MS = 3000;
 export const SYNC_DIST_ERROR_M = 2;
@@ -19,8 +33,39 @@ export const RideSnapshotSchema = z
     lateralM: z.number().finite(),
     speedMps: z.number().finite().nonnegative(),
     leanRad: z.number().finite(),
+    segmentId: z
+      .string()
+      .min(1)
+      .max(64)
+      .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+      .optional(),
+    dir: z.union([z.literal(1), z.literal(-1)]).optional(),
+    x: z.number().finite().optional(),
+    y: z.number().finite().optional(),
+    headingRad: z.number().finite().optional(),
+    activity: z.enum(GROUP_ACTIVITIES).optional(),
+    crashTier: z.enum(['light', 'scrape', 'heavy']).optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((snapshot, ctx) => {
+    if ((snapshot.crashTier !== undefined) !== (snapshot.activity === 'crash')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['crashTier'],
+        message: 'Crash activity requires exactly one crash tier',
+      });
+    }
+    if ((snapshot.x !== undefined) !== (snapshot.y !== undefined)) {
+      ctx.addIssue({ code: 'custom', path: ['y'], message: 'World coordinates must be paired' });
+    }
+    if ((snapshot.segmentId !== undefined) !== (snapshot.dir !== undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['dir'],
+        message: 'Segment and direction must be paired',
+      });
+    }
+  });
 
 export type RideSnapshot = z.infer<typeof RideSnapshotSchema>;
 export type RideMotion = Omit<RideSnapshot, 'userId' | 'seq'>;
@@ -34,7 +79,7 @@ export interface TrackSample {
 export type Track = readonly TrackSample[];
 
 export function predictDistM(
-  motion: { distM: number; speedMps: number },
+  motion: { distM: number; speedMps: number; dir?: 1 | -1 },
   elapsedMs: number,
 ): number {
   if (!Number.isFinite(elapsedMs) || elapsedMs < 0) {
