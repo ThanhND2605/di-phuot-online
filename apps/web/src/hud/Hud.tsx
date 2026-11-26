@@ -207,6 +207,33 @@ const crashFaultNames = {
   overheat: 'event.overheat.title',
 } as const;
 
+function RescueOverlay() {
+  const rescue = useGameStore((s) => s?.session.activeRescue);
+  if (!rescue) return null;
+  return (
+    <section
+      className="rescue-overlay"
+      data-testid="rescue-overlay"
+      role="status"
+      aria-live="polite"
+    >
+      <div>
+        <h2>{t('hud.rescue')}</h2>
+        <p>
+          {t('hud.rescueTime').replace(
+            '{time}',
+            t('summary.hoursMinutes')
+              .replace('{h}', String(Math.floor(rescue.minutes / 60)))
+              .replace('{m}', String(rescue.minutes % 60)),
+          )}
+        </p>
+        <p>{t('hud.rescuePaid').replace('{money}', money(rescue.paidVnd))}</p>
+        <p>{t('hud.rescueInjury')}</p>
+      </div>
+    </section>
+  );
+}
+
 function Alerts() {
   const crash = useGameStore((s) => s?.session.activeCrash);
   const events = useGameStore((s) => s?.recentEvents);
@@ -468,6 +495,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   const cutscene = useGameStore((s) => Boolean(s?.session.cutscene));
   const inGroup = useGameStore((s) => Boolean(s?.session.group));
   const room = inGroup && !fly ? getRoomStore() : undefined;
+  const rescuing = useGameStore((s) => Boolean(s?.session.activeRescue));
   const finished = useGameStore((s) => Boolean(s?.session.finished));
   const saveFailed = useGameStore((s) => Boolean(s?.session.saveFailed));
   const photo = useGameStore((s) => Boolean(s?.session.photo));
@@ -479,7 +507,8 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
       s?.backpack ||
       Boolean(s?.event) ||
       Boolean(s?.session.photo) ||
-      Boolean(s?.session.activeCrash),
+      Boolean(s?.session.activeCrash) ||
+      Boolean(s?.session.activeRescue),
   );
   return (
     <div className="hud">
@@ -487,6 +516,9 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
         {t('hud.denseBrush')}
       </p>
       <div hidden={photo || finished || cutscene}>
+        <p className="cliff-warning hud-panel" role="status">
+          {t('hud.cliffWarn')}
+        </p>
         {!fly && <Vision />}
         <header className="hud-map-area">
           <h1>
@@ -535,13 +567,19 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
       </div>
       {room && !finished && !cutscene && <GroupChat room={room} />}
       {room && !finished && !cutscene && <GroupPhotoHud room={room} />}
-      {saveFailed && !finished && !cutscene && (
+      <RescueOverlay />
+      {rescuing && stats.failed && (
+        <p className="rescue-error" role="status">
+          {t('world.error')}
+        </p>
+      )}
+      {saveFailed && (!finished || rescuing) && !cutscene && (
         <p className="hud-save-failed hud-panel" role="status">
           {t('hud.saveFailed')}
         </p>
       )}
       <CutsceneOverlay />
-      {finished && (
+      {finished && !rescuing && (
         <>
           <TripSummary />
           <footer className="hud-footer photo-attribution">

@@ -1,6 +1,13 @@
 import type { vi } from './vi';
 
 export const en: Record<keyof typeof vi, string> = {
+  'hud.cliffWarn': 'Deep cliff!',
+  'hud.rescue': 'The villagers have helped pull your bike back up.',
+  'hud.rescueTime': 'Time lost: {time}',
+  'hud.rescuePaid': 'Paid: {money}',
+  'hud.rescueInjury': 'You have a severe injury.',
+  'summary.cliffTitle': 'Your trip has ended',
+  'summary.cliffReason': 'You were severely injured after falling off a cliff a second time.',
   'hud.denseBrush': 'The brush is too dense — head back to the road!',
   'hud.crash.light': 'Minor fall, picking up the bike…',
   'hud.crash.scrape': 'Scraped up, the bike is dented…',

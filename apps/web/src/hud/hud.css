@@ -1914,3 +1914,47 @@
 [data-dense-brush='1'] .brush-hint {
   display: block;
 }
+
+.cliff-warning {
+  display: none;
+  position: absolute;
+  top: 24%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px 24px;
+  color: #9a331c;
+  font-size: 22px;
+  font-weight: 900;
+}
+[data-cliff-warn='1'] .cliff-warning {
+  display: block;
+}
+.rescue-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #10151cf5;
+  color: #fff9eb;
+  text-align: center;
+  pointer-events: auto;
+}
+.rescue-overlay h2 {
+  font-size: clamp(22px, 4vw, 32px);
+}
+.rescue-overlay p {
+  margin-top: 18px;
+}
+.rescue-error,
+.hud-save-failed {
+  z-index: 8;
+}
+.rescue-error {
+  position: absolute;
+  top: 24px;
+  width: 100%;
+  color: #fff9eb;
+  text-align: center;
+}

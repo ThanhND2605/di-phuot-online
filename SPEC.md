@@ -170,7 +170,7 @@ Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 (T23 C1 làm song song 
     - [x] E1 (M3, test trước): lái có hướng, quay đầu bằng vòng cung, rẽ theo hướng đầu xe, hỗ trợ giữ làn, vị trí theo toạ độ thế giới.
     - [x] E2 (M2/M3, test trước): ra ngoài đường ≤ 50 m: độ cao/độ dốc địa hình trong logic thuần, giảm tốc, chặn ở 50 m. Xong: 4d06d52/8532483 (logic), task C (độ cao địa hình đã khoét trong game, vẽ xe theo mặt đất, e2e `offroad`). Va chạm `impact` mới được lưu, xử lý ở E3; HUD gợi ý quay lại đường để E3.
     - [x] E3: ngã xe theo tốc độ, trạng thái chấn thương, vật phẩm thuốc/băng gạc, cảnh ngã, camera. Xong: bf24fc0/790f776 (logic, test trước), 3bc1314 (gắn vào game + HUD), task C2 (hoạt ảnh ngã, camera rung, màn tối, gợi ý bụi rậm). Thuốc/băng gạc dùng lại vật phẩm `first-aid` có sẵn. Bạn cùng nhóm thấy trạng thái ngã: để E5.
-    - [ ] E4: vực: phát hiện, cảnh báo, tường hộ lan và cọc tiêu, cứu hộ (hoạt cảnh T23), quy tắc theo độ khó.
+    - [ ] E4: vực: phát hiện, cảnh báo, tường hộ lan và cọc tiêu, cứu hộ (hoạt cảnh T23), quy tắc theo độ khó. Đã xong: phát hiện/rào/rơi/cứu hộ (2f3b367, d50cfca), luật theo độ khó trong content (0ec8c9b), gắn vào game + cảnh báo "Vực sâu!" + màn cứu hộ tạm + tổng kết khi Thật kết thúc chuyến (task D2, debug `?cliff=<n>`). Còn: tường hộ lan đá và cọc tiêu (E4-E), hoạt cảnh kéo xe thay màn tạm (T23-C2); reload giữa màn cứu hộ 4 s thì save còn ở mép vực.
     - [ ] E5: đồng bộ nhóm có `segmentId`/`dir`/hướng xe/trạng thái ngã; cảnh báo tụt lại theo khoảng cách đường; e2e; checklist chơi thử.
     - [ ] E6: đâm cây, đá, nhà ngoài lề đường.
   - [ ] T22F: vòng Du Già bằng dữ liệu; điểm dừng Du Già; về đích TP Hà Giang.

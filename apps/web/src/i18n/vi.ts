@@ -1,4 +1,11 @@
 export const vi = {
+  'hud.cliffWarn': 'Vực sâu!',
+  'hud.rescue': 'Bà con bản đã kéo xe lên giúp bạn.',
+  'hud.rescueTime': 'Thời gian đã mất: {time}',
+  'hud.rescuePaid': 'Đã trả: {money}',
+  'hud.rescueInjury': 'Bạn bị chấn thương nặng.',
+  'summary.cliffTitle': 'Chuyến đi dừng lại',
+  'summary.cliffReason': 'Bạn bị thương nặng sau lần rơi vực thứ hai.',
   'hud.denseBrush': 'Bụi rậm dày quá, quay lại đường thôi!',
   'hud.crash.light': 'Ngã nhẹ, dựng xe dậy…',
   'hud.crash.scrape': 'Ngã trầy xước, xe bị móp…',

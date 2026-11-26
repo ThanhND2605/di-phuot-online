@@ -16,6 +16,7 @@ import {
   sampleRouteAt,
   initSteerRide,
   stepSteerRide,
+  rescueToRoad,
   OFFROAD_MAX_M,
 } from '@phuot/shared';
 import type {
@@ -35,7 +36,7 @@ import { t } from '../i18n';
 import { useGameStore } from '../state/game-store';
 import { registerPhotoRenderer, requestGroupCapture } from '../photo/photo-service';
 import { RideKeyboard } from '../ride/input';
-import { CRASH_RECOVERY_MS, SimSession } from '../ride/sim-session';
+import { CRASH_RECOVERY_MS, RESCUE_SCREEN_MS, SimSession } from '../ride/sim-session';
 import { MiniMapProvider } from '../hud/MiniMap';
 import { Hud, SimTelemetry } from '../hud/Hud';
 import { crashPose } from '../ride/crash-animation';
@@ -80,6 +81,7 @@ type Data = Awaited<ReturnType<typeof loadWorld>> & {
     | 'haGiangWater'
     | 'photoOptions'
     | 'haGiangNetwork'
+    | 'cliffRules'
     | 'laneAssist'
     | 'cutscenes'
   >;
@@ -158,10 +160,12 @@ class RideSession {
     if (document.visibilityState === 'hidden') this.sim.saveNow();
   };
   private context: SteerRideContext;
+  private cliffRules: Data['content']['cliffRules'];
   private laneAssist: Data['content']['laneAssist'];
   private readonly segments: Map<string, NetworkSegment>;
   private grade = 0;
   surface: ReturnType<typeof stepSteerRide>['surface'] = 'road';
+  hazard: ReturnType<typeof stepSteerRide>['hazard'] = null;
   impact: ReturnType<typeof stepSteerRide>['impact'] = null;
   private readonly sampler: ReturnType<typeof createGroundSampler>;
   private fallbackElevM = 0;
@@ -223,6 +227,7 @@ class RideSession {
       ...TERRAIN_CARVE,
     });
     this.laneAssist = content.laneAssist;
+    this.cliffRules = content.cliffRules;
     this.photoCamera = new PhotoCamera(canvas);
     window.addEventListener('keydown', this.photoKey);
     this.segments = new Map(
@@ -320,6 +325,7 @@ class RideSession {
         : frame.grade * this.state.dir;
     this.context.params = this.sim.params;
     this.context.assist = this.laneAssist[this.sim.difficulty.id];
+    this.context.offRoad!.cliff = this.cliffRules[this.sim.difficulty.id].mode;
     const result = stepSteerRide(
       this.state,
       this.sim.steering(this.keyboard.update(this.context.dtS)),
@@ -327,14 +333,38 @@ class RideSession {
     );
     this.surface = result.surface;
     this.impact = result.impact;
+    this.hazard = result.hazard;
     return result.state;
   }
 
   commit(next: SteerRideState) {
     this.sim.commit(this.state, next, this.context.dtS, this.grade, this.keyboard.input.brake);
     this.state = next;
-    if (this.impact) this.sim.crash(this.impact.speedMps * 3.6);
+    if (this.impact?.kind === 'wall') this.sim.crash(this.impact.speedMps * 3.6);
+    else if (this.impact?.kind === 'fall') this.cliffFall();
     this.rememberProjection();
+  }
+
+  cliffFall() {
+    const rule = this.cliffRules[this.sim.difficulty.id];
+    this.sim.cliffFall({ minutes: rule.rescueMinutes, priceVnd: rule.rescuePriceVnd });
+  }
+
+  endRescue() {
+    if (!this.sim.finished) {
+      // Preserve SimSession's shared ride reference for saves and recovery publication.
+      Object.assign(
+        this.state,
+        rescueToRoad(this.state, this.context.network, this.context.roadHalfWidthM),
+      );
+      this.rememberProjection();
+      this.drawnElevM = undefined;
+      this.settlingGround = false;
+      this.surface = 'road';
+      this.hazard = null;
+      this.impact = null;
+    }
+    this.sim.endRescue();
   }
 
   draw(camera: Camera, dtS: number, terrain: TerrainStreamer) {
@@ -387,6 +417,7 @@ class RideSession {
     const photo = Boolean(this.sim.photo);
     const target = (this.photoTarget ??= this.canvas.closest<HTMLElement>('[data-world-ready]'));
     if (target) {
+      this.writePhotoValue(target, 'cliffWarn', this.hazard && !this.sim.paused ? '1' : '0');
       this.writePhotoValue(target, 'crashFade', this.crashFrame.fade);
       target.style.setProperty('--crash-fade', String(this.crashFrame.fade));
       this.writePhotoValue(
@@ -475,8 +506,8 @@ class RideSession {
       this.model.group.position,
       terrain.group,
       this.sim.paused ? this.look.state : this.look.update(dtS, this.state.speedMps),
-      this.crashFrame.shakeM,
-      crashTimeS,
+      this.crashFrame.shakeM + (this.hazard && !this.sim.paused ? 0.03 : 0),
+      crash ? crashTimeS : performance.now() / 1000,
     );
     if (this.returningCamera) {
       // Decay an offset from the moving chase view so returning cannot trail the bike forever.
@@ -524,6 +555,10 @@ class WorldRuntime {
   private elapsed = 0;
   private frames = 0;
   private debugCrash = new URLSearchParams(window.location.search).get('crash');
+  private debugCliff = (() => {
+    const value = new URLSearchParams(window.location.search).get('cliff') ?? '';
+    return /^[1-3]$/.test(value) ? Number(value) : 0;
+  })();
   private debugCutscene = new URLSearchParams(window.location.search).get('cutscene');
 
   constructor(data: Data, scene: ThreeScene, canvas: HTMLElement) {
@@ -577,6 +612,13 @@ class WorldRuntime {
     if (this.debugCutscene && this.areaReady && this.ride && !this.ride.sim.paused) {
       this.ride.sim.playCutscene(this.debugCutscene);
       this.debugCutscene = null;
+    }
+    const rescue = this.ride?.sim.activeRescue;
+    if (rescue && performance.now() - rescue.startedAtMs >= RESCUE_SCREEN_MS)
+      this.ride?.endRescue();
+    if (this.debugCliff > 0 && this.areaReady && this.ride && !this.ride.sim.paused) {
+      this.ride.cliffFall();
+      this.debugCliff--;
     }
     const crash = this.ride?.sim.activeCrash;
     if (crash && performance.now() - crash.startedAtMs >= CRASH_RECOVERY_MS[crash.tier])
