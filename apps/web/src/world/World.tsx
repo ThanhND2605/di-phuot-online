@@ -50,6 +50,9 @@ import { PoiMarkers } from './PoiMarkers';
 import { FlyCamera } from './FlyCamera';
 import type { WorldStats } from './FpsMeter';
 import { TERRAIN_CARVE } from './terrain-config';
+import { createGroundSampler } from './ground-sampler';
+
+const RIDER_ROAD_LIFT_M = 0.15;
 
 type Stats = WorldStats & {
   friends: number;
@@ -155,6 +158,51 @@ class RideSession {
   private laneAssist: Data['content']['laneAssist'];
   private readonly segments: Map<string, NetworkSegment>;
   private grade = 0;
+  surface: ReturnType<typeof stepSteerRide>['surface'] = 'road';
+  impact: ReturnType<typeof stepSteerRide>['impact'] = null;
+  private readonly sampler: ReturnType<typeof createGroundSampler>;
+  private fallbackElevM = 0;
+  private drawnElevM: number | undefined;
+  private drawnLateralM = 0;
+  private settlingGround = false;
+
+  private smoothGroundElevation(elevM: number, grade: number) {
+    const shoulder = this.context.roadHalfWidthM + 1.5;
+    const lateral = Math.abs(this.state.lateralM);
+    const previous = this.drawnLateralM;
+    const crossed = lateral > shoulder !== previous > shoulder;
+    const nearEdge =
+      (lateral > shoulder && lateral < shoulder + 2) ||
+      (previous > shoulder && previous < shoulder + 2);
+    if (
+      this.drawnElevM !== undefined &&
+      (crossed || nearEdge || this.settlingGround) &&
+      this.state.speedMps <= 25 / 3.6 &&
+      Math.abs(grade) < 0.1
+    ) {
+      // Several simulation steps can share a slow render frame and skip the spatial blend entirely.
+      const delta = elevM - this.drawnElevM;
+      const limitM = 0.149;
+      this.settlingGround = Math.abs(delta) > limitM;
+      elevM = this.drawnElevM + Math.max(-limitM, Math.min(limitM, delta));
+    } else this.settlingGround = false;
+    this.drawnElevM = elevM;
+    this.drawnLateralM = lateral;
+    return elevM;
+  }
+  private readonly groundCameraPoints = [
+    { x: 0, y: 0, elevM: 0, distM: 0 },
+    { x: 0, y: 0, elevM: 0, distM: 0 },
+  ];
+  private groundElevM = (x: number, y: number) =>
+    this.sampler.groundElevM(x, y, this.fallbackElevM);
+
+  private groundGrade(state: SteerRideState) {
+    return (
+      this.groundElevM(state.x + Math.sin(state.headingRad), state.y + Math.cos(state.headingRad)) -
+      this.groundElevM(state.x, state.y)
+    );
+  }
 
   constructor(
     route: Route,
@@ -163,9 +211,14 @@ class RideSession {
     content: Data['content'],
     canvas: HTMLElement,
     scene: ThreeScene,
+    terrain: TerrainStreamer,
   ) {
     this.canvas = canvas;
     this.scene = scene;
+    this.sampler = createGroundSampler((key) => terrain.tiles.get(key), {
+      polylines: content.haGiangNetwork.segments.map((segment) => segment.points),
+      ...TERRAIN_CARVE,
+    });
     this.laneAssist = content.laneAssist;
     this.photoCamera = new PhotoCamera(canvas);
     window.addEventListener('keydown', this.photoKey);
@@ -221,6 +274,7 @@ class RideSession {
       curvatureAt: (segment, distM) => routeFrameAt(segment.points, distM).curvaturePerM,
       roadHalfWidthM: TERRAIN_CARVE.halfWidthM - 0.6,
       params: this.sim.params,
+      offRoad: { groundElevM: this.groundElevM },
     };
   }
 
@@ -239,6 +293,8 @@ class RideSession {
       this.projectedLateral !== this.state.lateralM ||
       this.projectedDir !== this.state.dir
     ) {
+      this.drawnElevM = undefined;
+      this.settlingGround = false;
       Object.assign(this.state, initSteerRide(this.context.network, this.state));
       this.rememberProjection();
     }
@@ -253,14 +309,21 @@ class RideSession {
     const segment = this.segments.get(this.state.segmentId)!;
     const frame = routeFrameAt(segment.points, this.state.distM);
     this.context.dtS = dtS;
-    this.grade = frame.grade * this.state.dir;
+    this.fallbackElevM = sampleRouteAt(segment.points, this.state.distM).elevM;
+    this.grade =
+      Math.abs(this.state.lateralM) > this.context.roadHalfWidthM + 1.5
+        ? this.groundGrade(this.state)
+        : frame.grade * this.state.dir;
     this.context.params = this.sim.params;
     this.context.assist = this.laneAssist[this.sim.difficulty.id];
-    return stepSteerRide(
+    const result = stepSteerRide(
       this.state,
       this.sim.steering(this.keyboard.update(this.context.dtS)),
       this.context,
-    ).state;
+    );
+    this.surface = result.surface;
+    this.impact = result.impact;
+    return result.state;
   }
 
   commit(next: SteerRideState) {
@@ -273,6 +336,31 @@ class RideSession {
     const segment = this.segments.get(this.state.segmentId)!;
     this.syncPose();
     const point = directedSampleAt(segment.points, this.state.distM, this.state.dir);
+    this.fallbackElevM = point.elevM;
+    if (this.surface === 'offroad') {
+      // Cancel RiderModel's road lift off-road and blend away the terrain's anti-z-fighting sink.
+      const t = Math.min(
+        1,
+        Math.max(0, (Math.abs(this.state.lateralM) - this.context.roadHalfWidthM - 1.5) / 2),
+      );
+      const weight = t * t * (3 - 2 * t);
+      point.elevM +=
+        (this.groundElevM(this.state.x, this.state.y) - RIDER_ROAD_LIFT_M - point.elevM) * weight;
+      point.grade = this.groundGrade(this.state);
+      // ChaseCamera samples its elevation profile along chainage; supply terrain along the bike's heading.
+      for (let i = 0; i < this.groundCameraPoints.length; i++) {
+        const sample = this.groundCameraPoints[i]!;
+        const offset = i === 0 ? -16 : 16;
+        const travel = offset * this.state.dir;
+        sample.distM = this.state.distM + offset;
+        sample.x = this.state.x + Math.sin(this.state.headingRad) * travel;
+        sample.y = this.state.y + Math.cos(this.state.headingRad) * travel;
+        const road = sampleRouteAt(segment.points, sample.distM).elevM;
+        sample.elevM =
+          road + (this.groundElevM(sample.x, sample.y) - RIDER_ROAD_LIFT_M - road) * weight;
+      }
+    }
+    point.elevM = this.smoothGroundElevation(point.elevM, point.grade);
     this.headingRad = this.state.headingRad;
     point.headingRad = this.state.headingRad;
     // RiderModel adds lateral offset; remove it from the anchor so world XY stays authoritative.
@@ -290,6 +378,8 @@ class RideSession {
       this.writePhotoValue(target, 'rideDir', this.state.dir);
       this.writePhotoValue(target, 'rideHeadingRad', this.state.headingRad);
       this.writePhotoValue(target, 'rideLateral', this.state.lateralM);
+      this.writePhotoValue(target, 'rideSurface', this.surface);
+      this.writePhotoValue(target, 'rideElev', this.model.group.position.y);
       this.writePhotoValue(target, 'rideKm', this.state.distM / 1000);
       this.writePhotoValue(target, 'photoMode', photo ? '1' : '0');
       this.writePhotoValue(target, 'photoPose', pose.id);
@@ -358,7 +448,7 @@ class RideSession {
       camera,
       dtS,
       this.state,
-      segment.points,
+      this.surface === 'offroad' ? this.groundCameraPoints : segment.points,
       point,
       this.model.group.position,
       terrain.group,
@@ -438,6 +528,7 @@ class WorldRuntime {
         data.content,
         canvas,
         scene,
+        this.terrain,
       );
       scene.add(this.ride.model.group);
     }

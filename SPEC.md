@@ -168,7 +168,7 @@ Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 (T23 C1 làm song song 
     - [x] D5: mini-map các nhánh, RemoteRiders, e2e + ảnh chụp. Fps headless (SwiftShader) chỉ 3–7 nên 60fps kiểm bằng chơi thử; broadcast segmentId/dir để ở E5.
   - [ ] T22E: lái tự nhiên, ra ngoài đường, ngã xe, vực (xem mục Mạng đường ở trên).
     - [x] E1 (M3, test trước): lái có hướng, quay đầu bằng vòng cung, rẽ theo hướng đầu xe, hỗ trợ giữ làn, vị trí theo toạ độ thế giới.
-    - [ ] E2 (M2/M3, test trước): ra ngoài đường ≤ 50 m: độ cao/độ dốc địa hình trong logic thuần, giảm tốc, chặn ở 50 m.
+    - [x] E2 (M2/M3, test trước): ra ngoài đường ≤ 50 m: độ cao/độ dốc địa hình trong logic thuần, giảm tốc, chặn ở 50 m. Xong: 4d06d52/8532483 (logic), task C (độ cao địa hình đã khoét trong game, vẽ xe theo mặt đất, e2e `offroad`). Va chạm `impact` mới được lưu, xử lý ở E3; HUD gợi ý quay lại đường để E3.
     - [ ] E3: ngã xe theo tốc độ, trạng thái chấn thương, vật phẩm thuốc/băng gạc, cảnh ngã, camera.
     - [ ] E4: vực: phát hiện, cảnh báo, tường hộ lan và cọc tiêu, cứu hộ (hoạt cảnh T23), quy tắc theo độ khó.
     - [ ] E5: đồng bộ nhóm có `segmentId`/`dir`/hướng xe/trạng thái ngã; cảnh báo tụt lại theo khoảng cách đường; e2e; checklist chơi thử.
