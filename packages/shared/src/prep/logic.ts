@@ -1,5 +1,6 @@
 import { nextRandom, repairWithKit } from '../sim/bike.ts';
 import { eat } from '../sim/body.ts';
+import { treatInjury } from '../sim/crash.ts';
 import { createInitialState } from '../sim/step.ts';
 import { SIM_CONSTANTS } from '../sim/types.ts';
 import type { BikeCondition, DifficultyParams, PartId, SimState } from '../sim/types.ts';
@@ -135,9 +136,15 @@ export function useItem(state: SimState, inv: Inventory, id: ItemId): UseItemRes
   switch (id) {
     case 'water':
     case 'dry-food':
-    case 'first-aid':
       nextState = eat(state, ITEM_FOOD[id]);
       break;
+    case 'first-aid': {
+      const injury = treatInjury(state.injury ?? 'none');
+      // tại sao: chữa trước để phần thể lực hồi được hưởng trần mới; save cũ vẫn thiếu injury.
+      const treated = injury !== (state.injury ?? 'none') ? { ...state, injury } : state;
+      nextState = eat(treated, ITEM_FOOD[id]);
+      break;
+    }
     case 'fuel-can':
       if (state.fuelL >= SIM_CONSTANTS.tankL) return { ok: false, reason: 'tankFull' };
       nextState = { ...state, fuelL: Math.min(state.fuelL + FUEL_CAN_L, SIM_CONSTANTS.tankL) };

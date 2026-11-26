@@ -14,6 +14,7 @@ const itemCount = z.number().int().min(1);
 
 export const SimStateSchema = z
   .object({
+    injury: z.enum(['none', 'injured', 'severe']).optional(),
     clockMin: nonnegative,
     startWeekday: z.number().int().min(0).max(6),
     fuelL: z.number().finite().min(0).max(SIM_CONSTANTS.tankL),
