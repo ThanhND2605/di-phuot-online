@@ -17,7 +17,7 @@ async function start(page: Page, query: string) {
 
 test('holds the main road with throttle and no steering for five seconds', async ({ page }) => {
   test.setTimeout(90_000);
-  const world = await start(page, 'km=0');
+  const world = await start(page, 'km=0&difficulty=relaxed');
   const initial = await value(world, 'km');
   await page.keyboard.down('KeyW');
   try {

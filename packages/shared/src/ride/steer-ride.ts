@@ -166,8 +166,11 @@ export function stepSteerRide(
   impact: { kind: 'wall'; speedMps: number } | { kind: 'fall'; speedMps: number } | null;
   hazard: { kind: 'cliff'; distM: number } | null;
 } {
+  const hold = state.holdLateralM ?? state.lateralM;
   if (
-    ![state.x, state.y, state.headingRad, ctx.assist].every(Number.isFinite) ||
+    ![state.x, state.y, state.headingRad, state.lateralM, hold, ctx.assist].every(
+      Number.isFinite,
+    ) ||
     ctx.assist < 0 ||
     ctx.assist > 1
   )
@@ -197,12 +200,12 @@ export function stepSteerRide(
   let distance = speedMps * SPEED_SCALE * dt;
   const roadHeading = routeHeadingAt(road.points, state.distM);
   const directedHeading = wrap(roadHeading + (state.dir === -1 ? Math.PI : 0));
-  // Heading feedback also aims slightly toward the centre, so assist corrects
-  // accumulated lane error rather than merely matching the road's tangent.
-  const target = directedHeading - Math.atan(state.lateralM / 8);
+  // Correct tangent-following lag toward the chosen offset, so curves do not
+  // cause outward drift or pull the rider back to the centre.
+  const target = directedHeading - Math.atan((state.lateralM - hold) / 8);
   const yawLimit = distance / minTurnRadiusM(ride.speedMps, ctx.params);
   const assistYaw =
-    distance > 0
+    distance > 0 && Math.abs(initial?.lateral ?? state.lateralM) <= shoulder
       ? wrap(target - state.headingRad) *
         (1 - Math.exp(-4 * ctx.assist * dt)) *
         (1 - Math.abs(input.steer))
@@ -388,6 +391,15 @@ export function stepSteerRide(
       distM: projection.distM,
       dir,
       lateralM: lateral * dir,
+      // Steering (including a pivot) chooses a new lane; a new road frame or
+      // off-road pose must not retain a target from the previous lane.
+      holdLateralM:
+        input.steer !== 0 ||
+        dir !== state.dir ||
+        road.id !== state.segmentId ||
+        Math.abs(lateral) > shoulder
+          ? lateral * dir
+          : hold,
       x,
       y,
       headingRad,
@@ -416,6 +428,8 @@ export function initSteerRide(network: RoadNetwork, ride: NetRideState): SteerRi
   );
   return {
     ...ride,
+    // Establish the chosen lane at spawn/rescue, before even an idle first step.
+    holdLateralM: ride.lateralM,
     x: point.x + ride.lateralM * Math.cos(headingRad),
     y: point.y - ride.lateralM * Math.sin(headingRad),
     headingRad,

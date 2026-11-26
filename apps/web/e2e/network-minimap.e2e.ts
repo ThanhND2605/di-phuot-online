@@ -25,7 +25,9 @@ test('network mini-map draws all segments and follows a branch rider', async ({
       },
     }),
   );
-  await page.goto('/?segment=lung-cu-cot-co&km=1&dir=-1&skipPrep=1&seed=1&weather=clear');
+  await page.goto(
+    '/?segment=lung-cu-cot-co&km=1&dir=-1&difficulty=relaxed&skipPrep=1&seed=1&weather=clear',
+  );
   const world = page.locator('[data-ride-speed]');
   const slot = page.getByTestId('minimap-slot');
   const map = slot.locator('[data-minimap-ready]');

@@ -45,9 +45,9 @@ function assist(value: number): number {
   return value;
 }
 export const laneAssist: Record<DifficultyId, number> = {
-  relaxed: assist(1), // Bám làn mạnh để người chơi tập trung ngắm cảnh.
-  phuot: assist(0.7), // Cân bằng hỗ trợ và quyền điều khiển đầu xe.
-  real: assist(0.35), // Giữ hỗ trợ nhẹ, đòi hỏi người chơi tự sửa hướng.
+  relaxed: assist(1), // Tự ôm cua, giữ vị trí ngang người chơi chọn thay vì kéo về giữa.
+  phuot: assist(0), // Người chơi tự lái qua mọi khúc cua, xe đi theo hướng đầu xe.
+  real: assist(0), // Không hỗ trợ lái, như Phượt; off-road luôn tắt hỗ trợ ở mọi độ khó.
 };
 
 type CliffRule = { mode: 'barrier' | 'fall'; rescueMinutes: number; rescuePriceVnd: number };
