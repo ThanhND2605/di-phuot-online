@@ -40,8 +40,26 @@ export function cliffAhead(
   headingRad: number,
   lookM: number,
 ): number | null {
-  void [ground, x, y, headingRad, lookM];
-  throw new Error('not implemented');
+  if (![x, y, headingRad, lookM].every(Number.isFinite) || lookM < 0) {
+    throw new RangeError('Invalid cliff scan');
+  }
+  const dx = Math.sin(headingRad);
+  const dy = Math.cos(headingRad);
+  const terrain = { groundElevM: ground };
+  for (let distM = 0; distM <= lookM; distM += 0.25) {
+    const px = x + dx * distM;
+    const py = y + dy * distM;
+    const slope = groundSlope(terrain, px, py, headingRad);
+    const here = ground(px, py);
+    const ahead = ground(px + dx * CLIFF_DROP_RUN_M, py + dy * CLIFF_DROP_RUN_M);
+    if (!Number.isFinite(here) || !Number.isFinite(ahead)) {
+      throw new RangeError('Invalid ground elevation');
+    }
+    if (here - ahead > CLIFF_DROP_M || slope < (-CLIFF_SLOPE_DEG * Math.PI) / 180) {
+      return distM;
+    }
+  }
+  return null;
 }
 
 export function rescueToRoad(
@@ -49,8 +67,15 @@ export function rescueToRoad(
   network: RoadNetwork,
   roadHalfWidthM: number,
 ): SteerRideState {
-  void [state, network, roadHalfWidthM];
-  throw new Error('not implemented');
+  if (!Number.isFinite(roadHalfWidthM) || roadHalfWidthM < 0.5) {
+    throw new RangeError('Invalid rescue road width');
+  }
+  // Use the directed road frame, as lateralM is relative to the rider's dir.
+  return initSteerRide(network, {
+    ...state,
+    lateralM: (Math.sign(state.lateralM) || 1) * (roadHalfWidthM - 0.5),
+    speedMps: 0,
+  });
 }
 
 const OFFROAD_DECEL_MPS2 = 6;
@@ -192,7 +217,8 @@ export function stepSteerRide(
   // nearest-road search that could teleport the projection across a hairpin.
   const windowM = distance + 2 * limit + 1;
   let projection = project(road, x, y, state.distM, windowM);
-  let impact: { kind: 'wall'; speedMps: number } | null = null;
+  let impact: { kind: 'wall' | 'fall'; speedMps: number } | null = null;
+  let hazard: { kind: 'cliff'; distM: number } | null = null;
   if (ctx.offRoad && (offroad || Math.abs(projection.lateral) > shoulder)) {
     const travelSlope = groundSlope(ctx.offRoad, state.x, state.y, headingRad);
     const aheadSlope = groundSlope(ctx.offRoad, x, y, headingRad);
@@ -222,6 +248,35 @@ export function stepSteerRide(
     // this step, so the next frame must not start above its local brush cap.
     const brush = clamp((limit - Math.abs(projection.lateral)) / BRUSH_DEPTH_M, 0, 1);
     if (brush < 1) speedMps = Math.min(speedMps, terrainCap(travelSlope) * brush);
+    if (ctx.offRoad.cliff) {
+      // One local sweep covers both the warning and the entire travelled step,
+      // so fast motion cannot tunnel through an edge beyond the warning range.
+      const edgeM = cliffAhead(
+        ctx.offRoad.groundElevM,
+        state.x,
+        state.y,
+        headingRad,
+        distance + CLIFF_WARN_M,
+      );
+      if (edgeM !== null) {
+        if (edgeM <= CLIFF_WARN_M) hazard = { kind: 'cliff', distM: edgeM };
+        const clearanceM = ctx.offRoad.cliff === 'barrier' ? 0.3 : 0;
+        if (distance > 0 && edgeM <= distance + clearanceM) {
+          // Arrival emits once; thrust or gravity against an edge where the
+          // bike is already stopped must not generate another fall each frame.
+          if (ctx.offRoad.cliff === 'fall' && (edgeM > 0 || state.speedMps > 0)) {
+            impact = { kind: 'fall', speedMps };
+          }
+          // Retain only travel up to contact; recompute the road projection so
+          // chainage and odometer describe the stopped pose, not the rejected step.
+          distance = Math.max(0, edgeM - clearanceM);
+          speedMps = 0;
+          x = state.x + Math.sin(headingRad) * distance;
+          y = state.y + Math.cos(headingRad) * distance;
+          projection = project(road, x, y, state.distM, windowM);
+        }
+      }
+    }
   }
   const delta = projection.extendedM - state.distM;
   // Actual longitudinal motion, not the hysteretic display direction, decides
@@ -304,7 +359,7 @@ export function stepSteerRide(
           ? 'shoulder'
           : 'offroad',
     impact,
-    hazard: null,
+    hazard,
   };
 }
 
