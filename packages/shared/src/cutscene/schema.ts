@@ -27,6 +27,7 @@ const ActorKeyframeSchema = z
   .strict();
 const propLooks = [
   'corn-grill',
+  'corn-cob',
   'first-aid-kit',
   'tow-cart',
   'toolbox',

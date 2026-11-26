@@ -241,6 +241,31 @@ export function createProp(resources: ActorResources, look = 'toolbox'): StageMo
         }
       }
     }
+  } else if (look === 'corn-cob') {
+    // Anchor at the bamboo grip so timeline positions coincide with the actors' palms.
+    const cob = new Group();
+    group.add(cob);
+    cob.rotation.x = -0.9;
+    const kernel = resources.part.bind(resources, cob);
+    kernel(resources.box, '#ad815c', 0, 0, 0, 0.014, 0.08, 0.014);
+    kernel(resources.ball, yellow, 0, 0.15, 0, 0.035, 0.11, 0.035);
+    // Shared primitive geometry and cached colours keep the small roasted kernels inexpensive.
+    for (let row = 0; row < 7; row++) {
+      for (let col = 0; col < 8; col++) {
+        const angle = (col * Math.PI) / 4;
+        const radius = row === 0 || row === 6 ? 0.023 : 0.032;
+        kernel(
+          resources.ball,
+          (row * 3 + col) % 9 === 0 ? '#735144' : yellow,
+          Math.cos(angle) * radius,
+          0.06 + row * 0.03,
+          Math.sin(angle) * radius,
+          0.012,
+          0.014,
+          0.012,
+        );
+      }
+    }
   } else if (look === 'corn-grill') {
     box(dark, 0, 0.65, 0, 0.95, 0.2, 0.6);
     for (const x of [-0.38, 0.38])
