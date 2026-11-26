@@ -98,6 +98,7 @@ export type {
   Activity,
   PartId,
   FaultId,
+  InjuryLevel,
   DifficultyId,
   BikeCondition,
   SimState,
@@ -120,6 +121,15 @@ export {
   callRescue,
 } from './sim/resources.ts';
 export { applyBody, eat, rideLimits } from './sim/body.ts';
+export {
+  crashTier,
+  applyCrash,
+  INJURY_MAX_STAMINA,
+  INJURY_MAX_SPEED_KMH,
+  treatInjury,
+  healOvernight,
+} from './sim/crash.ts';
+export type { CrashTier } from './sim/crash.ts';
 export {
   nextRandom,
   failureProbability,

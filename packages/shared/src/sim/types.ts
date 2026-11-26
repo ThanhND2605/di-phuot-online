@@ -4,6 +4,7 @@ import { SPEED_SCALE } from '../ride/motorbike.ts';
 export type Activity = 'riding' | 'idle' | 'resting' | 'sleeping';
 export type PartId = 'tyre' | 'brake' | 'chain' | 'oil';
 export type FaultId = 'flatTyre' | 'brakeFade' | 'brokenChain' | 'overheat';
+export type InjuryLevel = 'none' | 'injured' | 'severe';
 export type DifficultyId = 'relaxed' | 'phuot' | 'real';
 
 export interface BikeCondition {
@@ -14,6 +15,7 @@ export interface BikeCondition {
 }
 
 export interface SimState {
+  injury?: InjuryLevel;
   clockMin: number;
   startWeekday: number;
   fuelL: number;
