@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { guardRailSpans, type GuardSpan } from './guard-rails.ts';
 import type { RoutePointLike } from './route-sampling.ts';
 
 export const GuardSpanSchema = z
@@ -81,15 +82,43 @@ export function buildGuardRailSegments(
   groundElevM: (x: number, y: number) => number,
   roadHalfWidthM: number,
 ): GuardRailSegment[] {
-  void segments;
-  void groundElevM;
-  void roadHalfWidthM;
-  throw new Error('not implemented');
+  const built: GuardRailSegment[] = [];
+  // Delegate sampling and validation so callers receive the original RangeError.
+  for (const segment of segments) {
+    const spans = guardRailSpans(segment.points, groundElevM, roadHalfWidthM);
+    if (spans.length > 0) built.push({ id: segment.id, spans });
+  }
+  return built;
 }
 
 export function createGuardRailLookup(
   file: Pick<GuardRailFile, 'segments'>,
 ): (segmentId: string, distM: number, side: 1 | -1) => boolean {
-  void file;
-  throw new Error('not implemented');
+  const bySegment = new Map<string, Record<1 | -1, GuardSpan[]>>();
+  // Prepare separate sorted arrays once to keep per-frame queries allocation-free.
+  for (const segment of file.segments) {
+    const sides: Record<1 | -1, GuardSpan[]> = { [-1]: [], 1: [] };
+    for (const span of segment.spans) sides[span.side].push(span);
+    sides[-1].sort((a, b) => a.fromM - b.fromM);
+    sides[1].sort((a, b) => a.fromM - b.fromM);
+    bySegment.set(segment.id, sides);
+  }
+
+  return (segmentId, distM, side) => {
+    if (!Number.isFinite(distM)) return false;
+    const sides = bySegment.get(segmentId);
+    if (!sides) return false;
+    const spans = sides[side];
+    let low = 0;
+    let high = spans.length;
+    // Upper bound selects the last start at or before the query, including touching spans.
+    while (low < high) {
+      const mid = Math.floor((low + high) / 2);
+      const span = spans[mid];
+      if (span && span.fromM <= distM) low = mid + 1;
+      else high = mid;
+    }
+    const span = spans[low - 1];
+    return span !== undefined && distM <= span.toM;
+  };
 }
