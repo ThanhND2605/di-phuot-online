@@ -253,7 +253,13 @@ function Alerts() {
   return (
     <div className="hud-alerts" role="status" aria-live="polite">
       {crash ? (
-        <div className="hud-toast hud-crash" data-testid="crash-banner" data-tier={crash.tier}>
+        <div
+          className="hud-toast hud-crash"
+          data-testid="crash-banner"
+          data-tier={crash.tier}
+          data-hit={crash.hit ?? undefined}
+        >
+          {crash.hit && <span>{t(`hud.crash.hit.${crash.hit}`)}</span>}
           <span>{t(`hud.crash.${crash.tier}`)}</span>
           {crash.newFault && <small>{t(crashFaultNames[crash.newFault])}</small>}
         </div>

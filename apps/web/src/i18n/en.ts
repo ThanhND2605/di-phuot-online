@@ -12,6 +12,11 @@ export const en: Record<keyof typeof vi, string> = {
   'hud.crash.light': 'Minor fall, picking up the bike…',
   'hud.crash.scrape': 'Scraped up, the bike is dented…',
   'hud.crash.heavy': 'Heavy crash! You are injured.',
+  'hud.crash.hit.tree': 'You hit a tree!',
+  'hud.crash.hit.house': 'You hit a house!',
+  'hud.crash.hit.rock': 'You hit a rock!',
+  'hud.crash.hit.terrace': 'You ran into a terraced field!',
+  'hud.crash.hit.corn': 'You ran into a cornfield!',
   'hud.injury': 'Injury',
   'hud.injurySevere': 'Severe injury',
   'hud.injuryHelp':

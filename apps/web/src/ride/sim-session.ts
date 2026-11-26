@@ -68,6 +68,7 @@ import type {
   NetworkSegment,
   SimState,
   SimEvent,
+  ObstacleKind,
 } from '@phuot/shared';
 import { useGameStore } from '../state/game-store';
 import type { TimedSimEvent } from '../state/game-store';
@@ -200,14 +201,22 @@ export class SimSession {
   get mountedPhotoPose() {
     return this.content.photoOptions.poses.find((pose) => pose.stance === 'mounted')!;
   }
-  activeCrash: { tier: CrashTier; newFault: FaultId | null; startedAtMs: number } | undefined;
-  crash(impactKmh: number): boolean {
+  activeCrash:
+    | {
+        tier: CrashTier;
+        newFault: FaultId | null;
+        startedAtMs: number;
+        hit: ObstacleKind | null;
+      }
+    | undefined;
+  crash(impactKmh: number, hit?: ObstacleKind): boolean {
     if (this.paused || !Number.isFinite(impactKmh) || impactKmh < 0) return false;
     const result = applyCrash(this.state, impactKmh, this.difficulty);
     this.activeCrash = {
       tier: result.tier,
       newFault: result.newFault,
       startedAtMs: performance.now(),
+      hit: hit ?? null,
     };
     this.stopForRecovery();
     const events: SimEvent[] = result.newFault
