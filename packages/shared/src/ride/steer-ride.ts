@@ -21,6 +21,7 @@ export interface SteerRideState extends NetRideState {
 export interface SteerRideContext extends NetRideContext {
   assist: number;
   offRoad?: { groundElevM(x: number, y: number): number; cliff?: 'barrier' | 'fall' };
+  guardRail?: (segmentId: string, distM: number, side: 1 | -1) => boolean;
 }
 
 export const STEER_SHOULDER_M = 1.5;

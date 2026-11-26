@@ -386,3 +386,6 @@ export {
 export type { SteerRideState, SteerRideContext } from './ride/steer-ride.ts';
 
 export { applyCliffRescue } from './sim/rescue.ts';
+
+export { GUARD_SAMPLE_M, GUARD_SCAN_M, GUARD_PAD_M, guardRailSpans } from './world/guard-rails.ts';
+export type { GuardSpan } from './world/guard-rails.ts';
