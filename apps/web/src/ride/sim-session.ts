@@ -9,6 +9,7 @@ import {
   SAVE_MAX_PENDING_EVENTS,
   applyChoice,
   applyCrash,
+  applyCliffRescue,
   initEventState,
   nextEvent,
   seededWeather,
@@ -81,6 +82,9 @@ export const CRASH_RECOVERY_MS: Readonly<Record<CrashTier, number>> = {
   heavy: 6000,
 };
 
+// Màn cứu hộ tạm dùng thời gian thật, sẽ thay bằng hoạt cảnh kéo xe ở T23-C2.
+export const RESCUE_SCREEN_MS = 4000;
+
 export class SimSession {
   private readonly persistentUrl: boolean;
   private readonly groupPersistentUrl: boolean;
@@ -94,6 +98,7 @@ export class SimSession {
   tripId = '';
   stats: TripStats;
   finished = false;
+  endedByCliff = false;
   saveFailed = false;
   private bikeId = 'wave';
   private realWeather = false;
@@ -204,8 +209,7 @@ export class SimSession {
       newFault: result.newFault,
       startedAtMs: performance.now(),
     };
-    this.ride.speedMps = this.rideSource.speedMps = 0;
-    this.input.throttle = this.input.brake = this.input.steer = 0;
+    this.stopForRecovery();
     const events: SimEvent[] = result.newFault
       ? [{ type: 'breakdown', fault: result.newFault }]
       : [];
@@ -220,6 +224,40 @@ export class SimSession {
   endCrash() {
     if (!this.activeCrash) return;
     this.activeCrash = undefined;
+    this.showPending();
+    this.publish(this.ride);
+  }
+  private stopForRecovery() {
+    // Cả ngã xe và rơi vực phải dừng cả hai bản vị trí, tránh giữ ga khi hồi phục.
+    this.ride.speedMps = this.rideSource.speedMps = 0;
+    this.input.throttle = this.input.brake = this.input.steer = 0;
+  }
+  activeRescue: { paidVnd: number; minutes: number; startedAtMs: number } | undefined;
+  cliffFall(rules: { minutes: number; priceVnd: number }): {
+    tripOver: boolean;
+    paidVnd: number;
+  } | null {
+    if (this.paused) return null;
+    const result = applyCliffRescue(this.state, this.difficulty, rules);
+    this.activeRescue = {
+      paidVnd: result.paidVnd,
+      minutes: rules.minutes,
+      startedAtMs: performance.now(),
+    };
+    this.stopForRecovery();
+    if (result.tripOver) {
+      this.finished = true;
+      this.endedByCliff = true;
+      this.stats = markFinished(this.stats);
+    }
+    // Đặt trạng thái cứu hộ trước finish để sự kiện chờ tới khi cứu hộ xong.
+    this.finish({ ok: true, state: result.state });
+    this.saveNow();
+    return { tripOver: result.tripOver, paidVnd: result.paidVnd };
+  }
+  endRescue() {
+    if (!this.activeRescue) return;
+    this.activeRescue = undefined;
     this.showPending();
     this.publish(this.ride);
   }
@@ -286,6 +324,7 @@ export class SimSession {
       Boolean(this.event) ||
       Boolean(this.cutscene) ||
       Boolean(this.activeCrash) ||
+      Boolean(this.activeRescue) ||
       Boolean(this.photo)
     );
   }
@@ -599,7 +638,8 @@ export class SimSession {
       this.event ||
       this.photo ||
       this.cutscene ||
-      this.activeCrash
+      this.activeCrash ||
+      this.activeRescue
     )
       return;
     this.backpack = !this.backpack;

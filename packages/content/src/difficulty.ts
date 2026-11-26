@@ -49,3 +49,30 @@ export const laneAssist: Record<DifficultyId, number> = {
   phuot: assist(0.7), // Cân bằng hỗ trợ và quyền điều khiển đầu xe.
   real: assist(0.35), // Giữ hỗ trợ nhẹ, đòi hỏi người chơi tự sửa hướng.
 };
+
+type CliffRule = { mode: 'barrier' | 'fall'; rescueMinutes: number; rescuePriceVnd: number };
+
+export function validateCliffRule(value: {
+  mode: string;
+  rescueMinutes: number;
+  rescuePriceVnd: number;
+}): CliffRule {
+  if (
+    (value.mode !== 'barrier' && value.mode !== 'fall') ||
+    !Number.isFinite(value.rescueMinutes) ||
+    value.rescueMinutes < 0 ||
+    !Number.isInteger(value.rescuePriceVnd) ||
+    value.rescuePriceVnd < 0
+  )
+    throw new RangeError('Invalid cliff rule');
+  return { ...value, mode: value.mode };
+}
+
+export const cliffRules: Record<DifficultyId, CliffRule> = {
+  // Rào mềm giữ chuyến ngắm cảnh không bị gián đoạn bởi cứu hộ.
+  relaxed: validateCliffRule({ mode: 'barrier', rescueMinutes: 0, rescuePriceVnd: 0 }),
+  // Cứu hộ mất vài giờ và tiền kéo xe để việc rơi vực có hậu quả rõ ràng.
+  phuot: validateCliffRule({ mode: 'fall', rescueMinutes: 150, rescuePriceVnd: 400_000 }),
+  // Cứu hộ lâu và đắt hơn để tăng áp lực chuẩn bị ở độ khó Thật.
+  real: validateCliffRule({ mode: 'fall', rescueMinutes: 240, rescuePriceVnd: 900_000 }),
+};
