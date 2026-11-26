@@ -167,7 +167,7 @@ function unassistedRun(): ReturnType<typeof stepSteerRide>[] {
 function offroadRun(): ReturnType<typeof stepSteerRide>[] {
   const net = straight();
   const start = initSteerRide(net, legacy({ lateralM: 10, speedMps: 5 }));
-  return run({ ...start, headingRad: start.headingRad + 30 * DEG }, repeated(idle, 1), {
+  return run({ ...start, headingRad: start.headingRad + 30 * DEG }, repeated(idle, 4), {
     ...context(net, 1),
     offRoad: { groundElevM: () => 100 },
   });
@@ -226,14 +226,22 @@ describe('lane hold acceptance', () => {
     }
   });
 
-  it('5. off-road disables assist even when assist is 1', () => {
-    for (const result of offroadRun()) {
-      expect(Math.abs(result.state.lateralM)).toBeGreaterThan(HALF_WIDTH + STEER_SHOULDER_M);
+  it('5. assist holds the chosen off-road lane and aligns with the road', () => {
+    const net = straight();
+    const road = net.segments[0];
+    if (!road) throw new Error('Missing straight road fixture');
+    const results = offroadRun();
+    for (const result of results) {
       expect(result.surface).toBe('offroad');
-      expect(Math.abs(result.state.headingRad - (Math.PI / 2 + 30 * DEG))).toBeLessThanOrEqual(
-        1e-9,
-      );
+      expect(result.state.holdLateralM).toBe(10);
     }
+    // The start points 30° away from the road; only the settled pose after 4 s must align.
+    const final = results.at(-1)?.state;
+    if (!final) throw new Error('Missing off-road results');
+    expect(
+      angleError(final.headingRad, routeHeadingAt(road.points, final.distM)),
+    ).toBeLessThanOrEqual(2 * DEG);
+    expect(Math.abs(final.lateralM - 10)).toBeLessThanOrEqual(0.5);
   });
 
   it('6a. a missing hold defaults to the previous lateral offset', () => {

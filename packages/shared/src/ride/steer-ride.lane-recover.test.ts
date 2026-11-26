@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { parseRoadNetwork, type NetworkSegment, type RoadNetwork } from '../network/schema.ts';
 import { routeFrameAt } from '../world/route-frame.ts';
+import { routeHeadingAt } from '../world/route-heading.ts';
 import { type MotorbikeParams, type RideInput } from './motorbike.ts';
 import type { NetRideState } from './network-ride.ts';
 import {
-  ASSIST_RECOVER_M,
   initSteerRide,
   stepSteerRide,
   type SteerRideContext,
@@ -83,13 +83,13 @@ function legacy(overrides: Partial<NetRideState> = {}): NetRideState {
   };
 }
 
-function context(net: RoadNetwork): SteerRideContext {
+function context(net: RoadNetwork, assist = 1): SteerRideContext {
   return {
     network: net,
     dtS: DT,
     roadHalfWidthM: HALF_WIDTH,
     params,
-    assist: 1,
+    assist,
     offRoad: { groundElevM: () => 100 },
     gradeAt: (road, dist) => routeFrameAt(road.points, dist).grade,
     curvatureAt: (road, dist) => routeFrameAt(road.points, dist).curvaturePerM,
@@ -113,7 +113,7 @@ function run(
 }
 
 describe('lane recovery acceptance', () => {
-  it('R1. gently returns from the recovery band to the held lane', () => {
+  it('R1. gently returns from lateral +5.5 m to held lane 0', () => {
     const net = straight();
     const start = initSteerRide(net, legacy({ lateralM: 5.5, speedMps: 10 }));
     const results = run({ ...start, holdLateralM: 0 }, idle, 5, context(net));
@@ -124,45 +124,39 @@ describe('lane recovery acceptance', () => {
     expect(Math.abs(final.lateralM)).toBeLessThanOrEqual(0.3);
   });
 
-  it('R2. outside the recovery band, heading stays unchanged and hold follows lateral', () => {
+  it('R2. returns from lateral −18.5 m to held lane 0', () => {
     const net = straight();
-    const start = initSteerRide(net, legacy({ lateralM: 7, speedMps: 5 }));
-    const results = run(
-      { ...start, headingRad: start.headingRad + 10 * DEG, holdLateralM: 0 },
-      idle,
-      1,
-      context(net),
-    );
-    const heading = start.headingRad + 10 * DEG;
+    const start = initSteerRide(net, legacy({ lateralM: -18.5, speedMps: 6 }));
+    const results = run({ ...start, holdLateralM: 0 }, idle, 10, context(net));
 
-    for (const { state } of results) {
-      expect(state.headingRad).toBeCloseTo(heading, 9);
-      expect(state.holdLateralM).toBe(state.lateralM);
-    }
+    for (const { state } of results) expect(state.holdLateralM).toBe(0);
+    const final = results.at(-1)?.state;
+    if (!final) throw new Error('Missing off-road recovery results');
+    expect(Math.abs(final.lateralM)).toBeLessThanOrEqual(0.5);
   });
 
-  it('R3. steering into the recovery band establishes a lane that idle assist holds', () => {
+  it('R3. a small steering input chooses a lane that idle assist holds', () => {
     const net = straight();
     const ctx = context(net);
-    let current = initSteerRide(net, legacy({ speedMps: 10 }));
-    let steeringSteps = 0;
-    while (current.lateralM <= 5 && steeringSteps < 600) {
-      current = stepSteerRide(current, { ...idle, steer: 1 }, ctx).state;
-      steeringSteps++;
-    }
-    expect(current.lateralM).toBeGreaterThan(5);
+    const start = initSteerRide(net, legacy({ lateralM: 5, speedMps: 10 }));
+    const steeringResult = stepSteerRide(start, { ...idle, steer: 0.01 }, ctx);
+    const hold = steeringResult.state.lateralM;
+    const results = run(steeringResult.state, idle, 3, ctx);
 
-    const results = run(current, idle, 3, ctx);
-    const firstIdle = results[0]?.state;
+    for (const { state } of results) expect(state.holdLateralM).toBe(hold);
     const final = results.at(-1)?.state;
-    if (!firstIdle || !final) throw new Error('Missing idle results');
-    // Releasing steer keeps the lane reached by the last steering step.
-    const heldLateral = current.lateralM;
-    expect(firstIdle.holdLateralM).toBe(heldLateral);
-    expect(Math.abs(final.lateralM - heldLateral)).toBeLessThanOrEqual(0.3);
+    if (!final) throw new Error('Missing idle results');
+    expect(Math.abs(final.lateralM - hold)).toBeLessThanOrEqual(0.3);
   });
 
-  it('R4. exports the two metre recovery band', () => {
-    expect(ASSIST_RECOVER_M).toBe(2);
+  it('R4. zero assist preserves heading off-road', () => {
+    const net = straight();
+    const road = net.segments[0];
+    if (!road) throw new Error('Missing straight road fixture');
+    const start = initSteerRide(net, legacy({ lateralM: 10, speedMps: 5 }));
+    const heading = routeHeadingAt(road.points, start.distM) + 30 * DEG;
+    const results = run({ ...start, headingRad: heading }, idle, 1, context(net, 0));
+
+    for (const { state } of results) expect(state.headingRad).toBeCloseTo(heading, 9);
   });
 });
