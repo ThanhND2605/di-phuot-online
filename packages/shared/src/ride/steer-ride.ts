@@ -220,7 +220,49 @@ export function stepSteerRide(
   let projection = project(road, x, y, state.distM, windowM);
   let impact: { kind: 'wall' | 'fall'; speedMps: number } | null = null;
   let hazard: { kind: 'cliff'; distM: number } | null = null;
-  if (ctx.offRoad && (offroad || Math.abs(projection.lateral) > shoulder)) {
+  let guardContact = false;
+  if (ctx.offRoad && ctx.guardRail && !offroad && Math.abs(projection.lateral) > shoulder) {
+    // Projection uses the +chainage frame, so reversing dir never swaps wall sides.
+    const side = projection.lateral > 0 ? 1 : -1;
+    let inside = 0;
+    let outside = 1;
+    // Locate contact on the swept pose rather than querying the wall at the end
+    // of the step, which could already be beyond the end of a guarded span.
+    for (let i = 0; i < 40; i++) {
+      const fraction = (inside + outside) / 2;
+      const at = project(
+        road,
+        state.x + (x - state.x) * fraction,
+        state.y + (y - state.y) * fraction,
+        state.distM,
+        windowM,
+      );
+      if (side * at.lateral <= shoulder) inside = fraction;
+      else outside = fraction;
+    }
+    const contactX = state.x + (x - state.x) * inside;
+    const contactY = state.y + (y - state.y) * inside;
+    const contact = project(road, contactX, contactY, state.distM, windowM);
+    if (ctx.guardRail(road.id, contact.distM, side)) {
+      guardContact = true;
+      const error = wrap(headingRad - contact.heading);
+      const normal = speedMps * Math.abs(Math.sin(error));
+      if (normal >= CRASH_MIN_SPEED_MPS) {
+        impact = { kind: 'wall', speedMps: normal };
+        speedMps = 0;
+        x = contactX;
+        y = contactY;
+        projection = contact;
+      } else {
+        speedMps *= Math.cos(error) ** 2;
+        x += (side * shoulder - projection.lateral) * Math.cos(projection.heading);
+        y -= (side * shoulder - projection.lateral) * Math.sin(projection.heading);
+        projection = project(road, x, y, state.distM, windowM);
+        headingRad = wrap(contact.heading + (Math.cos(error) < 0 ? Math.PI : 0));
+      }
+    }
+  }
+  if (ctx.offRoad && !guardContact && (offroad || Math.abs(projection.lateral) > shoulder)) {
     const travelSlope = groundSlope(ctx.offRoad, state.x, state.y, headingRad);
     const aheadSlope = groundSlope(ctx.offRoad, x, y, headingRad);
     if (Math.max(travelSlope, aheadSlope) > (WALL_SLOPE_DEG * Math.PI) / 180) {
