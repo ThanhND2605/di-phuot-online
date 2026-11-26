@@ -4,6 +4,10 @@ import {
   pushSample,
   sampleTrack,
   lagWarnings,
+  type CrashTier,
+  type GroupActivity,
+  type NetPos,
+  type RoadNetwork,
   type RideMotion,
   type RideState,
   type Track,
@@ -78,7 +82,14 @@ export class GroupRideSync {
     });
   }
 
-  tick(state: RideState, paused: boolean): void {
+  tick(
+    state: RideState &
+      Partial<{ segmentId: string; dir: 1 | -1; x: number; y: number; headingRad: number }>,
+    paused: boolean,
+    activity?: { activity: GroupActivity; crashTier?: CrashTier },
+  ): void {
+    // E5 acceptance stub: retain the existing sender until the new tests are implemented.
+    void activity;
     if (this.disposed || this.store.getState().status !== 'started') return;
     const { distM, lateralM, leanRad } = state;
     const motion: RideMotion = {
@@ -130,6 +141,24 @@ export class GroupRideSync {
       }
     }
     return warnings;
+  }
+
+  setNetwork(network: RoadNetwork, origin: NetPos): void {
+    void network;
+    void origin;
+  }
+
+  networkWarnings(): RideWarning[] {
+    return [];
+  }
+
+  drainFriendEvents(): {
+    userId: string;
+    nickname: string;
+    activity: 'crash' | 'rescue';
+    crashTier?: CrashTier;
+  }[] {
+    return [];
   }
 
   dispose(): void {
