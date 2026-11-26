@@ -16,6 +16,8 @@ export interface SteerRideState extends NetRideState {
   x: number;
   y: number;
   headingRad: number;
+  // Hold the player-chosen offset, positive right of travel; old states default to lateralM.
+  holdLateralM?: number;
 }
 
 export interface SteerRideContext extends NetRideContext {
