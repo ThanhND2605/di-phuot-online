@@ -75,6 +75,11 @@ export type { MeshData } from './world/road-ribbon.ts';
 export { buildTerrainTileMesh } from './world/terrain-mesh.ts';
 export type { NetworkRoadCarveOptions, RoadCarveOptions } from './world/terrain-mesh.ts';
 export { createTerrainCarver } from './world/terrain-carve.ts';
+export {
+  createGroundSampler,
+  TERRAIN_CARVE,
+  RIDE_ROAD_HALF_WIDTH_M,
+} from './terrain/ground-sampler.ts';
 export { buildRefinedTerrainTileMesh } from './world/terrain-refine.ts';
 export type { RefineOptions } from './world/terrain-refine.ts';
 export { stepRide, SPEED_SCALE, MAX_STEP_S } from './ride/motorbike.ts';

@@ -52,7 +52,7 @@ import { LandmarkLayer, placeLandmarks } from './LandmarkLayer';
 import { PoiMarkers } from './PoiMarkers';
 import { FlyCamera } from './FlyCamera';
 import type { WorldStats } from './FpsMeter';
-import { TERRAIN_CARVE } from './terrain-config';
+import { RIDE_ROAD_HALF_WIDTH_M, TERRAIN_CARVE } from '@phuot/shared';
 import { createGroundSampler } from './ground-sampler';
 
 const RIDER_ROAD_LIFT_M = 0.15;
@@ -280,7 +280,7 @@ class RideSession {
       network: content.haGiangNetwork,
       gradeAt: (segment, distM) => routeFrameAt(segment.points, distM).grade,
       curvatureAt: (segment, distM) => routeFrameAt(segment.points, distM).curvaturePerM,
-      roadHalfWidthM: TERRAIN_CARVE.halfWidthM - 0.6,
+      roadHalfWidthM: RIDE_ROAD_HALF_WIDTH_M,
       params: this.sim.params,
       offRoad: { groundElevM: this.groundElevM },
     };
