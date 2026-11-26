@@ -16,6 +16,8 @@ import {
   preferSameSegment,
   sampleRouteAt,
   initSteerRide,
+  projectOntoPolyline,
+  sweepObstacles,
   stepSteerRide,
   rescueToRoad,
   OFFROAD_MAX_M,
@@ -70,6 +72,7 @@ type Stats = WorldStats & {
   sceneryInstances: number;
   waterPieces: number;
   guardRails: number;
+  obstacles: number;
   guardNear: number;
   landmarks: string;
   lookYawDeg: number;
@@ -225,6 +228,7 @@ class RideSession {
     canvas: HTMLElement,
     scene: ThreeScene,
     terrain: TerrainStreamer,
+    obstacles: NonNullable<SteerRideContext['obstacles']>,
   ) {
     this.canvas = canvas;
     this.guardRails = content.haGiangGuardRails;
@@ -296,6 +300,7 @@ class RideSession {
       params: this.sim.params,
       offRoad: { groundElevM: this.groundElevM },
       guardRail: createGuardRailLookup(content.haGiangGuardRails),
+      obstacles,
     };
   }
 
@@ -353,7 +358,7 @@ class RideSession {
   commit(next: SteerRideState) {
     this.sim.commit(this.state, next, this.context.dtS, this.grade, this.keyboard.input.brake);
     this.state = next;
-    if (this.impact?.kind === 'wall') this.sim.crash(this.impact.speedMps * 3.6);
+    if (this.impact?.kind === 'wall') this.sim.crash(this.impact.speedMps * 3.6, this.impact.hit);
     else if (this.impact?.kind === 'fall') this.cliffFall();
     this.rememberProjection();
   }
@@ -375,6 +380,41 @@ class RideSession {
     );
     this.state.headingRad += (span.side * Math.PI) / 4;
     this.rememberProjection();
+  }
+
+  treeApproach(scenery: SceneryLayer): boolean {
+    const near = scenery.obstaclesNear(this.state.x, this.state.y, 150);
+    const distanceSquared = (tree: (typeof near)[number]) =>
+      (tree.x - this.state.x) ** 2 + (tree.y - this.state.y) ** 2;
+    const trees = near
+      .filter((obstacle) => obstacle.shape === 'circle' && obstacle.kind === 'tree')
+      .sort((a, b) => distanceSquared(a) - distanceSquared(b) || a.x - b.x || a.y - b.y);
+    const segment = this.segments.get(this.state.segmentId)!;
+    for (const tree of trees) {
+      const projection = projectOntoPolyline(segment.points, tree);
+      if (projection.offset > 40) continue;
+      const a = segment.points[projection.segmentIndex]!;
+      const b = segment.points[projection.segmentIndex + 1]!;
+      // Smoothed route chainage can differ from geometric polyline length.
+      const distM = a.distM + projection.t * (b.distM - a.distM);
+      // A tree beyond a terminal endpoint stops the bike at the network boundary first.
+      if (distM <= 0 || distM >= segment.lengthM) continue;
+      const approach = initSteerRide(this.context.network, {
+        ...this.state,
+        distM,
+        lateralM: 0,
+        dir: 1,
+        speedMps: 8,
+        leanRad: 0,
+      });
+      // Identity checks keep the debug approach on a clear path to the actual drawn tree.
+      if (sweepObstacles(near, approach.x, approach.y, tree.x, tree.y)?.obstacle !== tree) continue;
+      approach.headingRad = Math.atan2(tree.x - approach.x, tree.y - approach.y);
+      Object.assign(this.state, approach);
+      this.rememberProjection();
+      return true;
+    }
+    return false;
   }
 
   cliffFall() {
@@ -587,6 +627,8 @@ class WorldRuntime {
   private loggedError = false;
   private elapsed = 0;
   private frames = 0;
+  private debugTree = new URLSearchParams(window.location.search).get('tree') === '1';
+  private nextTreeAttemptMs = 0;
   private debugWall = new URLSearchParams(window.location.search).get('wall') === '1';
   private debugCrash = new URLSearchParams(window.location.search).get('crash');
   private debugCliff = (() => {
@@ -629,6 +671,8 @@ class WorldRuntime {
         canvas,
         scene,
         this.terrain,
+        // Scenery is constructed below using the ride seed; resolve the same layer lazily.
+        (x, y, radiusM) => this.scenery.obstaclesNear(x, y, radiusM),
       );
       scene.add(this.ride.model.group);
     }
@@ -656,6 +700,18 @@ class WorldRuntime {
     if (this.debugWall && this.areaReady && this.ride && !this.ride.sim.paused) {
       this.ride.wallApproach();
       this.debugWall = false;
+    }
+    if (
+      this.debugTree &&
+      this.areaReady &&
+      this.ride &&
+      !this.ride.sim.paused &&
+      performance.now() >= this.nextTreeAttemptMs
+    ) {
+      // Placement streams over multiple frames, so retry without scanning on every frame.
+      this.nextTreeAttemptMs = performance.now() + 500;
+      if (this.scenery.obstacleCount > 0 && this.ride.treeApproach(this.scenery))
+        this.debugTree = false;
     }
     const rescue = this.ride?.sim.activeRescue;
     if (rescue && performance.now() - rescue.startedAtMs >= RESCUE_SCREEN_MS)
@@ -746,6 +802,7 @@ class WorldRuntime {
         sceneryInstances: this.scenery.count,
         waterPieces: this.water.visible,
         guardRails: this.guardRails.visible,
+        obstacles: this.scenery.obstacleCount,
         guardNear: this.ride ? this.guardRails.near(this.ride.state.x, this.ride.state.y) : 0,
         landmarks: this.landmarks.visible.join(','),
         lookYawDeg: Math.round(((this.ride?.look.state.yawRad ?? 0) * 180) / Math.PI),
@@ -865,6 +922,7 @@ export function World() {
     sceneryInstances: 0,
     waterPieces: 0,
     guardRails: 0,
+    obstacles: 0,
     guardNear: 0,
     landmarks: '',
     lookYawDeg: 0,
@@ -918,6 +976,7 @@ export function World() {
       data-scenery-instances={stats.sceneryInstances}
       data-water-pieces={stats.waterPieces}
       data-guard-rails={stats.guardRails}
+      data-obstacles={stats.obstacles}
       data-guard-near={stats.guardNear}
       data-landmarks-visible={stats.landmarks}
       data-look-yaw={stats.lookYawDeg}

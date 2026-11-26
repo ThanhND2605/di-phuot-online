@@ -263,6 +263,10 @@
 .hud-toast > span {
   color: #a14828;
 }
+/* What was hit and the crash tier are separate sentences; stack them. */
+.hud-crash > span {
+  display: block;
+}
 .hud-footer {
   position: absolute;
   bottom: 10px;
