@@ -18,12 +18,25 @@ async function prepareGroup(a: Page, context: BrowserContext, debug: 'tree' | 'c
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   );
   const b = await context.newPage();
+  // The room seed controls group scenery; the URL seed only controls each client's solo session.
+  await a.addInitScript(() => {
+    const getRandomValues = crypto.getRandomValues.bind(crypto);
+    Object.defineProperty(crypto, 'getRandomValues', {
+      configurable: true,
+      value: (values: Uint8Array<ArrayBuffer>) => {
+        if (values.length === 4) {
+          values.set([0, 0, 0, 1]);
+          return values;
+        }
+        return getRandomValues(values);
+      },
+    });
+  });
   const errors = [collectErrors(a), collectErrors(b)];
   for (const [page, query] of [
     [a, ''],
     [b, `&${debug}=1`],
   ] as const) {
-    // Fix the scenery seed so the real debug tree is placed consistently before departure.
     await page.goto(`/?net=local&skipPrep=0&hour=10&weather=clear&seed=1${query}`);
     await page.getByRole('button', { name: vi['group.entry'] }).click();
   }
@@ -43,6 +56,11 @@ async function prepareGroup(a: Page, context: BrowserContext, debug: 'tree' | 'c
     }
     await expect(world(page)).toHaveAttribute('data-world-ready', 'true', { timeout: 60_000 });
     await expect(world(page)).toHaveAttribute('data-scenery-pending', '0', { timeout: 60_000 });
+    const seed = await page.evaluate(async (path) => {
+      const store: typeof import('../src/state/game-store') = await import(path);
+      return store.useGameStore.getState()!.session.group?.seed;
+    }, '/src/state/game-store.ts');
+    expect(seed).toBe(1);
   }
   await a.getByRole('button', { name: vi['prep.start'] + ' →', exact: true }).click();
   // Establish idle presence before B's debug collision: initial activity is deliberately silent.

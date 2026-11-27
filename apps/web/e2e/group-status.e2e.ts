@@ -12,6 +12,20 @@ async function startGroup(a: Page, context: BrowserContext, query: string, phuot
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   );
   const b = await context.newPage();
+  // The room seed controls group scenery; the URL seed only controls each client's solo session.
+  await a.addInitScript(() => {
+    const getRandomValues = crypto.getRandomValues.bind(crypto);
+    Object.defineProperty(crypto, 'getRandomValues', {
+      configurable: true,
+      value: (values: Uint8Array<ArrayBuffer>) => {
+        if (values.length === 4) {
+          values.set([0, 0, 0, 1]);
+          return values;
+        }
+        return getRandomValues(values);
+      },
+    });
+  });
   // Observe the actual canvas label draw without requiring a production DOM label mirror.
   await b.addInitScript((status) => {
     const draw = CanvasRenderingContext2D.prototype.fillText;
@@ -48,6 +62,11 @@ async function startGroup(a: Page, context: BrowserContext, query: string, phuot
       await page.getByRole('button', { name: vi['prep.next'] + ' →', exact: true }).click();
     await expect(world(page)).toHaveAttribute('data-world-ready', 'true', { timeout: 60_000 });
     await expect(world(page)).toHaveAttribute('data-scenery-pending', '0', { timeout: 60_000 });
+    const seed = await page.evaluate(async (path) => {
+      const store: typeof import('../src/state/game-store') = await import(path);
+      return store.useGameStore.getState()!.session.group?.seed;
+    }, '/src/state/game-store.ts');
+    expect(seed).toBe(1);
   }
   await b.getByRole('button', { name: vi['prep.start'] + ' →', exact: true }).click();
   const id = (await a.evaluate(() => sessionStorage.getItem('phuot-chibi:local-user')))!;
