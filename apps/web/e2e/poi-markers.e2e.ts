@@ -49,7 +49,9 @@ test('streamed roadside signs, upcoming name and city performance', async ({ pag
   await expect(upcoming).toBeVisible({ timeout: 30_000 });
   await page.keyboard.up('ArrowUp');
   const km = Number(await page.getByTestId('km').textContent());
-  const poi = upcomingPoi(pois.pois, km * 1000);
+  // Loop POIs share chainage numbers with the main road; the rider is on the main road.
+  const mainPois = pois.pois.filter((p) => !('segmentId' in p));
+  const poi = upcomingPoi(mainPois, km * 1000);
   if (!poi) throw new Error('Expected a POI ahead of the moving rider');
   await expect(upcoming).toContainText(poi!.name || vi[`poi.${poi!.kind}` as keyof typeof vi]);
   await page.screenshot({ path: 'screenshots/t08-upcoming.png' });

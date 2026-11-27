@@ -1,10 +1,30 @@
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { createLocalProjection, sampleRouteAt } from '@phuot/shared';
+import type { NetPos, Poi, RoadNetwork, Route } from '@phuot/shared';
+import type { ReactNode, RefObject } from 'react';
 import type { AddProtocolResponseData, GeoJSONSource, Map as LibreMap, Marker } from 'maplibre-gl';
 import { t } from '../i18n';
 import type { FriendRide } from '../net/group-ride-sync';
-import { paletteFor } from '../world/RemoteRiders';
-import { useGameStore } from '../state/game-store';
+import { paletteFor, sampleRemoteRider } from '../world/RemoteRiders';
+
+type MiniMapData = {
+  network: RoadNetwork;
+  route: Route;
+  pois: readonly Poi[];
+  position: RefObject<NetPos | null>;
+};
+
+const MiniMapContext = createContext<MiniMapData | null>(null);
+
+export function MiniMapProvider({
+  value,
+  children,
+}: {
+  value: MiniMapData | null;
+  children: ReactNode;
+}) {
+  return <MiniMapContext.Provider value={value}>{children}</MiniMapContext.Provider>;
+}
 
 // Worker fetches keep browser-generated HTTP errors out of the game console as well.
 const MAP_NETWORK_WORKER = `
@@ -27,6 +47,7 @@ const MAP_PROTOCOL = 'hud-map';
 const OPEN_FREE_MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 
 export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
+  const context = useContext(MiniMapContext);
   const slot = useRef<HTMLDivElement>(null);
   const latestFriends = useRef(friends);
   const paintFriends = useRef<((friends: readonly FriendRide[]) => void) | undefined>(undefined);
@@ -39,7 +60,8 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
 
   useEffect(() => {
     const host = container.current;
-    if (!host) return;
+    if (!host || !context) return;
+    const { network: roadNetwork, route: haGiangRoute, pois, position: livePosition } = context;
     let disposed = false;
     let failed = false;
     let loaded = false;
@@ -49,11 +71,13 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
     let network: Worker | undefined;
     let removeProtocol: (() => void) | undefined;
     let timer: ReturnType<typeof setInterval> | undefined;
-    let km = useGameStore.getState()?.km ?? 0;
-    let paintedKm: number | undefined;
-    const unsubscribe = useGameStore.subscribe((state) => {
-      km = state?.km ?? 0;
-    });
+    let paintedPosition = '';
+    const currentPosition = (): NetPos =>
+      livePosition.current ?? {
+        segmentId: haGiangRoute.id,
+        distM: 0,
+        dir: 1,
+      };
     const fail = () => {
       if (disposed) return;
       failed = true;
@@ -65,23 +89,28 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
     void Promise.all([
       import('maplibre-gl'),
       import('maplibre-gl/dist/maplibre-gl.css'),
-      import('@phuot/content'),
       import('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'),
     ])
-      .then(([libre, , { haGiangRoute, haGiangPois }, worker]) => {
+      .then(([libre, , worker]) => {
         const projection = createLocalProjection(haGiangRoute.origin);
-        const coordinates = (distM = km * 1000): [number, number] => {
-          const point = projection.toLatLon(sampleRouteAt(haGiangRoute.points, distM));
+        const coordinates = (position = currentPosition()): [number, number] => {
+          const segment = roadNetwork.segments.find((s) => s.id === position.segmentId);
+          const point = projection.toLatLon(
+            sampleRouteAt(segment?.points ?? haGiangRoute.points, position.distM),
+          );
           return [point.lon, point.lat];
         };
         const update = () => {
-          if (disposed || failed || !map || !marker || km === paintedKm) return;
-          const position = coordinates();
+          const current = currentPosition();
+          const key = `${current.segmentId}:${current.distM}:${current.dir}`;
+          if (disposed || failed || !map || !marker || key === paintedPosition) return;
+          const position = coordinates(current);
           marker.setLngLat(position);
           map.jumpTo({ center: position });
           host.dataset.minimapLng = String(position[0]);
           host.dataset.minimapLat = String(position[1]);
-          paintedKm = km;
+          host.dataset.minimapSegment = current.segmentId;
+          paintedPosition = key;
         };
 
         if (disposed || failed) return;
@@ -173,12 +202,15 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
             map.addSource('hud-route', {
               type: 'geojson',
               data: {
-                type: 'Feature',
-                properties: {},
-                geometry: {
-                  type: 'LineString',
-                  coordinates: haGiangRoute.points.map((point) => [point.lon, point.lat]),
-                },
+                type: 'FeatureCollection',
+                features: roadNetwork.segments.map((segment) => ({
+                  type: 'Feature',
+                  properties: { segmentId: segment.id, main: segment.id === haGiangRoute.id },
+                  geometry: {
+                    type: 'LineString',
+                    coordinates: segment.points.map((point) => [point.lon, point.lat]),
+                  },
+                })),
               },
             });
             map.addLayer({
@@ -193,13 +225,16 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
               type: 'line',
               source: 'hud-route',
               layout: { 'line-join': 'round', 'line-cap': 'round' },
-              paint: { 'line-color': '#d9855b', 'line-width': 4 },
+              paint: {
+                'line-color': ['case', ['get', 'main'], '#d9855b', '#829581'],
+                'line-width': ['case', ['get', 'main'], 4, 2],
+              },
             });
             map.addSource('hud-pois', {
               type: 'geojson',
               data: {
                 type: 'FeatureCollection',
-                features: haGiangPois.pois.map((poi) => ({
+                features: pois.map((poi) => ({
                   type: 'Feature',
                   properties: { kind: poi.kind },
                   geometry: { type: 'Point', coordinates: [poi.lon, poi.lat] },
@@ -254,7 +289,13 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
             marker = new libre.Marker({ element: dot }).setLngLat(coordinates()).addTo(map);
             paintFriends.current = (friends) => {
               if (disposed || !map) return;
-              const present = new Set(friends.map(({ userId }) => userId));
+              const located = friends.flatMap((friend) => {
+                const rider = sampleRemoteRider(roadNetwork, haGiangRoute.id, friend.motion);
+                if (!rider) return [];
+                const point = projection.toLatLon(rider.point);
+                return [{ friend, lngLat: [point.lon, point.lat] as [number, number] }];
+              });
+              const present = new Set(located.map(({ friend }) => friend.userId));
               for (const [id, dot] of friendMarkers) {
                 if (!present.has(id)) {
                   dot.remove();
@@ -262,19 +303,17 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
                 }
               }
               // Use all synced friends, including riders outside the world's 1.5 km radius.
-              for (const friend of friends) {
+              for (const { friend, lngLat } of located) {
                 let dot = friendMarkers.get(friend.userId);
                 if (!dot) {
                   const element = document.createElement('div');
                   element.className = 'hud-map-friend';
                   element.style.backgroundColor = paletteFor(friend.userId).coral;
-                  dot = new libre.Marker({ element })
-                    .setLngLat(coordinates(friend.motion.distM))
-                    .addTo(map);
+                  dot = new libre.Marker({ element }).setLngLat(lngLat).addTo(map);
                   friendMarkers.set(friend.userId, dot);
                 }
                 dot.getElement().title = friend.nickname;
-                dot.setLngLat(coordinates(friend.motion.distM));
+                dot.setLngLat(lngLat);
               }
               if (slot.current) slot.current.dataset.friendDots = String(friendMarkers.size);
             };
@@ -285,6 +324,7 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
             host.dataset.minimapReady = String(
               Boolean(route && map.getLayer('hud-route-line') && map.getLayer('hud-stops')),
             );
+            host.dataset.minimapSegments = roadNetwork.segments.map((s) => s.id).join(',');
             host.dataset.minimapStops = String(haGiangRoute.stops.length);
             clearTimeout(timeout);
             setStatus('ready');
@@ -300,7 +340,6 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
       disposed = true;
       clearTimeout(timeout);
       clearInterval(timer);
-      unsubscribe();
       paintFriends.current = undefined;
       for (const dot of friendMarkers.values()) dot.remove();
       friendMarkers.clear();
@@ -309,7 +348,7 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
       network?.terminate();
       removeProtocol?.();
     };
-  }, []);
+  }, [context]);
 
   return (
     <div

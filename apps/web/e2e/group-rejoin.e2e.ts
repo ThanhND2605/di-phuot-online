@@ -68,7 +68,8 @@ test('reload restores group progress and presence; expired room can be discarded
   expect(Math.abs(saved.save.ride.distM / 1000 - km)).toBeLessThan(0.011);
   await a.reload();
   const card = a.getByTestId('group-rejoin-card');
-  await expect(card).toBeVisible();
+  // The card renders only after the reloaded world finishes loading, which can exceed 5 s on CI.
+  await expect(card).toBeVisible({ timeout: 30_000 });
   await expect(card).toContainText(code);
   await expect(card).toContainText(`km ${(saved.save.ride.distM / 1000).toFixed(1)}`);
   await expect(card.getByLabel(vi['group.nickname'])).toHaveValue('Lan');
@@ -91,7 +92,7 @@ test('reload restores group progress and presence; expired room can be discarded
 
   // Edit while preparing so the live session's pagehide save cannot overwrite the fixture.
   await a.reload();
-  await expect(card).toBeVisible();
+  await expect(card).toBeVisible({ timeout: 30_000 });
   const missingCode = code === 'ZZZZZZ' ? 'YYYYYY' : 'ZZZZZZ';
   await a.evaluate(
     ({ key, missingCode }) => {
@@ -103,7 +104,7 @@ test('reload restores group progress and presence; expired room can be discarded
   );
   const soloBefore = await a.evaluate(() => localStorage.getItem('phuot-chibi:save:v1'));
   await a.reload();
-  await expect(card).toContainText(missingCode);
+  await expect(card).toContainText(missingCode, { timeout: 30_000 });
   await card.getByRole('button', { name: vi['group.rejoin'], exact: true }).click();
   await expect(card.getByRole('alert')).toHaveText(vi['group.rejoinNotFound']);
   await card.getByRole('button', { name: vi['group.discard'], exact: true }).click();

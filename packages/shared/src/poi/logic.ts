@@ -1,4 +1,5 @@
 import { eat } from '../sim/body.ts';
+import { healOvernight } from '../sim/crash.ts';
 import { fuelUsedL, minutesUntil, spend } from '../sim/resources.ts';
 import { stepSim } from '../sim/step.ts';
 import { TIME_SCALE } from '../sim/types.ts';
@@ -87,9 +88,12 @@ export function stayOvernight(
   const paid = spend(state, priceVnd);
   if (!paid.ok) return paid;
   const minutes = minutesUntil(state.clockMin, wakeMinuteOfDay);
+  // tại sao: ngủ hồi theo trần cũ rồi mới chữa một mức, không cộng thể lực lần nữa.
+  const slept = stepSim(paid.state, stationaryInput(minutes, 'sleeping'), difficulty).state;
+  const injury = healOvernight(slept.injury ?? 'none');
   return {
     ok: true,
-    state: stepSim(paid.state, stationaryInput(minutes, 'sleeping'), difficulty).state,
+    state: injury !== (slept.injury ?? 'none') ? { ...slept, injury } : slept,
   };
 }
 

@@ -1,0 +1,55 @@
+.cutscene-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  color: white;
+}
+.cutscene-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 12vh;
+  background: black;
+}
+.cutscene-top {
+  top: 0;
+}
+.cutscene-bottom {
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 4vw;
+}
+.cutscene-bottom button {
+  pointer-events: auto;
+  color: white;
+  background: #222;
+  border: 1px solid #aaa;
+  border-radius: 6px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+.cutscene-bottom button:focus-visible {
+  outline: 3px solid #ffd977;
+  outline-offset: 4px;
+}
+.cutscene-bottom small {
+  margin-left: 12px;
+}
+.cutscene-subtitles {
+  position: absolute;
+  bottom: 14vh;
+  left: 8%;
+  right: 8%;
+  text-align: center;
+  font-size: clamp(16px, 2vw, 24px);
+  text-shadow: 0 2px 4px black;
+}
+.cutscene-subtitles p {
+  display: inline-block;
+  background: #000b;
+  padding: 8px 16px;
+  border-radius: 4px;
+}

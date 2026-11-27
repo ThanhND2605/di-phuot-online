@@ -1,6 +1,8 @@
 import { useStore } from 'zustand';
+import { CutsceneOverlay } from './CutsceneOverlay';
 import { ChatPanel } from './ChatPanel';
 import { openChat } from './chat-focus';
+import { BusChoice } from './BusChoice';
 import { TripSummary } from './TripSummary';
 import { PhotoPanel } from './PhotoPanel';
 import { GroupPhotoHud } from './GroupPhotoHud';
@@ -8,7 +10,7 @@ import { EventCard } from './EventCard';
 import { BackpackPanel } from './BackpackPanel';
 import { useEffect, useState } from 'react';
 import type { RefObject } from 'react';
-import { isNight, SIM_CONSTANTS, timeOfDay, weekday } from '@phuot/shared';
+import { INJURY_MAX_STAMINA, isNight, SIM_CONSTANTS, timeOfDay, weekday } from '@phuot/shared';
 import { t, type Locale } from '../i18n';
 import { getChatStore, getGroupRideSync, getRoomStore } from '../net/room-client';
 import type { FriendRide, RideWarning } from '../net/group-ride-sync';
@@ -149,7 +151,12 @@ function ResourceBar({
 }) {
   const value = useGameStore((s) => s?.sim[resource]);
   const fuel = resource === 'fuelL';
-  const max = fuel ? SIM_CONSTANTS.tankL : 100;
+  const injury = useGameStore((s) => s?.sim.injury ?? 'none');
+  const max = fuel
+    ? SIM_CONSTANTS.tankL
+    : resource === 'stamina'
+      ? INJURY_MAX_STAMINA[injury]
+      : 100;
   const percent = ((value ?? 0) / max) * 100;
   const danger =
     value !== undefined && (fuel ? percent < 15 : resource === 'stamina' && value < 30);
@@ -183,7 +190,54 @@ function ResourceBar({
   );
 }
 
+function InjuryBadge() {
+  const injury = useGameStore((s) => s?.sim.injury ?? 'none');
+  if (injury === 'none') return null;
+  return (
+    <div className="hud-injury" data-testid="hud-injury" role="status">
+      <strong>{t(injury === 'severe' ? 'hud.injurySevere' : 'hud.injury')}</strong>
+      <small>{t('hud.injuryHelp')}</small>
+    </div>
+  );
+}
+
+const crashFaultNames = {
+  flatTyre: 'event.flat-tyre.title',
+  brakeFade: 'event.brake-fade.title',
+  brokenChain: 'event.broken-chain.title',
+  overheat: 'event.overheat.title',
+} as const;
+
+function RescueOverlay() {
+  const cutscene = useGameStore((s) => Boolean(s?.session.cutscene));
+  const rescue = useGameStore((s) => s?.session.activeRescue);
+  if (!rescue) return null;
+  return (
+    <section
+      className={`rescue-overlay${cutscene ? ' rescue-overlay-compact' : ''}`}
+      data-testid="rescue-overlay"
+      role="status"
+      aria-live="polite"
+    >
+      <div>
+        <h2>{t('hud.rescue')}</h2>
+        <p>
+          {t('hud.rescueTime').replace(
+            '{time}',
+            t('summary.hoursMinutes')
+              .replace('{h}', String(Math.floor(rescue.minutes / 60)))
+              .replace('{m}', String(rescue.minutes % 60)),
+          )}
+        </p>
+        <p>{t('hud.rescuePaid').replace('{money}', money(rescue.paidVnd))}</p>
+        <p>{t('hud.rescueInjury')}</p>
+      </div>
+    </section>
+  );
+}
+
 function Alerts() {
+  const crash = useGameStore((s) => s?.session.activeCrash);
   const events = useGameStore((s) => s?.recentEvents);
   const fuelEmpty = useGameStore((s) => s?.sim.fuelL === 0);
   const exhausted = useGameStore((s) => s?.sim.stamina === 0);
@@ -200,19 +254,41 @@ function Alerts() {
           : undefined;
   return (
     <div className="hud-alerts" role="status" aria-live="polite">
-      {key && (
-        <div className="hud-toast">
-          <span aria-hidden="true">⚠</span> <span>{t(key)}</span>
+      {crash ? (
+        <div
+          className="hud-toast hud-crash"
+          data-testid="crash-banner"
+          data-tier={crash.tier}
+          data-hit={crash.hit ?? undefined}
+        >
+          {crash.hit && <span>{t(`hud.crash.hit.${crash.hit}`)}</span>}
+          <span>{t(`hud.crash.${crash.tier}`)}</span>
+          {crash.newFault && <small>{t(crashFaultNames[crash.newFault])}</small>}
         </div>
+      ) : (
+        key && (
+          <div className="hud-toast">
+            <span aria-hidden="true">⚠</span> <span>{t(key)}</span>
+          </div>
+        )
       )}
     </div>
   );
 }
 
+type FriendNotice = ReturnType<
+  NonNullable<ReturnType<typeof getGroupRideSync>>['drainFriendEvents']
+>[number] & { expiresAt: number };
+
 function useGroupHud() {
-  const [group, setGroup] = useState<{ friends: FriendRide[]; warnings: RideWarning[] }>({
+  const [group, setGroup] = useState<{
+    friends: FriendRide[];
+    warnings: RideWarning[];
+    events: FriendNotice[];
+  }>({
     friends: [],
     warnings: [],
+    events: [],
   });
   useEffect(() => {
     const room = getRoomStore();
@@ -220,21 +296,31 @@ function useGroupHud() {
     let timer: ReturnType<typeof setInterval> | undefined;
     const update = () => {
       const sync = getGroupRideSync();
-      setGroup({
-        friends: sync?.friends() ?? [],
-        warnings: sync?.warnings((useGameStore.getState()?.km ?? 0) * 1000) ?? [],
+      const now = performance.now();
+      const incoming = sync?.drainFriendEvents() ?? [];
+      // Sample outside the updater: networkWarnings advances hysteresis and must run once.
+      const friends = sync?.friends() ?? [];
+      const warnings = sync?.networkWarnings() ?? [];
+      setGroup((previous) => {
+        let events = previous.events.filter((event) => event.expiresAt > now);
+        // A newer activity replaces that friend's notice and starts a fresh five seconds.
+        for (const event of incoming) {
+          events = events.filter((notice) => notice.userId !== event.userId);
+          events.push({ ...event, expiresAt: now + 5000 });
+        }
+        return { friends, warnings, events: events.slice(-2) };
       });
     };
     const changed = () => {
       const started = room.getState().status === 'started';
       if (started && timer === undefined) {
-        // World owns tick; sample both HUD views together at 2 Hz, only during a group ride.
+        // World owns tick; sample group HUD data together at 2 Hz, only during a group ride.
         update();
         timer = setInterval(update, 500);
       } else if (!started && timer !== undefined) {
         clearInterval(timer);
         timer = undefined;
-        setGroup({ friends: [], warnings: [] });
+        setGroup({ friends: [], warnings: [], events: [] });
       }
     };
     const unsubscribe = room.subscribe(changed);
@@ -275,6 +361,23 @@ function GroupLag({ warnings, locale = 'vi' }: { warnings: RideWarning[]; locale
       ))}
     </div>
   );
+}
+
+function FriendEvents({ events }: { events: FriendNotice[] }) {
+  return events.map((event) => (
+    <div
+      key={event.userId}
+      className="hud-friend-event hud-toast"
+      data-testid="friend-event"
+      role="status"
+      aria-live="polite"
+    >
+      {t(event.activity === 'crash' ? 'hud.friendCrash' : 'hud.friendRescue').replace(
+        '{nickname}',
+        () => event.nickname,
+      )}
+    </div>
+  ));
 }
 
 function Vision() {
@@ -433,21 +536,35 @@ function DataCredits() {
 
 export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   const group = useGroupHud();
+  const cutscene = useGameStore((s) => Boolean(s?.session.cutscene));
   const inGroup = useGameStore((s) => Boolean(s?.session.group));
   const room = inGroup && !fly ? getRoomStore() : undefined;
+  const rescuing = useGameStore((s) => Boolean(s?.session.activeRescue));
+  const busChoice = useGameStore((s) => Boolean(s?.session.busChoice));
   const finished = useGameStore((s) => Boolean(s?.session.finished));
   const saveFailed = useGameStore((s) => Boolean(s?.session.saveFailed));
   const photo = useGameStore((s) => Boolean(s?.session.photo));
-  const canPhoto = useGameStore((s) =>
-    Boolean(s && !s.preparing && !s.backpack && !s.menu && !s.event),
-  );
+  const canPhoto = useGameStore((s) => Boolean(s && !s.session.paused));
   const preparing = useGameStore((s) => s?.preparing);
   const paused = useGameStore(
-    (s) => s?.preparing || s?.backpack || Boolean(s?.event) || Boolean(s?.session.photo),
+    (s) =>
+      s?.session.busChoice ||
+      s?.preparing ||
+      s?.backpack ||
+      Boolean(s?.event) ||
+      Boolean(s?.session.photo) ||
+      Boolean(s?.session.activeCrash) ||
+      Boolean(s?.session.activeRescue),
   );
   return (
     <div className="hud">
-      <div hidden={photo || finished}>
+      <p className="brush-hint hud-panel" role="status">
+        {t('hud.denseBrush')}
+      </p>
+      <div hidden={photo || finished || cutscene}>
+        <p className="cliff-warning hud-panel" role="status">
+          {t('hud.cliffWarn')}
+        </p>
         {!fly && <Vision />}
         <header className="hud-map-area">
           <h1>
@@ -459,14 +576,18 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
           <>
             <Clock />
             <Alerts />
-            <GroupLag warnings={group.warnings} />
-            {!preparing && <UpcomingPoi />}
+            <div className="hud-group-notices">
+              <GroupLag warnings={group.warnings} />
+              {inGroup && <FriendEvents events={group.events} />}
+              {!preparing && <UpcomingPoi />}
+            </div>
           </>
         )}
         <Speed stats={stats} fly={fly} />
         {!fly && (
           <section className="hud-resources hud-panel" aria-label={t('hud.resources')}>
             {!preparing && <Wallet />}
+            <InjuryBadge />
             <ResourceBar resource="fuelL" icon="⛽" label="hud.fuel" />
             <ResourceBar resource="stamina" icon="ϟ" label="hud.stamina" />
             <ResourceBar resource="satiety" icon="🍙" label="hud.satiety" />
@@ -474,7 +595,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
           </section>
         )}
         {!fly && !paused && <StopMenu />}
-        {!fly && !photo && <BackpackPanel />}
+        {!fly && !photo && !cutscene && <BackpackPanel />}
         {!fly && canPhoto && (
           <button
             className="hud-panel poi-button photo-entry"
@@ -493,14 +614,22 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
           {stats.failed ? t('world.error') : !stats.ready ? t('app.loading') : ''}
         </div>
       </div>
-      {room && !finished && <GroupChat room={room} />}
-      {room && !finished && <GroupPhotoHud room={room} />}
-      {saveFailed && !finished && (
+      {room && !finished && !cutscene && <GroupChat room={room} />}
+      {room && !finished && !cutscene && <GroupPhotoHud room={room} />}
+      <RescueOverlay />
+      {rescuing && stats.failed && (
+        <p className="rescue-error" role="status">
+          {t('world.error')}
+        </p>
+      )}
+      {saveFailed && (!finished || rescuing) && !cutscene && (
         <p className="hud-save-failed hud-panel" role="status">
           {t('hud.saveFailed')}
         </p>
       )}
-      {finished && (
+      {!fly && busChoice && <BusChoice />}
+      <CutsceneOverlay />
+      {finished && !rescuing && (
         <>
           <TripSummary />
           <footer className="hud-footer photo-attribution">
@@ -508,7 +637,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
           </footer>
         </>
       )}
-      {photo && !finished && (
+      {photo && !finished && !cutscene && (
         <>
           <PhotoPanel />
           <footer className="hud-footer photo-attribution">

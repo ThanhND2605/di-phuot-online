@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import {
   decodeTerrainPack,
   encodeTerrainPack,
-  parseRoute,
+  parseRoadNetwork,
   parseTerrainIndex,
   sampleTileHeightM,
   TERRAIN_GRID_SIZE,
@@ -37,10 +37,12 @@ async function main(): Promise<void> {
   const started = performance.now();
   if (process.argv.length > 2)
     throw new Error(`Unknown arguments: ${process.argv.slice(2).join(', ')}`);
-  const routeData: unknown = JSON.parse(
-    await readFile(resolve(scriptsDir, '../packages/content/routes/ha-giang.json'), 'utf8'),
+  const networkData: unknown = JSON.parse(
+    await readFile(resolve(scriptsDir, '../packages/content/networks/ha-giang.json'), 'utf8'),
   );
-  const route = parseRoute(routeData);
+  const network = parseRoadNetwork(networkData);
+  const route = network.segments.find((segment) => segment.id === 'ha-giang');
+  if (route === undefined) throw new Error('Missing main road ha-giang');
   const radiusM = 1000;
   const sampler = createElevationSampler({
     zoom: 13,
@@ -55,7 +57,10 @@ async function main(): Promise<void> {
   log(`Building terrain for ${route.id}, radius ${radiusM} m`);
   const blocks = await buildTerrainBlocks({
     points: route.points,
-    origin: route.origin,
+    origin: network.origin,
+    extraPolylines: network.segments
+      .filter((segment) => segment.id !== route.id)
+      .map((segment) => segment.points),
     radiusM,
     sampleElevations: sampler.sample,
   });

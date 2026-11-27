@@ -173,6 +173,41 @@ export function createLandmarkModel(id: string): Mesh<BufferGeometry, MeshLamber
     rail(20, -10);
     for (let step = 0; step < 4; step++)
       box(5, 0.25, 1.2, 0, 0.85 - step * 0.23, 3 + step, '#acae9c');
+  } else if (id === 'cot-co-lung-cu') {
+    // User-supplied silhouette: Dragon Mountain, hexagonal relief base and broad flag.
+    // A low polygon hill makes the summit readable even with coarse terrain tiles.
+    add(new CylinderGeometry(12, 32, 18, 12), '#698c50', 0, 4, 0);
+    add(new CylinderGeometry(13, 15, 3, 6), '#92978a', 0, 14, 0);
+    add(new CylinderGeometry(9, 11, 3, 6), '#c1b69c', 0, 17, 0);
+    add(new CylinderGeometry(6, 7, 17, 6), '#c6ba9f', 0, 27, 0);
+    add(new CylinderGeometry(8, 7, 2, 6), '#e0cfaa', 0, 36, 0);
+    // Raised relief panels echo the stone base without tiny texture-like detail.
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3;
+      const panel = new BoxGeometry(5, 2, 0.5);
+      panel.rotateY(a);
+      add(panel, '#98886c', Math.sin(a) * 8, 17, Math.cos(a) * 8);
+    }
+    for (let i = 0; i < 12; i++) box(7, 1.5, 2.2, 0, 14 - i * 1.3, 10 + i * 2, '#bdb69f');
+    add(new CylinderGeometry(0.55, 0.8, 22, 8), '#ded5b9', 0, 47, 0);
+    // Thin solid cloth and stars on both faces stay visible from either approach.
+    const flagStart = parts.length;
+    box(18, 12, 0.18, 9, 51, 0, '#e52c35');
+    for (const side of [-1, 1]) {
+      const vertices: number[] = [];
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5,
+          b = ((i + 1) * Math.PI) / 5;
+        const r = i % 2 ? 1.45 : 3.6,
+          q = i % 2 ? 3.6 : 1.45;
+        const p = [9 + Math.sin(a) * r, 51 + Math.cos(a) * r, side * 0.11];
+        const n = [9 + Math.sin(b) * q, 51 + Math.cos(b) * q, side * 0.11];
+        vertices.push(9, 51, side * 0.11, ...(side > 0 ? n : p), ...(side > 0 ? p : n));
+      }
+      surface(vertices, '#ffdc38');
+    }
+    // Present the flag broadside to riders climbing the final northbound approach.
+    for (const part of parts.slice(flagStart)) part.rotateY(Math.PI / 2);
   } else if (id === 'ma-pi-leng') {
     // Tall retaining wall: the real viewing deck is built out from the road over the gorge.
     box(24, 24, 18, 0, -11.5, 0, '#8d9189');

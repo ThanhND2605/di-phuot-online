@@ -111,7 +111,12 @@ function componentAt(values: Float32Array, index: number): number {
 // between passes, so no cached frame survives in a module-level route cache.
 export function createRoadRibbonBuilder(
   points: readonly RoutePointLike[],
-  options: { halfWidthM: number; liftM: number; maxMiterScale?: number },
+  options: {
+    halfWidthM: number;
+    liftM: number;
+    maxMiterScale?: number;
+    anchor?: MeshData['anchor'];
+  },
 ) {
   const maxScale = options.maxMiterScale ?? 2;
   const reaches = new Map<number, number>();
@@ -184,7 +189,12 @@ export function buildRoadRibbon(
   points: readonly RoutePointLike[],
   fromDistM: number,
   toDistM: number,
-  options: { halfWidthM: number; liftM: number; maxMiterScale?: number },
+  options: {
+    halfWidthM: number;
+    liftM: number;
+    maxMiterScale?: number;
+    anchor?: MeshData['anchor'];
+  },
 ): MeshData {
   return createRoadRibbonBuilder(points, options)(fromDistM, toDistM);
 }
@@ -193,7 +203,12 @@ function buildRibbon(
   points: readonly RoutePointLike[],
   fromDistM: number,
   toDistM: number,
-  options: { halfWidthM: number; liftM: number; maxMiterScale?: number },
+  options: {
+    halfWidthM: number;
+    liftM: number;
+    maxMiterScale?: number;
+    anchor?: MeshData['anchor'];
+  },
   corner: (point: RoutePointLike) => ReturnType<typeof cornerFrameAt>,
 ): MeshData {
   const maxScale = options.maxMiterScale ?? 2;
@@ -224,7 +239,7 @@ function buildRibbon(
       previousDist = d;
     }
   }
-  const anchor = { x: first.x, y: first.elevM + options.liftM, z: -first.y };
+  const anchor = options.anchor ?? { x: first.x, y: first.elevM + options.liftM, z: -first.y };
   const positions = new Float32Array(pairs * 6);
   const normals = new Float32Array(pairs * 6);
   const uvs = new Float32Array(pairs * 4);

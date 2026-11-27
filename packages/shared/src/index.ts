@@ -1,3 +1,4 @@
+export { poiSegmentId, nearestPoiOn, upcomingPoiOn } from './poi/network.ts';
 export { upcomingPoi } from './poi/upcoming.ts';
 export { clamp } from './math/clamp.ts';
 export { POI_KINDS, PoiSchema, PoiFileSchema, parsePoiFile } from './poi/schema.ts';
@@ -63,17 +64,35 @@ export {
   chunksInRange,
 } from './world/route-sampling.ts';
 export type { RoutePointLike, RouteSample } from './world/route-sampling.ts';
-export { ROUTE_FRAME_WINDOW_M, routeFrameAt } from './world/route-frame.ts';
+export {
+  ROUTE_FRAME_WINDOW_M,
+  routeFrameAt,
+  directedSampleAt,
+  sampleAlongDirection,
+} from './world/route-frame.ts';
 export type { RouteFrame } from './world/route-frame.ts';
 export { buildRoadRibbon } from './world/road-ribbon.ts';
 export type { MeshData } from './world/road-ribbon.ts';
 export { buildTerrainTileMesh } from './world/terrain-mesh.ts';
-export type { RoadCarveOptions } from './world/terrain-mesh.ts';
+export type { NetworkRoadCarveOptions, RoadCarveOptions } from './world/terrain-mesh.ts';
+export { createTerrainCarver } from './world/terrain-carve.ts';
+export {
+  createGroundSampler,
+  TERRAIN_CARVE,
+  RIDE_ROAD_HALF_WIDTH_M,
+} from './terrain/ground-sampler.ts';
 export { buildRefinedTerrainTileMesh } from './world/terrain-refine.ts';
 export type { RefineOptions } from './world/terrain-refine.ts';
 export { stepRide, SPEED_SCALE, MAX_STEP_S } from './ride/motorbike.ts';
 export { frameSteps, MAX_FRAME_CATCHUP_S } from './ride/frame-steps.ts';
 export type { RideState, RideInput, RideContext, MotorbikeParams } from './ride/motorbike.ts';
+export {
+  stepNetworkRide,
+  UTURN_MAX_SPEED_MPS,
+  uTurnRide,
+  preferSameSegment,
+} from './ride/network-ride.ts';
+export type { NetRideState, NetRideContext } from './ride/network-ride.ts';
 export { applyRideLimits, shakeSteer, simInputFromRide } from './ride/sim-bridge.ts';
 export {
   TIME_SCALE,
@@ -85,6 +104,7 @@ export type {
   Activity,
   PartId,
   FaultId,
+  InjuryLevel,
   DifficultyId,
   BikeCondition,
   SimState,
@@ -107,6 +127,15 @@ export {
   callRescue,
 } from './sim/resources.ts';
 export { applyBody, eat, rideLimits } from './sim/body.ts';
+export {
+  crashTier,
+  applyCrash,
+  INJURY_MAX_STAMINA,
+  INJURY_MAX_SPEED_KMH,
+  treatInjury,
+  healOvernight,
+} from './sim/crash.ts';
+export type { CrashTier } from './sim/crash.ts';
 export {
   nextRandom,
   failureProbability,
@@ -222,6 +251,7 @@ export {
   SaveGameSchema,
   parseSave,
   serializeSave,
+  normalizeSaveRide,
 } from './save/schema.ts';
 export type { SaveGame } from './save/schema.ts';
 export {
@@ -251,6 +281,8 @@ export {
 } from './room/room.ts';
 export type { Room, PresenceMember, LobbyMember, JoinCheck } from './room/room.ts';
 export {
+  GROUP_ACTIVITIES,
+  SYNC_HEADING_ERROR_RAD,
   SYNC_MIN_INTERVAL_MS,
   SYNC_HEARTBEAT_MS,
   SYNC_DIST_ERROR_M,
@@ -266,9 +298,9 @@ export {
   pushSample,
   sampleTrack,
 } from './group/sync.ts';
-export type { RideSnapshot, RideMotion, TrackSample, Track } from './group/sync.ts';
-export { LAG_WARN_M, LAG_CLEAR_M, lagWarnings } from './group/lag.ts';
-export type { LagInput } from './group/lag.ts';
+export type { GroupActivity, RideSnapshot, RideMotion, TrackSample, Track } from './group/sync.ts';
+export { LAG_WARN_M, LAG_CLEAR_M, lagWarnings, networkLagWarnings } from './group/lag.ts';
+export type { LagInput, NetLagInput } from './group/lag.ts';
 export {
   GROUP_SAVE_VERSION,
   GroupSaveSchema,
@@ -307,3 +339,91 @@ export type {
   GroupPhotoPhase,
   GroupPhotoEvent,
 } from './group/group-photo.ts';
+export {
+  NetworkSegmentSchema,
+  JunctionSchema,
+  RoadNetworkSchema,
+  parseRoadNetwork,
+} from './network/schema.ts';
+export type { NetworkSegment, Junction, RoadNetwork } from './network/schema.ts';
+export {
+  advance,
+  junctionAhead,
+  junctionExits,
+  networkDistanceM,
+  uTurn,
+} from './network/position.ts';
+export type {
+  Dir,
+  NetPos,
+  JunctionExit,
+  AdvanceResult,
+  JunctionAhead,
+  ChooseExit,
+} from './network/position.ts';
+
+export { NetworkRender } from './world/network-render.ts';
+export type { NetworkChunk } from './world/network-render.ts';
+export {
+  LocalSchema,
+  ActorSchema,
+  ShotSchema,
+  CutsceneSchema,
+  parseCutscene,
+} from './cutscene/schema.ts';
+export type { Local, Actor, Shot, Cutscene, CutsceneGroupActivity } from './cutscene/schema.ts';
+export { cutsceneDurationS, evaluateCutscene, cutsceneProgress } from './cutscene/timeline.ts';
+export type { CutsceneState } from './cutscene/timeline.ts';
+
+export {
+  initSteerRide,
+  stepSteerRide,
+  minTurnRadiusM,
+  STEER_SHOULDER_M,
+  OFFROAD_MAX_M,
+  OFFROAD_SPEED_CAP_MPS,
+  CRASH_MIN_SPEED_MPS,
+  WALL_SLOPE_DEG,
+  CLIFF_DROP_M,
+  CLIFF_DROP_RUN_M,
+  CLIFF_SLOPE_DEG,
+  CLIFF_WARN_M,
+  cliffAhead,
+  rescueToRoad,
+} from './ride/steer-ride.ts';
+export type { SteerRideState, SteerRideContext } from './ride/steer-ride.ts';
+
+export { applyCliffRescue } from './sim/rescue.ts';
+
+export { GUARD_SAMPLE_M, GUARD_SCAN_M, GUARD_PAD_M, guardRailSpans } from './world/guard-rails.ts';
+export type { GuardSpan } from './world/guard-rails.ts';
+
+export {
+  GuardSpanSchema,
+  GuardRailFileSchema,
+  parseGuardRailFile,
+  buildGuardRailSegments,
+  createGuardRailLookup,
+} from './world/guard-rail-file.ts';
+export type { GuardRailFile, GuardRailSegment } from './world/guard-rail-file.ts';
+
+export {
+  BIKE_RADIUS_M,
+  CORN_MAX_SPEED_MPS,
+  isSolidObstacle,
+  sweepObstacles,
+  insideObstacle,
+} from './ride/obstacles.ts';
+export type { ObstacleKind, Obstacle } from './ride/obstacles.ts';
+
+export { rideActivity } from './group/activity.ts';
+
+export {
+  TripSchema,
+  parseTrip,
+  validateTrip,
+  tripProgressM,
+  reachedBusChoice,
+  reachedLoopFinish,
+} from './trip/trip.ts';
+export type { Trip } from './trip/trip.ts';

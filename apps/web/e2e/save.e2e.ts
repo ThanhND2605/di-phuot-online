@@ -76,9 +76,10 @@ test('hidden tab saves a ride, reload offers focused resume and restores progres
     `Ngày ${day + 1} ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`,
   );
   await expect(card).toContainText(vi[`prep.${before.difficulty}`]);
-  await page.keyboard.press('Shift+Tab');
-  await expect(button(page, 'prep.newTrip')).toBeFocused();
+  // The VI/EN toggle now precedes the card, so step forward to its sibling and back.
   await page.keyboard.press('Tab');
+  await expect(button(page, 'prep.newTrip')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
   await expect(button(page, 'prep.resume')).toBeFocused();
   await page.screenshot({ path: 'screenshots/resume-card.png' });
   await button(page, 'prep.resume').click();

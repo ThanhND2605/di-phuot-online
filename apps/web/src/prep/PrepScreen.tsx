@@ -15,6 +15,7 @@ import {
 } from '@phuot/shared';
 import type { DifficultyId, Inventory, PartId } from '@phuot/shared';
 import { t } from '../i18n';
+import { setLocale, useLocale } from '../i18n/locale-store';
 import type { MessageKey } from '../i18n';
 import { useGameStore } from '../state/game-store';
 import { money } from '../hud/StopMenu';
@@ -30,6 +31,7 @@ export function PrepScreen() {
 }
 function PrepFlow({ session }: { session: SimSession }) {
   const s = useGameStore();
+  const locale = useLocale();
   const [groupOpen, setGroupOpen] = useState(false);
   const [roomStore] = useState(getRoomStore);
   const enteredRoom = useRef<string | undefined>(undefined);
@@ -136,6 +138,20 @@ function PrepFlow({ session }: { session: SimSession }) {
           }
         }}
       >
+        <div role="group" aria-label={t('locale.label')}>
+          {(['vi', 'en'] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              className={`poi-button${locale === value ? ' prep-primary' : ''}`}
+              aria-label={t(`locale.${value}Label`)}
+              aria-pressed={locale === value}
+              onClick={() => setLocale(value)}
+            >
+              {t(`locale.${value}`)}
+            </button>
+          ))}
+        </div>
         {groupOpen && roomStore ? (
           <GroupLobby
             store={roomStore}

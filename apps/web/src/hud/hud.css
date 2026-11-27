@@ -263,6 +263,10 @@
 .hud-toast > span {
   color: #a14828;
 }
+/* What was hit and the crash tier are separate sentences; stack them. */
+.hud-crash > span {
+  display: block;
+}
 .hud-footer {
   position: absolute;
   bottom: 10px;
@@ -1597,29 +1601,47 @@
   border-radius: 50%;
   box-shadow: 0 1px 4px #51443caa;
 }
-/* Keep group status below the existing alerts and above upcoming POIs. */
-.hud-group-lag {
+/* Stack notices and the POI in normal flow so wrapped names cannot overlap. */
+.hud-group-notices {
   position: absolute;
   top: 88px;
   left: 50%;
   transform: translateX(-50%);
+  width: max-content;
   max-width: calc(100% - 500px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.hud-group-lag,
+.hud-friend-event {
+  max-width: 100%;
   padding: 8px 14px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-/* A second warning row needs more room before the upcoming POI panel. */
-@media (min-width: 601px) {
-  .hud:has(.hud-group-lag > div:nth-child(2)) .hud-upcoming {
-    top: 180px;
-  }
+.hud-group-notices .hud-upcoming {
+  position: static;
+  transform: none;
+  max-width: 100%;
+  margin: 0;
+}
+.hud-group-notices .hud-upcoming:first-child {
+  margin-top: 52px;
 }
 @media (max-width: 600px) {
-  .hud-group-lag {
-    top: 265px;
-    width: max-content;
+  .hud-group-notices {
+    top: 220px;
     max-width: calc(100% - 64px);
     font-size: 12px;
+  }
+  /* Preserve the mobile POI position, with all group notices below it. */
+  .hud-group-notices .hud-upcoming {
+    order: -1;
+  }
+  .hud-group-notices .hud-upcoming:first-child {
+    margin-top: 0;
   }
 }
 
@@ -1881,4 +1903,121 @@
   .group-photo-entry.group-photo-in-mode {
     top: 110px;
   }
+}
+
+.hud-crash small,
+.hud-injury small {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.hud-injury {
+  border-left: 4px solid #a14828;
+  padding-left: 10px;
+  color: #9c3f2d;
+}
+
+.crash-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: #181b30;
+  opacity: var(--crash-fade, 0);
+}
+.brush-hint {
+  display: none;
+  position: absolute;
+  bottom: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px 20px;
+}
+[data-dense-brush='1'] .brush-hint {
+  display: block;
+}
+
+.cliff-warning {
+  display: none;
+  position: absolute;
+  top: 24%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px 24px;
+  color: #9a331c;
+  font-size: 22px;
+  font-weight: 900;
+}
+[data-cliff-warn='1'] .cliff-warning {
+  display: block;
+}
+.rescue-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #10151cf5;
+  color: #fff9eb;
+  text-align: center;
+  pointer-events: auto;
+}
+.rescue-overlay h2 {
+  font-size: clamp(22px, 4vw, 32px);
+}
+.rescue-overlay p {
+  margin-top: 18px;
+}
+.rescue-error,
+.hud-save-failed {
+  z-index: 8;
+}
+.rescue-error {
+  position: absolute;
+  top: 24px;
+  width: 100%;
+  color: #fff9eb;
+  text-align: center;
+}
+
+/* Keep rescue costs readable below the letterbox without covering the central action. */
+.rescue-overlay-compact {
+  inset: calc(12vh + 12px) auto auto 16px;
+  width: min(300px, calc(100% - 32px));
+  padding: 12px 16px;
+  border: 1px solid #fff9eb55;
+  border-radius: 10px;
+  background: #10151ce8;
+  text-align: left;
+  pointer-events: none;
+}
+.rescue-overlay-compact h2 {
+  font-size: 18px;
+}
+.rescue-overlay-compact p {
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+/* Keep the mandatory route decision above HUD menus and within narrow viewports. */
+.bus-choice-backdrop {
+  z-index: 6;
+}
+.bus-choice {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.bus-choice p,
+.bus-choice .poi-button {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.bus-choice .poi-button:focus-visible {
+  outline: 3px solid #46624f;
+  outline-offset: 3px;
+}
+#bus-choice-keys {
+  font-size: 12px;
+  color: #786456;
 }

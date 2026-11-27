@@ -155,6 +155,8 @@ test('photo shortcuts ignore focused editable controls', async ({ page }) => {
 });
 
 test('photo mode keeps Space and Enter activation on focused controls', async ({ page }) => {
+  // World loading alone may use 30 s on CI; the full-size capture still has to render after it.
+  test.setTimeout(90_000);
   const world = await ready(page);
   const downloads: string[] = [];
   page.on('download', (download) => downloads.push(download.suggestedFilename()));

@@ -1,4 +1,5 @@
 import { clamp } from '../math/clamp.ts';
+import { INJURY_MAX_SPEED_KMH, INJURY_MAX_STAMINA } from './crash.ts';
 import { isNight } from './resources.ts';
 import { SIM_CONSTANTS, TIME_SCALE } from './types.ts';
 import type { Activity, DifficultyParams, RideLimits, SimInput, SimState } from './types.ts';
@@ -60,7 +61,12 @@ export function applyBody(
   }
   const nutritionH =
     gameH * difficulty.hungerMul * (input.activity === 'sleeping' ? SLEEP_CONSUMPTION_FACTOR : 1);
-  const stamina = clamp(state.stamina + staminaRate * gameH, 0, MAX_METER);
+  // tại sao: nghỉ ngơi chỉ hồi tới trần chấn thương, chưa chữa được chấn thương.
+  const stamina = clamp(
+    state.stamina + staminaRate * gameH,
+    0,
+    INJURY_MAX_STAMINA[state.injury ?? 'none'],
+  );
   return {
     state: {
       ...state,
@@ -82,7 +88,11 @@ export function eat(
   const bonus = food.specialty ? SPECIALTY_BONUS : 1;
   return {
     ...state,
-    stamina: clamp(state.stamina + food.stamina * bonus, 0, MAX_METER),
+    stamina: clamp(
+      state.stamina + food.stamina * bonus,
+      0,
+      INJURY_MAX_STAMINA[state.injury ?? 'none'],
+    ),
     satiety: clamp(state.satiety + food.satiety * bonus, 0, MAX_METER),
     hydration: clamp(state.hydration + food.hydration * bonus, 0, MAX_METER),
   };
@@ -97,7 +107,7 @@ export function rideLimits(state: SimState): RideLimits {
   if (state.faults.includes('flatTyre')) maxSpeedKmh = Math.min(maxSpeedKmh, FLAT_TYRE_SPEED_KMH);
   if (state.faults.includes('overheat')) maxSpeedKmh = Math.min(maxSpeedKmh, OVERHEAT_SPEED_KMH);
   return {
-    maxSpeedKmh,
+    maxSpeedKmh: Math.min(maxSpeedKmh, INJURY_MAX_SPEED_KMH[state.injury ?? 'none']),
     brakeMul: state.faults.includes('brakeFade') ? FADED_BRAKE_FACTOR : 1,
     steerShake: clamp((SHAKE_THRESHOLD - state.stamina) / SHAKE_THRESHOLD, 0, 1),
     visionBlur: clamp((BLUR_THRESHOLD - state.stamina) / BLUR_THRESHOLD, 0, 1),

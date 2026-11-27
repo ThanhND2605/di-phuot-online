@@ -1,5 +1,5 @@
-import type { RideState, Route } from '@phuot/shared';
-import { routeHeadingAt, sampleRouteAt } from '@phuot/shared';
+import type { NetRideState, RoutePointLike } from '@phuot/shared';
+import { sampleAlongDirection } from '@phuot/shared';
 import { Camera, Group, Raycaster, Vector3 } from 'three';
 import type { Intersection } from 'three';
 import type { LookState } from './look-around';
@@ -28,17 +28,19 @@ export class ChaseCamera {
   update(
     camera: Camera,
     dtS: number,
-    state: RideState,
-    route: Route,
+    state: NetRideState,
+    points: readonly RoutePointLike[],
+    point: RoutePointLike & { headingRad: number },
     rider: Vector3,
     terrain: Group,
     look: Pick<LookState, 'yawRad' | 'pitchRad'> = { yawRad: 0, pitchRad: 0 },
+    shakeM = 0,
+    shakeTimeS = 0,
   ) {
-    const point = sampleRouteAt(route.points, state.distM);
-    const headingRad = routeHeadingAt(route.points, state.distM);
-    const ahead = sampleRouteAt(route.points, state.distM + 9);
+    const headingRad = point.headingRad;
+    const ahead = sampleAlongDirection(points, state.distM, state.dir, 9);
     const distance = 6.5 + Math.min(state.speedMps / this.maxSpeedMps, 1) * 1.5;
-    const behind = sampleRouteAt(route.points, state.distM - distance);
+    const behind = sampleAlongDirection(points, state.distM, state.dir, -distance);
     const alpha = this.initialized ? -Math.expm1(-7 * dtS) : 1;
     this.desired.set(
       -Math.sin(headingRad) * distance,
@@ -48,7 +50,11 @@ export class ChaseCamera {
     // Smooth the boom relative to the bike so SPEED_SCALE cannot leave the camera behind.
     this.boom.lerp(this.desired, alpha);
     this.offset.copy(this.boom);
-    this.desired.set(ahead.x - point.x, ahead.elevM - point.elevM + 1.15, point.y - ahead.y);
+    this.desired.set(
+      Math.sin(headingRad) * 9,
+      ahead.elevM - point.elevM + 1.15,
+      -Math.cos(headingRad) * 9,
+    );
     this.look.lerp(this.desired, alpha);
     this.aim.copy(this.look);
     if (look.yawRad !== 0 || look.pitchRad !== 0) {
@@ -68,6 +74,10 @@ export class ChaseCamera {
     }
     camera.position.copy(rider).add(this.offset);
     this.target.copy(rider).add(this.aim);
+    // Apply before both terrain checks; never accumulate jitter into the chase boom.
+    camera.position.x += Math.sin(shakeTimeS * 43) * shakeM;
+    camera.position.y += Math.sin(shakeTimeS * 57) * shakeM;
+    camera.position.z += Math.cos(shakeTimeS * 37) * shakeM;
 
     // Test the rendered, carved terrain: route elevation alone misses the hillside on a bend.
     terrain.updateWorldMatrix(true, true);

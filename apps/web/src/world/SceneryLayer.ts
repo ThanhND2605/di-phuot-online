@@ -5,7 +5,14 @@ import {
   TERRAIN_BLOCK_TILES,
   TERRAIN_TILE_SIZE_M,
 } from '@phuot/shared';
-import type { Route, SceneryKind, ScenerySpawn, TerrainTile } from '@phuot/shared';
+import type {
+  Obstacle,
+  RoadNetwork,
+  Route,
+  SceneryKind,
+  ScenerySpawn,
+  TerrainTile,
+} from '@phuot/shared';
 import {
   Camera,
   Frustum,
@@ -23,6 +30,8 @@ import type { TerrainStreamer } from './streamers';
 import { createSceneryModel, sceneryKinds, expandScenerySpawn } from './scenery-models';
 import type { SceneryModel, SceneryPiece } from './scenery-models';
 import { SceneryDetail, sceneryDetailKeeps } from './scenery-detail';
+import { createObstacleIndex, sceneryObstacle } from './scenery-obstacles';
+import type { SceneryObstacleEntry } from './scenery-obstacles';
 
 // The shadow region spans ±70 m around the bike, with the chase camera about 8 m away.
 // Keep nearby off-screen casters so turning the camera does not make road shadows pop.
@@ -94,8 +103,16 @@ export function createSurfaceSampler(mesh: Mesh) {
   };
 }
 
+type RoadSource = { points: Route['points']; cells: Map<string, number[]> };
+
 type Work = { spawn: ScenerySpawn; piece: SceneryPiece };
-type Entry = { kind: SceneryKind; model: SceneryModel; matrix: Matrix4; heights: number[] };
+type Entry = {
+  kind: SceneryKind;
+  model: SceneryModel;
+  matrix: Matrix4;
+  heights: number[];
+  obstacle: Obstacle;
+};
 type Block = {
   group: Group;
   meshes: Map<SceneryModel, InstancedMesh>;
@@ -114,6 +131,21 @@ export class SceneryLayer {
     house: 0,
     corn: 0,
   };
+  private obstacleIndex = createObstacleIndex();
+
+  // Read the current detail level without rebuilding spatial cells when detail drops.
+  // Ordinals belong to the tile's entries array, exactly as in the drawing loop.
+  private keepsObstacle = ({ model, ordinal }: SceneryObstacleEntry): boolean =>
+    sceneryDetailKeeps(model, ordinal, this.detail.level);
+
+  obstaclesNear(x: number, y: number, radiusM: number): readonly Obstacle[] {
+    return this.obstacleIndex.query(x, y, radiusM, this.keepsObstacle);
+  }
+
+  get obstacleCount(): number {
+    return this.obstacleIndex.size(this.keepsObstacle);
+  }
+
   private blocks = new Map<string, Block>();
   private pending: { block: Block; key: string; spawns: Work[] } | undefined;
   private transform = new Object3D();
@@ -125,35 +157,44 @@ export class SceneryLayer {
   private nextCull = 0;
   private lastUpdate = performance.now();
   readonly detail = new SceneryDetail();
-  private route: Pick<Route, 'points'>;
-  private roadCells = new Map<string, number[]>();
+  private roadSources: RoadSource[];
   private seed: number;
   private exclusions: readonly { x: number; z: number; radiusM: number }[];
   constructor(
-    route: Pick<Route, 'points'>,
+    route: Pick<Route, 'points'> | RoadNetwork,
     seed: number,
     exclusions: readonly { x: number; z: number; radiusM: number }[] = [],
+    mainSegmentId?: string,
   ) {
-    this.route = route;
-    // Index segment bboxes once; per-tile queries still select the exact same
-    // first/last segment span, including intervening bends outside the window.
-    for (let i = 1; i < route.points.length; i++) {
-      const a = route.points[i - 1]!;
-      const b = route.points[i]!;
-      for (
-        let x = Math.floor(Math.min(a.x, b.x) / TERRAIN_TILE_SIZE_M);
-        x <= Math.floor(Math.max(a.x, b.x) / TERRAIN_TILE_SIZE_M);
-        x++
-      ) {
+    // Keep the main road first so distant tiles receive the legacy placement input.
+    const routes =
+      'segments' in route
+        ? [
+            ...route.segments.filter((s) => s.id === mainSegmentId),
+            ...route.segments.filter((s) => s.id !== mainSegmentId),
+          ]
+        : [route];
+    this.roadSources = routes.map(({ points }) => ({ points, cells: new Map() }));
+    // Each polyline needs its own span: one shared first/last range could join branches.
+    for (const { points, cells } of this.roadSources) {
+      for (let i = 1; i < points.length; i++) {
+        const a = points[i - 1]!;
+        const b = points[i]!;
         for (
-          let y = Math.floor(Math.min(a.y, b.y) / TERRAIN_TILE_SIZE_M);
-          y <= Math.floor(Math.max(a.y, b.y) / TERRAIN_TILE_SIZE_M);
-          y++
+          let x = Math.floor(Math.min(a.x, b.x) / TERRAIN_TILE_SIZE_M);
+          x <= Math.floor(Math.max(a.x, b.x) / TERRAIN_TILE_SIZE_M);
+          x++
         ) {
-          const key = `${x}:${y}`;
-          let cell = this.roadCells.get(key);
-          if (!cell) this.roadCells.set(key, (cell = []));
-          cell.push(i);
+          for (
+            let y = Math.floor(Math.min(a.y, b.y) / TERRAIN_TILE_SIZE_M);
+            y <= Math.floor(Math.max(a.y, b.y) / TERRAIN_TILE_SIZE_M);
+            y++
+          ) {
+            const key = `${x}:${y}`;
+            let cell = cells.get(key);
+            if (!cell) cells.set(key, (cell = []));
+            cell.push(i);
+          }
         }
       }
     }
@@ -191,7 +232,18 @@ export class SceneryLayer {
       tiles.set(key, tile);
     }
     for (const [id, block] of this.blocks) {
-      if (active.has(id)) continue;
+      const activeTiles = active.get(id);
+      if (activeTiles) {
+        for (const key of block.tiles.keys()) {
+          if (activeTiles.has(key)) continue;
+          if (this.pending?.block === block && this.pending.key === key) this.pending = undefined;
+          block.tiles.delete(key);
+          block.unfinished.delete(key);
+          this.obstacleIndex.remove(key);
+          block.signature = '';
+        }
+        continue;
+      }
       if (this.pending?.block === block) this.pending = undefined;
       this.release(block);
       this.blocks.delete(id);
@@ -223,11 +275,17 @@ export class SceneryLayer {
             this.pending = { block, key, spawns };
             break outer;
           }
-          const road = this.roadForTile(tile);
+          const road = this.roadForTile(tile, this.roadSources[0]!);
+          const roads = this.roadSources
+            .slice(1)
+            .map((source) => this.roadForTile(tile, source))
+            .filter((points) => points.length > 0);
           block.tiles.set(key, []);
           const spawns = placeScenery({
             tile,
             road,
+            // Omit roads entirely away from branches to preserve the old input byte for byte.
+            ...(roads.length ? { roads } : {}),
             seed: this.seed,
             exclusions: this.exclusions,
           }).flatMap((spawn) => expandScenerySpawn(spawn).map((piece) => ({ spawn, piece })));
@@ -318,9 +376,27 @@ export class SceneryLayer {
             model: piece.model,
             matrix: this.transform.matrix.clone(),
             heights,
+            // Build only accepted pieces, within the existing grounding budget, using
+            // final transforms (terraces override both rotation and scale above).
+            obstacle: sceneryObstacle(
+              piece.model,
+              piece.x,
+              piece.z,
+              this.transform.rotation.y,
+              this.transform.scale.x,
+              this.transform.scale.z,
+            ),
           });
         } while (job.spawns.length && performance.now() < until);
         if (!job.spawns.length) {
+          this.obstacleIndex.add(
+            job.key,
+            job.block.tiles.get(job.key)!.map((entry, ordinal) => ({
+              obstacle: entry.obstacle,
+              model: entry.model,
+              ordinal,
+            })),
+          );
           job.block.signature = '';
           job.block.unfinished.delete(job.key);
         }
@@ -424,12 +500,12 @@ export class SceneryLayer {
     }
   }
 
-  private roadForTile(tile: TerrainTile) {
+  private roadForTile(tile: TerrainTile, source: RoadSource) {
     const x = tile.coord.ix * TERRAIN_TILE_SIZE_M;
     const y = tile.coord.iy * TERRAIN_TILE_SIZE_M;
     let first = Infinity;
     let last = -1;
-    const points = this.route.points;
+    const { points, cells } = source;
     for (
       let col = Math.floor((x - 600) / TERRAIN_TILE_SIZE_M);
       col <= Math.floor((x + 1112) / TERRAIN_TILE_SIZE_M);
@@ -440,7 +516,7 @@ export class SceneryLayer {
         row <= Math.floor((y + 1112) / TERRAIN_TILE_SIZE_M);
         row++
       ) {
-        for (const i of this.roadCells.get(`${col}:${row}`) ?? []) {
+        for (const i of cells.get(`${col}:${row}`) ?? []) {
           const a = points[i - 1]!;
           const b = points[i]!;
           if (
@@ -467,6 +543,7 @@ export class SceneryLayer {
   }
 
   private release(block: Block) {
+    for (const key of block.tiles.keys()) this.obstacleIndex.remove(key);
     this.group.remove(block.group);
     for (const mesh of block.meshes.values()) this.discard(block, mesh);
     block.meshes.clear();

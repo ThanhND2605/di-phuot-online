@@ -7,6 +7,7 @@
     "node": ">=20"
   },
   "scripts": {
+    "data:network": "pnpm --filter @phuot/scripts data:network",
     "data:route": "pnpm --filter @phuot/scripts data:route",
     "dev": "turbo run dev",
     "build": "turbo run build",
@@ -20,7 +21,8 @@
     "check:integrity": "bash scripts/check-integrity.sh",
     "data:terrain": "pnpm --filter @phuot/scripts data:terrain",
     "data:poi": "pnpm --filter @phuot/scripts data:poi",
-    "data:water": "pnpm --filter @phuot/scripts data:water"
+    "data:water": "pnpm --filter @phuot/scripts data:water",
+    "data:guardrails": "pnpm --filter @phuot/scripts data:guardrails"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

@@ -38,3 +38,41 @@ export const difficulties: Record<DifficultyId, DifficultyParams> = {
     startMoneyVnd: 1_500_000,
   }),
 };
+
+// Assist is steering tuning, not part of the saved difficulty schema, so it lives beside it.
+function assist(value: number): number {
+  if (!(value >= 0 && value <= 1)) throw new RangeError(`Lane assist must be 0..1: ${value}`);
+  return value;
+}
+export const laneAssist: Record<DifficultyId, number> = {
+  relaxed: assist(1), // Tự ôm cua, giữ vị trí ngang người chơi chọn thay vì kéo về giữa.
+  phuot: assist(0), // Người chơi tự lái qua mọi khúc cua, xe đi theo hướng đầu xe.
+  real: assist(0), // Không hỗ trợ lái, như Phượt; off-road luôn tắt hỗ trợ ở mọi độ khó.
+};
+
+type CliffRule = { mode: 'barrier' | 'fall'; rescueMinutes: number; rescuePriceVnd: number };
+
+export function validateCliffRule(value: {
+  mode: string;
+  rescueMinutes: number;
+  rescuePriceVnd: number;
+}): CliffRule {
+  if (
+    (value.mode !== 'barrier' && value.mode !== 'fall') ||
+    !Number.isFinite(value.rescueMinutes) ||
+    value.rescueMinutes < 0 ||
+    !Number.isInteger(value.rescuePriceVnd) ||
+    value.rescuePriceVnd < 0
+  )
+    throw new RangeError('Invalid cliff rule');
+  return { ...value, mode: value.mode };
+}
+
+export const cliffRules: Record<DifficultyId, CliffRule> = {
+  // Rào mềm giữ chuyến ngắm cảnh không bị gián đoạn bởi cứu hộ.
+  relaxed: validateCliffRule({ mode: 'barrier', rescueMinutes: 0, rescuePriceVnd: 0 }),
+  // Cứu hộ mất vài giờ và tiền kéo xe để việc rơi vực có hậu quả rõ ràng.
+  phuot: validateCliffRule({ mode: 'fall', rescueMinutes: 150, rescuePriceVnd: 400_000 }),
+  // Cứu hộ lâu và đắt hơn để tăng áp lực chuẩn bị ở độ khó Thật.
+  real: validateCliffRule({ mode: 'fall', rescueMinutes: 240, rescuePriceVnd: 900_000 }),
+};

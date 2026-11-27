@@ -4,13 +4,15 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "data:network": "node src/data-network.ts",
     "data:route": "node src/data-route.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "data:terrain": "node src/data-terrain.ts",
     "data:poi": "node src/data-poi.ts",
-    "data:water": "node src/data-water.ts"
+    "data:water": "node src/data-water.ts",
+    "data:guardrails": "node src/data-guardrails.ts"
   },
   "dependencies": {
     "@phuot/shared": "workspace:^",

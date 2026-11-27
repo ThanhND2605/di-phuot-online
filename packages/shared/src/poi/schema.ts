@@ -8,6 +8,7 @@ const distance = z.number().finite().nonnegative();
 export const PoiSchema = z
   .object({
     id: slug,
+    segmentId: slug.optional(),
     osmId: z
       .string()
       .regex(
@@ -34,16 +35,19 @@ export const PoiFileSchema = z
   .strict()
   .superRefine((file, ctx) => {
     const ids = new Set<string>();
+    const previousDistances = new Map<string, number>();
     for (const [i, poi] of file.pois.entries()) {
-      const previous = file.pois[i - 1];
+      const segmentId = poi.segmentId ?? file.routeId;
+      const previous = previousDistances.get(segmentId);
       // Different kinds may share a projected location on the road.
-      if (previous !== undefined && poi.distM < previous.distM) {
+      if (previous !== undefined && poi.distM < previous) {
         ctx.addIssue({
           code: 'custom',
           path: ['pois', i, 'distM'],
           message: 'POI distances must be non-decreasing',
         });
       }
+      previousDistances.set(segmentId, poi.distM);
       if (ids.has(poi.id)) {
         ctx.addIssue({
           code: 'custom',

@@ -28,6 +28,7 @@ export interface ScenerySpawn {
 export interface PlacementInput {
   tile: TerrainTile;
   road: readonly Vec2[];
+  roads?: readonly (readonly Vec2[])[];
   seed: number;
   exclusions?: readonly { x: number; z: number; radiusM: number }[];
 }
@@ -67,7 +68,7 @@ export function placeScenery(input: PlacementInput): ScenerySpawn[] {
   const origin = tileOrigin(tile.coord);
   const cellsPerSide = TERRAIN_TILE_SIZE_M / SCENERY_CELL_M;
   const spawns: ScenerySpawn[] = [];
-  const nearestRoadPoint = createRoadQuery(road);
+  const nearestRoadPoint = createRoadQuery([road, ...(input.roads ?? [])]);
   for (let cellIndex = 0; cellIndex < cellsPerSide ** 2; cellIndex += 1) {
     let seed = cellSeed(input.seed, tile.coord.ix, tile.coord.iy, cellIndex);
     const random = (): number => {
@@ -155,29 +156,34 @@ interface RoadNode {
   right?: RoadNode;
 }
 
-function createRoadQuery(road: readonly Vec2[]) {
-  const segments = road.map((point, index): RoadSegment => {
-    const a = road[index - 1] ?? point;
-    const dx = point.x - a.x;
-    const dz = point.y - a.y;
-    // Projection can round just outside the endpoint bbox. Expand only the
-    // search bounds, leaving the original projection arithmetic untouched.
-    const pad =
-      Math.max(1, Math.abs(a.x), Math.abs(a.y), Math.abs(point.x), Math.abs(point.y)) *
-      Number.EPSILON *
-      8;
-    return {
-      index,
-      a,
-      dx,
-      dz,
-      lengthSquared: dx * dx + dz * dz,
-      minX: Math.min(a.x, point.x) - pad,
-      maxX: Math.max(a.x, point.x) + pad,
-      minZ: Math.min(a.y, point.y) - pad,
-      maxZ: Math.max(a.y, point.y) + pad,
-    };
-  });
+function createRoadQuery(roads: readonly (readonly Vec2[])[]) {
+  // Build edges within each polyline: concatenating vertices invents connecting roads.
+  // A global ordinal retains the legacy tie winner without changing any RNG draws.
+  let ordinal = 0;
+  const segments = roads.flatMap((road) =>
+    road.map((point, index): RoadSegment => {
+      const a = road[index - 1] ?? point;
+      const dx = point.x - a.x;
+      const dz = point.y - a.y;
+      // Projection can round just outside the endpoint bbox. Expand only the
+      // search bounds, leaving the original projection arithmetic untouched.
+      const pad =
+        Math.max(1, Math.abs(a.x), Math.abs(a.y), Math.abs(point.x), Math.abs(point.y)) *
+        Number.EPSILON *
+        8;
+      return {
+        index: ordinal++,
+        a,
+        dx,
+        dz,
+        lengthSquared: dx * dx + dz * dz,
+        minX: Math.min(a.x, point.x) - pad,
+        maxX: Math.max(a.x, point.x) + pad,
+        minZ: Math.min(a.y, point.y) - pad,
+        maxZ: Math.max(a.y, point.y) + pad,
+      };
+    }),
+  );
   const build = (items: RoadSegment[]): RoadNode => {
     const node: RoadNode = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
     for (const segment of items) {

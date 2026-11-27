@@ -1,25 +1,39 @@
+import { CutsceneStage } from '../cutscene/CutsceneStage';
+import type { GroupRideSync } from '../net/group-ride-sync';
 import type { PhotoSession } from '../net/group-photo';
 import { currentGroupPhoto, getGroupPhoto, getGroupRideSync } from '../net/room-client';
 import { RemoteRiders } from './RemoteRiders';
 import { SkyWeather } from './SkyWeather';
 import type { RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   frameSteps,
+  createGuardRailLookup,
   ReadinessFrontier,
   routeFrameAt,
-  routeHeadingAt,
+  directedSampleAt,
+  advance,
+  preferSameSegment,
   sampleRouteAt,
-  stepRide,
+  initSteerRide,
+  projectOntoPolyline,
+  sweepObstacles,
+  stepSteerRide,
+  tripProgressM,
+  rescueToRoad,
+  OFFROAD_MAX_M,
 } from '@phuot/shared';
 import type {
   DifficultyId,
   DifficultyParams,
   MotorbikeParams,
-  RideContext,
-  RideState,
+  SteerRideContext,
+  NetPos,
+  NetworkSegment,
+  SteerRideState,
   Route,
+  RoadNetwork,
 } from '@phuot/shared';
 import type { Camera, Scene as ThreeScene } from 'three';
 import { Quaternion, Vector3 } from 'three';
@@ -27,8 +41,10 @@ import { t } from '../i18n';
 import { useGameStore } from '../state/game-store';
 import { registerPhotoRenderer, requestGroupCapture } from '../photo/photo-service';
 import { RideKeyboard } from '../ride/input';
-import { SimSession } from '../ride/sim-session';
+import { CRASH_RECOVERY_MS, RESCUE_SCREEN_MS, SimSession } from '../ride/sim-session';
+import { MiniMapProvider } from '../hud/MiniMap';
 import { Hud, SimTelemetry } from '../hud/Hud';
+import { crashPose } from '../ride/crash-animation';
 import { RiderModel } from '../ride/RiderModel';
 import { PhotoCamera } from '../ride/PhotoCamera';
 import { ChaseCamera } from '../ride/ChaseCamera';
@@ -36,23 +52,33 @@ import { LookInput } from '../ride/look-around';
 import { loadWorld } from './loader';
 import { RoadStreamer, TerrainStreamer } from './streamers';
 import { SceneryLayer } from './SceneryLayer';
+import { GuardRailLayer } from './GuardRailLayer';
 import { WaterLayer } from './WaterLayer';
 import { LandmarkLayer, placeLandmarks } from './LandmarkLayer';
 import { PoiMarkers } from './PoiMarkers';
 import { FlyCamera } from './FlyCamera';
 import type { WorldStats } from './FpsMeter';
-import { TERRAIN_CARVE } from './terrain-config';
+import { RIDE_ROAD_HALF_WIDTH_M, TERRAIN_CARVE } from '@phuot/shared';
+import { createGroundSampler } from './ground-sampler';
+
+const RIDER_ROAD_LIFT_M = 0.15;
 
 type Stats = WorldStats & {
   friends: number;
   friendKm: string;
+  friendActivities: string;
+  friendSegments: string;
   friendPoses: string;
   initialized: boolean;
   speedKmh: number;
   markers: number;
+  poiMarkersVisible: boolean;
   drawCalls: number;
   sceneryInstances: number;
   waterPieces: number;
+  guardRails: number;
+  obstacles: number;
+  guardNear: number;
   landmarks: string;
   lookYawDeg: number;
   rideHeadingDeg: number;
@@ -60,13 +86,25 @@ type Stats = WorldStats & {
 type Data = Awaited<ReturnType<typeof loadWorld>> & {
   content: Pick<
     typeof import('@phuot/content'),
-    'economy' | 'haGiangPois' | 'landmarks' | 'haGiangWater' | 'photoOptions'
+    | 'economy'
+    | 'haGiangPois'
+    | 'landmarks'
+    | 'branchLandmarks'
+    | 'haGiangWater'
+    | 'haGiangGuardRails'
+    | 'photoOptions'
+    | 'haGiangNetwork'
+    | 'cliffRules'
+    | 'laneAssist'
+    | 'cutscenes'
+    | 'haGiangTrip'
   >;
   params: MotorbikeParams;
   difficulties: Record<DifficultyId, DifficultyParams>;
 };
 
 class RideSession {
+  private readonly crashFrame = crashPose('light', CRASH_RECOVERY_MS.light / 1000);
   headingRad = 0;
   readonly keyboard = new RideKeyboard();
   readonly model = new RiderModel();
@@ -74,11 +112,14 @@ class RideSession {
   look: LookInput;
   readonly photoCamera: PhotoCamera;
   private photoActive = false;
+  private cutsceneStage: CutsceneStage | undefined;
+  private stagedCutscene: NonNullable<SimSession['cutscene']>['definition'] | undefined;
   private returningCamera = false;
   private returnPosition = new Vector3();
   private returnRotation = new Quaternion();
   private returnWeight = 0;
   private canvas: HTMLElement;
+  private readonly scene: ThreeScene;
   private photoTarget: HTMLElement | null = null;
   private photoValues = new Map<string, string | number>();
   private photoVectors = new Map<string, Vector3>();
@@ -103,6 +144,7 @@ class RideSession {
         (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)))
     )
       return;
+    if (this.sim.cutscene) return;
     if (event.code === 'KeyP') {
       event.preventDefault();
       if (this.sim.photo) this.sim.exitPhoto();
@@ -118,7 +160,11 @@ class RideSession {
       if (pose) this.sim.setPhotoPose(pose.id);
     }
   };
-  state: RideState;
+  state: SteerRideState;
+  private projectedSegment = '';
+  private projectedDist = NaN;
+  private projectedLateral = NaN;
+  private projectedDir = 0;
   readonly sim: SimSession;
   readonly groupPhotoSession: PhotoSession;
   private saveOnPageHide = () => {
@@ -127,8 +173,58 @@ class RideSession {
   private saveOnHidden = () => {
     if (document.visibilityState === 'hidden') this.sim.saveNow();
   };
-  private context: RideContext;
-  private route: Route;
+  private context: SteerRideContext;
+  private cliffRules: Data['content']['cliffRules'];
+  private laneAssist: Data['content']['laneAssist'];
+  private readonly segments: Map<string, NetworkSegment>;
+  private grade = 0;
+  private guardRails: Data['content']['haGiangGuardRails'];
+  surface: ReturnType<typeof stepSteerRide>['surface'] = 'road';
+  hazard: ReturnType<typeof stepSteerRide>['hazard'] = null;
+  impact: ReturnType<typeof stepSteerRide>['impact'] = null;
+  private readonly sampler: ReturnType<typeof createGroundSampler>;
+  private fallbackElevM = 0;
+  private drawnElevM: number | undefined;
+  private drawnLateralM = 0;
+  private settlingGround = false;
+
+  private smoothGroundElevation(elevM: number, grade: number) {
+    const shoulder = this.context.roadHalfWidthM + 1.5;
+    const lateral = Math.abs(this.state.lateralM);
+    const previous = this.drawnLateralM;
+    const crossed = lateral > shoulder !== previous > shoulder;
+    const nearEdge =
+      (lateral > shoulder && lateral < shoulder + 2) ||
+      (previous > shoulder && previous < shoulder + 2);
+    if (
+      this.drawnElevM !== undefined &&
+      (crossed || nearEdge || this.settlingGround) &&
+      this.state.speedMps <= 25 / 3.6 &&
+      Math.abs(grade) < 0.1
+    ) {
+      // Several simulation steps can share a slow render frame and skip the spatial blend entirely.
+      const delta = elevM - this.drawnElevM;
+      const limitM = 0.149;
+      this.settlingGround = Math.abs(delta) > limitM;
+      elevM = this.drawnElevM + Math.max(-limitM, Math.min(limitM, delta));
+    } else this.settlingGround = false;
+    this.drawnElevM = elevM;
+    this.drawnLateralM = lateral;
+    return elevM;
+  }
+  private readonly groundCameraPoints = [
+    { x: 0, y: 0, elevM: 0, distM: 0 },
+    { x: 0, y: 0, elevM: 0, distM: 0 },
+  ];
+  readonly groundElevM = (x: number, y: number) =>
+    this.sampler.groundElevM(x, y, this.fallbackElevM);
+
+  private groundGrade(state: SteerRideState) {
+    return (
+      this.groundElevM(state.x + Math.sin(state.headingRad), state.y + Math.cos(state.headingRad)) -
+      this.groundElevM(state.x, state.y)
+    );
+  }
 
   constructor(
     route: Route,
@@ -136,26 +232,49 @@ class RideSession {
     difficulties: Data['difficulties'],
     content: Data['content'],
     canvas: HTMLElement,
+    scene: ThreeScene,
+    terrain: TerrainStreamer,
+    obstacles: NonNullable<SteerRideContext['obstacles']>,
   ) {
     this.canvas = canvas;
+    this.guardRails = content.haGiangGuardRails;
+    this.scene = scene;
+    this.sampler = createGroundSampler((key) => terrain.tiles.get(key), {
+      polylines: content.haGiangNetwork.segments.map((segment) => segment.points),
+      ...TERRAIN_CARVE,
+    });
+    this.laneAssist = content.laneAssist;
+    this.cliffRules = content.cliffRules;
     this.photoCamera = new PhotoCamera(canvas);
     window.addEventListener('keydown', this.photoKey);
-    this.route = route;
+    this.segments = new Map(
+      content.haGiangNetwork.segments.map((segment) => [segment.id, segment]),
+    );
     this.look = new LookInput(canvas);
     this.chase = new ChaseCamera(params.maxSpeedMps);
-    const km = Number(new URLSearchParams(window.location.search).get('km') ?? 0);
-    this.state = {
-      distM: Number.isFinite(km) ? Math.max(0, Math.min(route.lengthM, km * 1000)) : 0,
+    const query = new URLSearchParams(window.location.search);
+    const segment = this.segments.get(query.get('segment') ?? '') ?? this.segments.get(route.id)!;
+    const wall =
+      query.get('wall') === '1'
+        ? content.haGiangGuardRails.segments.find((entry) => entry.id === route.id)?.spans[0]
+        : undefined;
+    const startSegment = wall ? this.segments.get(route.id)! : segment;
+    const km = wall ? (wall.fromM + wall.toM) / 2000 : Number(query.get('km') ?? 0);
+    this.state = initSteerRide(content.haGiangNetwork, {
+      distM: Number.isFinite(km) ? Math.max(0, Math.min(startSegment.lengthM, km * 1000)) : 0,
+      segmentId: startSegment.id,
+      dir: query.get('dir') === '-1' ? -1 : 1,
+      odometerM: Number.isFinite(km) ? Math.max(0, Math.min(startSegment.lengthM, km * 1000)) : 0,
       lateralM: 0,
       speedMps: 0,
       leanRad: 0,
-    };
+    });
     this.sim = new SimSession(
       params,
       difficulties,
       new URLSearchParams(window.location.search),
       this.state,
-      content,
+      { ...content, network: content.haGiangNetwork, trip: content.haGiangTrip },
       route,
     );
     this.sim.photoPoseLocked = () => currentGroupPhoto()?.poseLocked() ?? false;
@@ -179,59 +298,257 @@ class RideSession {
     document.addEventListener('visibilitychange', this.saveOnHidden);
     this.context = {
       dtS: 0,
-      grade: 0,
-      curvaturePerM: 0,
-      routeLengthM: route.lengthM,
-      roadHalfWidthM: TERRAIN_CARVE.halfWidthM - 0.6,
+      assist: this.laneAssist[this.sim.difficulty.id],
+      network: content.haGiangNetwork,
+      gradeAt: (segment, distM) => routeFrameAt(segment.points, distM).grade,
+      curvatureAt: (segment, distM) => routeFrameAt(segment.points, distM).curvaturePerM,
+      roadHalfWidthM: RIDE_ROAD_HALF_WIDTH_M,
       params: this.sim.params,
+      offRoad: { groundElevM: this.groundElevM },
+      guardRail: createGuardRailLookup(content.haGiangGuardRails),
+      obstacles,
     };
   }
 
+  private rememberProjection() {
+    this.projectedSegment = this.state.segmentId;
+    this.projectedDist = this.state.distM;
+    this.projectedLateral = this.state.lateralM;
+    this.projectedDir = this.state.dir;
+  }
+
+  private syncPose() {
+    // Save loading and fast travel mutate the simulation's shared ride object.
+    if (
+      this.projectedSegment !== this.state.segmentId ||
+      this.projectedDist !== this.state.distM ||
+      this.projectedLateral !== this.state.lateralM ||
+      this.projectedDir !== this.state.dir
+    ) {
+      this.drawnElevM = undefined;
+      this.settlingGround = false;
+      Object.assign(this.state, initSteerRide(this.context.network, this.state));
+      this.rememberProjection();
+    }
+  }
+
   propose(dtS: number) {
+    this.syncPose();
     if (this.sim.paused) {
+      this.impact = null;
       this.keyboard.release();
       return this.state;
     }
-    const frame = routeFrameAt(this.route.points, this.state.distM);
+    const segment = this.segments.get(this.state.segmentId)!;
+    const frame = routeFrameAt(segment.points, this.state.distM);
     this.context.dtS = dtS;
-    this.context.grade = frame.grade;
-    this.context.curvaturePerM = frame.curvaturePerM;
+    this.fallbackElevM = sampleRouteAt(segment.points, this.state.distM).elevM;
+    this.grade =
+      Math.abs(this.state.lateralM) > this.context.roadHalfWidthM + 1.5
+        ? this.groundGrade(this.state)
+        : frame.grade * this.state.dir;
     this.context.params = this.sim.params;
-    return stepRide(
+    this.context.assist = this.laneAssist[this.sim.difficulty.id];
+    this.context.offRoad!.cliff = this.cliffRules[this.sim.difficulty.id].mode;
+    const result = stepSteerRide(
       this.state,
       this.sim.steering(this.keyboard.update(this.context.dtS)),
       this.context,
     );
+    this.surface = result.surface;
+    this.impact = result.impact;
+    this.hazard = result.hazard;
+    return result.state;
   }
 
-  commit(next: RideState) {
-    this.sim.commit(
-      this.state,
-      next,
-      this.context.dtS,
-      this.context.grade,
-      this.keyboard.input.brake,
-    );
+  commit(next: SteerRideState) {
+    this.sim.commit(this.state, next, this.context.dtS, this.grade, this.keyboard.input.brake);
     this.state = next;
+    if (this.impact?.kind === 'wall') this.sim.crash(this.impact.speedMps * 3.6, this.impact.hit);
+    else if (this.impact?.kind === 'fall') this.cliffFall();
+    this.rememberProjection();
+  }
+
+  wallApproach() {
+    const span = this.guardRails.segments.find((entry) => entry.id === this.state.segmentId)
+      ?.spans[0];
+    if (!span) return;
+    Object.assign(
+      this.state,
+      initSteerRide(this.context.network, {
+        ...this.state,
+        distM: (span.fromM + span.toM) / 2,
+        lateralM: 0,
+        dir: 1,
+        speedMps: 12,
+        leanRad: 0,
+      }),
+    );
+    this.state.headingRad += (span.side * Math.PI) / 4;
+    this.rememberProjection();
+  }
+
+  treeApproach(scenery: SceneryLayer): boolean {
+    const near = scenery.obstaclesNear(this.state.x, this.state.y, 150);
+    const distanceSquared = (tree: (typeof near)[number]) =>
+      (tree.x - this.state.x) ** 2 + (tree.y - this.state.y) ** 2;
+    const trees = near
+      .filter((obstacle) => obstacle.shape === 'circle' && obstacle.kind === 'tree')
+      .sort((a, b) => distanceSquared(a) - distanceSquared(b) || a.x - b.x || a.y - b.y);
+    const segment = this.segments.get(this.state.segmentId)!;
+    for (const tree of trees) {
+      const projection = projectOntoPolyline(segment.points, tree);
+      if (projection.offset > 40) continue;
+      const a = segment.points[projection.segmentIndex]!;
+      const b = segment.points[projection.segmentIndex + 1]!;
+      // Smoothed route chainage can differ from geometric polyline length.
+      const distM = a.distM + projection.t * (b.distM - a.distM);
+      // A tree beyond a terminal endpoint stops the bike at the network boundary first.
+      if (distM <= 0 || distM >= segment.lengthM) continue;
+      const approach = initSteerRide(this.context.network, {
+        ...this.state,
+        distM,
+        lateralM: 0,
+        dir: 1,
+        speedMps: 8,
+        leanRad: 0,
+      });
+      // Identity checks keep the debug approach on a clear path to the actual drawn tree.
+      if (sweepObstacles(near, approach.x, approach.y, tree.x, tree.y)?.obstacle !== tree) continue;
+      approach.headingRad = Math.atan2(tree.x - approach.x, tree.y - approach.y);
+      Object.assign(this.state, approach);
+      this.rememberProjection();
+      return true;
+    }
+    return false;
+  }
+
+  cliffFall() {
+    if (this.sim.paused) return;
+    const rule = this.cliffRules[this.sim.difficulty.id];
+    // Recover before cliffFall saves and anchors the scene, including a trip-ending fall.
+    // Preserve SimSession's shared ride reference for saves and recovery publication.
+    Object.assign(
+      this.state,
+      rescueToRoad(this.state, this.context.network, this.context.roadHalfWidthM),
+    );
+    this.rememberProjection();
+    this.drawnElevM = undefined;
+    this.settlingGround = false;
+    this.surface = 'road';
+    this.hazard = null;
+    this.impact = null;
+    this.sim.cliffFall({ minutes: rule.rescueMinutes, priceVnd: rule.rescuePriceVnd });
+  }
+
+  endRescue() {
+    // Recovery already happened before saving; repeated completion must not move the bike.
+    this.sim.endRescue();
   }
 
   draw(camera: Camera, dtS: number, terrain: TerrainStreamer) {
-    const point = sampleRouteAt(this.route.points, this.state.distM);
-    this.headingRad = routeHeadingAt(this.route.points, this.state.distM);
-    point.headingRad = this.headingRad;
-    const frame = routeFrameAt(this.route.points, this.state.distM);
+    const segment = this.segments.get(this.state.segmentId)!;
+    this.syncPose();
+    const point = directedSampleAt(segment.points, this.state.distM, this.state.dir);
+    this.fallbackElevM = point.elevM;
+    if (this.surface === 'offroad') {
+      // Cancel RiderModel's road lift off-road and blend away the terrain's anti-z-fighting sink.
+      const t = Math.min(
+        1,
+        Math.max(0, (Math.abs(this.state.lateralM) - this.context.roadHalfWidthM - 1.5) / 2),
+      );
+      const weight = t * t * (3 - 2 * t);
+      point.elevM +=
+        (this.groundElevM(this.state.x, this.state.y) - RIDER_ROAD_LIFT_M - point.elevM) * weight;
+      point.grade = this.groundGrade(this.state);
+      // ChaseCamera samples its elevation profile along chainage; supply terrain along the bike's heading.
+      for (let i = 0; i < this.groundCameraPoints.length; i++) {
+        const sample = this.groundCameraPoints[i]!;
+        const offset = i === 0 ? -16 : 16;
+        const travel = offset * this.state.dir;
+        sample.distM = this.state.distM + offset;
+        sample.x = this.state.x + Math.sin(this.state.headingRad) * travel;
+        sample.y = this.state.y + Math.cos(this.state.headingRad) * travel;
+        const road = sampleRouteAt(segment.points, sample.distM).elevM;
+        sample.elevM =
+          road + (this.groundElevM(sample.x, sample.y) - RIDER_ROAD_LIFT_M - road) * weight;
+      }
+    }
+    point.elevM = this.smoothGroundElevation(point.elevM, point.grade);
+    this.headingRad = this.state.headingRad;
+    point.headingRad = this.state.headingRad;
+    // RiderModel adds lateral offset; remove it from the anchor so world XY stays authoritative.
+    point.x = this.state.x - Math.cos(point.headingRad) * this.state.lateralM;
+    point.y = this.state.y + Math.sin(point.headingRad) * this.state.lateralM;
     const pose =
       this.sim.content.photoOptions.poses.find((entry) => entry.id === this.sim.photo?.poseId) ??
       this.sim.mountedPhotoPose;
     this.model.setPose(this.sim.photo ? pose.id : null, pose.stance);
-    this.model.update(this.state, point, frame.grade);
+    this.model.update(this.state, point, point.grade);
+    const crash = this.sim.activeCrash;
+    const crashTimeS = crash ? Math.max(0, (performance.now() - crash.startedAtMs) / 1000) : 0;
+    crashPose(
+      crash?.tier ?? 'light',
+      crash ? crashTimeS : CRASH_RECOVERY_MS.light / 1000,
+      this.crashFrame,
+    );
+    this.model.applyCrash(this.crashFrame);
     const photo = Boolean(this.sim.photo);
     const target = (this.photoTarget ??= this.canvas.closest<HTMLElement>('[data-world-ready]'));
     if (target) {
+      this.writePhotoValue(target, 'cliffWarn', this.hazard && !this.sim.paused ? '1' : '0');
+      this.writePhotoValue(target, 'crashFade', this.crashFrame.fade);
+      target.style.setProperty('--crash-fade', String(this.crashFrame.fade));
+      this.writePhotoValue(
+        target,
+        'denseBrush',
+        Math.abs(this.state.lateralM) > this.context.roadHalfWidthM + 1.5 + OFFROAD_MAX_M - 10
+          ? '1'
+          : '0',
+      );
+      this.writePhotoValue(target, 'rideSegment', this.state.segmentId);
+      this.writePhotoValue(target, 'rideDir', this.state.dir);
+      this.writePhotoValue(target, 'rideHeadingRad', this.state.headingRad);
+      this.writePhotoValue(target, 'rideLateral', this.state.lateralM);
+      this.writePhotoValue(target, 'rideSurface', this.surface);
+      this.writePhotoValue(target, 'rideElev', this.model.group.position.y);
+      this.writePhotoValue(target, 'rideKm', this.state.distM / 1000);
       this.writePhotoValue(target, 'photoMode', photo ? '1' : '0');
       this.writePhotoValue(target, 'photoPose', pose.id);
       this.writePhotoValue(target, 'photoRider', this.model.standing ? 'standing' : 'mounted');
       this.writePhotoVector(target, 'photoRiderOffset', this.model.poseOffset);
+    }
+    const active = this.sim.cutscene;
+    if (active) {
+      if (!this.cutsceneStage || this.stagedCutscene !== active.definition) {
+        this.cutsceneStage?.dispose();
+        this.cutsceneStage = new CutsceneStage(active.definition, {
+          x: this.state.x,
+          y: this.state.y,
+          elevM: this.model.group.position.y,
+          headingRad: this.state.headingRad,
+        });
+        this.stagedCutscene = active.definition;
+        this.scene.add(this.cutsceneStage.group);
+      }
+      this.model.group.visible = false;
+      const state = this.cutsceneStage.update(
+        camera,
+        (performance.now() - active.startedAtMs) / 1000,
+      );
+      this.sim.setCutsceneSubtitles(state.subtitleKeys);
+      if (!state.done) return;
+      this.sim.endCutscene();
+    }
+    if (this.cutsceneStage) {
+      this.cutsceneStage.dispose();
+      this.cutsceneStage = undefined;
+      this.stagedCutscene = undefined;
+      this.model.group.visible = true;
+      this.returningCamera = true;
+      this.returnWeight = 1;
+      this.returnPosition.copy(camera.position);
+      this.returnRotation.copy(camera.quaternion);
     }
     if (photo) {
       if (!this.photoActive) {
@@ -263,10 +580,13 @@ class RideSession {
       camera,
       dtS,
       this.state,
-      this.route,
+      this.surface === 'offroad' ? this.groundCameraPoints : segment.points,
+      point,
       this.model.group.position,
       terrain.group,
       this.sim.paused ? this.look.state : this.look.update(dtS, this.state.speedMps),
+      this.crashFrame.shakeM + (this.hazard && !this.sim.paused ? 0.03 : 0),
+      crash ? crashTimeS : performance.now() / 1000,
     );
     if (this.returningCamera) {
       // Decay an offset from the moving chase view so returning cannot trail the bike forever.
@@ -282,6 +602,7 @@ class RideSession {
     window.removeEventListener('pagehide', this.saveOnPageHide);
     document.removeEventListener('visibilitychange', this.saveOnHidden);
     window.removeEventListener('keydown', this.photoKey);
+    this.cutsceneStage?.dispose();
     this.photoCamera.dispose();
     this.look.dispose();
     this.keyboard.dispose();
@@ -293,14 +614,20 @@ class RideSession {
 class WorldRuntime {
   readonly scenery: SceneryLayer;
   readonly water: WaterLayer;
+  readonly guardRails: GuardRailLayer;
   readonly landmarks: LandmarkLayer;
   readonly markers: PoiMarkers;
   readonly roads: RoadStreamer;
   readonly terrain: TerrainStreamer;
   readonly fly: FlyCamera | undefined;
   readonly ride: RideSession | undefined;
+  private readonly configuredSyncs = new WeakSet<GroupRideSync>();
   private remoteRiders: RemoteRiders | undefined;
   private readonly route: Route;
+  private readonly network: RoadNetwork;
+  private readonly content: Pick<Data['content'], 'haGiangTrip'>;
+  private readonly segments: Map<string, NetworkSegment>;
+  private readonly flyPosition = { segmentId: '', distM: 0, dir: 1 as const, odometerM: 0 };
   private readonly scene: ThreeScene;
   private initialized = false;
   private areaReady = false;
@@ -309,36 +636,109 @@ class WorldRuntime {
   private loggedError = false;
   private elapsed = 0;
   private frames = 0;
+  private debugTree = new URLSearchParams(window.location.search).get('tree') === '1';
+  private nextTreeAttemptMs = 0;
+  private debugWall = new URLSearchParams(window.location.search).get('wall') === '1';
+  private debugCrash = new URLSearchParams(window.location.search).get('crash');
+  private debugCliff = (() => {
+    const value = new URLSearchParams(window.location.search).get('cliff') ?? '';
+    return /^[1-3]$/.test(value) ? Number(value) : 0;
+  })();
+  private debugCutscene = new URLSearchParams(window.location.search).get('cutscene');
 
   constructor(data: Data, scene: ThreeScene, canvas: HTMLElement) {
     this.route = data.route;
+    this.network = data.content.haGiangNetwork;
+    this.content = data.content;
+    this.segments = new Map(this.network.segments.map((segment) => [segment.id, segment]));
+    this.flyPosition.segmentId = data.route.id;
     this.scene = scene;
-    this.markers = new PoiMarkers(data.route, data.content.haGiangPois.pois);
+    this.markers = new PoiMarkers(
+      data.content.haGiangNetwork,
+      data.route.id,
+      data.content.haGiangPois.pois,
+    );
     scene.add(this.markers.group);
-    this.roads = new RoadStreamer(data.route);
-    this.terrain = new TerrainStreamer(data.route, data.index);
+    this.roads = new RoadStreamer(data.content.haGiangNetwork);
+    this.terrain = new TerrainStreamer(this.network, data.index);
     this.water = new WaterLayer(data.content.haGiangWater.rivers);
     scene.add(this.water.group);
+    this.guardRails = new GuardRailLayer(
+      this.network,
+      data.content.haGiangGuardRails,
+      this.terrain,
+    );
+    scene.add(this.guardRails.group);
     if (new URLSearchParams(window.location.search).get('fly') === '1') {
       this.fly = new FlyCamera(data.route);
       window.addEventListener('keydown', this.fly.key);
     } else {
-      this.ride = new RideSession(data.route, data.params, data.difficulties, data.content, canvas);
+      this.ride = new RideSession(
+        data.route,
+        data.params,
+        data.difficulties,
+        data.content,
+        canvas,
+        scene,
+        this.terrain,
+        // Scenery is constructed below using the ride seed; resolve the same layer lazily.
+        (x, y, radiusM) => this.scenery.obstaclesNear(x, y, radiusM),
+      );
       scene.add(this.ride.model.group);
     }
     const seed =
       this.ride?.sim.seed ?? Number(new URLSearchParams(window.location.search).get('seed') ?? 1);
-    const landmarks = placeLandmarks(data.route, data.content.landmarks);
+    const landmarks = placeLandmarks(data.content.haGiangNetwork, [
+      ...data.content.landmarks,
+      ...data.content.branchLandmarks,
+    ]);
     this.landmarks = new LandmarkLayer(landmarks);
     this.scenery = new SceneryLayer(
-      data.route,
+      data.content.haGiangNetwork,
       Number.isSafeInteger(seed) ? seed : 1,
       landmarks.map((l) => ({ x: l.x, z: l.y, radiusM: l.exclusionM })),
+      data.route.id,
     );
     scene.add(this.roads.group, this.terrain.group, this.scenery.group, this.landmarks.group);
   }
 
   update(camera: Camera, dt: number, report: (stats: Stats) => void, drawCalls: number) {
+    if (this.debugCutscene && this.areaReady && this.ride && !this.ride.sim.paused) {
+      this.ride.sim.playCutscene(this.debugCutscene);
+      this.debugCutscene = null;
+    }
+    if (this.debugWall && this.areaReady && this.ride && !this.ride.sim.paused) {
+      this.ride.wallApproach();
+      this.debugWall = false;
+    }
+    if (
+      this.debugTree &&
+      this.areaReady &&
+      this.ride &&
+      !this.ride.sim.paused &&
+      performance.now() >= this.nextTreeAttemptMs
+    ) {
+      // Placement streams over multiple frames, so retry without scanning on every frame.
+      this.nextTreeAttemptMs = performance.now() + 500;
+      if (this.scenery.obstacleCount > 0 && this.ride.treeApproach(this.scenery))
+        this.debugTree = false;
+    }
+    const rescue = this.ride?.sim.activeRescue;
+    if (rescue && !rescue.cutscene && performance.now() - rescue.startedAtMs >= RESCUE_SCREEN_MS)
+      this.ride?.endRescue();
+    if (this.debugCliff > 0 && this.areaReady && this.ride && !this.ride.sim.paused) {
+      this.ride.cliffFall();
+      this.debugCliff--;
+    }
+    const crash = this.ride?.sim.activeCrash;
+    if (crash && performance.now() - crash.startedAtMs >= CRASH_RECOVERY_MS[crash.tier])
+      this.ride?.sim.endCrash();
+    if (this.debugCrash !== null && this.areaReady && this.ride && !this.ride.sim.paused) {
+      const kmh = Number(this.debugCrash);
+      if (this.debugCrash.trim() !== '' && Number.isFinite(kmh) && kmh >= 0)
+        this.ride.sim.crash(kmh);
+      this.debugCrash = null;
+    }
     const steps = frameSteps(dt);
     const frameDt = steps.reduce((sum, step) => sum + step, 0);
     const wasReady = this.areaReady;
@@ -348,9 +748,16 @@ class WorldRuntime {
       const nextRide = this.ride?.propose(step);
       const distM = this.ride?.state.distM ?? this.fly?.distM ?? 0;
       const nextDistM = nextRide?.distM ?? this.fly?.nextDistance(step) ?? distM;
-      const requiredDistM = this.readinessFrontier.require(nextDistM);
-      const roadReady = this.roads.update(requiredDistM);
-      const terrainReady = this.terrain.update(distM, requiredDistM + 400);
+      this.flyPosition.distM = nextDistM;
+      this.flyPosition.odometerM = nextDistM;
+      const required = this.readinessFrontier.requirePosition(nextRide ?? this.flyPosition);
+      const roadReady = this.roads.update(required.segmentId, required.distM, required.dir);
+      const current = this.ride?.state ?? this.flyPosition;
+      const point = sampleRouteAt(this.segments.get(current.segmentId)!.points, distM);
+      // Lookahead follows junctions instead of interpreting another segment's distance locally.
+      const ahead = advance(this.network, required, 400, preferSameSegment(required.segmentId)).pos;
+      const aheadPoint = sampleRouteAt(this.segments.get(ahead.segmentId)!.points, ahead.distM);
+      const terrainReady = this.terrain.update(point, aheadPoint);
       this.failed = Boolean(this.terrain.error);
       this.areaReady = roadReady && terrainReady && !this.failed;
       this.readinessFrontier.resolve(this.areaReady);
@@ -365,8 +772,8 @@ class WorldRuntime {
       this.loggedError = true;
     }
     const changed = this.areaReady !== wasReady || this.failed !== hadFailed;
-    const distM = this.ride?.state.distM ?? this.fly?.distM ?? 0;
     this.water.update(this.terrain);
+    this.guardRails.update(this.terrain);
     if (this.ride) this.ride.draw(camera, frameDt, this.terrain);
     else this.fly?.update(camera, frameDt, false);
     if (this.ride?.sim.group) {
@@ -375,32 +782,59 @@ class WorldRuntime {
       if (groupPhoto?.tick() === 'capture') requestGroupCapture();
       const sync = getGroupRideSync();
       if (sync) {
+        // A room change creates a new sync; configure each instance once, not every frame.
+        if (!this.configuredSyncs.has(sync)) {
+          const content = this.content;
+          // Trip progress keeps the return loop ahead even as distance from the origin shrinks.
+          sync.setNetwork(this.network, { segmentId: this.route.id, distM: 0, dir: 1 }, (pos) =>
+            tripProgressM(this.network, content.haGiangTrip, pos),
+          );
+          this.configuredSyncs.add(sync);
+        }
         if (!this.remoteRiders) {
           this.remoteRiders = new RemoteRiders(this.ride.sim.content.photoOptions.poses);
           this.scene.add(this.remoteRiders.group);
         }
-        sync.tick(this.ride.state, this.ride.sim.paused);
-        this.remoteRiders.update(sync.friends(), this.route, distM, camera, groupPhoto?.poses());
+        sync.tick(this.ride.state, this.ride.sim.paused, this.ride.sim.groupActivity);
+        this.remoteRiders.update(
+          sync.friends(),
+          this.network,
+          this.route.id,
+          this.ride.state,
+          camera,
+          groupPhoto?.poses(),
+          this.ride.groundElevM,
+        );
       } else this.clearRemoteRiders();
     } else this.clearRemoteRiders();
     // Continuing a saved trip changes sim.seed after the world was constructed.
     if (this.ride) this.scenery.setSeed(this.ride.sim.seed);
     this.scenery.update(this.terrain, camera);
     this.landmarks.update(camera, this.terrain.group);
-    this.markers.update(distM, camera, this.terrain.group);
+    this.markers.update(this.ride?.state ?? this.flyPosition, camera, this.terrain.group);
+    // POI signs belong to navigation and can obscure actors at the scene origin.
+    const poiMarkersVisible = !this.ride?.sim.cutscene;
+    const markersChanged = this.markers.group.visible !== poiMarkersVisible;
+    this.markers.group.visible = poiMarkersVisible;
     this.elapsed += dt;
     this.frames++;
-    if (this.elapsed >= 1 || changed) {
+    if (this.elapsed >= 1 || changed || markersChanged) {
       report({
         friends: this.remoteRiders?.count ?? 0,
         friendKm: this.remoteRiders?.friendKm ?? '',
+        friendActivities: this.remoteRiders?.friendActivities ?? '',
+        friendSegments: this.remoteRiders?.friendSegments ?? '',
         friendPoses: this.remoteRiders?.friendPoses ?? '',
         sceneryInstances: this.scenery.count,
         waterPieces: this.water.visible,
+        guardRails: this.guardRails.visible,
+        obstacles: this.scenery.obstacleCount,
+        guardNear: this.ride ? this.guardRails.near(this.ride.state.x, this.ride.state.y) : 0,
         landmarks: this.landmarks.visible.join(','),
         lookYawDeg: Math.round(((this.ride?.look.state.yawRad ?? 0) * 180) / Math.PI),
         rideHeadingDeg: ((this.ride?.headingRad ?? 0) * 180) / Math.PI,
         markers: this.markers.count,
+        poiMarkersVisible,
         drawCalls,
         fps: Math.round(this.frames / this.elapsed),
         km: (this.ride?.state.distM ?? this.fly?.distM ?? 0) / 1000,
@@ -434,6 +868,8 @@ class WorldRuntime {
     scene.remove(this.scenery.group, this.landmarks.group);
     scene.remove(this.water.group);
     this.water.dispose();
+    scene.remove(this.guardRails.group);
+    this.guardRails.dispose();
     this.scenery.dispose();
     this.landmarks.dispose();
     scene.remove(this.markers.group);
@@ -447,14 +883,18 @@ function Scene({
   data,
   report,
   target,
+  positionRef,
 }: {
   data: Data;
+  positionRef: RefObject<NetPos | null>;
   report: (stats: Stats) => void;
   target: RefObject<HTMLDivElement | null>;
 }) {
   const { scene, gl, camera, setFrameloop, invalidate } = useThree();
   useEffect(() => registerPhotoRenderer(() => ({ gl, scene, camera })), [gl, scene, camera]);
-  const paused = useGameStore((state) => Boolean(state?.session.paused && !state.session.photo));
+  const paused = useGameStore((state) =>
+    Boolean(state?.session.paused && !state.session.photo && !state.session.activeCrash),
+  );
   useEffect(() => {
     setFrameloop(paused ? 'demand' : 'always');
     if (!paused) return;
@@ -474,6 +914,7 @@ function Scene({
   }, [data, scene, gl]);
   useFrame(({ camera, gl }, dt) => {
     runtime.current?.update(camera, dt, report, gl.info.render.calls);
+    positionRef.current = runtime.current?.ride?.state ?? null;
   });
   return (
     <SkyWeather
@@ -488,16 +929,35 @@ export function World() {
   const worldRef = useRef<HTMLDivElement>(null);
   const fly = new URLSearchParams(window.location.search).get('fly') === '1';
   const [data, setData] = useState<Data>();
+  const positionRef = useRef<NetPos | null>(null);
+  const miniMap = useMemo(
+    () =>
+      data
+        ? {
+            network: data.content.haGiangNetwork,
+            route: data.route,
+            pois: data.content.haGiangPois.pois,
+            position: positionRef,
+          }
+        : null,
+    [data],
+  );
   const [stats, setStats] = useState<Stats>({
     friends: 0,
     friendKm: '',
+    friendActivities: '',
+    friendSegments: '',
     friendPoses: '',
     sceneryInstances: 0,
     waterPieces: 0,
+    guardRails: 0,
+    obstacles: 0,
+    guardNear: 0,
     landmarks: '',
     lookYawDeg: 0,
     rideHeadingDeg: 0,
     markers: 0,
+    poiMarkersVisible: true,
     drawCalls: 0,
     initialized: false,
     fps: 0,
@@ -536,15 +996,21 @@ export function World() {
       className="h-full w-full"
       data-friends={stats.friends}
       data-friend-km={stats.friendKm}
+      data-friend-activities={stats.friendActivities}
+      data-friend-segments={stats.friendSegments}
       data-friend-poses={stats.friendPoses}
       data-photo-mode="0"
       data-world-ready={stats.ready && !stats.failed}
       data-poi-markers={stats.markers}
+      data-poi-markers-visible={stats.poiMarkersVisible ? '1' : '0'}
       data-draw-calls={stats.drawCalls}
       data-ride-speed={stats.speedKmh}
       data-ride-heading={stats.rideHeadingDeg.toFixed(1)}
       data-scenery-instances={stats.sceneryInstances}
       data-water-pieces={stats.waterPieces}
+      data-guard-rails={stats.guardRails}
+      data-obstacles={stats.obstacles}
+      data-guard-near={stats.guardNear}
       data-landmarks-visible={stats.landmarks}
       data-look-yaw={stats.lookYawDeg}
       ref={worldRef}
@@ -557,10 +1023,15 @@ export function World() {
         camera={{ near: 0.5, far: 2500, fov: 65 }}
         gl={{ antialias: true }}
       >
-        {data && <Scene data={data} report={setStats} target={worldRef} />}
+        {data && (
+          <Scene data={data} report={setStats} target={worldRef} positionRef={positionRef} />
+        )}
       </Canvas>
+      <div className="crash-shade" aria-hidden="true" />
       <SimTelemetry target={worldRef} fly={fly} />
-      <Hud stats={stats} fly={fly} />
+      <MiniMapProvider value={miniMap}>
+        <Hud stats={stats} fly={fly} />
+      </MiniMapProvider>
       {stats.initialized && !stats.ready && !stats.failed && (
         <p
           role="status"

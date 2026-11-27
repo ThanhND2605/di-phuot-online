@@ -6,6 +6,7 @@ import {
   type Poi,
   type PoiKind,
   type Route,
+  type RoadNetwork,
 } from '@phuot/shared';
 
 export type OverpassElement =
@@ -34,7 +35,7 @@ export function classifyElement(tags: Record<string, string>): PoiKind | undefin
 
 export function buildPois(
   elements: OverpassElement[],
-  route: Route,
+  route: Pick<Route, 'origin' | 'points' | 'lengthM'>,
   supplements?: ManualPoi[],
 ): { pois: Poi[]; gaps: Record<PoiKind, number> } {
   const projection = createLocalProjection(route.origin);
@@ -106,4 +107,49 @@ export function buildPois(
     gaps[kind] = Math.max(largest, route.lengthM - previous) / 1000;
   }
   return { pois: [...kept.values()].flat().sort(byDistance), gaps };
+}
+
+export function buildNetworkPois(
+  elements: OverpassElement[],
+  network: RoadNetwork,
+  supplements?: ManualPoi[],
+): { pois: Poi[]; gaps: Record<string, Record<PoiKind, number>> } {
+  const projection = createLocalProjection(network.origin);
+  const assignedElements = network.segments.map(() => [] as OverpassElement[]);
+  const assignedSupplements = network.segments.map(() => [] as ManualPoi[]);
+  const segmentIndex = (position: LatLon): number | undefined => {
+    const local = projection.toLocal(position);
+    let nearest: number | undefined;
+    let offset = Infinity;
+    for (const [index, segment] of network.segments.entries()) {
+      const projected = projectOntoPolyline(segment.points, local);
+      // Keep the first segment (main) on ties, allowing projection roundoff.
+      if (projected.offset <= 300 && projected.offset < offset - 1e-8) {
+        nearest = index;
+        offset = projected.offset;
+      }
+    }
+    return nearest;
+  };
+  for (const element of elements) {
+    const index = segmentIndex(element.type === 'node' ? element : element.center);
+    if (index !== undefined) assignedElements[index]!.push(element);
+  }
+  for (const manual of supplements ?? []) {
+    const index = segmentIndex(manual);
+    if (index !== undefined) assignedSupplements[index]!.push(manual);
+  }
+  const pois: Poi[] = [];
+  const gaps: Record<string, Record<PoiKind, number>> = {};
+  for (const [index, segment] of network.segments.entries()) {
+    // Deduplicate only within the owning segment; nearby junctions must not steal POIs.
+    const built = buildPois(
+      assignedElements[index]!,
+      { ...segment, origin: network.origin },
+      assignedSupplements[index]!,
+    );
+    gaps[segment.id] = built.gaps;
+    pois.push(...built.pois.map((poi) => (index === 0 ? poi : { ...poi, segmentId: segment.id })));
+  }
+  return { pois, gaps };
 }

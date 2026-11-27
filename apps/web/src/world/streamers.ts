@@ -1,16 +1,20 @@
 import {
   blockCoordOf,
   blockKey,
-  buildRoadRibbon,
-  chunkRange,
-  chunksInRange,
-  ROUTE_CHUNK_LENGTH_M,
+  NetworkRender,
   sampleRouteAt,
   tileKey,
   tilesWithinRadius,
   TERRAIN_TILE_SIZE_M,
 } from '@phuot/shared';
-import type { MeshData, Route, TerrainIndex, TerrainTile } from '@phuot/shared';
+import type {
+  MeshData,
+  NetworkChunk,
+  RoadNetwork,
+  Route,
+  TerrainIndex,
+  TerrainTile,
+} from '@phuot/shared';
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial } from 'three';
 import { TERRAIN_CARVE } from './terrain-config';
 import { TerrainCache } from './loader';
@@ -54,36 +58,32 @@ class MeshStream {
 }
 
 export class RoadStreamer extends MeshStream {
-  private route: Route;
-  constructor(route: Route) {
+  private render: NetworkRender;
+  private wanted: NetworkChunk[] = [];
+  private keys = new Set<string>();
+  constructor(network: RoadNetwork) {
     super(new MeshLambertMaterial({ color: '#a59b8f' }));
-    this.route = route;
+    this.render = new NetworkRender(network, TERRAIN_CARVE.halfWidthM);
   }
-  update(distM: number) {
-    const wanted = chunksInRange(distM, 1500, this.route.lengthM);
-    this.prune(new Set(wanted.map(String)));
-    wanted.sort(
-      (a, b) =>
-        Math.abs((a + 0.5) * ROUTE_CHUNK_LENGTH_M - distM) -
-        Math.abs((b + 0.5) * ROUTE_CHUNK_LENGTH_M - distM),
-    );
+  update(segmentId: string, distM: number, dir: number) {
+    const segment = this.render.segments.get(segmentId);
+    if (!segment) return false;
+    const point = sampleRouteAt(segment.points, distM);
+    this.render.query(point.x, point.y, 1500, this.wanted, segmentId, distM, dir);
+    this.keys.clear();
+    for (const chunk of this.wanted) this.keys.add(chunk.key);
+    this.prune(this.keys);
     let budget = 2;
-    for (const index of wanted) {
-      if (this.meshes.has(String(index))) continue;
-      if (budget-- <= 0) break;
-      const range = chunkRange(index, this.route.lengthM);
-      this.add(
-        String(index),
-        buildRoadRibbon(this.route.points, range.fromDistM, range.toDistM, {
-          halfWidthM: TERRAIN_CARVE.halfWidthM,
-          liftM: 0.15,
-        }),
-      );
+    let ready = true;
+    for (const chunk of this.wanted) {
+      if (!this.meshes.has(chunk.key) && budget > 0) {
+        this.add(chunk.key, this.render.build(chunk));
+        budget--;
+      }
+      if ((chunk.priority === 0 || chunk.distance < 400) && !this.meshes.has(chunk.key))
+        ready = false;
     }
-    // Cover 400 m behind and 800 m ahead, including the terrain lookahead footprint.
-    return chunksInRange(distM + 200, 600, this.route.lengthM).every((index) =>
-      this.meshes.has(String(index)),
-    );
+    return ready;
   }
 }
 
@@ -116,14 +116,19 @@ export class TerrainStreamer extends MeshStream {
   private pending = new Set<string>();
   private completed = new Map<string, MeshData>();
   private workerError: unknown;
-  private route: Route;
-  constructor(route: Route, index: TerrainIndex) {
+  private readonly legacyRoute: Route | undefined;
+  constructor(network: RoadNetwork | Route, index: TerrainIndex) {
     super(createTerrainMaterial());
-    this.route = route;
+    this.legacyRoute = 'segments' in network ? undefined : network;
     this.blocks = new Set(index.blocks);
     // Carving/refinement runs off the render thread to keep streaming frames responsive.
     this.worker = new Worker(new URL('./terrain.worker.ts', import.meta.url), { type: 'module' });
-    this.worker.postMessage({ points: route.points });
+    this.worker.postMessage({
+      polylines:
+        'segments' in network
+          ? network.segments.map((segment) => segment.points)
+          : [network.points],
+    });
     this.worker.onmessage = (
       event: MessageEvent<{ key: string; mesh?: MeshData; error?: string }>,
     ) => {
@@ -138,13 +143,24 @@ export class TerrainStreamer extends MeshStream {
   get error() {
     return this.cache.error || this.workerError;
   }
-  update(distM: number, aheadDistM = distM + 400) {
-    const point = sampleRouteAt(this.route.points, distM);
+  update(point: { x: number; y: number }, ahead: { x: number; y: number }): boolean;
+  update(distM: number, aheadDistM?: number): boolean;
+  update(center: { x: number; y: number } | number, lookahead?: { x: number; y: number } | number) {
+    // Retain the single-route adapter for callers migrating to world coordinates.
+    if (typeof center === 'number' && !this.legacyRoute)
+      throw new Error('XY center required for network terrain');
+    const point =
+      typeof center === 'number' ? sampleRouteAt(this.legacyRoute!.points, center) : center;
+    const ahead =
+      typeof lookahead === 'object'
+        ? lookahead
+        : typeof center === 'number'
+          ? sampleRouteAt(this.legacyRoute!.points, lookahead ?? center + 400)
+          : point;
     const wanted = tilesWithinRadius(point, 1500).filter((coord) =>
       this.blocks.has(blockKey(blockCoordOf(coord))),
     );
     // Require the nearby view and 400 m along the route, while prefetching the wider window.
-    const ahead = sampleRouteAt(this.route.points, aheadDistM);
     const required = new Set(
       [...tilesWithinRadius(point, 400), ...tilesWithinRadius(ahead, 400)].map(tileKey),
     );

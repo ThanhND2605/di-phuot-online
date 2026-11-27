@@ -96,8 +96,18 @@ export function TripSummary() {
             ✿
           </span>
           <p className="summary-route">{t('photo.route')}</p>
-          <h2 id="summary-title">{t('summary.title')}</h2>
-          <p id="summary-welcome">{t('summary.welcome')}</p>
+          <h2 id="summary-title">
+            {t(
+              session.endedByCliff
+                ? 'summary.cliffTitle'
+                : session.stats.finishKind === 'loop'
+                  ? 'summary.titleLoop'
+                  : 'summary.title',
+            )}
+          </h2>
+          <p id="summary-welcome">
+            {t(session.endedByCliff ? 'summary.cliffReason' : 'summary.welcome')}
+          </p>
         </header>
         <dl className="summary-metrics">
           {metrics.map(([id, label, value]) => (

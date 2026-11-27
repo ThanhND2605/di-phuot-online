@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import {
   decodeTerrainPack,
   parseRoute,
+  parseRoadNetwork,
   parseTerrainIndex,
   parseWaterFile,
   polylineLength,
@@ -80,6 +81,11 @@ async function main(): Promise<void> {
       await readFile(resolve(scriptsDir, '../packages/content/routes/ha-giang.json'), 'utf8'),
     ),
   );
+  const network = parseRoadNetwork(
+    JSON.parse(
+      await readFile(resolve(scriptsDir, '../packages/content/networks/ha-giang.json'), 'utf8'),
+    ),
+  );
   const terrainDir = resolve(scriptsDir, '../packages/content/terrain/ha-giang');
   const index = parseTerrainIndex(
     JSON.parse(await readFile(join(terrainDir, 'index.json'), 'utf8')),
@@ -109,7 +115,10 @@ async function main(): Promise<void> {
   log(`${ways.length} OSM river ways; ${tiles.size} terrain tiles`);
   // Water ceilings must follow the smoothed road geometry rendered by the game.
   route.points = smoothRoutePoints(route.points);
-  const rivers = buildWater(ways, route, heightAt, HA_GIANG_WATER_CONFIG);
+  const extraRoads = network.segments
+    .filter((segment) => segment.id !== route.id)
+    .map((segment) => smoothRoutePoints(segment.points));
+  const rivers = buildWater(ways, { ...route, extraRoads }, heightAt, HA_GIANG_WATER_CONFIG);
   const file = parseWaterFile({
     schemaVersion: 1,
     routeId: route.id,

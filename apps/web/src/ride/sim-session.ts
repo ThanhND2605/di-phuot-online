@@ -1,21 +1,29 @@
 import {
+  normalizeSaveRide,
   effectiveDifficulty,
   initTripStats,
   recordStep,
   markFinished,
   isAtFinish,
+  reachedBusChoice,
+  reachedLoopFinish,
   SAVE_VERSION,
   SAVE_MAX_PENDING_EVENTS,
   applyChoice,
+  applyCrash,
+  applyCliffRescue,
   initEventState,
   nextEvent,
   seededWeather,
   forecastWeather,
 } from '@phuot/shared';
 import type {
+  Cutscene,
+  CrashTier,
   SaveGame,
   Room,
   TripStats,
+  Trip,
   Choice,
   EventDef,
   EventState,
@@ -30,8 +38,9 @@ import {
   buyMeal,
   callRescue,
   fastTravel,
-  nearestPoi,
-  upcomingPoi,
+  nearestPoiOn,
+  upcomingPoiOn,
+  poiSegmentId,
   nextStop,
   stopAt,
   refuel,
@@ -43,6 +52,7 @@ import {
   rideLimits,
   shakeSteer,
   SIM_CONSTANTS,
+  rideActivity,
   simInputFromRide,
   stepSim,
 } from '@phuot/shared';
@@ -58,8 +68,13 @@ import type {
   RideInput,
   RideLimits,
   RideState,
+  NetRideState,
+  RoadNetwork,
+  NetworkSegment,
   SimState,
   SimEvent,
+  ObstacleKind,
+  GroupActivity,
 } from '@phuot/shared';
 import { useGameStore } from '../state/game-store';
 import type { TimedSimEvent } from '../state/game-store';
@@ -67,6 +82,15 @@ import { writeSave } from '../lib/save-storage';
 import { writeGroupSave } from '../lib/group-save-storage';
 import { fetchWeather } from '../lib/weather';
 import { parseStartHour } from './start-hour';
+
+export const CRASH_RECOVERY_MS: Readonly<Record<CrashTier, number>> = {
+  light: 3000,
+  scrape: 4000,
+  heavy: 6000,
+};
+
+// Giữ thời gian cứu hộ dự phòng khi content chưa có hoạt cảnh kéo xe.
+export const RESCUE_SCREEN_MS = 4000;
 
 export class SimSession {
   private readonly persistentUrl: boolean;
@@ -81,6 +105,10 @@ export class SimSession {
   tripId = '';
   stats: TripStats;
   finished = false;
+  busChoice = false;
+  loopVisited = false;
+  private busChoiceAnswered = false;
+  endedByCliff = false;
   saveFailed = false;
   private bikeId = 'wave';
   private realWeather = false;
@@ -100,6 +128,7 @@ export class SimSession {
   private forcedWeather: Weather | undefined;
   private startHour: number | undefined;
   private get fogCenterM() {
+    if (this.ride.segmentId !== this.route.id) return Infinity;
     return this.route.stops.find((stop) => stop.id === 'ma-pi-leng')?.distM ?? Infinity;
   }
   private weatherAt(state = this.state) {
@@ -115,7 +144,7 @@ export class SimSession {
       this.eventState,
       {
         prevDistM,
-        nextDistM: this.ride.distM,
+        nextDistM: this.ride.odometerM,
         weather: this.weather,
         prevWeather,
         simEvents,
@@ -181,6 +210,128 @@ export class SimSession {
   get mountedPhotoPose() {
     return this.content.photoOptions.poses.find((pose) => pose.stance === 'mounted')!;
   }
+  activeCrash:
+    | {
+        tier: CrashTier;
+        newFault: FaultId | null;
+        startedAtMs: number;
+        hit: ObstacleKind | null;
+      }
+    | undefined;
+  crash(impactKmh: number, hit?: ObstacleKind): boolean {
+    if (this.paused || !Number.isFinite(impactKmh) || impactKmh < 0) return false;
+    const result = applyCrash(this.state, impactKmh, this.difficulty);
+    this.activeCrash = {
+      tier: result.tier,
+      newFault: result.newFault,
+      startedAtMs: performance.now(),
+      hit: hit ?? null,
+    };
+    this.stopForRecovery();
+    const events: SimEvent[] = result.newFault
+      ? [{ type: 'breakdown', fault: result.newFault }]
+      : [];
+    this.recentEvents = this.recentEvents
+      .concat(events.map((event) => ({ event, clockMin: result.state.clockMin })))
+      .slice(-5);
+    // Pause before scheduling so fault events wait until the bike is upright.
+    this.finish({ ok: true, state: result.state }, this.ride.odometerM, this.weather, events);
+    this.saveNow();
+    return true;
+  }
+  endCrash() {
+    if (!this.activeCrash) return;
+    this.activeCrash = undefined;
+    this.showPending();
+    this.publish(this.ride);
+  }
+  private stopForRecovery() {
+    // Cả ngã xe và rơi vực phải dừng cả hai bản vị trí, tránh giữ ga khi hồi phục.
+    this.ride.speedMps = this.rideSource.speedMps = 0;
+    this.input.throttle = this.input.brake = this.input.steer = 0;
+  }
+  activeRescue:
+    { paidVnd: number; minutes: number; startedAtMs: number; cutscene: boolean } | undefined;
+  cliffFall(rules: { minutes: number; priceVnd: number }): {
+    tripOver: boolean;
+    paidVnd: number;
+  } | null {
+    if (this.paused) return null;
+    const result = applyCliffRescue(this.state, this.difficulty, rules);
+    this.activeRescue = {
+      paidVnd: result.paidVnd,
+      minutes: rules.minutes,
+      startedAtMs: performance.now(),
+      cutscene: false,
+    };
+    this.stopForRecovery();
+    if (result.tripOver) {
+      this.finished = true;
+      this.endedByCliff = true;
+      this.stats = markFinished(this.stats);
+    }
+    // Đặt trạng thái cứu hộ trước finish để sự kiện chờ tới khi cứu hộ xong.
+    this.finish({ ok: true, state: result.state });
+    this.saveNow();
+    // Rescue already pauses the session; presentation starts only after its result is saved.
+    this.activeRescue.cutscene = this.content.cutscenes.some((entry) => entry.id === 'keo-xe');
+    if (this.activeRescue.cutscene) this.startCutscene('keo-xe');
+    return { tripOver: result.tripOver, paidVnd: result.paidVnd };
+  }
+  endRescue() {
+    if (!this.activeRescue) return;
+    if (this.activeRescue.cutscene) this.cutscene = undefined;
+    this.activeRescue = undefined;
+    this.showPending();
+    this.publish(this.ride);
+  }
+  cutscene: { definition: Cutscene; startedAtMs: number; subtitleKeys: string[] } | undefined;
+  private pendingCutscenes: string[] = [];
+  private queueCutscene(id: string) {
+    // Repeated actions in one panel share a scene, while each new visit can enqueue it again.
+    if (!this.pendingCutscenes.includes(id)) this.pendingCutscenes.push(id);
+  }
+  private showNextCutscene() {
+    if (this.paused) return false;
+    while (this.pendingCutscenes.length) {
+      const id = this.pendingCutscenes.shift();
+      if (id && this.startCutscene(id)) return true;
+    }
+    return false;
+  }
+  playCutscene(id: string): boolean {
+    if (this.paused) return false;
+    return this.startCutscene(id);
+  }
+  private startCutscene(id: string): boolean {
+    const definition = this.content.cutscenes.find((entry) => entry.id === id);
+    if (!definition) return false;
+    this.cutscene = { definition, startedAtMs: performance.now(), subtitleKeys: [] };
+    this.input.throttle = this.input.brake = this.input.steer = 0;
+    this.publish(this.ride);
+    return true;
+  }
+  setCutsceneSubtitles(keys: string[]) {
+    const active = this.cutscene;
+    if (
+      !active ||
+      (active.subtitleKeys.length === keys.length &&
+        active.subtitleKeys.every((key, index) => key === keys[index]))
+    )
+      return;
+    this.cutscene = { ...active, subtitleKeys: keys };
+    this.publish(this.ride);
+  }
+  endCutscene() {
+    if (!this.cutscene) return;
+    this.cutscene = undefined;
+    if (this.activeRescue?.cutscene) {
+      this.endRescue();
+      return;
+    }
+    if (!this.showNextCutscene()) this.showPending();
+    this.publish(this.ride);
+  }
   photo: { poseId: string } | undefined;
   enterPhoto() {
     if (this.paused) return;
@@ -211,19 +362,57 @@ export class SimSession {
   get paused() {
     return (
       this.finished ||
+      this.busChoice ||
       this.preparing ||
       this.backpack ||
       Boolean(this.menu) ||
       Boolean(this.event) ||
+      Boolean(this.cutscene) ||
+      Boolean(this.activeCrash) ||
+      Boolean(this.activeRescue) ||
       Boolean(this.photo)
     );
   }
+  // Share the activity precedence with the sync protocol instead of duplicating it here.
+  get groupActivity(): { activity: GroupActivity; crashTier?: CrashTier } {
+    return rideActivity({
+      finished: this.finished,
+      crashTier: this.activeCrash?.tier ?? null,
+      rescue: Boolean(this.activeRescue),
+      cutsceneActivity: this.cutscene?.definition.groupActivity ?? null,
+      cutscene: Boolean(this.cutscene),
+      photo: Boolean(this.photo),
+      paused: this.paused,
+    });
+  }
   menu: Poi | RouteStop | undefined;
-  private ride: RideState;
+  private ride: NetRideState;
+  private rideSource: RideState;
+  private readonly segments: Map<string, NetworkSegment>;
+  private readonly poisBySegment = new Map<string, Poi[]>();
+
+  private networkRide(ride: RideState | NetRideState): NetRideState {
+    if ('segmentId' in ride) return ride;
+    // Route-only callers retain their existing mutable position and save format.
+    return { ...ride, segmentId: this.route.id, dir: 1, odometerM: ride.distM };
+  }
+
+  private get currentStops() {
+    return this.segments.get(this.ride.segmentId)?.stops ?? [];
+  }
+
+  private validSavePosition(save: SaveGame): boolean {
+    const ride = normalizeSaveRide(save.ride, this.route.id);
+    const segment = this.segments.get(ride.segmentId);
+    return Boolean(segment && ride.distM >= 0 && ride.distM <= segment.lengthM);
+  }
   readonly content: {
     economy: typeof economy;
     haGiangPois: typeof haGiangPois;
     photoOptions: typeof photoOptions;
+    cutscenes: readonly Cutscene[];
+    network?: RoadNetwork;
+    trip?: Trip;
   };
   readonly route: Route;
   state: SimState;
@@ -240,11 +429,14 @@ export class SimSession {
     baseParams: MotorbikeParams,
     difficulties: Record<DifficultyId, DifficultyParams>,
     query: URLSearchParams,
-    ride: RideState,
+    ride: RideState | NetRideState,
     content: {
       economy: typeof economy;
       haGiangPois: typeof haGiangPois;
       photoOptions?: typeof photoOptions;
+      cutscenes?: readonly Cutscene[];
+      network?: RoadNetwork;
+      trip?: Trip;
     },
     route: Route,
     storage: {
@@ -270,9 +462,27 @@ export class SimSession {
     ].some((key) => query.has(key));
     // Local transport can resume group trips; solo persistence keeps its existing URL guard.
     this.persistentUrl = this.groupPersistentUrl && !query.has('net');
-    this.content = { ...content, photoOptions: content.photoOptions ?? photoOptions };
+    this.content = {
+      ...content,
+      photoOptions: content.photoOptions ?? photoOptions,
+      cutscenes: content.cutscenes ?? [],
+    };
     this.route = route;
-    this.ride = ride;
+    this.segments = new Map(
+      (content.network?.segments ?? [route]).map((segment) => [segment.id, segment]),
+    );
+    // Index once: publish runs at 10 Hz and only needs POIs on the current segment.
+    for (const poi of content.haGiangPois.pois) {
+      const id = poiSegmentId(poi, route.id);
+      const bucket = this.poisBySegment.get(id);
+      if (bucket) bucket.push(poi);
+      else this.poisBySegment.set(id, [poi]);
+    }
+    this.rideSource = ride;
+    this.ride = this.networkRide(ride);
+    this.loopVisited = Boolean(
+      content.trip && content.network && this.ride.segmentId === content.trip.loopSegmentId,
+    );
     this.baseParams = baseParams;
     const id = query.get('difficulty');
     this.difficulty = difficulties[id === 'relaxed' || id === 'real' ? id : 'phuot'];
@@ -307,11 +517,11 @@ export class SimSession {
     if (forced) {
       this.pendingEvents.push(forced);
       this.eventState.counts[forced.id] = 1;
-      this.eventState.lastEventM = ride.distM;
+      this.eventState.lastEventM = this.ride.odometerM;
       if (forced.trigger.kind === 'fogZone') this.eventState.fogSeen = true;
     }
     this.showPending();
-    this.publish(ride);
+    this.publish(this.ride);
   }
 
   private initialState(fuel: string | null = null) {
@@ -385,7 +595,18 @@ export class SimSession {
       bikeId: this.bikeId,
       realWeather: this.realWeather,
       sim: this.state,
-      ride: { distM: this.ride.distM, lateralM: this.ride.lateralM },
+      ride: {
+        distM: this.ride.distM,
+        lateralM: this.ride.lateralM,
+        ...(this.content.trip && this.content.network ? { loopVisited: this.loopVisited } : {}),
+        ...(this.content.network
+          ? {
+              segmentId: this.ride.segmentId,
+              dir: this.ride.dir,
+              odometerM: this.ride.odometerM,
+            }
+          : {}),
+      },
       inventory: this.inventory,
       eventState: this.eventState,
       pendingEventIds: [...(this.event ? [this.event] : []), ...this.pendingEvents]
@@ -397,7 +618,14 @@ export class SimSession {
 
   resume(save: SaveGame): 'success' | 'unavailable' {
     const bike = bikes.find((entry) => entry.id === save.bikeId);
-    if (!this.persistent || !this.preparing || save.stats.finished || !bike) return 'unavailable';
+    if (
+      !this.persistent ||
+      !this.preparing ||
+      save.stats.finished ||
+      !bike ||
+      !this.validSavePosition(save)
+    )
+      return 'unavailable';
     this.restoreSave(save, bike);
     return 'success';
   }
@@ -412,7 +640,8 @@ export class SimSession {
       save.seed !== room.seed ||
       save.difficultyId !== room.difficultyId ||
       save.stats.finished ||
-      !bike
+      !bike ||
+      !this.validSavePosition(save)
     )
       return 'unavailable';
     this.group = { code: room.code, difficultyId: room.difficultyId, seed: room.seed };
@@ -439,12 +668,20 @@ export class SimSession {
     });
     this.tripId = snapshot.tripId;
     this.stats = snapshot.stats;
+    this.loopVisited = snapshot.ride.loopVisited ?? false;
+    this.busChoice = false;
+    this.busChoiceAnswered = false;
     // RideSession shares this object while preparing, as it does during fast travel.
+    const position = normalizeSaveRide(snapshot.ride, this.route.id);
+    Object.assign(this.ride, position);
+    Object.assign(this.rideSource, this.content.network ? position : snapshot.ride);
+    this.rideSource.speedMps = 0;
     this.ride.distM = snapshot.ride.distM;
     this.ride.lateralM = snapshot.ride.lateralM;
     this.ride.speedMps = 0;
     this.preparing = false;
     this.weather = this.weatherAt();
+    this.updateTripPosition();
     this.showPending();
     if (this.realWeather) {
       this.weatherStatus = 'loading';
@@ -470,9 +707,19 @@ export class SimSession {
   }
 
   toggleBackpack() {
-    if (this.preparing || this.menu || this.event || this.photo) return;
+    if (
+      this.preparing ||
+      this.busChoice ||
+      this.menu ||
+      this.event ||
+      this.photo ||
+      this.cutscene ||
+      this.activeCrash ||
+      this.activeRescue
+    )
+      return;
     this.backpack = !this.backpack;
-    this.showPending();
+    if (this.backpack || !this.showNextCutscene()) this.showPending();
     this.ride.speedMps = 0;
     this.publish(this.ride);
   }
@@ -482,15 +729,22 @@ export class SimSession {
     const result = consumeItem(this.state, this.inventory, id);
     if (!result.ok) return result.reason;
     this.inventory = result.inventory;
-    return this.finish(result);
+    const status = this.finish(result);
+    if (status === 'success' && id === 'first-aid') this.queueCutscene('so-cuu');
+    return status;
   }
 
   openMenu(target: Poi | RouteStop) {
     if (this.paused || this.ride.speedMps * 3.6 >= 15) return;
     const valid =
       'osmId' in target
-        ? nearestPoi(this.content.haGiangPois.pois, this.ride.distM, 120)
-        : stopAt(this.route.stops, this.ride.distM);
+        ? nearestPoiOn(
+            this.poisBySegment.get(this.ride.segmentId) ?? [],
+            this.ride,
+            this.route.id,
+            120,
+          )
+        : stopAt(this.currentStops, this.ride.distM);
     if (valid?.id !== target.id) return;
     this.menu = target;
     this.ride.speedMps = 0;
@@ -499,14 +753,14 @@ export class SimSession {
 
   closeMenu() {
     this.menu = undefined;
-    this.showPending();
+    if (!this.showNextCutscene()) this.showPending();
     this.saveNow();
     this.publish(this.ride);
   }
 
   private finish(
     result: SimResult,
-    prevDistM = this.ride.distM,
+    prevDistM = this.ride.odometerM,
     prevWeather = this.weather,
     simEvents: SimEvent[] = [],
   ): string {
@@ -517,6 +771,7 @@ export class SimSession {
       playDtS: 0,
     });
     this.state = result.state;
+    this.updateTripPosition();
     this.schedule(prevDistM, prevWeather, simEvents);
     this.limits = rideLimits(this.state);
     this.params = applyRideLimits(this.baseParams, this.limits);
@@ -533,11 +788,14 @@ export class SimSession {
     const meal = this.content.economy.meals.find((item) => item.id === id);
     if (!meal || !this.menu || !('osmId' in this.menu) || this.menu.kind !== 'food')
       return 'unavailable';
-    return this.finish(buyMeal(this.state, meal));
+    const status = this.finish(buyMeal(this.state, meal));
+    if (status === 'success') this.queueCutscene('ngo-nuong');
+    return status;
   }
 
   stayOvernight() {
     if (!this.menu || !('osmId' in this.menu) || this.menu.kind !== 'lodging') return 'unavailable';
+    const injured = (this.state.injury ?? 'none') !== 'none';
     const status = this.finish(
       stayOvernight(
         this.state,
@@ -546,13 +804,20 @@ export class SimSession {
         this.content.economy.wakeMinuteOfDay,
       ),
     );
-    if (status === 'success') this.saveNow();
+    if (status === 'success') {
+      this.queueCutscene(injured ? 'ngu-homestay-cham-soc' : 'ngu-homestay');
+      this.saveNow();
+    }
     return status;
   }
 
   repair(fault: FaultId) {
     if (!this.menu || !('osmId' in this.menu) || this.menu.kind !== 'repair') return 'unavailable';
-    return this.finish(repairAtShop(this.state, fault, this.content.economy.repairPriceVnd[fault]));
+    const status = this.finish(
+      repairAtShop(this.state, fault, this.content.economy.repairPriceVnd[fault]),
+    );
+    if (status === 'success') this.queueCutscene('sua-xe');
+    return status;
   }
 
   rest() {
@@ -564,10 +829,12 @@ export class SimSession {
   }
 
   fastTravel() {
+    if (this.ride.segmentId !== this.route.id || this.ride.dir !== 1) return 'unavailable';
     if (!this.menu || 'osmId' in this.menu) return 'unavailable';
     const next = nextStop(this.route.stops, this.menu.distM);
     if (!next) return 'unavailable';
-    const prevDistM = this.ride.distM;
+    const prevDistM = this.ride.odometerM;
+    const startDistM = this.ride.distM;
     const prevWeather = this.weatherAt();
     const result = fastTravel(
       this.state,
@@ -578,7 +845,10 @@ export class SimSession {
       { loadKg: packTotals(this.inventory, items).weightKg },
     );
     if (!result.ok) return result.reason;
+    this.ride.odometerM += result.arrivedM - startDistM;
     this.ride.distM = result.arrivedM;
+    this.rideSource.distM = result.arrivedM;
+    this.rideSource.speedMps = 0;
     this.ride.speedMps = 0;
     this.recentEvents = this.recentEvents
       .concat(result.events.map((event) => ({ event, clockMin: result.state.clockMin })))
@@ -601,16 +871,27 @@ export class SimSession {
     return this.input;
   }
 
-  commit(prev: RideState, next: RideState, dtS: number, grade: number, brake: number) {
+  commit(prev: NetRideState, next: NetRideState, dtS: number, grade: number, brake: number): void;
+  commit(prev: RideState, next: RideState, dtS: number, grade: number, brake: number): void;
+  commit(
+    previous: RideState | NetRideState,
+    following: RideState | NetRideState,
+    dtS: number,
+    grade: number,
+    brake: number,
+  ) {
     if (this.paused) return;
+    const prev = this.networkRide(previous);
+    const next = this.networkRide(following);
+    this.rideSource = following;
     this.ride = next;
     const prevWeather = this.weather;
     this.weather = this.weatherAt();
     const result = stepSim(
       this.state,
       simInputFromRide({
-        prevDistM: prev.distM,
-        nextDistM: next.distM,
+        prevDistM: prev.odometerM,
+        nextDistM: next.odometerM,
         realDtS: dtS,
         speedMps: (prev.speedMps + next.speedMps) / 2,
         grade,
@@ -628,7 +909,8 @@ export class SimSession {
       playDtS: dtS,
     });
     this.state = result.state;
-    this.schedule(prev.distM, prevWeather, result.events);
+    const tripPaused = this.updateTripPosition();
+    this.schedule(prev.odometerM, prevWeather, result.events);
     this.elapsedS += dtS;
     this.sincePublishS += dtS;
     this.limits = rideLimits(this.state);
@@ -640,8 +922,18 @@ export class SimSession {
         .slice(-5);
     }
     this.sinceSaveS += dtS;
+    if (tripPaused) {
+      this.saveNow();
+      this.publish(next);
+      return;
+    }
     // Finish detection also runs for dev URLs; saveNow alone guards persistent writes.
-    if (isAtFinish(next.distM, this.route.lengthM)) {
+    if (
+      !(this.content.trip && this.content.network) &&
+      next.segmentId === this.route.id &&
+      next.dir === 1 &&
+      isAtFinish(next.distM, this.route.lengthM)
+    ) {
       this.finished = true;
       this.stats = markFinished(this.stats);
       this.saveNow();
@@ -655,7 +947,51 @@ export class SimSession {
     if (this.event || this.sincePublishS >= 0.1 || result.events.length > 0) this.publish(next);
   }
 
-  private publish(ride: RideState) {
+  chooseBus() {
+    if (!this.busChoice || this.finished) return;
+    this.busChoice = false;
+    this.completeTrip('bus');
+    this.saveNow();
+    this.publish(this.ride);
+  }
+
+  chooseContinue() {
+    if (!this.busChoice || this.finished) return;
+    this.busChoice = false;
+    // Staying at the junction after answering must not open the choice every frame.
+    this.busChoiceAnswered = true;
+    this.showPending();
+    this.saveNow();
+    this.publish(this.ride);
+  }
+
+  private completeTrip(kind: 'bus' | 'loop') {
+    this.finished = true;
+    this.stats = { ...markFinished(this.stats), finishKind: kind };
+    this.stopForRecovery();
+  }
+
+  private updateTripPosition(): boolean {
+    const { trip, network } = this.content;
+    if (!trip || !network || this.finished) return false;
+    if (this.ride.segmentId === trip.loopSegmentId) this.loopVisited = true;
+    const main = this.segments.get(trip.mainSegmentId);
+    // Rearm only after leaving the main-road approach, so a turn at the junction is harmless.
+    if (main && this.ride.segmentId === trip.mainSegmentId && this.ride.distM < main.lengthM - 200)
+      this.busChoiceAnswered = false;
+    if (reachedLoopFinish(trip, this.ride, this.loopVisited)) {
+      this.completeTrip('loop');
+      return true;
+    }
+    if (!this.busChoiceAnswered && reachedBusChoice(network, trip, this.ride)) {
+      this.busChoice = true;
+      this.stopForRecovery();
+      return true;
+    }
+    return false;
+  }
+
+  private publish(ride: NetRideState) {
     useGameStore.setState(
       {
         session: this,
@@ -666,9 +1002,18 @@ export class SimSession {
         backpack: this.backpack,
         inventory: this.inventory,
         seed: this.seed,
-        nearbyPoi: nearestPoi(this.content.haGiangPois.pois, ride.distM, 120),
-        upcomingPoi: upcomingPoi(this.content.haGiangPois.pois, ride.distM),
-        nearbyStop: stopAt(this.route.stops, ride.distM),
+        nearbyPoi: nearestPoiOn(
+          this.poisBySegment.get(ride.segmentId) ?? [],
+          ride,
+          this.route.id,
+          120,
+        ),
+        upcomingPoi: upcomingPoiOn(
+          this.poisBySegment.get(ride.segmentId) ?? [],
+          ride,
+          this.route.id,
+        ),
+        nearbyStop: stopAt(this.currentStops, ride.distM),
         menu: this.menu,
         sim: this.state,
         difficultyId: this.difficulty.id,
