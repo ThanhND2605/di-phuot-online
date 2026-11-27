@@ -416,3 +416,13 @@ export {
 export type { ObstacleKind, Obstacle } from './ride/obstacles.ts';
 
 export { rideActivity } from './group/activity.ts';
+
+export {
+  TripSchema,
+  parseTrip,
+  validateTrip,
+  tripProgressM,
+  reachedBusChoice,
+  reachedLoopFinish,
+} from './trip/trip.ts';
+export type { Trip } from './trip/trip.ts';

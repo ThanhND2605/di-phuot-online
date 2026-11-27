@@ -9,7 +9,9 @@ export function rideActivity(input: {
   cutscene: boolean;
   photo: boolean;
   paused: boolean;
+  finished?: boolean;
 }): { activity: GroupActivity; crashTier?: CrashTier } {
+  if (input.finished) throw new Error('not implemented');
   // Rescue supersedes the injury; only an active crash carries a tier to peers.
   if (input.rescue) return { activity: 'rescue' };
   if (input.crashTier !== null) return { activity: 'crash', crashTier: input.crashTier };

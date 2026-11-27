@@ -58,6 +58,7 @@ describe('E5 snapshot schema', () => {
       'first-aid',
       'photo',
       'busy',
+      'finished',
     ]);
     expect(SYNC_HEADING_ERROR_RAD).toBe(0.15);
   });
