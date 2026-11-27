@@ -1,9 +1,12 @@
-import { directedSampleAt, sampleRouteAt } from '@phuot/shared';
+import { directedSampleAt, sampleRouteAt, RIDE_ROAD_HALF_WIDTH_M } from '@phuot/shared';
 import type { NetPos, RoadNetwork, RideMotion } from '@phuot/shared';
 import { CanvasTexture, Group, Sprite, SpriteMaterial, SRGBColorSpace } from 'three';
 import type { Camera } from 'three';
 import type { FriendRide } from '../net/group-ride-sync';
 import { RiderModel, type RiderPalette } from '../ride/RiderModel';
+import { crashPose } from '../ride/crash-animation';
+import { getLocale } from '../i18n/locale-store';
+import { t, type Locale } from '../i18n';
 
 const palettes: readonly RiderPalette[] = [
   { coral: '#b9a2ef', teal: '#94d9cc', yellow: '#ffe5a1' },
@@ -33,10 +36,14 @@ export function sampleRemoteRider(
   // An unknown explicit segment must not place a rider on an unrelated road.
   if (!segment) return undefined;
   const dir = motion.dir ?? 1;
+  const worldPoint = motion.x !== undefined && motion.y !== undefined;
   return {
+    worldPoint,
     segmentId,
     distM: motion.distM,
     point: directedSampleAt(segment.points, motion.distM, dir),
+    x: motion.x,
+    y: motion.y,
   };
 }
 
@@ -45,6 +52,7 @@ export function isRemoteRiderActive(
   position: NetPos,
   point: { x: number; y: number },
 ) {
+  if (rider.worldPoint) return Math.hypot(rider.x! - point.x, rider.y! - point.y) <= 1500;
   if (rider.segmentId === position.segmentId) return Math.abs(rider.distM - position.distM) <= 1500;
   return Math.hypot(rider.point.x - point.x, rider.point.y - point.y) <= 1500;
 }
@@ -56,6 +64,10 @@ class FriendModel {
   private readonly canvas = document.createElement('canvas');
   private nickname: string | undefined;
   private readonly labelColor: string;
+  private locale: Locale | undefined;
+  activity: NonNullable<RideMotion['activity']> = 'riding';
+  crashStartedAtMs = 0;
+  readonly crashFrame = crashPose('light', 100);
   seen = false;
   km = 0;
   poseId: string | null = null;
@@ -65,7 +77,7 @@ class FriendModel {
     this.rider = new RiderModel(palette);
     this.labelColor = palette.coral;
     this.canvas.width = 512;
-    this.canvas.height = 128;
+    this.canvas.height = 192;
     this.texture = new CanvasTexture(this.canvas);
     this.texture.colorSpace = SRGBColorSpace;
     this.label = new Sprite(
@@ -85,16 +97,22 @@ class FriendModel {
     this.rename(friend.nickname);
   }
 
-  rename(nickname: string) {
-    if (nickname === this.nickname) return;
+  rename(nickname: string, activity: NonNullable<RideMotion['activity']> = 'riding') {
+    const locale = getLocale();
+    if (nickname === this.nickname && activity === this.activity && locale === this.locale) return;
+    if (activity === 'crash' && this.activity !== 'crash')
+      this.crashStartedAtMs = performance.now();
     this.nickname = nickname;
+    this.activity = activity;
+    this.locale = locale;
+    // Keep GPU texture storage stable when an activity adds or removes its second line.
     const ctx = this.canvas.getContext('2d')!;
-    ctx.clearRect(0, 0, 512, 128);
+    ctx.clearRect(0, 0, 512, this.canvas.height);
     ctx.fillStyle = this.labelColor + 'dd';
     ctx.strokeStyle = '#29364d';
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.roundRect(8, 10, 496, 108, 34);
+    ctx.roundRect(8, activity === 'riding' ? 42 : 10, 496, activity === 'riding' ? 108 : 172, 34);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#ffffff';
@@ -115,8 +133,18 @@ class FriendModel {
     ctx.textBaseline = 'middle';
     ctx.lineWidth = 8;
     ctx.lineJoin = 'round';
-    ctx.strokeText(text, 256, 65);
-    ctx.fillText(text, 256, 65);
+    const nameY = activity === 'riding' ? 96 : 65;
+    ctx.strokeText(text, 256, nameY);
+    ctx.fillText(text, 256, nameY);
+    if (activity !== 'riding') {
+      const status = t(`group.activity.${activity}`, locale);
+      let statusSize = Math.min(44, fontSize - 8);
+      do {
+        ctx.font = `600 ${statusSize--}px sans-serif`;
+      } while (ctx.measureText(status).width > 444 && statusSize > 20);
+      ctx.strokeText(status, 256, 143);
+      ctx.fillText(status, 256, 143);
+    }
     this.texture.needsUpdate = true;
   }
 
@@ -133,6 +161,7 @@ export class RemoteRiders {
   readonly group = new Group();
   private readonly models = new Map<string, FriendModel>();
   count = 0;
+  private friends: readonly FriendRide[] = [];
   private readonly poseStances = new Map<string, 'mounted' | 'standing'>();
 
   constructor(poses: readonly { id: string; stance: 'mounted' | 'standing' }[]) {
@@ -147,7 +176,9 @@ export class RemoteRiders {
     position: NetPos,
     camera: Camera,
     poses?: ReadonlyMap<string, string>,
+    groundElevM?: (x: number, y: number) => number,
   ) {
+    this.friends = friends;
     const selfSegment = network.segments.find((s) => s.id === position.segmentId);
     const selfPoint = selfSegment && sampleRouteAt(selfSegment.points, position.distM);
     for (const model of this.models.values()) model.seen = false;
@@ -173,23 +204,78 @@ export class RemoteRiders {
       if (model.seen) continue;
       model.seen = true;
       model.km = friend.motion.distM / 1000;
-      model.rename(friend.nickname);
+      model.rename(friend.nickname, friend.motion.activity ?? 'riding');
       model.poseId = poses?.get(friend.userId) ?? null;
       model.rider.setPose(model.poseId, this.poseStances.get(model.poseId ?? ''));
       const rider = sampleRemoteRider(network, mainSegmentId, friend.motion);
       model.rider.group.visible = Boolean(
-        rider && selfPoint && isRemoteRiderActive(rider, position, selfPoint),
+        rider &&
+        selfPoint &&
+        isRemoteRiderActive(
+          rider,
+          position,
+          'x' in position && 'y' in position
+            ? (position as NetPos & { x: number; y: number })
+            : selfPoint,
+        ),
       );
       if (!model.rider.group.visible || !rider) continue;
       this.count++;
-      model.rider.update(friend.motion, rider.point, rider.point.grade);
+      const { motion } = friend;
+      const point = rider.point;
+      if (motion.x !== undefined && motion.y !== undefined && motion.headingRad !== undefined) {
+        const h = motion.headingRad;
+        // Cancel the model's lateral offset so the broadcast world position remains authoritative.
+        point.x = motion.x - Math.cos(h) * motion.lateralM;
+        point.y = motion.y + Math.sin(h) * motion.lateralM;
+        point.headingRad = h;
+        const t = Math.min(
+          1,
+          Math.max(0, (Math.abs(motion.lateralM) - RIDE_ROAD_HALF_WIDTH_M - 1.5) / 2),
+        );
+        const weight = t * t * (3 - 2 * t);
+        if (groundElevM && weight > 0) {
+          const elevation = groundElevM(motion.x, motion.y);
+          point.elevM += (elevation - 0.15 - point.elevM) * weight;
+          point.grade +=
+            (groundElevM(motion.x + Math.sin(h), motion.y + Math.cos(h)) -
+              elevation -
+              point.grade) *
+            weight;
+        }
+      }
+      model.rider.update(motion, point, point.grade);
+      // A local transition clock avoids depending on synchronized clocks between peers.
+      crashPose(
+        motion.crashTier ?? 'light',
+        model.activity === 'crash'
+          ? Math.max(0, (performance.now() - model.crashStartedAtMs) / 1000)
+          : 100,
+        model.crashFrame,
+      );
+      model.rider.applyCrash(model.crashFrame);
       const cameraDistance = camera.position.distanceTo(model.rider.group.position);
       // Nearby overlays stay readable through fog/terrain without revealing distant riders.
       model.label.visible = cameraDistance <= 200;
       // At the normal 65° FOV this keeps a ~48px-high badge at 768px viewport height.
       const scale = Math.max(3.2, Math.min(64, cameraDistance * 0.32));
-      model.label.scale.set(scale, scale / 4, 1);
+      model.label.scale.set(scale, (scale * 192) / 512, 1);
     }
+  }
+
+  get friendActivities() {
+    return [...this.friends]
+      .sort((a, b) => a.userId.localeCompare(b.userId))
+      .map(({ userId, motion }) => `${userId}:${motion.activity ?? 'riding'}`)
+      .join(',');
+  }
+
+  get friendSegments() {
+    return [...this.friends]
+      .filter(({ motion }) => motion.segmentId !== undefined)
+      .sort((a, b) => a.userId.localeCompare(b.userId))
+      .map(({ userId, motion }) => `${userId}:${motion.segmentId}:${motion.dir ?? 1}`)
+      .join(',');
   }
 
   get friendPoses() {
@@ -213,6 +299,7 @@ export class RemoteRiders {
   dispose() {
     for (const model of this.models.values()) model.dispose();
     this.models.clear();
+    this.friends = [];
     this.group.clear();
     this.count = 0;
   }

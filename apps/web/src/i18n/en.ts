@@ -1,6 +1,16 @@
 import type { vi } from './vi';
 
 export const en: Record<keyof typeof vi, string> = {
+  'group.activity.crash': 'Crashed',
+  'group.activity.rescue': 'Being rescued',
+  'group.activity.eating': 'Eating',
+  'group.activity.repairing': 'Repairing the bike',
+  'group.activity.sleeping': 'Sleeping',
+  'group.activity.first-aid': 'Getting first aid',
+  'group.activity.photo': 'Taking photos',
+  'group.activity.busy': 'Busy',
+  'hud.friendCrash': '{nickname} just crashed!',
+  'hud.friendRescue': '{nickname} is being rescued',
   'hud.cliffWarn': 'Deep cliff!',
   'hud.rescue': 'The villagers have helped pull your bike back up.',
   'hud.rescueTime': 'Time lost: {time}',

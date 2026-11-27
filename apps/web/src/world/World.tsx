@@ -65,6 +65,8 @@ const RIDER_ROAD_LIFT_M = 0.15;
 type Stats = WorldStats & {
   friends: number;
   friendKm: string;
+  friendActivities: string;
+  friendSegments: string;
   friendPoses: string;
   initialized: boolean;
   speedKmh: number;
@@ -212,7 +214,7 @@ class RideSession {
     { x: 0, y: 0, elevM: 0, distM: 0 },
     { x: 0, y: 0, elevM: 0, distM: 0 },
   ];
-  private groundElevM = (x: number, y: number) =>
+  readonly groundElevM = (x: number, y: number) =>
     this.sampler.groundElevM(x, y, this.fallbackElevM);
 
   private groundGrade(state: SteerRideState) {
@@ -793,6 +795,7 @@ class WorldRuntime {
           this.ride.state,
           camera,
           groupPhoto?.poses(),
+          this.ride.groundElevM,
         );
       } else this.clearRemoteRiders();
     } else this.clearRemoteRiders();
@@ -811,6 +814,8 @@ class WorldRuntime {
       report({
         friends: this.remoteRiders?.count ?? 0,
         friendKm: this.remoteRiders?.friendKm ?? '',
+        friendActivities: this.remoteRiders?.friendActivities ?? '',
+        friendSegments: this.remoteRiders?.friendSegments ?? '',
         friendPoses: this.remoteRiders?.friendPoses ?? '',
         sceneryInstances: this.scenery.count,
         waterPieces: this.water.visible,
@@ -932,6 +937,8 @@ export function World() {
   const [stats, setStats] = useState<Stats>({
     friends: 0,
     friendKm: '',
+    friendActivities: '',
+    friendSegments: '',
     friendPoses: '',
     sceneryInstances: 0,
     waterPieces: 0,
@@ -981,6 +988,8 @@ export function World() {
       className="h-full w-full"
       data-friends={stats.friends}
       data-friend-km={stats.friendKm}
+      data-friend-activities={stats.friendActivities}
+      data-friend-segments={stats.friendSegments}
       data-friend-poses={stats.friendPoses}
       data-photo-mode="0"
       data-world-ready={stats.ready && !stats.failed}
