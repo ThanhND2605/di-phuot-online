@@ -195,7 +195,9 @@ export class GroupRideSync {
     return warnings;
   }
 
-  setNetwork(network: RoadNetwork, origin: NetPos): void {
+  setNetwork(network: RoadNetwork, origin: NetPos, progress?: (pos: NetPos) => number): void {
+    // Acceptance-first stub: trip progress is not wired into warning selection yet.
+    void progress;
     if (this.disposed) return;
     this.network = network;
     this.origin = { ...origin };
