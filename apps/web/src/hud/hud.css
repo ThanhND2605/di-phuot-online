@@ -1999,3 +1999,25 @@
   margin-top: 6px;
   font-size: 14px;
 }
+
+/* Keep the mandatory route decision above HUD menus and within narrow viewports. */
+.bus-choice-backdrop {
+  z-index: 6;
+}
+.bus-choice {
+  box-sizing: border-box;
+  min-width: 0;
+}
+.bus-choice p,
+.bus-choice .poi-button {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.bus-choice .poi-button:focus-visible {
+  outline: 3px solid #46624f;
+  outline-offset: 3px;
+}
+#bus-choice-keys {
+  font-size: 12px;
+  color: #786456;
+}

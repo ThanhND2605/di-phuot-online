@@ -113,6 +113,13 @@ export const en: Record<keyof typeof vi, string> = {
   'group.error.notHost': 'Only the host can start the group ride.',
 
   'hud.saveFailed': 'Progress could not be saved',
+  'summary.titleLoop': 'Back in Ha Giang City — the full loop!',
+  'busChoice.title': 'Welcome to Meo Vac!',
+  'busChoice.body':
+    'Take a break in Meo Vac: return by bus or ride the Du Gia loop for about {km} km.',
+  'busChoice.bus': 'Return by bus (finish the trip)',
+  'busChoice.continue': 'Continue via Du Gia to Ha Giang (~{km} km)',
+  'busChoice.keys': 'Press 1 / 2 to choose · Tab to move · Enter to confirm · Esc to keep waiting',
   'summary.title': 'You made it to Mèo Vạc!',
   'summary.welcome':
     'The long road is behind you. Keep a little sunshine and these lovely memories.',
@@ -191,7 +198,7 @@ export const en: Record<keyof typeof vi, string> = {
   'prep.cancelNew': 'Cancel',
   'prep.resumeUnavailable': 'This trip cannot be continued. You can prepare a new trip.',
   'prep.title': 'Your mountain adventure',
-  'prep.subtitle': 'Ha Giang → Meo Vac · Get ready for the road!',
+  'prep.subtitle': 'Ha Giang → Meo Vac → Du Gia loop · Get ready for the road!',
   'prep.step1': 'Difficulty',
   'prep.step2': 'Bike & maintenance',
   'prep.step3': 'Pack your bag',

@@ -110,6 +110,13 @@ export const vi = {
   'group.error.notHost': 'Chỉ chủ phòng mới có thể cho cả nhóm xuất phát.',
 
   'hud.saveFailed': 'Chưa lưu được tiến độ',
+  'summary.titleLoop': 'Về tới TP Hà Giang rồi — trọn vòng Hà Giang!',
+  'busChoice.title': 'Tới Mèo Vạc rồi!',
+  'busChoice.body':
+    'Nghỉ chân tại Mèo Vạc: về bằng xe khách hoặc đi tiếp vòng Du Già khoảng {km} km.',
+  'busChoice.bus': 'Về bằng xe khách (kết thúc chuyến)',
+  'busChoice.continue': 'Đi tiếp vòng Du Già về Hà Giang (~{km} km)',
+  'busChoice.keys': 'Phím 1 / 2 để chọn · Tab để chuyển · Enter xác nhận · Esc để chờ thêm',
   'summary.title': 'Về tới Mèo Vạc rồi!',
   'summary.welcome':
     'Đường xa đã ở phía sau. Giữ lại chút nắng và những khoảnh khắc dễ thương nhé.',
@@ -188,7 +195,7 @@ export const vi = {
   'prep.cancelNew': 'Huỷ',
   'prep.resumeUnavailable': 'Chưa thể tiếp tục chuyến cũ. Bạn có thể chuẩn bị chuyến mới nhé.',
   'prep.title': 'Hẹn nhau trên cung đường',
-  'prep.subtitle': 'Hà Giang → Mèo Vạc · Chuẩn bị một chuyến đi thật vui!',
+  'prep.subtitle': 'Hà Giang → Mèo Vạc → vòng Du Già · Chuẩn bị một chuyến đi thật vui!',
   'prep.step1': 'Độ khó',
   'prep.step2': 'Thuê xe & bảo dưỡng',
   'prep.step3': 'Xếp balo',

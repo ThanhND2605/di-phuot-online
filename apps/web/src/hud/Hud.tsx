@@ -2,6 +2,7 @@ import { useStore } from 'zustand';
 import { CutsceneOverlay } from './CutsceneOverlay';
 import { ChatPanel } from './ChatPanel';
 import { openChat } from './chat-focus';
+import { BusChoice } from './BusChoice';
 import { TripSummary } from './TripSummary';
 import { PhotoPanel } from './PhotoPanel';
 import { GroupPhotoHud } from './GroupPhotoHud';
@@ -539,6 +540,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   const inGroup = useGameStore((s) => Boolean(s?.session.group));
   const room = inGroup && !fly ? getRoomStore() : undefined;
   const rescuing = useGameStore((s) => Boolean(s?.session.activeRescue));
+  const busChoice = useGameStore((s) => Boolean(s?.session.busChoice));
   const finished = useGameStore((s) => Boolean(s?.session.finished));
   const saveFailed = useGameStore((s) => Boolean(s?.session.saveFailed));
   const photo = useGameStore((s) => Boolean(s?.session.photo));
@@ -546,6 +548,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   const preparing = useGameStore((s) => s?.preparing);
   const paused = useGameStore(
     (s) =>
+      s?.session.busChoice ||
       s?.preparing ||
       s?.backpack ||
       Boolean(s?.event) ||
@@ -624,6 +627,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
           {t('hud.saveFailed')}
         </p>
       )}
+      {!fly && busChoice && <BusChoice />}
       <CutsceneOverlay />
       {finished && !rescuing && (
         <>
