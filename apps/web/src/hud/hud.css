@@ -1601,29 +1601,47 @@
   border-radius: 50%;
   box-shadow: 0 1px 4px #51443caa;
 }
-/* Keep group status below the existing alerts and above upcoming POIs. */
-.hud-group-lag {
+/* Stack notices and the POI in normal flow so wrapped names cannot overlap. */
+.hud-group-notices {
   position: absolute;
   top: 88px;
   left: 50%;
   transform: translateX(-50%);
+  width: max-content;
   max-width: calc(100% - 500px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.hud-group-lag,
+.hud-friend-event {
+  max-width: 100%;
   padding: 8px 14px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-/* A second warning row needs more room before the upcoming POI panel. */
-@media (min-width: 601px) {
-  .hud:has(.hud-group-lag > div:nth-child(2)) .hud-upcoming {
-    top: 180px;
-  }
+.hud-group-notices .hud-upcoming {
+  position: static;
+  transform: none;
+  max-width: 100%;
+  margin: 0;
+}
+.hud-group-notices .hud-upcoming:first-child {
+  margin-top: 52px;
 }
 @media (max-width: 600px) {
-  .hud-group-lag {
-    top: 265px;
-    width: max-content;
+  .hud-group-notices {
+    top: 220px;
     max-width: calc(100% - 64px);
     font-size: 12px;
+  }
+  /* Preserve the mobile POI position, with all group notices below it. */
+  .hud-group-notices .hud-upcoming {
+    order: -1;
+  }
+  .hud-group-notices .hud-upcoming:first-child {
+    margin-top: 0;
   }
 }
 

@@ -275,10 +275,19 @@ function Alerts() {
   );
 }
 
+type FriendNotice = ReturnType<
+  NonNullable<ReturnType<typeof getGroupRideSync>>['drainFriendEvents']
+>[number] & { expiresAt: number };
+
 function useGroupHud() {
-  const [group, setGroup] = useState<{ friends: FriendRide[]; warnings: RideWarning[] }>({
+  const [group, setGroup] = useState<{
+    friends: FriendRide[];
+    warnings: RideWarning[];
+    events: FriendNotice[];
+  }>({
     friends: [],
     warnings: [],
+    events: [],
   });
   useEffect(() => {
     const room = getRoomStore();
@@ -286,21 +295,31 @@ function useGroupHud() {
     let timer: ReturnType<typeof setInterval> | undefined;
     const update = () => {
       const sync = getGroupRideSync();
-      setGroup({
-        friends: sync?.friends() ?? [],
-        warnings: sync?.networkWarnings() ?? [],
+      const now = performance.now();
+      const incoming = sync?.drainFriendEvents() ?? [];
+      // Sample outside the updater: networkWarnings advances hysteresis and must run once.
+      const friends = sync?.friends() ?? [];
+      const warnings = sync?.networkWarnings() ?? [];
+      setGroup((previous) => {
+        let events = previous.events.filter((event) => event.expiresAt > now);
+        // A newer activity replaces that friend's notice and starts a fresh five seconds.
+        for (const event of incoming) {
+          events = events.filter((notice) => notice.userId !== event.userId);
+          events.push({ ...event, expiresAt: now + 5000 });
+        }
+        return { friends, warnings, events: events.slice(-2) };
       });
     };
     const changed = () => {
       const started = room.getState().status === 'started';
       if (started && timer === undefined) {
-        // World owns tick; sample both HUD views together at 2 Hz, only during a group ride.
+        // World owns tick; sample group HUD data together at 2 Hz, only during a group ride.
         update();
         timer = setInterval(update, 500);
       } else if (!started && timer !== undefined) {
         clearInterval(timer);
         timer = undefined;
-        setGroup({ friends: [], warnings: [] });
+        setGroup({ friends: [], warnings: [], events: [] });
       }
     };
     const unsubscribe = room.subscribe(changed);
@@ -341,6 +360,23 @@ function GroupLag({ warnings, locale = 'vi' }: { warnings: RideWarning[]; locale
       ))}
     </div>
   );
+}
+
+function FriendEvents({ events }: { events: FriendNotice[] }) {
+  return events.map((event) => (
+    <div
+      key={event.userId}
+      className="hud-friend-event hud-toast"
+      data-testid="friend-event"
+      role="status"
+      aria-live="polite"
+    >
+      {t(event.activity === 'crash' ? 'hud.friendCrash' : 'hud.friendRescue').replace(
+        '{nickname}',
+        () => event.nickname,
+      )}
+    </div>
+  ));
 }
 
 function Vision() {
@@ -537,8 +573,11 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
           <>
             <Clock />
             <Alerts />
-            <GroupLag warnings={group.warnings} />
-            {!preparing && <UpcomingPoi />}
+            <div className="hud-group-notices">
+              <GroupLag warnings={group.warnings} />
+              {inGroup && <FriendEvents events={group.events} />}
+              {!preparing && <UpcomingPoi />}
+            </div>
           </>
         )}
         <Speed stats={stats} fly={fly} />
