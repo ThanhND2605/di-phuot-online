@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { parsePoiFile, parseRoute, POI_KINDS, type Route } from '@phuot/shared';
-import { buildPois, type OverpassElement } from './build-poi.ts';
+import { parsePoiFile, parseRoadNetwork, POI_KINDS, type RoadNetwork } from '@phuot/shared';
+import { buildNetworkPois, type OverpassElement } from './build-poi.ts';
 import { fetchOverpass } from './overpass.ts';
 import { HA_GIANG_POI_SUPPLEMENTS } from './poi-config.ts';
 
@@ -66,9 +66,11 @@ function parseElements(body: unknown): OverpassElement[] {
   return elements;
 }
 
-function buildQuery(route: Route): string {
-  const latitudes = route.points.map((point) => point.lat);
-  const longitudes = route.points.map((point) => point.lon);
+function buildQuery(network: RoadNetwork): string {
+  // Query the entire network; the query hash invalidates caches from a narrower bbox.
+  const points = network.segments.flatMap((segment) => segment.points);
+  const latitudes = points.map((point) => point.lat);
+  const longitudes = points.map((point) => point.lon);
   const bbox = [
     Math.min(...latitudes) - 0.01,
     Math.min(...longitudes) - 0.01,
@@ -117,32 +119,45 @@ async function loadElements(query: string, refresh: boolean): Promise<OverpassEl
 async function main(): Promise<void> {
   const unknownArgs = process.argv.slice(2).filter((argument) => argument !== '--refresh');
   if (unknownArgs.length) throw new Error(`Unknown argument: ${unknownArgs.join(', ')}`);
-  const route = parseRoute(
+  const network = parseRoadNetwork(
     JSON.parse(
-      await readFile(resolve(scriptsDir, '../packages/content/routes/ha-giang.json'), 'utf8'),
+      await readFile(resolve(scriptsDir, '../packages/content/networks/ha-giang.json'), 'utf8'),
     ),
   );
-  const elements = await loadElements(buildQuery(route), process.argv.includes('--refresh'));
+  const elements = await loadElements(buildQuery(network), process.argv.includes('--refresh'));
   log(`${elements.length} OSM elements`);
-  const before = buildPois(elements, route);
-  const after = buildPois(elements, route, HA_GIANG_POI_SUPPLEMENTS);
-  for (const kind of POI_KINDS) {
-    log(
-      `${kind}: ${after.pois.filter((poi) => poi.kind === kind).length} POIs | max gap km: ${before.gaps[kind].toFixed(2)} -> ${after.gaps[kind].toFixed(2)}`,
+  const mainSegment = network.segments[0]!;
+  const before = buildNetworkPois(elements, network);
+  const after = buildNetworkPois(elements, network, HA_GIANG_POI_SUPPLEMENTS);
+  for (const segment of network.segments) {
+    const segmentPois = after.pois.filter(
+      (poi) => (poi.segmentId ?? mainSegment.id) === segment.id,
     );
-    const limit = { fuel: 40, food: 30, repair: 50, lodging: Infinity }[kind];
-    if (after.gaps[kind] > limit) log(`WARNING: ${kind} gap exceeds ${limit} km`);
-  }
-  for (const stop of route.stops.filter((stop) => stop.kind === 'overnight')) {
-    const nearby = after.pois.filter(
-      (poi) => poi.kind === 'lodging' && Math.abs(poi.distM - stop.distM) <= 1000,
-    );
-    log(`Lodging within 1 km of ${stop.name}: ${nearby.length}`);
-    for (const poi of nearby)
+    for (const kind of POI_KINDS) {
       log(
-        `${poi.osmId}: ${poi.name || '(unnamed)'} | km ${(poi.distM / 1000).toFixed(2)} | offset ${poi.offsetM.toFixed(1)} m`,
+        `${segment.id} ${kind}: ${segmentPois.filter((poi) => poi.kind === kind).length} POIs | max gap km: ${before.gaps[segment.id]![kind].toFixed(2)} -> ${after.gaps[segment.id]![kind].toFixed(2)}`,
       );
-    if (!nearby.length) log(`WARNING: no lodging near ${stop.name}`);
+      const limit = { fuel: 40, food: 30, repair: 50, lodging: Infinity }[kind];
+      if (after.gaps[segment.id]![kind] > limit)
+        log(`WARNING: ${segment.id} ${kind} gap exceeds ${limit} km`);
+    }
+    for (const stop of segment.stops.filter((stop) => stop.kind === 'overnight')) {
+      const nearby = segmentPois.filter(
+        (poi) => poi.kind === 'lodging' && Math.abs(poi.distM - stop.distM) <= 1000,
+      );
+      log(`Lodging within 1 km of ${segment.id}/${stop.name}: ${nearby.length}`);
+      for (const poi of nearby)
+        log(
+          `${poi.osmId}: ${poi.name || '(unnamed)'} | km ${(poi.distM / 1000).toFixed(2)} | offset ${poi.offsetM.toFixed(1)} m`,
+        );
+      if (!nearby.length) log(`WARNING: no lodging near ${stop.name}`);
+    }
+  }
+  // Stop before publishing data if the loop cannot be ridden within the fuel limit.
+  if (after.gaps['vong-du-gia'] && after.gaps['vong-du-gia'].fuel > 40) {
+    throw new Error(
+      'vong-du-gia fuel gap exceeds 40 km; review OSM coverage before adding supplements',
+    );
   }
   log(`Unnamed POIs: ${after.pois.filter((poi) => !poi.name.trim()).length}`);
   log(
@@ -150,7 +165,7 @@ async function main(): Promise<void> {
   );
   const file = parsePoiFile({
     schemaVersion: 1,
-    routeId: route.id,
+    routeId: mainSegment.id,
     generatedAt: new Date().toISOString(),
     attribution: ['© OpenStreetMap contributors'],
     pois: after.pois,
