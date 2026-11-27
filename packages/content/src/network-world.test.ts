@@ -86,6 +86,7 @@ describe('Ha Giang network world acceptance', () => {
       'lung-cu-cot-co',
       'lung-cu-ma-le',
       'lung-cu-sa-phin',
+      'vong-du-gia',
     ]);
     expect(
       haGiangWater.rivers.reduce((sum, river) => sum + river.points.length, 0),

@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { parseRoadNetwork, parseRoute, type RoadNetwork, type Route } from '@phuot/shared';
 import { assembleNetwork } from './build-network.ts';
 import { buildRoute } from './build-route.ts';
-import { LUNG_CU_BRANCH_CONFIGS, NETWORK_BBOX, NETWORK_JUNCTION_IDS } from './network-config.ts';
+import { NETWORK_BRANCH_CONFIGS, NETWORK_BBOX, NETWORK_JUNCTION_IDS } from './network-config.ts';
 import {
   buildRoadNetworkQuery,
   fetchOverpassWays,
@@ -104,7 +104,7 @@ async function main(): Promise<void> {
   );
   log(`${ways.length} OSM ways; ${roads.length} usable roads`);
   const sampler = createElevationSampler({
-    zoom: LUNG_CU_BRANCH_CONFIGS[0]!.elevationZoom,
+    zoom: NETWORK_BRANCH_CONFIGS[0]!.elevationZoom,
     loadTile: async (z, x, y) =>
       decodeTerrariumPng(
         await fetchTerrariumTile(z, x, y, { cacheDir: join(cacheDir, 'terrarium') }),
@@ -112,7 +112,7 @@ async function main(): Promise<void> {
   });
   const generatedAt = new Date().toISOString();
   const branches: Route[] = [];
-  for (const config of LUNG_CU_BRANCH_CONFIGS) {
+  for (const config of NETWORK_BRANCH_CONFIGS) {
     const graph = buildRoadGraph(roads, config);
     const routed = routeThroughWaypoints(graph, config.waypoints, {
       maxSnapM: config.maxWaypointSnapM,
@@ -131,7 +131,7 @@ async function main(): Promise<void> {
   const network = parseRoadNetwork(
     assembleNetwork({
       id: 'ha-giang',
-      name: 'Hà Giang — mạng đường Lũng Cú',
+      name: 'Hà Giang — mạng đường Lũng Cú và vòng Du Già',
       attribution: mainRoute.attribution,
       generatedAt,
       main: mainRoute,

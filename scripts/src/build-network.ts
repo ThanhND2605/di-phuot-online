@@ -121,7 +121,8 @@ export function assembleNetwork(input: {
         const segment = segments.find((s) => s.id === a.segmentId)!;
         return a.distM > 0 && a.distM < segment.lengthM;
       }) ??
-      ordered.find((a) => a.segmentId !== input.main.id) ??
+      // At main endpoints, anchor to the preserved main geometry and elevation.
+      ordered.find((a) => a.segmentId === input.main.id) ??
       ordered[0]!;
     const anchor = pointAt(
       segments.find((s) => s.id === anchorAttachment.segmentId)!,
@@ -140,7 +141,15 @@ export function assembleNetwork(input: {
       segment.points[index] = { ...anchor, distM: original.distM };
     }
     const configured = input.junctionIds?.find((entry) =>
-      attachments.some((a) => a.segmentId === entry.segmentId && a.distM === entry.distM),
+      attachments.some(
+        (a) =>
+          a.segmentId === entry.segmentId &&
+          // Resolve endpoint aliases against this segment, not the main route.
+          a.distM ===
+            (entry.distM === 'end'
+              ? segments.find((segment) => segment.id === entry.segmentId)?.lengthM
+              : entry.distM),
+      ),
     );
     junctions.push({ id: configured?.id ?? `junction-${junctions.length + 1}`, attachments });
   }
