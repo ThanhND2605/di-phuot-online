@@ -6,6 +6,7 @@ import {
   type Poi,
   type PoiKind,
   type Route,
+  type RoadNetwork,
 } from '@phuot/shared';
 
 export type OverpassElement =
@@ -106,4 +107,13 @@ export function buildPois(
     gaps[kind] = Math.max(largest, route.lengthM - previous) / 1000;
   }
   return { pois: [...kept.values()].flat().sort(byDistance), gaps };
+}
+
+export function buildNetworkPois(
+  elements: OverpassElement[],
+  network: RoadNetwork,
+  supplements?: ManualPoi[],
+): { pois: Poi[]; gaps: Record<string, Record<PoiKind, number>> } {
+  void [elements, network, supplements];
+  throw new Error('not implemented');
 }
