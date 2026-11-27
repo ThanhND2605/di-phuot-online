@@ -46,6 +46,7 @@ export class GroupRideSync {
   private last: { motion: RideMotion; atMs: number } | undefined;
   private network: RoadNetwork | undefined;
   private origin: NetPos | undefined;
+  private progress: ((pos: NetPos) => number) | undefined;
   private selfMotion: RideMotion | undefined;
   private previousNetworkWarnings = new Map<string, number>();
   private friendEvents: FriendEvent[] = [];
@@ -196,24 +197,29 @@ export class GroupRideSync {
   }
 
   setNetwork(network: RoadNetwork, origin: NetPos, progress?: (pos: NetPos) => number): void {
-    // Acceptance-first stub: trip progress is not wired into warning selection yet.
-    void progress;
     if (this.disposed) return;
     this.network = network;
     this.origin = { ...origin };
-    // Hysteresis belongs to one road network and origin.
+    this.progress = progress;
+    // Hysteresis belongs to one road network, origin, and progress rule.
     this.previousNetworkWarnings.clear();
   }
 
   networkWarnings(): RideWarning[] {
     if (this.disposed || !this.network || !this.origin || !this.selfMotion) return [];
+    // A finished local rider no longer needs lag warnings for the ongoing group ride.
+    if (this.selfMotion.activity === 'finished') {
+      this.previousNetworkWarnings.clear();
+      return [];
+    }
     const origin = this.origin;
     const position = (motion: RideMotion): NetPos => ({
       segmentId: motion.segmentId ?? origin.segmentId,
       distM: motion.distM,
       dir: motion.dir ?? 1,
     });
-    const friends = this.friends();
+    // Finished peers must neither lead the group nor receive lag warnings.
+    const friends = this.friends().filter(({ motion }) => motion.activity !== 'finished');
     try {
       // Road distance queries run only when the HUD asks, never in the frame loop.
       this.previousNetworkWarnings = networkLagWarnings(
@@ -222,6 +228,7 @@ export class GroupRideSync {
         { userId: this.selfUserId, pos: position(this.selfMotion) },
         friends.map(({ userId, motion }) => ({ userId, pos: position(motion) })),
         this.previousNetworkWarnings,
+        this.progress,
       );
     } catch (error) {
       // During a local segment transition the position may temporarily be invalid;
@@ -263,5 +270,6 @@ export class GroupRideSync {
     this.last = undefined;
     this.network = undefined;
     this.origin = undefined;
+    this.progress = undefined;
   }
 }

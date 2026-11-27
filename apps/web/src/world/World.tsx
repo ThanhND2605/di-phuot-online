@@ -20,6 +20,7 @@ import {
   projectOntoPolyline,
   sweepObstacles,
   stepSteerRide,
+  tripProgressM,
   rescueToRoad,
   OFFROAD_MAX_M,
 } from '@phuot/shared';
@@ -624,6 +625,7 @@ class WorldRuntime {
   private remoteRiders: RemoteRiders | undefined;
   private readonly route: Route;
   private readonly network: RoadNetwork;
+  private readonly content: Pick<Data['content'], 'haGiangTrip'>;
   private readonly segments: Map<string, NetworkSegment>;
   private readonly flyPosition = { segmentId: '', distM: 0, dir: 1 as const, odometerM: 0 };
   private readonly scene: ThreeScene;
@@ -647,6 +649,7 @@ class WorldRuntime {
   constructor(data: Data, scene: ThreeScene, canvas: HTMLElement) {
     this.route = data.route;
     this.network = data.content.haGiangNetwork;
+    this.content = data.content;
     this.segments = new Map(this.network.segments.map((segment) => [segment.id, segment]));
     this.flyPosition.segmentId = data.route.id;
     this.scene = scene;
@@ -781,7 +784,11 @@ class WorldRuntime {
       if (sync) {
         // A room change creates a new sync; configure each instance once, not every frame.
         if (!this.configuredSyncs.has(sync)) {
-          sync.setNetwork(this.network, { segmentId: this.route.id, distM: 0, dir: 1 });
+          const content = this.content;
+          // Trip progress keeps the return loop ahead even as distance from the origin shrinks.
+          sync.setNetwork(this.network, { segmentId: this.route.id, distM: 0, dir: 1 }, (pos) =>
+            tripProgressM(this.network, content.haGiangTrip, pos),
+          );
           this.configuredSyncs.add(sync);
         }
         if (!this.remoteRiders) {
