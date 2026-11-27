@@ -7,6 +7,7 @@ export const vi = {
   'group.activity.first-aid': 'Đang sơ cứu',
   'group.activity.photo': 'Đang chụp ảnh',
   'group.activity.busy': 'Đang bận',
+  'group.activity.finished': 'Đã về đích',
   'hud.friendCrash': '{nickname} vừa ngã xe!',
   'hud.friendRescue': '{nickname} đang được cứu hộ',
   'hud.cliffWarn': 'Vực sâu!',

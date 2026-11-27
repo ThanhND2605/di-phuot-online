@@ -9,6 +9,7 @@ export const en: Record<keyof typeof vi, string> = {
   'group.activity.first-aid': 'Getting first aid',
   'group.activity.photo': 'Taking photos',
   'group.activity.busy': 'Busy',
+  'group.activity.finished': 'Finished',
   'hud.friendCrash': '{nickname} just crashed!',
   'hud.friendRescue': '{nickname} is being rescued',
   'hud.cliffWarn': 'Deep cliff!',
