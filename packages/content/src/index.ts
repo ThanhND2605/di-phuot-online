@@ -16,3 +16,4 @@ export { quickReactions } from './chat.ts';
 export type { QuickReaction } from './chat.ts';
 export { haGiangNetwork } from './network.ts';
 export { cutscenes } from './cutscenes.ts';
+export { haGiangTrip } from './trip.ts';

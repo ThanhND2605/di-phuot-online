@@ -64,6 +64,7 @@ export const TripStatsSchema = z
     breakdowns: count,
     playS: nonnegative,
     finished: z.boolean(),
+    finishKind: z.enum(['bus', 'loop']).optional(),
   })
   .strict();
 
@@ -84,6 +85,7 @@ export const SaveGameSchema = z
         segmentId: slug.optional(),
         dir: z.union([z.literal(1), z.literal(-1)]).optional(),
         odometerM: nonnegative.optional(),
+        loopVisited: z.boolean().optional(),
       })
       .strict(),
     inventory: InventorySchema,

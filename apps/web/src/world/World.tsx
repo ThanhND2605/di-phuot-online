@@ -96,6 +96,7 @@ type Data = Awaited<ReturnType<typeof loadWorld>> & {
     | 'cliffRules'
     | 'laneAssist'
     | 'cutscenes'
+    | 'haGiangTrip'
   >;
   params: MotorbikeParams;
   difficulties: Record<DifficultyId, DifficultyParams>;
@@ -272,7 +273,7 @@ class RideSession {
       difficulties,
       new URLSearchParams(window.location.search),
       this.state,
-      { ...content, network: content.haGiangNetwork },
+      { ...content, network: content.haGiangNetwork, trip: content.haGiangTrip },
       route,
     );
     this.sim.photoPoseLocked = () => currentGroupPhoto()?.poseLocked() ?? false;
