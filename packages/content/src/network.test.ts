@@ -45,19 +45,21 @@ describe('Ha Giang road network acceptance', () => {
     expect(main.lengthM).toBe(mainRoute.lengthM);
   });
 
-  it('10. has exactly the four expected segments with plausible branch lengths', () => {
+  it('10. has exactly the five expected segments with plausible branch lengths', () => {
     const net = network();
     expect(net.segments.map((entry) => entry.id).sort()).toEqual([
       'ha-giang',
       'lung-cu-cot-co',
       'lung-cu-ma-le',
       'lung-cu-sa-phin',
+      'vong-du-gia',
     ]);
     const violations: string[] = [];
     const bounds: readonly (readonly [string, number, number])[] = [
       ['lung-cu-sa-phin', 9000, 12500],
       ['lung-cu-ma-le', 5500, 8500],
       ['lung-cu-cot-co', 14500, 18000],
+      ['vong-du-gia', 133000, 142000],
     ];
     for (const [id, min, max] of bounds) {
       const { lengthM } = segment(net, id);
@@ -69,7 +71,7 @@ describe('Ha Giang road network acceptance', () => {
 
   it('11. has exactly two main turnoffs at the surveyed chainages and one shared three-way junction', () => {
     const net = network();
-    expect(net.junctions.length).toBe(3);
+    expect(net.junctions.length).toBe(5);
     expect(Math.abs(mainJunctionDistance(net, 'lung-cu-sa-phin') - 128512)).toBeLessThanOrEqual(
       300,
     );

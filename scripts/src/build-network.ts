@@ -55,7 +55,7 @@ export function assembleNetwork(input: {
   main: Route;
   branches: Route[];
   snapM?: number;
-  junctionIds?: { segmentId: string; distM: number; id: string }[];
+  junctionIds?: { segmentId: string; distM: number | 'end'; id: string }[];
 }): RoadNetwork {
   const snapM = input.snapM ?? 5;
   if (!Number.isFinite(snapM) || snapM <= 0) throw new Error('snapM must be positive and finite');
