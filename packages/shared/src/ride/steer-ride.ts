@@ -36,6 +36,9 @@ export interface SteerRideContext extends NetRideContext {
 }
 
 export const STEER_SHOULDER_M = 1.5;
+// Sharp turns can reverse chainage before crossing a junction; keep recovery
+// local to its approaches so nearby hairpins cannot steal the rider's pose.
+export const JUNCTION_REATTACH_RADIUS_M = 30;
 export const OFFROAD_MAX_M = 50;
 export const OFFROAD_SPEED_CAP_MPS = 25 / 3.6;
 export const CRASH_MIN_SPEED_MPS = 8 / 3.6;
@@ -405,6 +408,42 @@ export function stepSteerRide(
     projection = project(road, x, y, movement.pos.distM, windowM);
     dir = movement.pos.dir;
   }
+  let reattachedJunctionId: string | undefined;
+  if (road.id === state.segmentId && Math.abs(projection.lateral) > ctx.roadHalfWidthM) {
+    let bestRoad = road;
+    let bestProjection = projection;
+    for (const junction of ctx.network.junctions) {
+      const incoming = junction.attachments.find((attachment) => attachment.segmentId === road.id);
+      if (!incoming || Math.abs(projection.distM - incoming.distM) > JUNCTION_REATTACH_RADIUS_M)
+        continue;
+      for (const attachment of junction.attachments) {
+        if (attachment.segmentId === road.id) continue;
+        const candidateRoad = roadFor(ctx.network, attachment.segmentId);
+        const candidate = project(
+          candidateRoad,
+          x,
+          y,
+          attachment.distM,
+          JUNCTION_REATTACH_RADIUS_M,
+        );
+        if (
+          Math.abs(candidate.lateral) <= shoulder &&
+          Math.abs(candidate.lateral) < Math.abs(bestProjection.lateral)
+        ) {
+          bestRoad = candidateRoad;
+          bestProjection = candidate;
+          reattachedJunctionId = junction.id;
+        }
+      }
+    }
+    road = bestRoad;
+    projection = bestProjection;
+    // Emit the same crossing event as advance so trip and landmark consumers
+    // also observe turns whose chainage never passed the original attachment.
+    if (reattachedJunctionId && !movement.crossedJunctionIds.includes(reattachedJunctionId)) {
+      movement.crossedJunctionIds.push(reattachedJunctionId);
+    }
+  }
   const alignment = Math.cos(headingRad - projection.heading);
   if (alignment > DIRECTION_HYSTERESIS) dir = 1;
   else if (alignment < -DIRECTION_HYSTERESIS) dir = -1;
@@ -422,7 +461,7 @@ export function stepSteerRide(
     (projection.distM === 0 && alignment < 0) ||
     (projection.distM === road.lengthM && alignment > 0);
   const blocked =
-    movement.blocked ||
+    (reattachedJunctionId === undefined && movement.blocked) ||
     (distance > 0 &&
       outwardEndpoint &&
       junctionAhead(
