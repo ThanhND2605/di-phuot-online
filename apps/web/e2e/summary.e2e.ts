@@ -17,10 +17,11 @@ async function arrive(page: Page, photo: boolean) {
     await page.getByRole('button', { name: 'Thoát', exact: true }).click();
   }
   await page.keyboard.down('ArrowUp');
-  await expect(page.getByRole('dialog', { name: 'Về tới Mèo Vạc rồi!' })).toBeVisible({
-    timeout: 60_000,
-  });
+  // Meo Vac first asks bus or Du Gia loop (T22F); the bus keeps the original arrival.
+  await expect(page.getByTestId('bus-choice')).toBeVisible({ timeout: 60_000 });
   await page.keyboard.up('ArrowUp');
+  await page.keyboard.press('Digit1');
+  await expect(page.getByRole('dialog', { name: 'Về tới Mèo Vạc rồi!' })).toBeVisible();
 }
 
 test('arrival journal shows shared statistics, trip photos, focus and a fresh departure', async ({
