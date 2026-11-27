@@ -11,7 +11,8 @@ export function rideActivity(input: {
   paused: boolean;
   finished?: boolean;
 }): { activity: GroupActivity; crashTier?: CrashTier } {
-  if (input.finished) throw new Error('not implemented');
+  // Completion supersedes transient states so peers no longer see an active injury.
+  if (input.finished) return { activity: 'finished' };
   // Rescue supersedes the injury; only an active crash carries a tier to peers.
   if (input.rescue) return { activity: 'rescue' };
   if (input.crashTier !== null) return { activity: 'crash', crashTier: input.crashTier };

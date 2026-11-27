@@ -47,7 +47,6 @@ export function networkLagWarnings(
   previous: ReadonlyMap<string, number> | ReadonlySet<string>,
   progress?: (pos: NetPos) => number,
 ): Map<string, number> {
-  if (progress !== undefined) throw new Error('not implemented');
   const lengths = new Map(network.segments.map((segment) => [segment.id, segment.lengthM]));
   if (!lengths.has(me.pos.segmentId)) throw new RangeError('Unknown local rider segment');
   const warnings = new Map<string, number>();
@@ -59,10 +58,18 @@ export function networkLagWarnings(
     if (lengthM === undefined) continue;
     // Peer extrapolation can overshoot a dead end before the next packet arrives.
     const pos = { ...rider.pos, distM: Math.min(Math.max(rider.pos.distM, 0), lengthM) };
-    const progress = networkDistanceM(network, origin, pos);
+    let riderProgress: number;
+    try {
+      riderProgress =
+        progress === undefined ? networkDistanceM(network, origin, pos) : progress(pos);
+    } catch (error) {
+      // An unavailable peer must not prevent warnings for the rest of the group.
+      if (rider === me) throw error;
+      continue;
+    }
     const existing = riders.get(rider.userId);
-    if (existing === undefined || progress > existing.progress) {
-      riders.set(rider.userId, { pos, progress });
+    if (existing === undefined || riderProgress > existing.progress) {
+      riders.set(rider.userId, { pos, progress: riderProgress });
     }
   }
   // Map insertion order preserves me-first ties even when duplicate entries are replaced.
