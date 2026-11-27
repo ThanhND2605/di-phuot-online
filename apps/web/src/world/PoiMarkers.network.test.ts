@@ -17,7 +17,8 @@ const activeAt = (pos: NetPos) => {
 describe('POI signs on the road network', () => {
   for (const distM of [30000, 100000]) {
     it(`preserves the legacy active set on the main road at ${distM} m`, () => {
-      const legacy = [...haGiangPois.pois, ...haGiangRoute.stops]
+      const mainPois = haGiangPois.pois.filter((p) => (p.segmentId ?? main) === main);
+      const legacy = [...mainPois, ...haGiangRoute.stops]
         .filter((p) => Math.abs(p.distM - distM) <= 1500)
         .map((p) => p.id);
       expect(activeAt({ segmentId: main, distM, dir: 1 }).map((p) => p.id)).toEqual(legacy);

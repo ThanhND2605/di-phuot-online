@@ -38,8 +38,9 @@ import {
   buyMeal,
   callRescue,
   fastTravel,
-  nearestPoi,
-  upcomingPoi,
+  nearestPoiOn,
+  upcomingPoiOn,
+  poiSegmentId,
   nextStop,
   stopAt,
   refuel,
@@ -388,6 +389,7 @@ export class SimSession {
   private ride: NetRideState;
   private rideSource: RideState;
   private readonly segments: Map<string, NetworkSegment>;
+  private readonly poisBySegment = new Map<string, Poi[]>();
 
   private networkRide(ride: RideState | NetRideState): NetRideState {
     if ('segmentId' in ride) return ride;
@@ -469,6 +471,13 @@ export class SimSession {
     this.segments = new Map(
       (content.network?.segments ?? [route]).map((segment) => [segment.id, segment]),
     );
+    // Index once: publish runs at 10 Hz and only needs POIs on the current segment.
+    for (const poi of content.haGiangPois.pois) {
+      const id = poiSegmentId(poi, route.id);
+      const bucket = this.poisBySegment.get(id);
+      if (bucket) bucket.push(poi);
+      else this.poisBySegment.set(id, [poi]);
+    }
     this.rideSource = ride;
     this.ride = this.networkRide(ride);
     this.loopVisited = Boolean(
@@ -729,9 +738,12 @@ export class SimSession {
     if (this.paused || this.ride.speedMps * 3.6 >= 15) return;
     const valid =
       'osmId' in target
-        ? this.ride.segmentId === this.route.id
-          ? nearestPoi(this.content.haGiangPois.pois, this.ride.distM, 120)
-          : undefined
+        ? nearestPoiOn(
+            this.poisBySegment.get(this.ride.segmentId) ?? [],
+            this.ride,
+            this.route.id,
+            120,
+          )
         : stopAt(this.currentStops, this.ride.distM);
     if (valid?.id !== target.id) return;
     this.menu = target;
@@ -990,14 +1002,17 @@ export class SimSession {
         backpack: this.backpack,
         inventory: this.inventory,
         seed: this.seed,
-        nearbyPoi:
-          ride.segmentId === this.route.id
-            ? nearestPoi(this.content.haGiangPois.pois, ride.distM, 120)
-            : undefined,
-        upcomingPoi:
-          ride.segmentId === this.route.id && ride.dir === 1
-            ? upcomingPoi(this.content.haGiangPois.pois, ride.distM)
-            : undefined,
+        nearbyPoi: nearestPoiOn(
+          this.poisBySegment.get(ride.segmentId) ?? [],
+          ride,
+          this.route.id,
+          120,
+        ),
+        upcomingPoi: upcomingPoiOn(
+          this.poisBySegment.get(ride.segmentId) ?? [],
+          ride,
+          this.route.id,
+        ),
         nearbyStop: stopAt(this.currentStops, ride.distM),
         menu: this.menu,
         sim: this.state,

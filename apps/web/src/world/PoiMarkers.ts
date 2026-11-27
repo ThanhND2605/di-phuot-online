@@ -1,4 +1,4 @@
-import { createLocalProjection, POI_KINDS, sampleRouteAt } from '@phuot/shared';
+import { createLocalProjection, POI_KINDS, poiSegmentId, sampleRouteAt } from '@phuot/shared';
 import type { NetPos, NetworkSegment, Poi, PoiKind, RoadNetwork } from '@phuot/shared';
 import {
   CanvasTexture,
@@ -40,14 +40,17 @@ type Marker = {
 /** Build signs without a canvas so placement and selection share the same tested data. */
 export function buildPoiMarkers(
   network: RoadNetwork,
-  poiSegmentId: string,
+  mainSegmentId: string,
   pois: readonly Poi[],
 ): Marker[] {
   const projection = createLocalProjection(network.origin);
   let row = 0;
   return network.segments.flatMap((segment) => {
     const entries = [
-      ...(segment.id === poiSegmentId ? pois : []).map((p) => ({ ...p, large: false, row: 0 })),
+      // POI distances belong to their segment; legacy POIs default to the main road.
+      ...pois
+        .filter((p) => poiSegmentId(p, mainSegmentId) === segment.id)
+        .map((p) => ({ ...p, large: false, row: 0 })),
       ...segment.stops.map((p) => ({ ...p, kind: 'lodging' as const, large: true, row: ++row })),
     ];
     const occupied: { distM: number; side: number }[] = [];
