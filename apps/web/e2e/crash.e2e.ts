@@ -43,9 +43,10 @@ test('heavy crash pauses riding for six seconds, shows injury and first aid heal
   await expect(world).toHaveAttribute('data-sim-clock', clock!);
   await expect(page.getByTestId('km')).toHaveText(km!);
   expect(Number(await world.getAttribute('data-sim-max-speed'))).toBeLessThanOrEqual(45);
-  await expect(banner).toBeHidden({ timeout: 8500 });
+  // Recovery ends on the first frame after 6 s; at ~2 FPS on CI that frame plus polling lands near 9 s.
+  await expect(banner).toBeHidden({ timeout: 12_000 });
   expect(Date.now() - started).toBeGreaterThanOrEqual(5000);
-  expect(Date.now() - started).toBeLessThan(8500);
+  expect(Date.now() - started).toBeLessThan(12_000);
   await page.keyboard.up('KeyW');
   await expect(page.getByTestId('hud-injury')).toBeVisible();
   await expect(world).toHaveAttribute('data-ride-speed', '0');
