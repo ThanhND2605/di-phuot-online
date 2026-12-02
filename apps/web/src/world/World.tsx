@@ -60,6 +60,7 @@ import { FlyCamera } from './FlyCamera';
 import type { WorldStats } from './FpsMeter';
 import { RIDE_ROAD_HALF_WIDTH_M, TERRAIN_CARVE } from '@phuot/shared';
 import { createGroundSampler } from './ground-sampler';
+import { shouldThrottleRender } from './render-throttle';
 
 const RIDER_ROAD_LIFT_M = 0.15;
 
@@ -892,17 +893,22 @@ function Scene({
 }) {
   const { scene, gl, camera, setFrameloop, invalidate } = useThree();
   useEffect(() => registerPhotoRenderer(() => ({ gl, scene, camera })), [gl, scene, camera]);
-  const paused = useGameStore((state) =>
-    Boolean(state?.session.paused && !state.session.photo && !state.session.activeCrash),
+  const throttleRender = useGameStore((state) =>
+    shouldThrottleRender({
+      paused: Boolean(state?.session.paused),
+      cutscene: Boolean(state?.session.cutscene),
+      photo: Boolean(state?.session.photo),
+      activeCrash: Boolean(state?.session.activeCrash),
+    }),
   );
   useEffect(() => {
-    setFrameloop(paused ? 'demand' : 'always');
-    if (!paused) return;
+    setFrameloop(throttleRender ? 'demand' : 'always');
+    if (!throttleRender) return;
     // Keep streaming and telemetry alive behind dialogs without drawing continuously.
     invalidate();
     const timer = window.setInterval(() => invalidate(), 200);
     return () => window.clearInterval(timer);
-  }, [paused, setFrameloop, invalidate]);
+  }, [throttleRender, setFrameloop, invalidate]);
   const runtime = useRef<WorldRuntime | null>(null);
   useEffect(() => {
     const current = new WorldRuntime(data, scene, gl.domElement);
