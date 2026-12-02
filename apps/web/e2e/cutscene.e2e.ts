@@ -24,10 +24,13 @@ test('letterbox, Vietnamese subtitles, skip button and frozen ride', async ({ pa
   test.setTimeout(60_000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  await page.clock.install();
   const { world, clock, km } = await start(page);
   await page.keyboard.down('KeyW');
   await expect(page.getByTestId('hud-speed')).toBeHidden();
   await expect(page.getByText(vi['cutscene.restStop.line1'], { exact: true })).toBeVisible();
+  // The six second timeline runs on wall time and ~3 FPS CI outlasts the steps below; freeze it.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await expect(world).toHaveAttribute('data-sim-clock', clock!);
   await expect(page.getByTestId('km')).toHaveText(km!);
   await expect(world).toHaveAttribute('data-ride-speed', '0');
@@ -38,6 +41,7 @@ test('letterbox, Vietnamese subtitles, skip button and frozen ride', async ({ pa
   await expect(skip).toBeFocused();
   await skip.click();
   await page.keyboard.up('KeyW');
+  await page.clock.resume();
   await expect(page.getByTestId('cutscene-overlay')).toBeHidden();
   await expect(page.getByTestId('hud-speed')).toBeVisible();
   await expect(page.getByTestId('km')).toHaveText(km!);
