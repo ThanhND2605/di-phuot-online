@@ -37,6 +37,7 @@ export function lagWarnings(
 export interface NetLagInput {
   userId: string;
   pos: NetPos;
+  loopVisited?: boolean;
 }
 
 export function networkLagWarnings(
@@ -45,7 +46,7 @@ export function networkLagWarnings(
   me: NetLagInput,
   friends: readonly NetLagInput[],
   previous: ReadonlyMap<string, number> | ReadonlySet<string>,
-  progress?: (pos: NetPos) => number,
+  progress?: (pos: NetPos, loopVisited?: boolean) => number,
 ): Map<string, number> {
   const lengths = new Map(network.segments.map((segment) => [segment.id, segment.lengthM]));
   if (!lengths.has(me.pos.segmentId)) throw new RangeError('Unknown local rider segment');

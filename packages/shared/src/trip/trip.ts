@@ -56,6 +56,12 @@ function progressNetworkFor(network: RoadNetwork, trip: Trip): RoadNetwork {
   return reduced;
 }
 
+export function tripProgressM(
+  network: RoadNetwork,
+  trip: Trip,
+  pos: NetPos,
+  loopVisited?: boolean,
+): number;
 export function tripProgressM(network: RoadNetwork, trip: Trip, pos: NetPos): number {
   const reduced = progressNetworkFor(network, trip);
   const segment = reduced.segments.find((segment) => segment.id === pos.segmentId);
