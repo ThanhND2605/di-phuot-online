@@ -787,8 +787,11 @@ class WorldRuntime {
         if (!this.configuredSyncs.has(sync)) {
           const content = this.content;
           // Trip progress keeps the return loop ahead even as distance from the origin shrinks.
-          sync.setNetwork(this.network, { segmentId: this.route.id, distM: 0, dir: 1 }, (pos) =>
-            tripProgressM(this.network, content.haGiangTrip, pos),
+          sync.setNetwork(
+            this.network,
+            { segmentId: this.route.id, distM: 0, dir: 1 },
+            (pos, loopVisited) =>
+              tripProgressM(this.network, content.haGiangTrip, pos, loopVisited),
           );
           this.configuredSyncs.add(sync);
         }
@@ -796,7 +799,14 @@ class WorldRuntime {
           this.remoteRiders = new RemoteRiders(this.ride.sim.content.photoOptions.poses);
           this.scene.add(this.remoteRiders.group);
         }
-        sync.tick(this.ride.state, this.ride.sim.paused, this.ride.sim.groupActivity);
+        sync.tick(
+          this.ride.state,
+          this.ride.sim.paused,
+          this.ride.sim.groupActivity,
+          this.ride.sim.content.trip && this.ride.sim.content.network
+            ? this.ride.sim.loopVisited
+            : undefined,
+        );
         this.remoteRiders.update(
           sync.friends(),
           this.network,

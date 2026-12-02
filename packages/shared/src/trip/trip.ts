@@ -60,15 +60,24 @@ export function tripProgressM(
   network: RoadNetwork,
   trip: Trip,
   pos: NetPos,
-  loopVisited?: boolean,
-): number;
-export function tripProgressM(network: RoadNetwork, trip: Trip, pos: NetPos): number {
+  loopVisited = false,
+): number {
   const reduced = progressNetworkFor(network, trip);
   const segment = reduced.segments.find((segment) => segment.id === pos.segmentId);
   if (segment === undefined) throw new RangeError('Unknown progress segment');
   // Presence extrapolation may overshoot either endpoint before its next update.
   const clamped = { ...pos, distM: Math.min(Math.max(pos.distM, 0), segment.lengthM) };
-  return networkDistanceM(reduced, { segmentId: trip.mainSegmentId, distM: 0, dir: 1 }, clamped);
+  const origin: NetPos = { segmentId: trip.mainSegmentId, distM: 0, dir: 1 };
+  if (loopVisited && clamped.segmentId === trip.mainSegmentId) {
+    for (const junction of network.junctions) {
+      if (!trip.progressExcludedJunctionIds.includes(junction.id)) continue;
+      const main = junction.attachments.find((point) => point.segmentId === trip.mainSegmentId);
+      const loop = junction.attachments.find((point) => point.segmentId === trip.loopSegmentId);
+      if (main === undefined || loop === undefined || clamped.distM > main.distM) continue;
+      return networkDistanceM(reduced, origin, { ...loop, dir: 1 }) + (main.distM - clamped.distM);
+    }
+  }
+  return networkDistanceM(reduced, origin, clamped);
 }
 
 export function reachedBusChoice(network: RoadNetwork, trip: Trip, pos: NetPos): boolean {

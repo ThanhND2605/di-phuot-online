@@ -62,7 +62,9 @@ export function networkLagWarnings(
     let riderProgress: number;
     try {
       riderProgress =
-        progress === undefined ? networkDistanceM(network, origin, pos) : progress(pos);
+        progress === undefined
+          ? networkDistanceM(network, origin, pos)
+          : progress(pos, rider.loopVisited ?? false);
     } catch (error) {
       // An unavailable peer must not prevent warnings for the rest of the group.
       if (rider === me) throw error;

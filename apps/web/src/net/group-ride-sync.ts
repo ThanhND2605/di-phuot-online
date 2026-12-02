@@ -1,6 +1,7 @@
 import {
   RideSnapshotSchema,
   shouldSend,
+  SYNC_MIN_INTERVAL_MS,
   pushSample,
   sampleTrack,
   lagWarnings,
@@ -46,7 +47,7 @@ export class GroupRideSync {
   private last: { motion: RideMotion; atMs: number } | undefined;
   private network: RoadNetwork | undefined;
   private origin: NetPos | undefined;
-  private progress: ((pos: NetPos) => number) | undefined;
+  private progress: ((pos: NetPos, loopVisited?: boolean) => number) | undefined;
   private selfMotion: RideMotion | undefined;
   private previousNetworkWarnings = new Map<string, number>();
   private friendEvents: FriendEvent[] = [];
@@ -122,6 +123,7 @@ export class GroupRideSync {
       Partial<{ segmentId: string; dir: 1 | -1; x: number; y: number; headingRad: number }>,
     paused: boolean,
     activity?: { activity: GroupActivity; crashTier?: CrashTier },
+    loopVisited?: boolean,
   ): void {
     if (this.disposed) return;
     const { distM, lateralM, leanRad } = state;
@@ -140,6 +142,7 @@ export class GroupRideSync {
       motion.y = state.y;
     }
     if (state.headingRad !== undefined) motion.headingRad = state.headingRad;
+    if (this.network !== undefined && loopVisited !== undefined) motion.loopVisited = loopVisited;
     if (activity !== undefined) {
       motion.activity = activity.activity;
       if (activity.activity === 'crash') motion.crashTier = activity.crashTier;
@@ -148,7 +151,11 @@ export class GroupRideSync {
     this.selfMotion = motion;
     if (this.store.getState().status !== 'started') return;
     const atMs = this.now();
-    if (!shouldSend(this.last, motion, atMs)) return;
+    const loopChanged =
+      this.last !== undefined &&
+      atMs - this.last.atMs >= SYNC_MIN_INTERVAL_MS &&
+      motion.loopVisited !== this.last.motion.loopVisited;
+    if (!loopChanged && !shouldSend(this.last, motion, atMs)) return;
     const snapshot = RideSnapshotSchema.parse({
       userId: this.selfUserId,
       seq: this.seq,
@@ -196,7 +203,11 @@ export class GroupRideSync {
     return warnings;
   }
 
-  setNetwork(network: RoadNetwork, origin: NetPos, progress?: (pos: NetPos) => number): void {
+  setNetwork(
+    network: RoadNetwork,
+    origin: NetPos,
+    progress?: (pos: NetPos, loopVisited?: boolean) => number,
+  ): void {
     if (this.disposed) return;
     this.network = network;
     this.origin = { ...origin };
@@ -225,8 +236,16 @@ export class GroupRideSync {
       this.previousNetworkWarnings = networkLagWarnings(
         this.network,
         origin,
-        { userId: this.selfUserId, pos: position(this.selfMotion) },
-        friends.map(({ userId, motion }) => ({ userId, pos: position(motion) })),
+        {
+          userId: this.selfUserId,
+          pos: position(this.selfMotion),
+          loopVisited: this.selfMotion.loopVisited ?? false,
+        },
+        friends.map(({ userId, motion }) => ({
+          userId,
+          pos: position(motion),
+          loopVisited: motion.loopVisited ?? false,
+        })),
         this.previousNetworkWarnings,
         this.progress,
       );
