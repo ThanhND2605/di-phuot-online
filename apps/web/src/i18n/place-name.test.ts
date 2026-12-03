@@ -2,7 +2,7 @@ import { haGiangNetwork, haGiangPois } from '@phuot/content';
 import type { Poi, RouteStop } from '@phuot/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Locale } from './locale-store';
-import { getLocale, LOCALE_STORAGE_KEY, setLocale } from './locale-store';
+import { getLocale, setLocale } from './locale-store';
 import { t } from './index';
 import { placeName } from './place-name';
 
@@ -27,13 +27,12 @@ const poi = (kind: Poi['kind'], name: string, distM = 0): Poi => ({
   offsetM: 0,
 });
 
+// Vitest runs in Node without window; locale-store tolerates missing storage, so only the
+// in-memory locale needs restoring.
 const originalLocale = getLocale();
-const originalStorage = window.localStorage.getItem(LOCALE_STORAGE_KEY);
 
 afterEach(() => {
   setLocale(originalLocale);
-  if (originalStorage === null) window.localStorage.removeItem(LOCALE_STORAGE_KEY);
-  else window.localStorage.setItem(LOCALE_STORAGE_KEY, originalStorage);
   vi.restoreAllMocks();
 });
 
