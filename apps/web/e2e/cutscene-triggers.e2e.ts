@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { vi } from '../src/i18n/vi';
+import { freezeClock } from './freeze-clock';
 
 async function contentDetails(page: Page) {
   return page.evaluate(async () => {
@@ -65,10 +66,12 @@ test.afterEach(({ page }) => {
 test('cliff tow shares a compact rescue card, hides POI signs and can be skipped', async ({
   page,
 }) => {
+  await page.clock.install();
   const { world, details } = await prepareCliff(page);
   const scene = page.getByTestId('cutscene-overlay');
   await expect(scene).toBeVisible();
   await expect(scene).toContainText(subtitle(details.towKey));
+  await freezeClock(page);
   await expect(world).toHaveAttribute('data-poi-markers-visible', '0');
   const card = await page.getByTestId('rescue-overlay').boundingBox();
   const captions = await page.locator('.cutscene-subtitles').boundingBox();
@@ -81,6 +84,7 @@ test('cliff tow shares a compact rescue card, hides POI signs and can be skipped
   expect(overlaps).toBe(false);
   await page.screenshot({ path: 'screenshots/cliff-tow.png' });
   await page.keyboard.press('Space');
+  await page.clock.resume();
   await expect(scene).toBeHidden({ timeout: 1000 });
   await expect(page.getByTestId('rescue-overlay')).toBeHidden({ timeout: 1000 });
   await expect(world).toHaveAttribute('data-poi-markers-visible', '1');
@@ -111,6 +115,7 @@ test('reloading during rescue resumes on the road without another fall', async (
 test('buying one meal plays corn grilling after closing the menu and charges once', async ({
   page,
 }) => {
+  await page.clock.install();
   await page.goto('/');
   const details = await contentDetails(page);
   await page.goto(`/?km=${details.food.distM / 1000}&skipPrep=1&hour=10&weather=clear`);
@@ -127,13 +132,17 @@ test('buying one meal plays corn grilling after closing the menu and charges onc
   const expectedMoney = String(before - details.meal.priceVnd);
   await expect(world).toHaveAttribute('data-sim-money', expectedMoney);
   await expect(page.getByTestId('cutscene-overlay')).toBeHidden();
+  await freezeClock(page);
   await menu.getByRole('button', { name: vi['poi.close'] }).click();
+  // Subtitles follow the frame loop; step a few frames inside the first line.
+  await page.clock.runFor(100);
   const scene = page.getByTestId('cutscene-overlay');
   await expect(scene).toBeVisible();
   await expect(scene).toContainText(subtitle(details.foodKey));
   await expect(world).toHaveAttribute('data-poi-markers-visible', '0');
   await expect(world).toHaveAttribute('data-sim-money', expectedMoney);
   await page.keyboard.press('Space');
+  await page.clock.resume();
   await expect(scene).toBeHidden({ timeout: 1000 });
   await expect(world).toHaveAttribute('data-poi-markers-visible', '1');
   await expect(world).toHaveAttribute('data-sim-money', expectedMoney);
