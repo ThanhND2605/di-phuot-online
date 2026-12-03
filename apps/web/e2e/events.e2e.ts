@@ -112,6 +112,8 @@ test('raincoat packed during preparation unlocks rain choice', async ({ page }) 
   await page.getByRole('button', { name: vi['event.rain-start.raincoat'] }).click();
 });
 test('boat at route stop spends money and advances three hours', async ({ page }) => {
+  // Two world loads each allow 30s; leave time for menu actions and the screenshot on slow CI.
+  test.setTimeout(90_000);
   await ready(page, '?km=0');
   const km = await page.evaluate(
     async (path) => {
