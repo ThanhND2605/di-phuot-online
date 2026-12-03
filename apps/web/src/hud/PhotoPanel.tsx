@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { photoOptions } from '@phuot/content';
 import type { PhotoLabel } from '@phuot/shared';
 import { t, type MessageKey } from '../i18n';
+import { getLocale } from '../i18n/locale-store';
+import { photoTitle } from '../photo/photo-title';
 import { useGameStore } from '../state/game-store';
 import {
   usePhotoStore,
@@ -42,7 +44,7 @@ const names: Record<string, MessageKey> = {
 };
 function format(label: PhotoLabel) {
   return {
-    title: `${label.stopName ?? t('photo.route')} · ${t('world.km')} ${label.km}`,
+    title: photoTitle(label, getLocale()),
     subtitle: `${t('photo.day')} ${label.day} · ${String(label.hour).padStart(2, '0')}:${String(label.minute).padStart(2, '0')} · ${t(days[label.weekday]!)}`,
   };
 }

@@ -11,7 +11,7 @@ import { BackpackPanel } from './BackpackPanel';
 import { useEffect, useState } from 'react';
 import type { RefObject } from 'react';
 import { INJURY_MAX_STAMINA, isNight, SIM_CONSTANTS, timeOfDay, weekday } from '@phuot/shared';
-import { t, type Locale } from '../i18n';
+import { t } from '../i18n';
 import { useLocale } from '../i18n/locale-store';
 import { placeName } from '../i18n/place-name';
 import { getChatStore, getGroupRideSync, getRoomStore } from '../net/room-client';
@@ -335,7 +335,9 @@ function useGroupHud() {
   return group;
 }
 
-function GroupLag({ warnings, locale = 'vi' }: { warnings: RideWarning[]; locale?: Locale }) {
+function GroupLag({ warnings }: { warnings: RideWarning[] }) {
+  // Subscribe even with no warnings so stationary riders see locale changes immediately.
+  const locale = useLocale();
   if (warnings.length === 0) return null;
   const ordered = [...warnings].sort(
     (a, b) => Number(b.self) - Number(a.self) || b.behindM - a.behindM,
