@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { vi } from '../src/i18n/vi';
+import { freezeClock } from './freeze-clock';
 
 async function prepare(page: Page, difficulty: 'phuot' | 'real' | 'relaxed', falls: string) {
   await page.route('https://tiles.openfreemap.org/**', (route) =>
@@ -26,11 +27,13 @@ test('Phượt rescue costs 150 minutes and 400,000 VND and returns the injured 
   await page.setViewportSize({ width: 1440, height: 1000 });
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
+  await page.clock.install();
   const { world, before } = await prepare(page, 'phuot', '1');
   await page.getByRole('button', { name: vi['prep.start'] }).click();
   const overlay = page.getByTestId('rescue-overlay');
   await expect(overlay).toBeVisible();
-  const started = Date.now();
+  const started = await page.evaluate(() => performance.now());
+  await freezeClock(page);
   await expect(overlay).toContainText('2 giờ 30 phút');
   await expect(overlay).toContainText('400.000');
   await expect(overlay).toContainText(vi['hud.rescue']);
@@ -40,14 +43,17 @@ test('Phượt rescue costs 150 minutes and 400,000 VND and returns the injured 
   expect(Number(money)).toBe(before.money - 400_000);
   expect(Number(clock)).toBeCloseTo(before.clock + 150, 1);
   await page.keyboard.down('KeyW');
+  await page.clock.runFor(200);
   await page.screenshot({ path: 'screenshots/cliff-rescue.png' });
   await expect(world).toHaveAttribute('data-ride-speed', '0');
   await expect(world).toHaveAttribute('data-sim-money', money!);
   await expect(world).toHaveAttribute('data-sim-clock-exact', clock!);
   await page.keyboard.up('KeyW');
-  await expect(overlay).toBeHidden({ timeout: 6500 });
-  expect(Date.now() - started).toBeGreaterThanOrEqual(3000);
-  expect(Date.now() - started).toBeLessThan(6500);
+  await page.clock.resume();
+  await expect(overlay).toBeHidden({ timeout: 15_000 });
+  const elapsed = await page.evaluate((start) => performance.now() - start, started);
+  expect(elapsed).toBeGreaterThanOrEqual(3000);
+  expect(elapsed).toBeLessThan(6500);
   await expect(page.getByTestId('hud-injury')).toContainText(vi['hud.injurySevere']);
   await expect(world).toHaveAttribute('data-ride-surface', 'road');
   expect(Math.abs(Number(await world.getAttribute('data-ride-lateral')))).toBeLessThanOrEqual(2.5);
