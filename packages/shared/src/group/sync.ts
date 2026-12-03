@@ -40,6 +40,7 @@ export const RideSnapshotSchema = z
       .max(64)
       .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
       .optional(),
+    loopVisited: z.boolean().optional(),
     dir: z.union([z.literal(1), z.literal(-1)]).optional(),
     x: z.number().finite().optional(),
     y: z.number().finite().optional(),

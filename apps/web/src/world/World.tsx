@@ -60,6 +60,7 @@ import { FlyCamera } from './FlyCamera';
 import type { WorldStats } from './FpsMeter';
 import { RIDE_ROAD_HALF_WIDTH_M, TERRAIN_CARVE } from '@phuot/shared';
 import { createGroundSampler } from './ground-sampler';
+import { shouldThrottleRender } from './render-throttle';
 
 const RIDER_ROAD_LIFT_M = 0.15;
 
@@ -786,8 +787,11 @@ class WorldRuntime {
         if (!this.configuredSyncs.has(sync)) {
           const content = this.content;
           // Trip progress keeps the return loop ahead even as distance from the origin shrinks.
-          sync.setNetwork(this.network, { segmentId: this.route.id, distM: 0, dir: 1 }, (pos) =>
-            tripProgressM(this.network, content.haGiangTrip, pos),
+          sync.setNetwork(
+            this.network,
+            { segmentId: this.route.id, distM: 0, dir: 1 },
+            (pos, loopVisited) =>
+              tripProgressM(this.network, content.haGiangTrip, pos, loopVisited),
           );
           this.configuredSyncs.add(sync);
         }
@@ -795,7 +799,14 @@ class WorldRuntime {
           this.remoteRiders = new RemoteRiders(this.ride.sim.content.photoOptions.poses);
           this.scene.add(this.remoteRiders.group);
         }
-        sync.tick(this.ride.state, this.ride.sim.paused, this.ride.sim.groupActivity);
+        sync.tick(
+          this.ride.state,
+          this.ride.sim.paused,
+          this.ride.sim.groupActivity,
+          this.ride.sim.content.trip && this.ride.sim.content.network
+            ? this.ride.sim.loopVisited
+            : undefined,
+        );
         this.remoteRiders.update(
           sync.friends(),
           this.network,
@@ -892,17 +903,22 @@ function Scene({
 }) {
   const { scene, gl, camera, setFrameloop, invalidate } = useThree();
   useEffect(() => registerPhotoRenderer(() => ({ gl, scene, camera })), [gl, scene, camera]);
-  const paused = useGameStore((state) =>
-    Boolean(state?.session.paused && !state.session.photo && !state.session.activeCrash),
+  const throttleRender = useGameStore((state) =>
+    shouldThrottleRender({
+      paused: Boolean(state?.session.paused),
+      cutscene: Boolean(state?.session.cutscene),
+      photo: Boolean(state?.session.photo),
+      activeCrash: Boolean(state?.session.activeCrash),
+    }),
   );
   useEffect(() => {
-    setFrameloop(paused ? 'demand' : 'always');
-    if (!paused) return;
+    setFrameloop(throttleRender ? 'demand' : 'always');
+    if (!throttleRender) return;
     // Keep streaming and telemetry alive behind dialogs without drawing continuously.
     invalidate();
     const timer = window.setInterval(() => invalidate(), 200);
     return () => window.clearInterval(timer);
-  }, [paused, setFrameloop, invalidate]);
+  }, [throttleRender, setFrameloop, invalidate]);
   const runtime = useRef<WorldRuntime | null>(null);
   useEffect(() => {
     const current = new WorldRuntime(data, scene, gl.domElement);

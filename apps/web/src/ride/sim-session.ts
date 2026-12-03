@@ -7,6 +7,7 @@ import {
   isAtFinish,
   reachedBusChoice,
   reachedLoopFinish,
+  initSteerRide,
   SAVE_VERSION,
   SAVE_MAX_PENDING_EVENTS,
   applyChoice,
@@ -883,6 +884,36 @@ export class SimSession {
     if (this.paused) return;
     const prev = this.networkRide(previous);
     const next = this.networkRide(following);
+    const { trip, network } = this.content;
+    if (
+      trip &&
+      network &&
+      !this.busChoiceAnswered &&
+      prev.segmentId === trip.mainSegmentId &&
+      prev.dir === 1 &&
+      next.segmentId === trip.loopSegmentId &&
+      reachedBusChoice(network, trip, {
+        ...prev,
+        distM: prev.distM + Math.max(0, next.odometerM - prev.odometerM),
+      })
+    ) {
+      const main = this.segments.get(trip.mainSegmentId);
+      if (main === undefined) throw new Error('Unknown main segment');
+      // A step can skip the entire choice zone. Clamp before sim accounting and
+      // loopVisited, including the steering pose so continuing starts on the main road.
+      Object.assign(
+        next,
+        initSteerRide(network, {
+          ...next,
+          segmentId: main.id,
+          dir: 1,
+          distM: main.lengthM,
+          odometerM: prev.odometerM + Math.max(0, main.lengthM - prev.distM),
+          lateralM: prev.lateralM,
+          speedMps: 0,
+        }),
+      );
+    }
     this.rideSource = following;
     this.ride = next;
     const prevWeather = this.weather;
