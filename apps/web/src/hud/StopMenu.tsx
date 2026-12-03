@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { nextStop, SIM_CONSTANTS } from '@phuot/shared';
-import type { Poi, RouteStop } from '@phuot/shared';
 import { t } from '../i18n';
 import type { MessageKey } from '../i18n';
+import { useLocale } from '../i18n/locale-store';
+import { placeName } from '../i18n/place-name';
 import { useGameStore } from '../state/game-store';
 
 export const money = (value: number) =>
@@ -26,14 +27,9 @@ const results: Record<string, MessageKey> = {
   unavailable: 'poi.unavailable',
   backward: 'poi.unavailable',
 };
-export function placeName(place: Poi | RouteStop) {
-  return (
-    place.name ||
-    `${t('osmId' in place ? `poi.${place.kind}` : 'poi.stop')} · ${t('world.km')} ${(place.distM / 1000).toFixed(1)}`
-  );
-}
-
 export function StopMenu() {
+  // Menus must also update while the simulation is paused and emits no snapshots.
+  const locale = useLocale();
   const snapshot = useGameStore();
   const [toast, setToast] = useState<{ text: string }>();
   const dialog = useRef<HTMLDivElement>(null);
@@ -121,7 +117,7 @@ export function StopMenu() {
                     key={place.id}
                     onClick={() => session.openMenu(place)}
                   >
-                    {t('poi.prompt')} {placeName(place)}
+                    {t('poi.prompt')} {placeName(place, locale)}
                   </button>
                 ),
             )}
@@ -146,7 +142,7 @@ export function StopMenu() {
             ref={dialog}
           >
             <div className="poi-heading">
-              <h2 id="poi-title">{placeName(menu)}</h2>
+              <h2 id="poi-title">{placeName(menu, locale)}</h2>
               <button className="poi-button" onClick={() => session.closeMenu()}>
                 {t('poi.close')}
               </button>
@@ -239,7 +235,7 @@ export function StopMenu() {
                       disabled={travelBlockedReason !== undefined}
                       onClick={() => act(() => session.fastTravel())}
                     >
-                      {t('poi.travel')} {placeName(next)}
+                      {t('poi.travel')} {placeName(next, locale)}
                     </button>
                     {travelBlockedReason && <p>{t(travelBlockedReason)}</p>}
                   </>

@@ -120,7 +120,7 @@ export const en: Record<keyof typeof vi, string> = {
   'busChoice.bus': 'Return by bus (finish the trip)',
   'busChoice.continue': 'Continue via Du Gia to Ha Giang (~{km} km)',
   'busChoice.keys': 'Press 1 / 2 to choose · Tab to move · Enter to confirm · Esc to keep waiting',
-  'summary.title': 'You made it to Mèo Vạc!',
+  'summary.title': 'You made it to Meo Vac!',
   'summary.welcome':
     'The long road is behind you. Keep a little sunshine and these lovely memories.',
   'summary.distance': 'Distance',
@@ -162,7 +162,7 @@ export const en: Record<keyof typeof vi, string> = {
   'photo.frames': 'Frame',
   'photo.capture': 'Take photo',
   'photo.album': 'Album',
-  'photo.keepsake': 'A little piece of Hà Giang',
+  'photo.keepsake': 'A little piece of Ha Giang',
   'photo.route': 'QL4C mountain road',
   'photo.day': 'Day',
   'photo.saved': 'Saved to album and downloaded',
@@ -281,9 +281,9 @@ export const en: Record<keyof typeof vi, string> = {
   'event.overheat.continue': 'Continue slowly',
   'event.rain-start.title': 'Rain starts falling',
   'event.rain-start.body':
-    'Rain has reached the mountain road. Put on your raincoat, take shelter at a roadside café, or ride on in the rain.',
+    'Rain has reached the mountain road. Put on your raincoat, take shelter at a roadside cafe, or ride on in the rain.',
   'event.rain-start.raincoat': 'Put on your raincoat',
-  'event.rain-start.shelter': 'Take shelter at a café',
+  'event.rain-start.shelter': 'Take shelter at a cafe',
   'event.rain-start.ride': 'Ride on in the rain',
   'event.fog-ma-pi-leng.title': 'Fog over Ma Pi Leng',
   'event.fog-ma-pi-leng.body':
@@ -402,7 +402,7 @@ export const en: Record<keyof typeof vi, string> = {
   'ride.speedUnit': 'km/h',
   'world.attribution': '© OpenStreetMap contributors',
   'app.loading': 'Loading...',
-  'weather.toggle': 'Use today’s real weather in Hà Giang',
+  'weather.toggle': 'Use today’s real weather in Ha Giang',
   'weather.clear': 'Clear',
   'weather.rain': 'Rain',
   'weather.fog': 'Fog',
@@ -411,6 +411,6 @@ export const en: Record<keyof typeof vi, string> = {
   'weather.used': 'Using real weather',
   'weather.fallback': 'Real weather unavailable → using seeded weather',
   'event.missingItem': 'Requires',
-  'poi.boat': 'Nho Quế river boat trip',
+  'poi.boat': 'Nho Que river boat trip',
   'poi.boatDuration': '3 hours',
 };

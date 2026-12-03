@@ -12,6 +12,8 @@ import { useEffect, useState } from 'react';
 import type { RefObject } from 'react';
 import { INJURY_MAX_STAMINA, isNight, SIM_CONSTANTS, timeOfDay, weekday } from '@phuot/shared';
 import { t, type Locale } from '../i18n';
+import { useLocale } from '../i18n/locale-store';
+import { placeName } from '../i18n/place-name';
 import { getChatStore, getGroupRideSync, getRoomStore } from '../net/room-client';
 import type { FriendRide, RideWarning } from '../net/group-ride-sync';
 import type { MessageKey } from '../i18n';
@@ -19,7 +21,7 @@ import { useGameStore } from '../state/game-store';
 import { FpsMeter } from '../world/FpsMeter';
 import type { WorldStats } from '../world/FpsMeter';
 import { MiniMap } from './MiniMap';
-import { StopMenu, money, placeName } from './StopMenu';
+import { StopMenu, money } from './StopMenu';
 import './hud.css';
 
 // Preserve the original world element for existing consumers without subscribing World.
@@ -392,13 +394,16 @@ function Vision() {
 }
 
 function UpcomingPoi() {
+  // Locale changes must refresh the label even when the rider is stationary.
+  const locale = useLocale();
   const poi = useGameStore((s) => s?.upcomingPoi);
   const km = useGameStore((s) => s?.km ?? 0);
   if (!poi) return null;
   const icons = { fuel: '⛽', food: '🍜', lodging: '🛏', repair: '🔧' };
   return (
     <p className="hud-upcoming hud-panel" data-testid="hud-upcoming">
-      {icons[poi.kind]} {placeName(poi)} · {Math.ceil(poi.distM - km * 1000)} {t('poi.ahead')}
+      {icons[poi.kind]} {placeName(poi, locale)} · {Math.ceil(poi.distM - km * 1000)}{' '}
+      {t('poi.ahead')}
     </p>
   );
 }

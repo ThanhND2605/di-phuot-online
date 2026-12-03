@@ -427,3 +427,7 @@ export {
   reachedLoopFinish,
 } from './trip/trip.ts';
 export type { Trip } from './trip/trip.ts';
+export { parseStopNamesEn } from './i18n/stop-names.ts';
+export { economySchema, maintenanceVndSchema } from './economy/schema.ts';
+export { itemsSchema } from './economy/items.ts';
+export { bikesSchema } from './economy/bikes.ts';

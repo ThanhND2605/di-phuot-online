@@ -1,16 +1,7 @@
-import { z } from '../../shared/node_modules/zod';
+import { economySchema, maintenanceVndSchema } from '@phuot/shared';
 import type { FaultId, MaintenancePrices, MealItem } from '@phuot/shared';
 
-const priceVnd = z.number().int().positive();
-
-export const maintenanceVndSchema = z
-  .object({
-    tyre: z.number().int().nonnegative(),
-    brake: z.number().int().nonnegative(),
-    chain: z.number().int().nonnegative(),
-    oil: z.number().int().nonnegative(),
-  })
-  .strict();
+export { economySchema, maintenanceVndSchema };
 
 export const maintenanceVnd: MaintenancePrices = maintenanceVndSchema.parse({
   tyre: 80_000,
@@ -18,33 +9,6 @@ export const maintenanceVnd: MaintenancePrices = maintenanceVndSchema.parse({
   chain: 70_000,
   oil: 100_000,
 } satisfies MaintenancePrices);
-
-const mealSchema = z
-  .object({
-    id: z.string().min(1),
-    specialty: z.boolean(),
-    priceVnd,
-    satiety: z.number().nonnegative(),
-    hydration: z.number().nonnegative(),
-    stamina: z.number().nonnegative(),
-  })
-  .strict();
-
-export const economySchema = z
-  .object({
-    nhoQueBoatVnd: priceVnd,
-    fuelPricePerL: priceVnd,
-    meals: z.array(mealSchema),
-    lodgingPerNightVnd: priceVnd,
-    wakeMinuteOfDay: z.number().int().min(0).max(1439),
-    repairPriceVnd: z.record(
-      z.enum(['flatTyre', 'brakeFade', 'brokenChain', 'overheat']),
-      priceVnd,
-    ),
-    rescueFuelVnd: priceVnd,
-    scenicRestMinutes: z.number().int().positive(),
-  })
-  .strict();
 
 const values = {
   nhoQueBoatVnd: 150_000,
