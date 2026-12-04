@@ -39,6 +39,9 @@ function harness(session: AccountSession | null = null) {
     upgrade: vi
       .fn<AccountTransport['upgrade']>()
       .mockResolvedValue({ ...A, email: EMAIL, isAnonymous: false }),
+    setPassword: vi
+      .fn<AccountTransport['setPassword']>()
+      .mockRejectedValue(new AccountTransportError('unknown')),
     signIn: vi.fn<AccountTransport['signIn']>().mockResolvedValue(B),
     signOut: vi.fn<AccountTransport['signOut']>().mockResolvedValue(undefined),
     onSessionChange: vi.fn<AccountTransport['onSessionChange']>((listener) => {
@@ -263,5 +266,78 @@ describe('account store acceptance', () => {
     expect(h.passport.setUser).not.toHaveBeenCalled();
     expect(listener).not.toHaveBeenCalled();
     expect(h.unsubscribe).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('password completion in the account store', () => {
+  it('keeps the linked email session and passwordNotSet error after a partial upgrade', async () => {
+    const h = harness(A);
+    await h.store.getState().init();
+    h.passport.setUser.mockClear();
+    const linked = { ...A, email: EMAIL, isAnonymous: false };
+    h.transport.upgrade.mockImplementation(async () => {
+      h.emit(linked);
+      throw new AccountTransportError('passwordNotSet');
+    });
+    expect(await h.store.getState().upgrade(EMAIL, PASSWORD)).toBe(false);
+    expect(h.store.getState()).toMatchObject({
+      session: linked,
+      status: 'ready',
+      error: 'passwordNotSet',
+    });
+    expect(h.passport.setUser).not.toHaveBeenCalled();
+    expect(JSON.stringify(h.store.getState())).not.toContain(PASSWORD);
+  });
+
+  it.each([true, false])('sets a password with canSwitchAccount = %s', async (canSwitch) => {
+    const linked = { ...A, email: EMAIL, isAnonymous: false };
+    const h = harness(linked);
+    await h.store.getState().init();
+    h.passport.setUser.mockClear();
+    h.canSwitchAccount.mockReturnValue(canSwitch);
+    h.store.setState({ error: 'passwordNotSet' });
+    const response = deferred<AccountSession>();
+    h.transport.setPassword.mockReturnValue(response.promise);
+    const operation = h.store.getState().setPassword(PASSWORD);
+    expect(h.store.getState()).toMatchObject({ status: 'busy', error: null, session: linked });
+    expect(h.transport.setPassword).toHaveBeenCalledExactlyOnceWith(PASSWORD);
+    expect(h.canSwitchAccount).not.toHaveBeenCalled();
+    expect(JSON.stringify(h.store.getState())).not.toContain(PASSWORD);
+    h.emit(linked);
+    response.resolve(linked);
+    expect(await operation).toBe(true);
+    expect(h.store.getState()).toMatchObject({ status: 'ready', error: null, session: linked });
+    expect(h.passport.setUser).not.toHaveBeenCalled();
+    expect(JSON.stringify(h.store.getState())).not.toContain(PASSWORD);
+  });
+
+  it.each(['network', 'weakPassword', 'noSession', 'rateLimited'] satisfies AccountErrorKind[])(
+    'exposes setPassword failure %s',
+    async (kind) => {
+      const linked = { ...A, email: EMAIL, isAnonymous: false };
+      const h = harness(linked);
+      await h.store.getState().init();
+      h.transport.setPassword.mockRejectedValue(new AccountTransportError(kind));
+      expect(await h.store.getState().setPassword(PASSWORD)).toBe(false);
+      expect(h.transport.setPassword).toHaveBeenCalledExactlyOnceWith(PASSWORD);
+      expect(h.store.getState()).toMatchObject({ status: 'ready', error: kind, session: linked });
+      expect(JSON.stringify(h.store.getState())).not.toContain(PASSWORD);
+    },
+  );
+
+  it('rejects a different user returned by setPassword', async () => {
+    const linked = { ...A, email: EMAIL, isAnonymous: false };
+    const h = harness(linked);
+    await h.store.getState().init();
+    h.passport.setUser.mockClear();
+    h.transport.setPassword.mockResolvedValue(B);
+    expect(await h.store.getState().setPassword(PASSWORD)).toBe(false);
+    expect(h.transport.setPassword).toHaveBeenCalledExactlyOnceWith(PASSWORD);
+    expect(h.store.getState()).toMatchObject({
+      status: 'ready',
+      error: 'userChanged',
+      session: linked,
+    });
+    expect(h.passport.setUser).not.toHaveBeenCalled();
   });
 });

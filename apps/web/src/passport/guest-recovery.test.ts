@@ -196,6 +196,9 @@ function integrationHarness(session: AccountSession) {
     upgrade: vi
       .fn<AccountTransport['upgrade']>()
       .mockRejectedValue(new AccountTransportError('unknown')),
+    setPassword: vi
+      .fn<AccountTransport['setPassword']>()
+      .mockRejectedValue(new AccountTransportError('unknown')),
     signIn: vi
       .fn<AccountTransport['signIn']>()
       .mockRejectedValue(new AccountTransportError('unknown')),

@@ -18,6 +18,7 @@ export interface AccountStoreState {
   init(): Promise<void>;
   ensureGuest(): Promise<AccountSession | null>;
   upgrade(email: string, password: string): Promise<boolean>;
+  setPassword(password: string): Promise<boolean>;
   signIn(email: string, password: string): Promise<boolean>;
   signOut(): Promise<boolean>;
   dispose(): void;
@@ -143,6 +144,7 @@ export function createAccountStore(deps: AccountStoreDeps): StoreApi<AccountStor
       },
       upgrade: (email, password) =>
         change(() => deps.transport.upgrade(email, password), false, true),
+      setPassword: (password) => change(() => deps.transport.setPassword(password), false, true),
       signIn: (email, password) => change(() => deps.transport.signIn(email, password), true),
       signOut: () =>
         change(async () => {

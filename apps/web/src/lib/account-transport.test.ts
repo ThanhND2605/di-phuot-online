@@ -411,3 +411,119 @@ describe('mapAuthError', () => {
     },
   );
 });
+
+describe('password completion after linking email', () => {
+  it.each(['reject', 'error', 'timeout'] as const)(
+    'reports passwordNotSet after email succeeds and password fails: %s',
+    async (mode) => {
+      const { auth } = fakeAuth();
+      auth.updateUser.mockResolvedValueOnce({ data: { user: upgraded }, error: null });
+      if (mode === 'reject') auth.updateUser.mockRejectedValueOnce(new TypeError('offline'));
+      if (mode === 'error')
+        auth.updateUser.mockResolvedValueOnce({
+          data: { user: null },
+          error: { message: 'offline', name: 'AuthRetryableFetchError' },
+        });
+      if (mode === 'timeout') {
+        vi.useFakeTimers();
+        auth.updateUser.mockImplementationOnce(() => new Promise(() => {}));
+      }
+      const check = accountFailure(
+        () => createSupabaseAccountTransport(auth).upgrade(email, password),
+        'passwordNotSet',
+      );
+      if (mode === 'timeout') await vi.advanceTimersByTimeAsync(10_000);
+      await check;
+      expect(auth.updateUser.mock.calls).toEqual([[{ email }], [{ password }]]);
+    },
+  );
+
+  it('preserves network errors when the email step is skipped', async () => {
+    const { auth } = fakeAuth();
+    auth.getSession.mockResolvedValue({ data: { session: { user: upgraded } }, error: null });
+    auth.updateUser.mockRejectedValue(new TypeError('offline'));
+    await accountFailure(
+      () => createSupabaseAccountTransport(auth).upgrade(email, password),
+      'network',
+    );
+    expect(auth.updateUser.mock.calls).toEqual([[{ password }]]);
+  });
+});
+
+describe('setting a password while signed in', () => {
+  it('updates only the unchanged password and returns the same email identity', async () => {
+    const { auth } = fakeAuth();
+    auth.getSession.mockResolvedValue({ data: { session: { user: upgraded } }, error: null });
+    expect(await createSupabaseAccountTransport(auth).setPassword(password)).toEqual({
+      userId: user.id,
+      email,
+      isAnonymous: false,
+    });
+    expect(auth.getSession).toHaveBeenCalledExactlyOnceWith();
+    expect(auth.updateUser).toHaveBeenCalledExactlyOnceWith({ password });
+    expect(auth.signInAnonymously).not.toHaveBeenCalled();
+    expect(auth.signInWithPassword).not.toHaveBeenCalled();
+    expect(auth.signOut).not.toHaveBeenCalled();
+  });
+
+  it.each([null, user])('requires a session with an email: %j', async (current) => {
+    const { auth } = fakeAuth();
+    auth.getSession.mockResolvedValue({
+      data: { session: current ? { user: current } : null },
+      error: null,
+    });
+    await accountFailure(
+      () => createSupabaseAccountTransport(auth).setPassword(password),
+      'noSession',
+    );
+    expect(auth.updateUser).not.toHaveBeenCalled();
+    expect(auth.signInAnonymously).not.toHaveBeenCalled();
+  });
+
+  it('rejects a changed identity', async () => {
+    const { auth } = fakeAuth();
+    auth.getSession.mockResolvedValue({ data: { session: { user: upgraded } }, error: null });
+    auth.updateUser.mockResolvedValue({
+      data: { user: { ...upgraded, id: 'another-user' } },
+      error: null,
+    });
+    await accountFailure(
+      () => createSupabaseAccountTransport(auth).setPassword(password),
+      'userChanged',
+    );
+    expect(auth.updateUser).toHaveBeenCalledExactlyOnceWith({ password });
+  });
+
+  it('rejects an empty password before calling the SDK', async () => {
+    const { auth } = fakeAuth();
+    await accountFailure(
+      () => createSupabaseAccountTransport(auth).setPassword(''),
+      'weakPassword',
+    );
+    for (const method of Object.values(auth)) expect(method).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['reject', 'network'],
+    ['sync', 'network'],
+    ['read', 'network'],
+    ['weak_password', 'weakPassword'],
+  ] satisfies [string, AccountErrorKind][])('maps %s failures to %s', async (mode, kind) => {
+    const { auth } = fakeAuth();
+    auth.getSession.mockResolvedValue({ data: { session: { user: upgraded } }, error: null });
+    if (mode === 'reject') auth.updateUser.mockRejectedValue(new TypeError('offline'));
+    else if (mode === 'sync')
+      auth.updateUser.mockImplementation(() => {
+        throw new TypeError('offline');
+      });
+    else if (mode === 'read') auth.getSession.mockRejectedValue(new TypeError('offline'));
+    else
+      auth.updateUser.mockResolvedValue({
+        data: { user: null },
+        error: { message: 'weak', code: mode },
+      });
+    await accountFailure(() => createSupabaseAccountTransport(auth).setPassword(password), kind);
+    if (mode === 'read') expect(auth.updateUser).not.toHaveBeenCalled();
+    else expect(auth.updateUser).toHaveBeenCalledExactlyOnceWith({ password });
+  });
+});

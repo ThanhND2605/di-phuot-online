@@ -41,6 +41,8 @@ export const en: Record<keyof typeof vi, string> = {
   'account.cancel': 'Cancel',
   'account.busy': 'Working…',
   'account.email': 'Email',
+  'account.setPassword': 'Set password',
+  'account.passwordSaved': 'Password saved.',
   'account.password': 'Password',
   'account.repeatPassword': 'Repeat password',
   'account.passwordMismatch': 'Passwords do not match.',
@@ -63,6 +65,8 @@ export const en: Record<keyof typeof vi, string> = {
   'account.error.emailTaken':
     'This email already has an account. Cancel and choose Sign in; guest stamps will not be merged into that account.',
   'account.error.invalidEmail': 'Enter a valid email in the form a@b.',
+  'account.error.passwordNotSet':
+    'Email linked, but the password could not be set. Click “Set password” to finish before signing out.',
   'account.error.weakPassword':
     'Your password needs at least 6 characters and must meet the service security requirements.',
   'account.error.invalidCredentials': 'Incorrect email or password.',

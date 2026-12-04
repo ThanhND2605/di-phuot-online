@@ -6,6 +6,7 @@ export type AccountErrorKind =
   | 'emailTaken'
   | 'invalidEmail'
   | 'weakPassword'
+  | 'passwordNotSet'
   | 'invalidCredentials'
   | 'emailNotConfirmed'
   | 'rateLimited'
@@ -26,6 +27,7 @@ export interface AccountTransport {
   /** Create an anonymous user only after confirming there is no session. */
   ensureSession(): Promise<AccountSession>;
   upgrade(email: string, password: string): Promise<AccountSession>;
+  setPassword(password: string): Promise<AccountSession>;
   signIn(email: string, password: string): Promise<AccountSession>;
   /** Sign out of this device with scope local. */
   signOut(): Promise<void>;

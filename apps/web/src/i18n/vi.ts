@@ -36,6 +36,8 @@ export const vi = {
   'account.cancel': 'Huỷ',
   'account.busy': 'Đang xử lý…',
   'account.email': 'Email',
+  'account.setPassword': 'Đặt mật khẩu',
+  'account.passwordSaved': 'Đã đặt mật khẩu.',
   'account.password': 'Mật khẩu',
   'account.repeatPassword': 'Nhập lại mật khẩu',
   'account.passwordMismatch': 'Mật khẩu nhập lại chưa khớp.',
@@ -57,6 +59,8 @@ export const vi = {
   'account.error.emailTaken':
     'Email đã có tài khoản. Bạn có thể huỷ và chọn Đăng nhập; dấu của khách không được gộp vào tài khoản đó.',
   'account.error.invalidEmail': 'Hãy nhập email hợp lệ, có dạng a@b.',
+  'account.error.passwordNotSet':
+    'Đã gắn email nhưng chưa đặt được mật khẩu. Bấm “Đặt mật khẩu” để hoàn tất trước khi đăng xuất.',
   'account.error.weakPassword':
     'Mật khẩu cần ít nhất 6 ký tự và đáp ứng yêu cầu bảo mật của dịch vụ.',
   'account.error.invalidCredentials': 'Email hoặc mật khẩu chưa đúng.',

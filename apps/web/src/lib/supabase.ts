@@ -504,8 +504,28 @@ export function createSupabaseAccountTransport(injected?: SupabaseAuthLike): Acc
         return user;
       };
       // A successful email step survives a password failure in the SDK session.
-      if (original.email !== c.email) await update({ email: c.email });
-      return accountSession(await update({ password: c.password }));
+      const linkingEmail = original.email !== c.email;
+      if (linkingEmail) await update({ email: c.email });
+      try {
+        return accountSession(await update({ password: c.password }));
+      } catch (error) {
+        if (
+          !linkingEmail ||
+          (error instanceof AccountTransportError &&
+            (error.kind === 'userChanged' || error.kind === 'weakPassword'))
+        )
+          throw error;
+        throw new AccountTransportError('passwordNotSet');
+      }
+    },
+    setPassword: async (password) => {
+      if (!password) throw new AccountTransportError('weakPassword');
+      const a = auth();
+      const original = await read();
+      if (!original?.email) throw new AccountTransportError('noSession');
+      const user = requireUser(await accountRequest(() => a.updateUser({ password })));
+      if (user.id !== original.id) throw new AccountTransportError('userChanged');
+      return accountSession(user);
     },
     signIn: async (email, password) => {
       const c = credentials(email, password);
