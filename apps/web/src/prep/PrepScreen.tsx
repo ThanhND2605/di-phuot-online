@@ -1,3 +1,6 @@
+import { useSyncExternalStore } from 'react';
+import { usePassport } from '../passport/PassportProvider';
+import { PassportScreen } from '../passport/PassportScreen';
 import { getRoomStore, groupAvailable } from '../net/room-client';
 import { GroupLobby, GroupBanner } from './GroupLobby';
 import { GroupRejoinCard } from './GroupRejoinCard';
@@ -31,9 +34,22 @@ export function PrepScreen() {
 }
 function PrepFlow({ session }: { session: SimSession }) {
   const s = useGameStore();
+  const { passport, account, catalog } = usePassport();
+  const [passportOpen, setPassportOpen] = useState(false);
+  const passportButton = useRef<HTMLButtonElement>(null);
+  const wasPassportOpen = useRef(false);
+  useEffect(() => {
+    // Making the prep panel inert blurs the opener before the dialog can remember it.
+    if (!passportOpen && wasPassportOpen.current) passportButton.current?.focus();
+    wasPassportOpen.current = passportOpen;
+  }, [passportOpen]);
   const locale = useLocale();
   const [groupOpen, setGroupOpen] = useState(false);
   const [roomStore] = useState(getRoomStore);
+  const roomStatus = useSyncExternalStore(
+    (notify) => roomStore?.subscribe(notify) ?? (() => {}),
+    () => roomStore?.getState().status ?? 'idle',
+  );
   const enteredRoom = useRef<string | undefined>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
   const resumeButton = useRef<HTMLButtonElement>(null);
@@ -106,11 +122,14 @@ function PrepFlow({ session }: { session: SimSession }) {
         setLoading(false);
       }
       s.session.startPrepared(result, { bikeId, realWeather });
+      // Arrival is queued first; auth must never delay the ride or lose its first stamp.
+      void account.getState().ensureGuest();
     } else setReason(`prep.${result.reason}`);
   };
   return (
     <div className="prep-backdrop">
       <section
+        inert={passportOpen}
         className={`hud-panel prep-screen${session.group ? ' group-prep' : ''}`}
         role="dialog"
         aria-modal="true"
@@ -240,6 +259,8 @@ function PrepFlow({ session }: { session: SimSession }) {
                             if (session.resume(save) === 'unavailable') {
                               setSave(null);
                               setReason('prep.resumeUnavailable');
+                            } else {
+                              void account.getState().ensureGuest();
                             }
                           }}
                         >
@@ -476,7 +497,20 @@ function PrepFlow({ session }: { session: SimSession }) {
             )}
           </>
         )}
+        {/* Append after existing controls to preserve resume/new-trip and wizard Tab order. */}
+        <button ref={passportButton} className="poi-button" onClick={() => setPassportOpen(true)}>
+          {t('passport.title')}
+        </button>
       </section>
+      {passportOpen && (
+        <PassportScreen
+          passport={passport}
+          account={account}
+          catalog={catalog}
+          canSwitchAccount={session.preparing && roomStatus === 'idle'}
+          onClose={() => setPassportOpen(false)}
+        />
+      )}
     </div>
   );
 }
