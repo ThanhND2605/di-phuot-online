@@ -40,3 +40,13 @@ export function createGuestRecovery({ account, passport, isOnline }: RecoveryDep
     return operation;
   };
 }
+
+export function watchGuestRecovery(
+  account: Pick<StoreApi<Pick<AccountStoreState, 'status'>>, 'subscribe'>,
+  recover: () => Promise<boolean>,
+) {
+  // Mount/online recovery can run before init or an account operation finishes.
+  return account.subscribe((state, previous) => {
+    if (state.status === 'ready' && previous.status !== 'ready') void recover();
+  });
+}

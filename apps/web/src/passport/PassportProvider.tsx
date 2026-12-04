@@ -9,7 +9,7 @@ import { useGameStore } from '../state/game-store';
 import type { PassportSink } from '../ride/sim-session';
 import { createPassportStore } from './passport-store';
 import { createAccountStore } from './account-store';
-import { createGuestRecovery } from './guest-recovery';
+import { createGuestRecovery, watchGuestRecovery } from './guest-recovery';
 
 function createStores() {
   const passport = createPassportStore({
@@ -98,6 +98,7 @@ export function PassportProvider({ children }: { children: ReactNode }) {
   );
   const value = useMemo(() => ({ ...stores, sink }), [stores, sink]);
   useEffect(() => {
+    const unsubscribeRecovery = watchGuestRecovery(stores.account, stores.recover);
     const unmount = stores.mount();
     const online = () => {
       stores.passport.getState().setOnline(navigator.onLine);
@@ -122,6 +123,7 @@ export function PassportProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('offline', online);
       window.removeEventListener('storage', storageChanged);
       document.removeEventListener('visibilitychange', visible);
+      unsubscribeRecovery();
       unmount();
     };
   }, [stores]);

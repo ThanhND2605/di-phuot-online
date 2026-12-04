@@ -21,7 +21,7 @@ import {
   type PassportStorage,
   type PassportStoreState,
 } from './passport-store';
-import { createGuestRecovery } from './guest-recovery';
+import { createGuestRecovery, watchGuestRecovery } from './guest-recovery';
 
 const GUEST: AccountSession = {
   userId: '11111111-1111-4111-8111-111111111111',
@@ -295,5 +295,62 @@ describe('guest recovery with account and passport stores', () => {
     } finally {
       h.dispose();
     }
+  });
+});
+
+describe('guest recovery ready watcher', () => {
+  it.each([null, EMAIL])(
+    'retries recovery after deferred init with session %s',
+    async (session) => {
+      const h = integrationHarness(GUEST);
+      const current = deferred<AccountSession | null>();
+      h.accountTransport.currentSession.mockReturnValue(current.promise);
+      const unsubscribe = watchGuestRecovery(h.account, h.recover);
+      try {
+        h.reconnect();
+        const init = h.account.getState().init();
+        expect(await h.recover()).toBe(false);
+        expect(h.accountTransport.ensureSession).not.toHaveBeenCalled();
+        current.resolve(session);
+        await init;
+        await settle();
+        if (session === null) {
+          expect(h.accountTransport.ensureSession).toHaveBeenCalledTimes(1);
+          expect(h.passport.getState()).toMatchObject({ userId: GUEST.userId, pending: [X] });
+        } else {
+          expect(h.accountTransport.ensureSession).not.toHaveBeenCalled();
+          expect(h.account.getState().session).toEqual(EMAIL);
+        }
+      } finally {
+        unsubscribe();
+        h.dispose();
+      }
+    },
+  );
+
+  it('does not create a guest after busy when unbound is empty', async () => {
+    const h = integrationHarness(GUEST);
+    const unsubscribe = watchGuestRecovery(h.account, h.recover);
+    try {
+      h.reconnect();
+      h.passport.setState({ unbound: [] });
+      h.account.setState({ status: 'busy' });
+      h.account.setState({ status: 'ready' });
+      await settle();
+      expect(h.accountTransport.ensureSession).not.toHaveBeenCalled();
+    } finally {
+      unsubscribe();
+      h.dispose();
+    }
+  });
+
+  it('does not recover after unsubscribe', () => {
+    const h = stubHarness();
+    const recover = vi.fn(h.recover);
+    const unsubscribe = watchGuestRecovery(h.account, recover);
+    h.account.setState({ status: 'busy' });
+    unsubscribe();
+    h.account.setState({ status: 'ready' });
+    expect(recover).not.toHaveBeenCalled();
   });
 });
