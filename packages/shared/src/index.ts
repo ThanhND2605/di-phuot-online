@@ -431,3 +431,24 @@ export { parseStopNamesEn } from './i18n/stop-names.ts';
 export { economySchema, maintenanceVndSchema } from './economy/schema.ts';
 export { itemsSchema } from './economy/items.ts';
 export { bikesSchema } from './economy/bikes.ts';
+
+export {
+  PASSPORT_SLUG_MAX_LENGTH,
+  PASSPORT_CACHE_VERSION,
+  parseStampKey,
+  parsePendingStamp,
+  parseConfirmedStamp,
+  parsePassportCache,
+} from './passport/schema.ts';
+export type { StampKey, PendingStamp, ConfirmedStamp, PassportCache } from './passport/schema.ts';
+export {
+  PASSPORT_STOP_RADIUS_M,
+  stampKeyId,
+  buildPassportCatalog,
+  findArrivalStamp,
+  addPendingStamp,
+  confirmStamps,
+  mergePassportCaches,
+  countPassport,
+} from './passport/logic.ts';
+export type { PassportCatalogEntry, PassportNetworkLike } from './passport/logic.ts';
