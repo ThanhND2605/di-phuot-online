@@ -1,3 +1,6 @@
+import type { AccountErrorKind, AccountTransport } from './account-transport';
+import type { PassportFailureKind, PassportTransport } from './passport-transport';
+import type { ConfirmedStamp } from '@phuot/shared';
 import { createClient } from '@supabase/supabase-js';
 import {
   RoomSchema,
@@ -278,4 +281,76 @@ export function createSupabaseRoomTransport(injected?: SupabaseRoomClient): Room
     startRoom: protect(transport.startRoom),
     joinChannel: protect(transport.joinChannel),
   };
+}
+
+// P4A contracts: P4B will connect these narrow seams to the shared SDK client.
+export type SupabaseUserLike = { id: string; email?: string | null; is_anonymous?: boolean };
+export type AuthErrorLike = { message: string; code?: string; status?: number; name?: string };
+export interface SupabaseAuthLike {
+  getSession(): PromiseLike<{
+    data: { session: { user: SupabaseUserLike } | null };
+    error: unknown;
+  }>;
+  signInAnonymously(): PromiseLike<{
+    data: { user: SupabaseUserLike | null };
+    error: AuthErrorLike | null;
+  }>;
+  updateUser(attrs: { email?: string; password?: string }): PromiseLike<{
+    data: { user: SupabaseUserLike | null };
+    error: AuthErrorLike | null;
+  }>;
+  signInWithPassword(c: { email: string; password: string }): PromiseLike<{
+    data: { user: SupabaseUserLike | null };
+    error: AuthErrorLike | null;
+  }>;
+  signOut(o: { scope: 'local' }): PromiseLike<{ error: AuthErrorLike | null }>;
+  onAuthStateChange(cb: (event: string, session: { user: SupabaseUserLike } | null) => void): {
+    data: { subscription: { unsubscribe(): void } };
+  };
+}
+export type PostgrestErrorLike = { message: string; code?: string };
+export type StampInsertRow = {
+  user_id: string;
+  network_id: string;
+  segment_id: string;
+  stop_id: string;
+  visited_at: string;
+};
+export interface SupabasePassportClient {
+  auth: Pick<SupabaseAuthLike, 'getSession'>;
+  insertStamps(
+    rows: readonly StampInsertRow[],
+    options: {
+      onConflict: 'user_id,network_id,segment_id,stop_id';
+      ignoreDuplicates: true;
+    },
+  ): PromiseLike<{ error: PostgrestErrorLike | null; status: number }>;
+  selectStamps(userId: string): PromiseLike<{
+    data: unknown;
+    error: PostgrestErrorLike | null;
+    status: number;
+  }>;
+}
+export function mapAuthError(error: AuthErrorLike): AccountErrorKind {
+  void error;
+  throw new Error('not implemented');
+}
+export function mapPostgrestError(error: PostgrestErrorLike, status: number): PassportFailureKind {
+  void error;
+  void status;
+  throw new Error('not implemented');
+}
+export function mapStampRow(row: unknown): ConfirmedStamp {
+  void row;
+  throw new Error('not implemented');
+}
+export function createSupabaseAccountTransport(injected?: SupabaseAuthLike): AccountTransport {
+  void injected;
+  throw new Error('not implemented');
+}
+export function createSupabasePassportTransport(
+  injected?: SupabasePassportClient,
+): PassportTransport {
+  void injected;
+  throw new Error('not implemented');
 }
