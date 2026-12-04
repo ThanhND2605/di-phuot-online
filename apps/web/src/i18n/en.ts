@@ -385,6 +385,37 @@ export const en: Record<keyof typeof vi, string> = {
     'The road ahead splits in two. Check your map or politely ask a nearby local for directions.',
   'event.lost-way.map': 'Open the phone map',
   'event.lost-way.ask': 'Ask a local for directions',
+  'event.cho-tet.title': 'A Tet market',
+  'event.cho-tet.body':
+    'Pink peach blossoms brighten the mountain market. A small food stall invites you to stop for a warm bowl of porridge before riding on.',
+  'event.cho-tet.ghe': 'Stop for porridge and a rest',
+  'event.cho-tet.di-tiep': 'Enjoy the view and continue',
+  'event.trau-qua-duong.title': 'Buffalo crossing in the watering season',
+  'event.trau-qua-duong.body':
+    'Farmers lead their buffalo to the newly flooded terraces. Wait for the herd to cross, or ask the owner before walking your bike through a clear gap.',
+  'event.trau-qua-duong.cho': 'Stop and wait for the buffalo',
+  'event.trau-qua-duong.dat-xe': 'Ask the owner and walk the bike past',
+  'event.sat-lo-nho.title': 'Rocks after the rain',
+  'event.sat-lo-nho.body':
+    'Summer rain has washed some soil and rocks onto the road. A road crew is here; wait somewhere safe or follow their guidance to help move small rocks.',
+  'event.sat-lo-nho.cho': 'Rest while the road is cleared',
+  'event.sat-lo-nho.giup-don': 'Help move small rocks',
+  'event.mua-gat.title': 'An invitation at harvest time',
+  'event.mua-gat.body':
+    'The golden terraces are ready for harvest. Farmers invite you to share some water by the field; ask permission before taking photos.',
+  'event.mua-gat.uong-nuoc': 'Sit and share some water',
+  'event.mua-gat.chup-anh': 'Ask to take a harvest photo',
+  'event.mua-gat.di-tiep': 'Thank them and continue',
+  'event.banh-tam-giac-mach.title': 'Warm cakes by the flower hills',
+  'event.banh-tam-giac-mach.body':
+    'The scent of buckwheat cakes drifts from a roadside stall beside the flower hills. You can buy a warm cake for a snack.',
+  'event.banh-tam-giac-mach.mua': 'Buy a buckwheat cake',
+  'event.banh-tam-giac-mach.di-tiep': 'Greet the seller and continue',
+  'event.suong-muoi.title': 'Frost by the mustard fields',
+  'event.suong-muoi.body':
+    'On an early December morning, frost coats the edges of yellow mustard fields and the road is slippery. Wait for sunshine or walk your bike slowly past.',
+  'event.suong-muoi.cho-nang': 'Rest and wait for sunshine',
+  'event.suong-muoi.dat-xe': 'Walk the bike over the slippery stretch',
   'poi.fuel': 'Fuel station',
   'poi.food': 'Restaurant',
   'poi.lodging': 'Homestay',
