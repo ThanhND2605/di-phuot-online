@@ -1,5 +1,8 @@
 import {
   RoomSchema,
+  SeasonIdSchema,
+  seasonForMonth,
+  type SeasonId,
   RideSnapshotSchema,
   type RideSnapshot,
   RoomCodeSchema,
@@ -62,7 +65,7 @@ export interface RoomHandlers {
 }
 export interface RoomTransport {
   signIn(): Promise<string>;
-  createRoom(difficultyId: DifficultyId): Promise<Room>;
+  createRoom(difficultyId: DifficultyId, seasonId?: SeasonId): Promise<Room>;
   getRoom(code: string): Promise<Room | null>;
   startRoom(code: string): Promise<Room>;
   joinChannel(
@@ -108,6 +111,16 @@ export interface LocalRoomDeps {
   setInterval(callback: () => void, ms: number): ReturnType<typeof setInterval>;
   clearInterval(id: ReturnType<typeof setInterval>): void;
 }
+// Dùng giờ Việt Nam để client và RPC chọn cùng mùa tại ranh giới tháng.
+export function roomSeasonForClock(now: () => number): SeasonId {
+  const month = Number(
+    new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Ho_Chi_Minh', month: 'numeric' }).format(
+      new Date(now()),
+    ),
+  );
+  return seasonForMonth(month);
+}
+
 const ROOMS_KEY = 'phuot-chibi:local-rooms';
 const USER_KEY = 'phuot-chibi:local-user';
 const StoredRoomsSchema = RoomSchema.extend({
@@ -156,7 +169,11 @@ export function createLocalRoomTransport(deps?: LocalRoomDeps): RoomTransport {
   const read = () => {
     try {
       const parsed = StoredRoomsSchema.safeParse(JSON.parse(d.storage.getItem(ROOMS_KEY) ?? '[]'));
-      return parsed.success ? parsed.data.filter((room) => room.createdAt >= d.now() - DAY) : [];
+      return parsed.success
+        ? parsed.data
+            .filter((room) => room.createdAt >= d.now() - DAY)
+            .map((room) => ({ ...room, seasonId: room.seasonId ?? roomSeasonForClock(d.now) }))
+        : [];
     } catch {
       return [];
     }
@@ -176,10 +193,12 @@ export function createLocalRoomTransport(deps?: LocalRoomDeps): RoomTransport {
         d.sessionStorage?.setItem(USER_KEY, userId);
         return userId;
       }),
-    createRoom: (difficultyId) =>
+    createRoom: (difficultyId, seasonId) =>
       run(async () => {
         const hostId = await transport.signIn();
         if (!RoomSchema.shape.difficultyId.safeParse(difficultyId).success)
+          throw new RoomTransportError('network');
+        if (seasonId !== undefined && !SeasonIdSchema.safeParse(seasonId).success)
           throw new RoomTransportError('network');
         const rooms = read();
         if (
@@ -193,7 +212,14 @@ export function createLocalRoomTransport(deps?: LocalRoomDeps): RoomTransport {
           const seed =
             (bytes[0]! * 0x1000000 + bytes[1]! * 0x10000 + bytes[2]! * 0x100 + bytes[3]!) %
             (ROOM_SEED_MAX + 1);
-          const room: Room = { code, hostId, difficultyId, seed, status: 'lobby' };
+          const room: Room = {
+            code,
+            hostId,
+            difficultyId,
+            seed,
+            status: 'lobby',
+            seasonId: seasonId ?? roomSeasonForClock(d.now),
+          };
           d.storage.setItem(
             ROOMS_KEY,
             JSON.stringify([...rooms, { ...room, createdAt: d.now(), startedAt: null }]),
@@ -229,6 +255,7 @@ export function createLocalRoomTransport(deps?: LocalRoomDeps): RoomTransport {
           code: room.code,
           hostId: room.hostId,
           difficultyId: room.difficultyId,
+          seasonId: room.seasonId,
           seed: room.seed,
           status: room.status,
         });
