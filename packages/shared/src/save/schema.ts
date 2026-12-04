@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SeasonIdSchema } from '../season/season.ts';
 import { SIM_CONSTANTS } from '../sim/types.ts';
 
 export const SAVE_VERSION = 1;
@@ -77,6 +78,8 @@ export const SaveGameSchema = z
     difficultyId: z.enum(['relaxed', 'phuot', 'real']),
     bikeId: slug,
     realWeather: z.boolean(),
+    // tại sao: save cũ thiếu mùa vẫn hợp lệ và không bị thêm giá trị mặc định khi parse.
+    seasonId: SeasonIdSchema.optional(),
     sim: SimStateSchema,
     ride: z
       .object({

@@ -1,9 +1,8 @@
+import { seasonForMonth } from '../season/season.ts';
 import type { SeasonId } from '../season/season.ts';
 import type { SaveGame } from './schema.ts';
 
 export function saveSeasonId(save: SaveGame, month: number): SeasonId {
-  // Chưa đọc seasonId vì schema sẽ được bổ sung ở task triển khai sau.
-  void save;
-  void month;
-  throw new Error('not implemented');
+  // tại sao: chuyến đã lưu giữ mùa đã chọn; chỉ save cũ mới cần suy ra mùa từ tháng.
+  return save.seasonId ?? seasonForMonth(month);
 }
