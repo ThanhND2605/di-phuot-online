@@ -27,9 +27,7 @@ function harness(corrupt = false) {
       value: cache,
     })),
     loadUnboundStamps: vi.fn((): StorageResult<PendingStamp[]> =>
-      corrupt
-        ? { ok: false, reason: 'corrupt' }
-        : { ok: true, value: structuredClone(unbound) },
+      corrupt ? { ok: false, reason: 'corrupt' } : { ok: true, value: structuredClone(unbound) },
     ),
     addUnboundStamp: vi.fn<PassportStorage['addUnboundStamp']>((stamp) => {
       if (!unbound.some((row) => stampKeyId(row) === stampKeyId(stamp))) unbound.push(stamp);
