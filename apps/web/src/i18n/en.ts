@@ -33,7 +33,7 @@ export const en: Record<keyof typeof vi, string> = {
     'Could not write local passport data. Check available storage space.',
   'passport.error.unconfigured':
     'Sync service is not configured. Stamps are currently stored only on this device.',
-  'account.title': 'Traveller account',
+  'account.title': 'Account',
   'account.guest': 'Guest',
   'account.upgrade': 'Save account',
   'account.signIn': 'Sign in',

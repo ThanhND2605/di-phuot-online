@@ -28,7 +28,7 @@ export const vi = {
   'passport.error.write-failed':
     'Không ghi được dữ liệu hộ chiếu trên máy. Hãy kiểm tra dung lượng lưu trữ.',
   'passport.error.unconfigured': 'Chưa cấu hình dịch vụ đồng bộ. Dấu hiện chỉ lưu trên máy.',
-  'account.title': 'Bạn đồng hành',
+  'account.title': 'Tài khoản',
   'account.guest': 'Khách',
   'account.upgrade': 'Lưu tài khoản',
   'account.signIn': 'Đăng nhập',
