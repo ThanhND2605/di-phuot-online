@@ -7,7 +7,7 @@ Phạm vi theo `SPEC.md`, mục 13:
 - Có màn đăng nhập để xem lại hộ chiếu trên máy khác.
 - Người dùng tự tắt **Confirm email** trên Supabase Dashboard. Chưa có quên mật khẩu.
 
-**Trạng thái: bản đề xuất để duyệt.** SQL dưới đây chỉ là thiết kế; chưa tạo migration, chưa chạy SQL, chưa thay đổi Dashboard hay code. Theo `CLAUDE.md` mục 6 và T19 trong `SPEC.md`, chỉ triển khai schema sau khi người dùng duyệt. Các quy tắc ngoài phần phạm vi bắt buộc được đề xuất bên dưới, chưa phải quyết định đã chốt.
+**Trạng thái: đã duyệt ngày 2026-12-04.** Người dùng đồng ý cả 5 câu ở mục 6 theo đúng đề xuất và đã chỉnh Supabase Dashboard (bật Allow manual linking và Anonymous sign-ins, tắt Confirm email). SQL ở mục 2 được dùng nguyên văn cho migration P1B.
 
 Ngoài phạm vi: đồng bộ toàn bộ chuyến đi hoặc album ảnh, hộ chiếu công khai, bảng xếp hạng, OAuth, gộp hai tài khoản, đổi email/mật khẩu và xoá dấu qua giao diện. Không thêm dependency; tiếp tục dùng Supabase Free, Zustand, Zod và bộ test hiện có.
 
