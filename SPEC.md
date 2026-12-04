@@ -185,6 +185,6 @@ Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 (T23 C1 làm song song 
   - [x] S3 (M2): sự kiện có `seasons` tuỳ chọn, mỗi mùa ≥ 1 sự kiện riêng. Test trước.
   - [x] S4 (M2): migration `rooms.season_id`, RoomSchema, room-transport, vào nhóm/vào lại theo mùa phòng.
   - [x] W (M2): nối mùa vào phiên chơi (thời tiết, rét, giá ăn/ngủ cả lúc tính tiền lẫn menu, sự kiện, save, mùa phòng; vào lại phòng lệch mùa bị từ chối).
-  - [ ] S5 (M2): chọn mùa ở màn chuẩn bị, lobby hiện mùa, i18n, e2e.
-  - [ ] S6 (M3): hình ảnh theo mùa (màu đất, ruộng bậc thang, cây nở hoa, ruộng hoa instanced), ảnh chụp e2e mỗi mùa.
+  - [x] S5 (M2): chọn mùa ở màn chuẩn bị, lobby hiện mùa, i18n, e2e.
+  - [x] S6 (M3): hình ảnh theo mùa (màu đất, ruộng bậc thang, cây nở hoa, ruộng hoa instanced), ảnh chụp e2e mỗi mùa.
 - [ ] **T20 Lofi tự lái.** Tự lái trên mạng đường (giảm tốc vào cua/dốc, giữ làn, dừng ở điểm dừng), nhạc lofi CC0 phát bằng HTMLAudioElement, phím `L`, không có ở độ khó Thật.
