@@ -1,7 +1,7 @@
 import { parseRoadNetwork, smoothRoutePoints } from '@phuot/shared';
 import { parseRoute } from '@phuot/shared';
 import type { RoadNetwork, Route } from '@phuot/shared';
-import haGiangJson from '../networks/ha-giang.json';
+import haGiangJson from '../networks/ha-giang.json' with { type: 'json' };
 
 const parsed = parseRoadNetwork(haGiangJson);
 const mainSegment = parsed.segments.find((segment) => segment.id === 'ha-giang');

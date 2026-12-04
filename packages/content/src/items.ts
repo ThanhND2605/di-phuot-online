@@ -1,18 +1,7 @@
 import type { ItemDef } from '@phuot/shared';
-import { z } from '../../shared/node_modules/zod';
+import { itemsSchema } from '@phuot/shared';
 
-const itemSchema = z
-  .object({
-    id: z.string().min(1),
-    priceVnd: z.number().int().nonnegative(),
-    volumeL: z.number().positive(),
-    weightKg: z.number().positive(),
-    maxCount: z.number().int().positive(),
-    consumable: z.boolean(),
-  })
-  .strict();
-
-export const itemsSchema = z.array(itemSchema);
+export { itemsSchema };
 export type ItemContent = ItemDef;
 
 export const items = itemsSchema.parse([

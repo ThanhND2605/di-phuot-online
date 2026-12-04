@@ -1,5 +1,5 @@
 import { createLocalProjection, POI_KINDS, poiSegmentId, sampleRouteAt } from '@phuot/shared';
-import type { NetPos, NetworkSegment, Poi, PoiKind, RoadNetwork } from '@phuot/shared';
+import type { NetPos, NetworkSegment, Poi, PoiKind, RoadNetwork, RouteStop } from '@phuot/shared';
 import {
   CanvasTexture,
   CapsuleGeometry,
@@ -16,6 +16,8 @@ import {
   Vector3,
 } from 'three';
 import type { Camera } from 'three';
+import { getLocale, subscribe, type Locale } from '../i18n/locale-store';
+import { placeName } from '../i18n/place-name';
 import { TERRAIN_CARVE } from './terrain-config';
 
 const colors: Record<PoiKind, string> = {
@@ -101,13 +103,59 @@ export function isPoiMarkerActive(
   return dx * dx + dy * dy <= 1500 * 1500;
 }
 
+function drawSignTexture(kind: PoiKind, names: readonly string[]): CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512 * names.length;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Cannot draw POI signs');
+  names.forEach((name, row) => {
+    const y = row * 512;
+    ctx.fillStyle = colors[kind];
+    ctx.fillRect(0, y, 512, 512);
+    ctx.strokeStyle = '#fff8ef';
+    ctx.lineWidth = 16;
+    ctx.beginPath();
+    ctx.arc(256, y + 256, 233, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '150px sans-serif';
+    if (kind === 'lodging') {
+      const cy = y + (name ? 185 : 256);
+      ctx.fillStyle = '#62516f';
+      ctx.fillRect(156, cy - 5, 200, 55);
+      ctx.fillRect(146, cy - 65, 18, 145);
+      ctx.fillRect(346, cy + 15, 18, 65);
+      ctx.fillStyle = '#fff8ef';
+      ctx.fillRect(172, cy - 38, 48, 28);
+      ctx.fillRect(226, cy - 30, 116, 30);
+    } else ctx.fillText(icons[kind], 256, y + (name ? 185 : 256));
+    if (name) {
+      ctx.fillStyle = '#493e51';
+      ctx.font = 'bold 38px sans-serif';
+      const words = name.split(' ');
+      const mid = Math.ceil(words.length / 2);
+      ctx.fillText(words.slice(0, mid).join(' '), 256, y + 325, 400);
+      ctx.fillText(words.slice(mid).join(' '), 256, y + 375, 390);
+    }
+  });
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
+}
+
 /** Four board batches plus one rounded wooden post batch, including network stops. */
 export class PoiMarkers {
   readonly group = new Group();
   private readonly markers: Marker[];
   private readonly boards = new Map<PoiKind, InstancedMesh<CircleGeometry, MeshBasicMaterial>>();
   private readonly posts: InstancedMesh<CapsuleGeometry, MeshLambertMaterial>;
-  private readonly textures: CanvasTexture[] = [];
+  private readonly textures = new Map<PoiKind, CanvasTexture>();
+  private readonly stops: readonly RouteStop[];
+  private locale = getLocale();
+  private readonly unsubscribe: () => void;
+  private readonly telemetry: HTMLElement | null | undefined;
   private readonly transform = new Object3D();
   private readonly ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
   private active: Marker[] = [];
@@ -117,7 +165,14 @@ export class PoiMarkers {
   private terrainVersion = '';
   count = 0;
 
-  constructor(network: RoadNetwork, poiSegmentId: string, pois: readonly Poi[]) {
+  constructor(
+    network: RoadNetwork,
+    poiSegmentId: string,
+    pois: readonly Poi[],
+    telemetry?: HTMLElement | null,
+  ) {
+    this.telemetry = telemetry;
+    this.stops = network.segments.flatMap((segment) => segment.stops);
     this.segments = new Map(network.segments.map((segment) => [segment.id, segment]));
     this.markers = buildPoiMarkers(network, poiSegmentId, pois);
     this.posts = new InstancedMesh(
@@ -130,48 +185,9 @@ export class PoiMarkers {
     this.group.add(this.posts);
     for (const kind of POI_KINDS) {
       const names =
-        kind === 'lodging'
-          ? ['', ...network.segments.flatMap((segment) => segment.stops.map((s) => s.name))]
-          : [''];
-      const canvas = document.createElement('canvas');
-      canvas.width = 512;
-      canvas.height = 512 * names.length;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Cannot draw POI signs');
-      names.forEach((name, row) => {
-        const y = row * 512;
-        ctx.fillStyle = colors[kind];
-        ctx.fillRect(0, y, 512, 512);
-        ctx.strokeStyle = '#fff8ef';
-        ctx.lineWidth = 16;
-        ctx.beginPath();
-        ctx.arc(256, y + 256, 233, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = '150px sans-serif';
-        if (kind === 'lodging') {
-          const cy = y + (name ? 185 : 256);
-          ctx.fillStyle = '#62516f';
-          ctx.fillRect(156, cy - 5, 200, 55);
-          ctx.fillRect(146, cy - 65, 18, 145);
-          ctx.fillRect(346, cy + 15, 18, 65);
-          ctx.fillStyle = '#fff8ef';
-          ctx.fillRect(172, cy - 38, 48, 28);
-          ctx.fillRect(226, cy - 30, 116, 30);
-        } else ctx.fillText(icons[kind], 256, y + (name ? 185 : 256));
-        if (name) {
-          ctx.fillStyle = '#493e51';
-          ctx.font = 'bold 38px sans-serif';
-          const words = name.split(' ');
-          const mid = Math.ceil(words.length / 2);
-          ctx.fillText(words.slice(0, mid).join(' '), 256, y + 325, 400);
-          ctx.fillText(words.slice(mid).join(' '), 256, y + 375, 390);
-        }
-      });
-      const texture = new CanvasTexture(canvas);
-      texture.colorSpace = SRGBColorSpace;
-      this.textures.push(texture);
+        kind === 'lodging' ? ['', ...this.stops.map((stop) => placeName(stop, this.locale))] : [''];
+      const texture = drawSignTexture(kind, names);
+      this.textures.set(kind, texture);
       const geometry = new CircleGeometry(1, 32);
       geometry.setAttribute(
         'atlasRow',
@@ -192,6 +208,27 @@ export class PoiMarkers {
       this.boards.set(kind, mesh);
       this.group.add(mesh);
     }
+    this.publishLocale();
+    this.unsubscribe = subscribe(() => this.updateLocale(getLocale()));
+  }
+
+  private publishLocale() {
+    if (this.telemetry) this.telemetry.dataset.poiSignLocale = this.locale;
+  }
+
+  private updateLocale(locale: Locale) {
+    if (locale === this.locale) return;
+    // Only the stop atlas contains names: replace it on locale changes, never per frame.
+    // Keep batches/geometry intact and release the old GPU texture immediately.
+    const texture = drawSignTexture('lodging', [
+      '',
+      ...this.stops.map((stop) => placeName(stop, locale)),
+    ]);
+    this.boards.get('lodging')!.material.map = texture;
+    this.textures.get('lodging')!.dispose();
+    this.textures.set('lodging', texture);
+    this.locale = locale;
+    this.publishLocale();
   }
 
   update(position: NetPos, camera: Camera, terrain: Group) {
@@ -254,6 +291,7 @@ export class PoiMarkers {
   }
 
   dispose() {
+    this.unsubscribe();
     this.posts.geometry.dispose();
     this.posts.material.dispose();
     this.posts.dispose();
@@ -262,7 +300,7 @@ export class PoiMarkers {
       mesh.material.dispose();
       mesh.dispose();
     }
-    for (const texture of this.textures) texture.dispose();
+    for (const texture of this.textures.values()) texture.dispose();
     this.group.clear();
   }
 }

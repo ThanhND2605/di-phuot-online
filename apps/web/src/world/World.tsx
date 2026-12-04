@@ -658,6 +658,7 @@ class WorldRuntime {
       data.content.haGiangNetwork,
       data.route.id,
       data.content.haGiangPois.pois,
+      canvas.closest<HTMLElement>('[data-world-ready]'),
     );
     scene.add(this.markers.group);
     this.roads = new RoadStreamer(data.content.haGiangNetwork);
