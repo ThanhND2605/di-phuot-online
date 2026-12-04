@@ -169,11 +169,17 @@ export function createLocalRoomTransport(deps?: LocalRoomDeps): RoomTransport {
   const read = () => {
     try {
       const parsed = StoredRoomsSchema.safeParse(JSON.parse(d.storage.getItem(ROOMS_KEY) ?? '[]'));
-      return parsed.success
-        ? parsed.data
-            .filter((room) => room.createdAt >= d.now() - DAY)
-            .map((room) => ({ ...room, seasonId: room.seasonId ?? roomSeasonForClock(d.now) }))
-        : [];
+      if (!parsed.success) return [];
+      const rooms = parsed.data.filter((room) => room.createdAt >= d.now() - DAY);
+      const needsMigration = rooms.some((room) => room.seasonId === undefined);
+      const migrated = rooms.map((room) => ({
+        ...room,
+        // Khớp migration SQL: mùa lúc tạo theo giờ Việt Nam, không phải lúc đọc.
+        seasonId: room.seasonId ?? roomSeasonForClock(() => room.createdAt),
+      }));
+      // Lưu ngay cả phòng đang chạy để reload không suy mùa lại ở ranh giới tháng.
+      if (needsMigration) d.storage.setItem(ROOMS_KEY, JSON.stringify(migrated));
+      return migrated;
     } catch {
       return [];
     }

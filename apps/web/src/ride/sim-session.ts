@@ -183,7 +183,7 @@ export class SimSession {
   private debugSeasonId: SeasonId | undefined;
   private selectedSeasonId: SeasonId;
   get seasonId(): SeasonId {
-    return (!this.group && this.debugSeasonId) || this.selectedSeasonId;
+    return this.selectedSeasonId;
   }
   get economy() {
     // Giá thuyền là thuộc tính không enumerable trong content, nên giữ riêng khi tạo bảng mùa.
@@ -548,7 +548,8 @@ export class SimSession {
   ) {
     this.debugSeasonId = seasons.find((season) => season.id === query.get('season'))?.id;
     this.now = now;
-    this.selectedSeasonId = seasonForMonth(this.currentMonth);
+    // URL có ?season= không đọc save nên mùa debug là mùa ban đầu của chuyến solo trực tiếp (?km=).
+    this.selectedSeasonId = this.debugSeasonId ?? seasonForMonth(this.currentMonth);
     this.storage = storage;
     this.difficulties = difficulties;
     this.groupPersistentUrl = ![
@@ -561,6 +562,8 @@ export class SimSession {
       'hour',
       'weather',
       'skipPrep',
+      // Mùa debug không được đọc/ghi đè save thật, kể cả khi vào lại phòng.
+      'season',
     ].some((key) => query.has(key));
     // Local transport can resume group trips; solo persistence keeps its existing URL guard.
     this.persistentUrl = this.groupPersistentUrl && !query.has('net');
@@ -676,7 +679,10 @@ export class SimSession {
   ) {
     if (!this.preparing) return;
     // Mùa của phòng là quyết định chung, không bị lựa chọn cá nhân ghi đè khi chuẩn bị xong.
-    if (!this.group) this.selectedSeasonId = options.seasonId ?? seasonForMonth(this.currentMonth);
+    // Debug chỉ là mặc định cho chuyến solo mới; lựa chọn rõ ràng của người chơi thắng.
+    if (!this.group)
+      this.selectedSeasonId =
+        options.seasonId ?? this.debugSeasonId ?? seasonForMonth(this.currentMonth);
     this.state = result.state;
     if (this.startHour !== undefined) this.state.clockMin = this.startHour * 60;
     this.inventory = result.inventory;
@@ -772,7 +778,10 @@ export class SimSession {
     this.inventory = snapshot.inventory;
     this.tripSeed = snapshot.seed;
     this.bikeId = snapshot.bikeId;
-    this.realWeather = snapshot.realWeather;
+    // Dự báo hiện tại chỉ khớp mùa thật, không khớp chuyến lưu từ mùa khác.
+    this.realWeather = snapshot.realWeather && this.seasonId === seasonForMonth(this.currentMonth);
+    this.forecast = null;
+    this.weatherStatus = 'off';
     this.difficulty = effectiveDifficulty(this.difficulties[snapshot.difficultyId], bike);
     this.baseParams = { ...bike.params };
     this.limits = rideLimits(this.state);
