@@ -1,4 +1,5 @@
 import { nextRandom } from '../sim/bike.ts';
+import type { SeasonParams } from '../season/season.ts';
 import type { Forecast, Weather } from './schema.ts';
 
 // tại sao: hai salt tách mưa và sương để chúng không dùng chung kết quả ngẫu nhiên.
@@ -27,7 +28,10 @@ export function seededWeather(
   clockMin: number,
   distM: number,
   fogZoneCenterM: number,
+  season?: Pick<SeasonParams, 'rainChance' | 'fogMul'>,
 ): Weather {
+  // tại sao: dành chữ ký cho mùa; cố ý bỏ qua để test chấp nhận còn đỏ, lint vẫn sạch.
+  void season;
   const slot = Math.floor(clockMin / WEATHER_SLOT_MIN);
   const rain = nextRandom((seed ^ Math.imul(slot + 1, RAIN_SEED_SALT)) >>> 0);
   const fog = nextRandom((seed ^ Math.imul(slot + 1, FOG_SEED_SALT)) >>> 0);

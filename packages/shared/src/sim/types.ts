@@ -40,6 +40,7 @@ export interface SimInput {
   hasRaincoat: boolean;
   activity: Activity;
   loadKg: number;
+  coldStaminaMul?: number;
 }
 
 export interface DifficultyParams {

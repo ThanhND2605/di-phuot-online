@@ -1,4 +1,5 @@
 import { nextRandom } from '../sim/bike.ts';
+import type { SeasonId } from '../season/season.ts';
 import type { SimEvent } from '../sim/types.ts';
 import type { EventDef, EventState, Weather } from './schema.ts';
 
@@ -22,6 +23,7 @@ export function nextEvent(
     prevWeather: Weather;
     simEvents: SimEvent[];
     fogZone: boolean;
+    seasonId?: SeasonId;
   },
   defs: readonly EventDef[],
   ratePerKm: number,
