@@ -452,3 +452,4 @@ export {
   countPassport,
 } from './passport/logic.ts';
 export type { PassportCatalogEntry, PassportNetworkLike } from './passport/logic.ts';
+export * from './season/season.ts';
