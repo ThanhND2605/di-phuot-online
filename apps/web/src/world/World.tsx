@@ -42,6 +42,7 @@ import { useGameStore } from '../state/game-store';
 import { registerPhotoRenderer, requestGroupCapture } from '../photo/photo-service';
 import { RideKeyboard } from '../ride/input';
 import { CRASH_RECOVERY_MS, RESCUE_SCREEN_MS, SimSession } from '../ride/sim-session';
+import type { PassportSink } from '../ride/sim-session';
 import { MiniMapProvider } from '../hud/MiniMap';
 import { Hud, SimTelemetry } from '../hud/Hud';
 import { crashPose } from '../ride/crash-animation';
@@ -896,8 +897,10 @@ function Scene({
   report,
   target,
   positionRef,
+  passport,
 }: {
   data: Data;
+  passport?: PassportSink;
   positionRef: RefObject<NetPos | null>;
   report: (stats: Stats) => void;
   target: RefObject<HTMLDivElement | null>;
@@ -929,6 +932,9 @@ function Scene({
       runtime.current = null;
     };
   }, [data, scene, gl]);
+  useEffect(() => {
+    runtime.current?.ride?.sim.setPassport(passport);
+  }, [passport, data, scene, gl]);
   useFrame(({ camera, gl }, dt) => {
     runtime.current?.update(camera, dt, report, gl.info.render.calls);
     positionRef.current = runtime.current?.ride?.state ?? null;
@@ -942,7 +948,7 @@ function Scene({
   );
 }
 
-export function World() {
+export function World({ passport }: { passport?: PassportSink }) {
   const worldRef = useRef<HTMLDivElement>(null);
   const fly = new URLSearchParams(window.location.search).get('fly') === '1';
   const [data, setData] = useState<Data>();
@@ -1041,7 +1047,13 @@ export function World() {
         gl={{ antialias: true }}
       >
         {data && (
-          <Scene data={data} report={setStats} target={worldRef} positionRef={positionRef} />
+          <Scene
+            data={data}
+            report={setStats}
+            target={worldRef}
+            positionRef={positionRef}
+            passport={passport}
+          />
         )}
       </Canvas>
       <div className="crash-shade" aria-hidden="true" />

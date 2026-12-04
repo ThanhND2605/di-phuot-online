@@ -1,6 +1,80 @@
 import type { vi } from './vi';
 
 export const en: Record<keyof typeof vi, string> = {
+  'passport.title': 'Passport and account',
+  'passport.close': 'Close',
+  'passport.stamps': 'Journey stamps',
+  'passport.savedCount': 'Saved {count} / {total}',
+  'passport.pendingCount': 'Awaiting sync {count}',
+  'passport.localCount': 'Only on this device {count}',
+  'passport.saved': 'Saved',
+  'passport.pending': 'Awaiting sync',
+  'passport.local': 'On this device',
+  'passport.unvisited': 'Not visited',
+  'passport.visitedAt': 'Visited:',
+  'passport.retry': 'Retry',
+  'passport.sync.syncing': 'Syncing…',
+  'passport.sync.waiting': 'Waiting for a connection or sign-in session to sync.',
+  'passport.sync.error': 'Unable to sync stamps.',
+  'passport.localSaveFailed':
+    'Stamps could not be saved on this device; they may be lost when you close the page.',
+  'passport.error.network':
+    'Waiting for network: cannot reach the server. Stamps are still awaiting sync.',
+  'passport.error.auth': 'Your session needs refreshing. Retry or sign in again.',
+  'passport.error.rateLimited': 'Too many requests. Wait a moment before retrying.',
+  'passport.error.forbidden': 'This account cannot save stamps. Please contact the administrator.',
+  'passport.error.invalid': 'Stamp data is invalid and could not be synced.',
+  'passport.error.userMismatch':
+    'The account has changed. Previous account stamps will not transfer to the new account.',
+  'passport.error.unavailable':
+    'Device storage is unavailable. Check your browser storage permissions.',
+  'passport.error.corrupt': 'Local passport data is damaged and cannot be read.',
+  'passport.error.write-failed':
+    'Could not write local passport data. Check available storage space.',
+  'passport.error.unconfigured':
+    'Sync service is not configured. Stamps are currently stored only on this device.',
+  'account.title': 'Account',
+  'account.guest': 'Guest',
+  'account.upgrade': 'Save account',
+  'account.signIn': 'Sign in',
+  'account.signOut': 'Sign out',
+  'account.cancel': 'Cancel',
+  'account.busy': 'Working…',
+  'account.email': 'Email',
+  'account.setPassword': 'Set password',
+  'account.passwordSaved': 'Password saved.',
+  'account.password': 'Password',
+  'account.repeatPassword': 'Repeat password',
+  'account.passwordMismatch': 'Passwords do not match.',
+  'account.passwordNote':
+    'Use at least 6 characters. Password recovery is not available yet; please remember your password.',
+  'account.guestWarning':
+    'Guest stamps will not transfer to the account you sign in to. You may lose access to guest stamps when the guest session ends. Save your guest account first to keep access.',
+  'account.signOutPending':
+    'Unsynced stamps will stay on this device for this account. Sign back in to this same account on this device to sync them. Sign out?',
+  'account.deviceNote':
+    'Your account syncs stamps saved to the server. Trips and albums stay in this browser and do not transfer to other devices.',
+  'account.error.locked':
+    'Leave the room and end your trip before switching accounts or signing out.',
+  'account.error.unconfigured': 'Account service is not configured.',
+  'account.error.network': 'Cannot reach the server. Check your connection and retry.',
+  'account.error.noSession':
+    'No guest session is available to save. Connect to the network and retry.',
+  'account.error.userChanged':
+    'Your account session changed. Check the current account before retrying.',
+  'account.error.emailTaken':
+    'This email already has an account. Cancel and choose Sign in; guest stamps will not be merged into that account.',
+  'account.error.invalidEmail': 'Enter a valid email in the form a@b.',
+  'account.error.passwordNotSet':
+    'Email linked, but the password could not be set. Click “Set password” to finish before signing out.',
+  'account.error.weakPassword':
+    'Your password needs at least 6 characters and must meet the service security requirements.',
+  'account.error.invalidCredentials': 'Incorrect email or password.',
+  'account.error.emailNotConfirmed':
+    'The service still requires email confirmation and does not match the game account configuration. Please contact the administrator.',
+  'account.error.rateLimited': 'Too many attempts. Wait a moment and retry.',
+  'account.error.unknown': 'The account action could not be completed. Please retry.',
+
   'group.activity.crash': 'Crashed',
   'group.activity.rescue': 'Being rescued',
   'group.activity.eating': 'Eating',

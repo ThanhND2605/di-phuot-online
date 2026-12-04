@@ -1,0 +1,202 @@
+/* Match the preparation panels so the passport feels like another page in the travel kit. */
+.passport-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: #30291fb3;
+  pointer-events: auto;
+}
+.passport-panel {
+  box-sizing: border-box;
+  width: min(760px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 24px;
+  color: #51443c;
+  background: #fff9eb;
+  border: 3px solid #d2b99d;
+  border-radius: 26px;
+  box-shadow:
+    0 6px 0 #30291f40,
+    inset 0 2px 0 #fff;
+  font-family: 'Nunito', sans-serif;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.passport-panel h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 900;
+}
+.passport-panel h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.passport-panel p {
+  margin: 8px 0;
+}
+.passport-heading,
+.passport-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+.passport-heading {
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.passport-panel button,
+.passport-form button {
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 2px solid #54715c;
+  border-radius: 16px;
+  background: #e0edcd;
+  color: #304c38;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.passport-panel .passport-secondary,
+.passport-form .passport-secondary {
+  border-color: #bda185;
+  background: #fffaf1;
+  color: #51443c;
+}
+.passport-panel button:disabled,
+.passport-form button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.passport-panel button:not(:disabled):hover,
+.passport-form button:not(:disabled):hover {
+  filter: brightness(0.96);
+}
+.passport-panel :focus-visible,
+.passport-form :focus-visible {
+  outline: 3px solid #9b4e30;
+  outline-offset: 3px;
+}
+.passport-account {
+  padding: 16px;
+  border: 2px solid #e0ceb5;
+  border-radius: 20px;
+  background: #f7efdf;
+}
+.passport-identity {
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.passport-note {
+  font-size: 14px;
+  color: #65594e;
+}
+.passport-warning {
+  padding: 12px;
+  border-left: 4px solid #aa5834;
+  border-radius: 8px;
+  background: #ffebd5;
+  color: #743c26;
+}
+.passport-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding: 20px 0 8px;
+}
+.passport-totals strong {
+  color: #365b44;
+}
+.passport-stamps {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.passport-entry {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 16px;
+  border: 1px solid #ddcbb3;
+  border-radius: 20px;
+  background: #fffdf6;
+}
+.passport-entry > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.passport-entry p {
+  font-size: 13px;
+}
+.passport-stamp {
+  box-sizing: border-box;
+  flex: 0 0 86px;
+  min-height: 86px;
+  border: 2px dotted #b1a38f;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #736654;
+}
+.passport-stamp > span {
+  font-size: 26px;
+}
+/* Double rings and a flower keep the ink stamp playful without an image asset. */
+.passport-stamp--saved {
+  border: 5px double #52745b;
+  background: #edf4df;
+  color: #365b44;
+  transform: rotate(-8deg);
+}
+.passport-stamp--pending,
+.passport-stamp--local {
+  border-style: dashed;
+  background: #f5f0e5;
+  color: #776648;
+}
+.passport-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+  font-family: 'Nunito', sans-serif;
+  color: #51443c;
+}
+.passport-form label {
+  font-weight: 800;
+}
+.passport-form input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 2px solid #bda185;
+  border-radius: 12px;
+  background: #fffdf6;
+  color: #51443c;
+  font: inherit;
+}
+@media (max-width: 600px) {
+  .passport-panel {
+    padding: 16px;
+  }
+  .passport-stamps {
+    grid-template-columns: 1fr;
+  }
+  .passport-heading h2 {
+    font-size: 21px;
+  }
+}

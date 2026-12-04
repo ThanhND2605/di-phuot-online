@@ -1,6 +1,20 @@
+import {
+  AccountTransportError,
+  type AccountErrorKind,
+  type AccountSession,
+  type AccountTransport,
+} from './account-transport';
+import {
+  PassportTransportError,
+  type PassportFailureKind,
+  type PassportTransport,
+} from './passport-transport';
+import type { ConfirmedStamp } from '@phuot/shared';
 import { createClient } from '@supabase/supabase-js';
 import {
   RoomSchema,
+  parseConfirmedStamp,
+  stampKeyId,
   lobbyMembers,
   checkJoin,
   type RideSnapshot,
@@ -84,8 +98,9 @@ export function mapServerError(error: { message: string }): RoomError {
 export function isSupabaseConfigured(): boolean {
   return Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
 }
-let lazyClient: SupabaseRoomClient | undefined;
-function configuredClient(): SupabaseRoomClient {
+type ConfiguredClient = SupabaseRoomClient & SupabasePassportClient & { auth: SupabaseAuthLike };
+let lazyClient: ConfiguredClient | undefined;
+function configuredClient(): ConfiguredClient {
   if (!isSupabaseConfigured()) throw new RoomTransportError('unconfigured');
   if (!lazyClient) {
     const client = createClient(
@@ -95,6 +110,12 @@ function configuredClient(): SupabaseRoomClient {
     // The adapter keeps the injectable interface independent of the SDK's generics.
     lazyClient = {
       auth: client.auth,
+      insertStamps: (rows, options) => client.from('passport_stamps').upsert([...rows], options),
+      selectStamps: (userId) =>
+        client
+          .from('passport_stamps')
+          .select('network_id,segment_id,stop_id,visited_at,created_at')
+          .eq('user_id', userId),
       rpc: (name, params) => client.rpc(name, params),
       channel: (name, options) => client.channel(name, options),
       removeChannel: (channel) =>
@@ -117,25 +138,11 @@ export function createSupabaseRoomTransport(injected?: SupabaseRoomClient): Room
   };
   const transport: RoomTransport = {
     signIn: async () => {
-      const auth = client().auth;
       try {
-        const session = await withTimeout(
-          Promise.resolve(auth.getSession()).catch(() => {
-            throw new RoomTransportError('auth');
-          }),
-        );
-        if (session.error) throw new RoomTransportError('auth');
-        if (session.data.session) return session.data.session.user.id;
-        const anonymous = await withTimeout(
-          Promise.resolve(auth.signInAnonymously()).catch(() => {
-            throw new RoomTransportError('auth');
-          }),
-        );
-        if (anonymous.error || !anonymous.data.user) throw new RoomTransportError('auth');
-        return anonymous.data.user.id;
-      } catch (e) {
-        if (e instanceof RoomTransportError) throw e;
-        throw new RoomTransportError('auth');
+        return (await ensureAuthSession(client().auth)).id;
+      } catch (error) {
+        if (error instanceof SessionCreationError) throw new RoomTransportError(error.roomCode);
+        throw error;
       }
     },
     createRoom: async (difficultyId) => (await rpc('create_room', { p_difficulty: difficultyId }))!,
@@ -277,5 +284,321 @@ export function createSupabaseRoomTransport(injected?: SupabaseRoomClient): Room
     getRoom: protect(transport.getRoom),
     startRoom: protect(transport.startRoom),
     joinChannel: protect(transport.joinChannel),
+  };
+}
+
+// Narrow injectable interfaces keep SDK generics out of callers and tests.
+export type SupabaseUserLike = { id: string; email?: string | null; is_anonymous?: boolean };
+export type AuthErrorLike = { message: string; code?: string; status?: number; name?: string };
+export interface SupabaseAuthLike {
+  getSession(): PromiseLike<{
+    data: { session: { user: SupabaseUserLike } | null };
+    error: unknown;
+  }>;
+  signInAnonymously(): PromiseLike<{
+    data: { user: SupabaseUserLike | null };
+    error: AuthErrorLike | null;
+  }>;
+  updateUser(attrs: { email?: string; password?: string }): PromiseLike<{
+    data: { user: SupabaseUserLike | null };
+    error: AuthErrorLike | null;
+  }>;
+  signInWithPassword(c: { email: string; password: string }): PromiseLike<{
+    data: { user: SupabaseUserLike | null };
+    error: AuthErrorLike | null;
+  }>;
+  signOut(o: { scope: 'local' }): PromiseLike<{ error: AuthErrorLike | null }>;
+  onAuthStateChange(cb: (event: string, session: { user: SupabaseUserLike } | null) => void): {
+    data: { subscription: { unsubscribe(): void } };
+  };
+}
+export type PostgrestErrorLike = { message: string; code?: string };
+export type StampInsertRow = {
+  user_id: string;
+  network_id: string;
+  segment_id: string;
+  stop_id: string;
+  visited_at: string;
+};
+export interface SupabasePassportClient {
+  auth: Pick<SupabaseAuthLike, 'getSession'>;
+  insertStamps(
+    rows: readonly StampInsertRow[],
+    options: {
+      onConflict: 'user_id,network_id,segment_id,stop_id';
+      ignoreDuplicates: true;
+    },
+  ): PromiseLike<{ error: PostgrestErrorLike | null; status: number }>;
+  selectStamps(userId: string): PromiseLike<{
+    data: unknown;
+    error: PostgrestErrorLike | null;
+    status: number;
+  }>;
+}
+export function mapAuthError(error: AuthErrorLike): AccountErrorKind {
+  if (
+    error.status === 429 ||
+    error.code === 'over_request_rate_limit' ||
+    error.code === 'over_email_send_rate_limit'
+  )
+    return 'rateLimited';
+  if (error.status === 0 || error.name === 'AuthRetryableFetchError') return 'network';
+  switch (error.code) {
+    case 'email_exists':
+    case 'user_already_exists':
+    case 'identity_already_exists':
+      return 'emailTaken';
+    case 'email_address_invalid':
+      return 'invalidEmail';
+    case 'weak_password':
+      return 'weakPassword';
+    case 'invalid_credentials':
+      return 'invalidCredentials';
+    case 'email_not_confirmed':
+      return 'emailNotConfirmed';
+    default:
+      return 'unknown';
+  }
+}
+export function mapPostgrestError(error: PostgrestErrorLike, status: number): PassportFailureKind {
+  if (status === 401 || error.code === 'PGRST301') return 'auth';
+  if (status === 429) return 'rateLimited';
+  if (status === 0 || status >= 500) return 'network';
+  if (status === 403 || error.code === '42501') return 'forbidden';
+  return 'invalid';
+}
+export function mapStampRow(row: unknown): ConfirmedStamp {
+  try {
+    if (typeof row !== 'object' || row === null) throw new Error('Invalid stamp row');
+    const value = row as Record<string, unknown>;
+    // PostgREST offsets and microseconds must become the shared schema's UTC timestamps.
+    const timestamp = (input: unknown) => {
+      if (typeof input !== 'string') throw new Error('Invalid stamp timestamp');
+      return new Date(input).toISOString();
+    };
+    return parseConfirmedStamp({
+      networkId: value.network_id,
+      segmentId: value.segment_id,
+      stopId: value.stop_id,
+      visitedAt: timestamp(value.visited_at),
+      createdAt: timestamp(value.created_at),
+    });
+  } catch {
+    throw new PassportTransportError('invalid');
+  }
+}
+
+class SessionCreationError extends Error {
+  readonly roomCode: 'auth' | 'network';
+  readonly accountKind: AccountErrorKind;
+  constructor(roomCode: 'auth' | 'network', accountKind: AccountErrorKind) {
+    super(accountKind);
+    this.roomCode = roomCode;
+    this.accountKind = accountKind;
+  }
+}
+// Share the whole read/create operation: a second caller must not create a competing guest.
+// Keep error meanings independent of whichever transport starts the flight first.
+const sessionFlights = new WeakMap<object, Promise<SupabaseUserLike>>();
+function ensureAuthSession(auth: SupabaseRoomClient['auth']): Promise<SupabaseUserLike> {
+  const existing = sessionFlights.get(auth);
+  if (existing) return existing;
+  const request = async <T>(work: () => PromiseLike<T>): Promise<T> => {
+    try {
+      return await withTimeout(
+        Promise.resolve()
+          .then(work)
+          .catch(() => {
+            throw new RoomTransportError('auth');
+          }),
+      );
+    } catch (error) {
+      throw new SessionCreationError(
+        error instanceof RoomTransportError && error.code === 'network' ? 'network' : 'auth',
+        'network',
+      );
+    }
+  };
+  const flight = (async () => {
+    const session = await request(() => auth.getSession());
+    if (session.error) throw new SessionCreationError('auth', 'network');
+    if (session.data.session) return session.data.session.user;
+    const anonymous = await request(() => auth.signInAnonymously());
+    if (anonymous.error) {
+      const error = anonymous.error;
+      const kind =
+        typeof error === 'object' &&
+        error !== null &&
+        'message' in error &&
+        typeof error.message === 'string'
+          ? mapAuthError(error as AuthErrorLike)
+          : 'unknown';
+      throw new SessionCreationError('auth', kind);
+    }
+    if (!anonymous.data.user) throw new SessionCreationError('auth', 'unknown');
+    return anonymous.data.user;
+  })().finally(() => sessionFlights.delete(auth));
+  sessionFlights.set(auth, flight);
+  return flight;
+}
+function accountSession(user: SupabaseUserLike): AccountSession {
+  return { userId: user.id, email: user.email || null, isAnonymous: user.is_anonymous === true };
+}
+
+// Invoke inside the boundary as well, so synchronous SDK failures are network failures too.
+async function accountRequest<T>(work: () => PromiseLike<T>): Promise<T> {
+  try {
+    return await withTimeout(Promise.resolve().then(work));
+  } catch {
+    throw new AccountTransportError('network');
+  }
+}
+export function createSupabaseAccountTransport(injected?: SupabaseAuthLike): AccountTransport {
+  const auth = () => {
+    if (!injected && !isSupabaseConfigured()) throw new AccountTransportError('unconfigured');
+    return injected ?? configuredClient().auth;
+  };
+  const read = async () => {
+    const result = await accountRequest(() => auth().getSession());
+    if (result.error) throw new AccountTransportError('network');
+    return result.data.session?.user ?? null;
+  };
+  const requireUser = (result: {
+    data: { user: SupabaseUserLike | null };
+    error: AuthErrorLike | null;
+  }) => {
+    if (result.error) throw new AccountTransportError(mapAuthError(result.error));
+    if (!result.data.user) throw new AccountTransportError('unknown');
+    return result.data.user;
+  };
+  const credentials = (email: string, password: string) => {
+    if (!email.trim()) throw new AccountTransportError('invalidEmail');
+    if (!password) throw new AccountTransportError('weakPassword');
+    return { email: email.trim(), password };
+  };
+  return {
+    currentSession: async () => {
+      auth();
+      const user = await read();
+      return user ? accountSession(user) : null;
+    },
+    ensureSession: async () => {
+      const a = auth();
+      try {
+        return accountSession(await ensureAuthSession(a));
+      } catch (error) {
+        throw new AccountTransportError(
+          error instanceof SessionCreationError ? error.accountKind : 'network',
+        );
+      }
+    },
+    upgrade: async (email, password) => {
+      const c = credentials(email, password);
+      const a = auth();
+      const original = await read();
+      if (!original) throw new AccountTransportError('noSession');
+      const update = async (attrs: { email?: string; password?: string }) => {
+        const user = requireUser(await accountRequest(() => a.updateUser(attrs)));
+        // Linking credentials must never move this passport to another identity.
+        if (user.id !== original.id) throw new AccountTransportError('userChanged');
+        return user;
+      };
+      // A successful email step survives a password failure in the SDK session.
+      const linkingEmail = original.email !== c.email;
+      if (linkingEmail) await update({ email: c.email });
+      try {
+        return accountSession(await update({ password: c.password }));
+      } catch (error) {
+        if (
+          !linkingEmail ||
+          (error instanceof AccountTransportError &&
+            (error.kind === 'userChanged' || error.kind === 'weakPassword'))
+        )
+          throw error;
+        throw new AccountTransportError('passwordNotSet');
+      }
+    },
+    setPassword: async (password) => {
+      if (!password) throw new AccountTransportError('weakPassword');
+      const a = auth();
+      const original = await read();
+      if (!original?.email) throw new AccountTransportError('noSession');
+      const user = requireUser(await accountRequest(() => a.updateUser({ password })));
+      if (user.id !== original.id) throw new AccountTransportError('userChanged');
+      return accountSession(user);
+    },
+    signIn: async (email, password) => {
+      const c = credentials(email, password);
+      const a = auth();
+      return accountSession(requireUser(await accountRequest(() => a.signInWithPassword(c))));
+    },
+    signOut: async () => {
+      const a = auth();
+      const result = await accountRequest(() => a.signOut({ scope: 'local' }));
+      if (result.error) throw new AccountTransportError(mapAuthError(result.error));
+    },
+    onSessionChange: (listener) => {
+      const { data } = auth().onAuthStateChange((_event, session) => {
+        listener(session ? accountSession(session.user) : null);
+      });
+      return () => data.subscription.unsubscribe();
+    },
+  };
+}
+async function passportRequest<T>(work: () => PromiseLike<T>): Promise<T> {
+  try {
+    return await withTimeout(Promise.resolve().then(work));
+  } catch {
+    throw new PassportTransportError('network');
+  }
+}
+export function createSupabasePassportTransport(
+  injected?: SupabasePassportClient,
+): PassportTransport {
+  const client = () => {
+    if (!injected && !isSupabaseConfigured()) throw new PassportTransportError('unconfigured');
+    return injected ?? configuredClient();
+  };
+  const fetchStamps: PassportTransport['fetchStamps'] = async (userId) => {
+    const c = client();
+    const result = await passportRequest(() => c.selectStamps(userId));
+    if (result.error)
+      throw new PassportTransportError(mapPostgrestError(result.error, result.status));
+    if (!Array.isArray(result.data)) throw new PassportTransportError('invalid');
+    return result.data.map(mapStampRow);
+  };
+  return {
+    fetchStamps,
+    sendStamps: async (userId, stamps) => {
+      const c = client();
+      const session = await passportRequest(() => c.auth.getSession());
+      if (session.error) throw new PassportTransportError('network');
+      // Never relabel A's pending stamps after a session has switched to B.
+      if (session.data.session?.user.id !== userId)
+        throw new PassportTransportError('userMismatch');
+      if (stamps.length) {
+        const result = await passportRequest(() =>
+          c.insertStamps(
+            stamps.map((stamp) => ({
+              user_id: userId,
+              network_id: stamp.networkId,
+              segment_id: stamp.segmentId,
+              stop_id: stamp.stopId,
+              visited_at: stamp.visitedAt,
+            })),
+            { onConflict: 'user_id,network_id,segment_id,stop_id', ignoreDuplicates: true },
+          ),
+        );
+        // A duplicate is only success once every requested key is confirmed by the server.
+        if (result.error && result.error.code !== '23505') {
+          throw new PassportTransportError(mapPostgrestError(result.error, result.status));
+        }
+      }
+      const confirmed = await fetchStamps(userId);
+      const keys = new Set(confirmed.map(stampKeyId));
+      if (stamps.some((stamp) => !keys.has(stampKeyId(stamp))))
+        throw new PassportTransportError('invalid');
+      return confirmed;
+    },
   };
 }

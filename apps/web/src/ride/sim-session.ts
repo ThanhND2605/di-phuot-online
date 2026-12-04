@@ -1,4 +1,7 @@
 import {
+  buildPassportCatalog,
+  findArrivalStamp,
+  stampKeyId,
   normalizeSaveRide,
   effectiveDifficulty,
   initTripStats,
@@ -19,6 +22,8 @@ import {
   forecastWeather,
 } from '@phuot/shared';
 import type {
+  PassportCatalogEntry,
+  StampKey,
   Cutscene,
   CrashTier,
   SaveGame,
@@ -93,7 +98,54 @@ export const CRASH_RECOVERY_MS: Readonly<Record<CrashTier, number>> = {
 // Giữ thời gian cứu hộ dự phòng khi content chưa có hoạt cảnh kéo xe.
 export const RESCUE_SCREEN_MS = 4000;
 
+export interface PassportSink {
+  recordArrival(key: StampKey): void;
+}
+
+const PASSPORT_DEV_PARAMS = [
+  'net',
+  'km',
+  'fuel',
+  'difficulty',
+  'seed',
+  'fly',
+  'event',
+  'hour',
+  'weather',
+  'skipPrep',
+  'segment',
+  'dir',
+  'cutscene',
+  'cliff',
+  'wall',
+  'tree',
+  'crash',
+  'speed',
+] as const;
+
 export class SimSession {
+  private passport: PassportSink | undefined;
+  private readonly passportCatalog: readonly PassportCatalogEntry[];
+  private readonly passportEnabled: boolean;
+  private readonly passportSeen = new Set<string>();
+
+  setPassport(sink: PassportSink | undefined): void {
+    this.passport = sink;
+  }
+
+  private checkPassportArrival(): void {
+    if (!this.passportEnabled || this.preparing || !this.passport) return;
+    const arrival = findArrivalStamp(this.passportCatalog, this.ride, this.passportSeen);
+    if (arrival === undefined) return;
+    const { networkId, segmentId, stopId } = arrival;
+    try {
+      this.passport.recordArrival({ networkId, segmentId, stopId });
+      this.passportSeen.add(stampKeyId(arrival));
+    } catch {
+      // Keep an unrecorded arrival eligible for retry without interrupting the ride.
+    }
+  }
+
   private readonly persistentUrl: boolean;
   private readonly groupPersistentUrl: boolean;
   group: { code: string; difficultyId: DifficultyId; seed: number } | undefined;
@@ -469,6 +521,10 @@ export class SimSession {
       cutscenes: content.cutscenes ?? [],
     };
     this.route = route;
+    this.passportEnabled = !PASSPORT_DEV_PARAMS.some((key) => query.has(key));
+    this.passportCatalog = buildPassportCatalog(
+      content.network ?? { id: route.id, segments: [route] },
+    );
     this.segments = new Map(
       (content.network?.segments ?? [route]).map((segment) => [segment.id, segment]),
     );
@@ -581,6 +637,7 @@ export class SimSession {
       `trip-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     this.stats = initTripStats(this.state.clockMin);
     this.preparing = false;
+    this.checkPassportArrival();
     this.finish({ ok: true, state: this.state });
     this.saveNow();
   }
@@ -628,6 +685,7 @@ export class SimSession {
     )
       return 'unavailable';
     this.restoreSave(save, bike);
+    this.checkPassportArrival();
     return 'success';
   }
 
@@ -647,6 +705,7 @@ export class SimSession {
       return 'unavailable';
     this.group = { code: room.code, difficultyId: room.difficultyId, seed: room.seed };
     this.restoreSave(save, bike);
+    this.checkPassportArrival();
     return 'success';
   }
 
@@ -855,6 +914,7 @@ export class SimSession {
       .concat(result.events.map((event) => ({ event, clockMin: result.state.clockMin })))
       .slice(-5);
     this.menu = undefined;
+    this.checkPassportArrival();
     this.finish(result, prevDistM, prevWeather, result.events);
     this.saveNow();
     return result.interrupted ? 'interrupted' : 'success';
@@ -916,6 +976,7 @@ export class SimSession {
     }
     this.rideSource = following;
     this.ride = next;
+    this.checkPassportArrival();
     const prevWeather = this.weather;
     this.weather = this.weatherAt();
     const result = stepSim(
