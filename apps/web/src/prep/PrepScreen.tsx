@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { usePassport } from '../passport/PassportProvider';
 import { PassportScreen } from '../passport/PassportScreen';
 import { getRoomStore, groupAvailable } from '../net/room-client';
-import { GroupLobby, GroupBanner } from './GroupLobby';
+import { GroupLobby, GroupBanner, SeasonPicker } from './GroupLobby';
 import { GroupRejoinCard } from './GroupRejoinCard';
 import { fetchWeather } from '../lib/weather';
 import { useEffect, useRef, useState } from 'react';
@@ -15,8 +15,9 @@ import {
   maintenanceCost,
   finalizePrep,
   timeOfDay,
+  seasonForMonth,
 } from '@phuot/shared';
-import type { DifficultyId, Inventory, PartId } from '@phuot/shared';
+import type { DifficultyId, Inventory, PartId, SeasonId } from '@phuot/shared';
 import { t } from '../i18n';
 import { setLocale, useLocale } from '../i18n/locale-store';
 import type { MessageKey } from '../i18n';
@@ -62,10 +63,20 @@ function PrepFlow({ session }: { session: SimSession }) {
   const [confirmNew, setConfirmNew] = useState(false);
   const [step, setStep] = useState(0);
   const [difficulty, setDifficulty] = useState<DifficultyId>('phuot');
+  const currentSeasonId = seasonForMonth(new Date().getMonth() + 1);
+  const [selectedSeasonId, setSelectedSeasonId] = useState<SeasonId>(() => currentSeasonId);
+  // Nhóm dùng mùa phiên chơi đã nhận từ phòng, kể cả phòng cũ thiếu seasonId.
+  const seasonId = session.group ? session.seasonId : selectedSeasonId;
+  const weatherAvailable = seasonId === currentSeasonId;
   const [bikeId, setBikeId] = useState('wave');
   const [maintain, setMaintain] = useState<PartId[]>([]);
   const [inventory, setInventory] = useState<Inventory>({});
   const [realWeather, setRealWeather] = useState(false);
+  const chooseSeason = (id: SeasonId) => {
+    setSelectedSeasonId(id);
+    // Dự báo là của hôm nay nên không giữ lựa chọn khi chuyển sang mùa khác.
+    if (id !== currentSeasonId) setRealWeather(false);
+  };
   const [loading, setLoading] = useState(false);
   const [reason, setReason] = useState<MessageKey>();
   useEffect(() => {
@@ -115,13 +126,14 @@ function PrepFlow({ session }: { session: SimSession }) {
       maintenancePrices: maintenanceVnd,
     });
     if (result.ok) {
-      if (realWeather) {
+      const useRealWeather = realWeather && weatherAvailable;
+      if (useRealWeather) {
         setLoading(true);
         const forecast = await fetchWeather();
         s.session.setForecast(forecast, forecast ? 'used' : 'fallback');
         setLoading(false);
       }
-      s.session.startPrepared(result, { bikeId, realWeather });
+      s.session.startPrepared(result, { bikeId, realWeather: useRealWeather, seasonId });
       // Arrival is queued first; auth must never delay the ride or lose its first stamp.
       void account.getState().ensureGuest();
     } else setReason(`prep.${result.reason}`);
@@ -174,6 +186,8 @@ function PrepFlow({ session }: { session: SimSession }) {
         {groupOpen && roomStore ? (
           <GroupLobby
             store={roomStore}
+            seasonId={selectedSeasonId}
+            onSeasonChange={chooseSeason}
             onBack={() => {
               setGroupOpen(false);
               heading.current?.focus();
@@ -296,24 +310,37 @@ function PrepFlow({ session }: { session: SimSession }) {
                       {t(steps[step]!)}
                     </h3>
                     {step === 0 && (
-                      <div className="prep-grid">
-                        {Object.values(difficulties).map((d) => (
-                          <button
-                            className="poi-button prep-card"
-                            aria-pressed={difficulty === d.id}
-                            key={d.id}
-                            disabled={!!session.group}
-                            onClick={() => setDifficulty(d.id)}
-                          >
-                            <span aria-hidden="true">
-                              {d.id === 'relaxed' ? '🌼' : d.id === 'phuot' ? '🏕' : '⛰'}
-                            </span>
-                            <strong>{t(`prep.${d.id}`)}</strong>
-                            <p>{t(`prep.${d.id}Desc`)}</p>
-                            <b>{money(d.startMoneyVnd)}</b>
-                          </button>
-                        ))}
-                      </div>
+                      <>
+                        <div className="prep-grid">
+                          {Object.values(difficulties).map((d) => (
+                            <button
+                              className="poi-button prep-card"
+                              aria-pressed={difficulty === d.id}
+                              key={d.id}
+                              disabled={!!session.group}
+                              onClick={() => setDifficulty(d.id)}
+                            >
+                              <span aria-hidden="true">
+                                {d.id === 'relaxed' ? '🌼' : d.id === 'phuot' ? '🏕' : '⛰'}
+                              </span>
+                              <strong>{t(`prep.${d.id}`)}</strong>
+                              <p>{t(`prep.${d.id}Desc`)}</p>
+                              <b>{money(d.startMoneyVnd)}</b>
+                            </button>
+                          ))}
+                        </div>
+                        {session.group ? (
+                          <p data-testid="prep-room-season">
+                            {t('season.label')} · <strong>{t(`season.${seasonId}.name`)}</strong>
+                            {' · '}
+                            {t(`season.${seasonId}.months`)}
+                            <br />
+                            {t(`season.${seasonId}.description`)}
+                          </p>
+                        ) : (
+                          <SeasonPicker value={seasonId} onChange={chooseSeason} />
+                        )}
+                      </>
                     )}
                     {step === 1 && (
                       <>
@@ -419,12 +446,16 @@ function PrepFlow({ session }: { session: SimSession }) {
                         <label className="weather-toggle">
                           <input
                             type="checkbox"
-                            checked={realWeather}
-                            disabled={loading}
+                            checked={realWeather && weatherAvailable}
+                            disabled={loading || !weatherAvailable}
+                            aria-describedby={!weatherAvailable ? 'season-weather-hint' : undefined}
                             onChange={(event) => setRealWeather(event.target.checked)}
                           />
                           {t('weather.toggle')}
                         </label>
+                        {!weatherAvailable && (
+                          <p id="season-weather-hint">{t('season.weatherHint')}</p>
+                        )}
                         {loading && <p role="status">{t('weather.loading')}</p>}
                         <div className="prep-receipt">
                           {(Object.keys(costs) as (keyof typeof costs)[]).map((key) => (

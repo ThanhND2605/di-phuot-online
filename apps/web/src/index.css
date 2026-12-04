@@ -7,3 +7,56 @@ body,
   height: 100%;
   margin: 0;
 }
+
+/* Ô mùa cần gọn hơn ô xe để sáu lựa chọn vẫn dễ đọc trong vùng cuộn. */
+.prep-screen .season-picker {
+  min-width: 0;
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+.season-picker legend {
+  margin-bottom: 8px;
+  font-weight: 800;
+}
+.season-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.prep-screen .season-option {
+  min-width: 0;
+  padding: 10px;
+  gap: 4px;
+  cursor: pointer;
+}
+.prep-screen .season-option > span {
+  display: block;
+  font-size: 14px;
+}
+.prep-screen .season-option strong {
+  font-size: 15px;
+}
+.prep-screen .season-option p {
+  font-size: 13px;
+  line-height: 1.4;
+}
+.prep-screen .season-option:has(:checked) {
+  background: #dceacb;
+  border-color: #7d946b;
+}
+.season-option:focus-within {
+  outline: 2px solid #7d946b;
+  outline-offset: 2px;
+}
+.group-options .season-options {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 600px) {
+  .season-options {
+    grid-template-columns: 1fr;
+  }
+  .group-options .season-options {
+    grid-template-columns: 1fr;
+  }
+}

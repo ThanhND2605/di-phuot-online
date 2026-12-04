@@ -1,6 +1,28 @@
 import type { vi } from './vi';
 
 export const en: Record<keyof typeof vi, string> = {
+  'season.label': 'Trip season',
+  'season.weatherHint':
+    'Real weather is available only for the current season: Open-Meteo forecasts are for today.',
+  'season.hoa-dao.name': 'Peach and plum blossoms',
+  'season.hoa-dao.months': 'January-March',
+  'season.hoa-dao.description': 'Blossoms, cold and fog · higher food and lodging prices at Tet',
+  'season.nuoc-do.name': 'Water season',
+  'season.nuoc-do.months': 'April-June',
+  'season.nuoc-do.description': 'Flooded terraces · more rain, light fog',
+  'season.he-lua-xanh.name': 'Green summer',
+  'season.he-lua-xanh.months': 'July-August',
+  'season.he-lua-xanh.description': 'Green rice · most frequent rain, slippery roads',
+  'season.lua-chin.name': 'Golden rice',
+  'season.lua-chin.months': 'September',
+  'season.lua-chin.description': 'Golden terraces · moderate rain, light fog',
+  'season.tam-giac-mach.name': 'Buckwheat flowers',
+  'season.tam-giac-mach.months': 'October-November',
+  'season.tam-giac-mach.description':
+    'Flowering hills · less rain, higher festival food and lodging prices',
+  'season.hoa-cai.name': 'Yellow mustard flowers',
+  'season.hoa-cai.months': 'December',
+  'season.hoa-cai.description': 'Yellow flowers · cold and fog, higher lodging prices',
   'passport.title': 'Passport and account',
   'passport.close': 'Close',
   'passport.stamps': 'Journey stamps',
