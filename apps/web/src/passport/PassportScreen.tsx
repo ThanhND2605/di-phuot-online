@@ -28,7 +28,9 @@ export function PassportScreen({ passport, account, catalog, canSwitchAccount, o
   const dialog = useRef<HTMLDivElement>(null);
   const refreshed = useRef(false);
   const opener = useRef<HTMLElement | null>(null);
-  const [mode, setMode] = useState<'upgrade' | 'signIn' | null>(null);
+  const passwordOpener = useRef<HTMLButtonElement>(null);
+  const [mode, setMode] = useState<'upgrade' | 'signIn' | 'setPassword' | null>(null);
+  const [passwordSaved, setPasswordSaved] = useState(false);
   const guest = !auth.session || auth.session.isAnonymous;
   const busy = auth.status !== 'ready';
   const needsGuest = state.userId === null && state.unbound.length > 0;
@@ -45,9 +47,12 @@ export function PassportScreen({ passport, account, catalog, canSwitchAccount, o
       if (previous instanceof HTMLElement) previous.focus();
     };
   }, []);
+  useEffect(() => {
+    if (mode === 'setPassword') opener.current = passwordOpener.current;
+    if (mode === null) opener.current?.focus();
+  }, [mode]);
   const closeForm = () => {
     setMode(null);
-    opener.current?.focus();
   };
   const confirmed = new Map(state.confirmed.map((stamp) => [stampKeyId(stamp), stamp]));
   const pending = new Map(state.pending.map((stamp) => [stampKeyId(stamp), stamp]));
@@ -65,8 +70,10 @@ export function PassportScreen({ passport, account, catalog, canSwitchAccount, o
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${id}-title`}
+        onClickCapture={() => setPasswordSaved(false)}
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
+            setPasswordSaved(false);
             event.preventDefault();
             event.stopPropagation();
             if (mode) closeForm();
@@ -109,6 +116,18 @@ export function PassportScreen({ passport, account, catalog, canSwitchAccount, o
                 {t('account.upgrade', locale)}
               </button>
             )}
+            {!guest && (
+              <button
+                ref={passwordOpener}
+                disabled={busy || mode !== null}
+                onClick={(event) => {
+                  opener.current = event.currentTarget;
+                  setMode('setPassword');
+                }}
+              >
+                {t('account.setPassword', locale)}
+              </button>
+            )}
             <button
               className="passport-secondary"
               disabled={!canSwitchAccount || busy || mode !== null}
@@ -149,6 +168,7 @@ export function PassportScreen({ passport, account, catalog, canSwitchAccount, o
               {t(`account.error.${auth.error}`, locale)}
             </p>
           )}
+          {passwordSaved && <p role="status">{t('account.passwordSaved', locale)}</p>}
           <p className="passport-note">{t('account.deviceNote', locale)}</p>
           {mode && (
             <AccountForm
@@ -160,8 +180,12 @@ export function PassportScreen({ passport, account, catalog, canSwitchAccount, o
                   ? new Set([...confirmed.keys(), ...pending.keys(), ...unbound.keys()]).size
                   : 0
               }
-              onDone={closeForm}
+              onDone={() => {
+                if (mode === 'setPassword') setPasswordSaved(true);
+                closeForm();
+              }}
               onCancel={closeForm}
+              onPasswordNotSet={() => setMode('setPassword')}
             />
           )}
         </section>

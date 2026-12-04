@@ -176,3 +176,12 @@ test('valid upgrade and sign-in settle with an alert and an enabled submit offli
     await form.getByRole('button', { name: vi['account.cancel'], exact: true }).click();
   }
 });
+
+test('guest passport has no set-password button', async ({ page }) => {
+  await openPrep(page);
+  const passport = await openPassport(page);
+  await expect(passport.getByText(vi['account.guest'], { exact: true })).toBeVisible();
+  await expect(
+    passport.getByRole('button', { name: vi['account.setPassword'], exact: true }),
+  ).toHaveCount(0);
+});

@@ -7,14 +7,22 @@ import { useLocale } from '../i18n/locale-store';
 import './passport.css';
 
 type Props = {
-  mode: 'upgrade' | 'signIn';
+  mode: 'upgrade' | 'signIn' | 'setPassword';
   account: StoreApi<AccountStoreState>;
   guestStampCount: number;
   onDone(): void;
   onCancel(): void;
+  onPasswordNotSet(): void;
 };
 
-export function AccountForm({ mode, account, guestStampCount, onDone, onCancel }: Props) {
+export function AccountForm({
+  mode,
+  account,
+  guestStampCount,
+  onDone,
+  onCancel,
+  onPasswordNotSet,
+}: Props) {
   const state = useStore(account);
   const locale = useLocale();
   const id = useId();
@@ -45,7 +53,11 @@ export function AccountForm({ mode, account, guestStampCount, onDone, onCancel }
     clear();
     onCancel();
   };
-  const error = validation ?? (submitted && state.error ? `account.error.${state.error}` : null);
+  const error =
+    validation ??
+    ((submitted || (mode === 'setPassword' && state.error === 'passwordNotSet')) && state.error
+      ? `account.error.${state.error}`
+      : null);
   return (
     <form
       className="passport-form"
@@ -63,7 +75,7 @@ export function AccountForm({ mode, account, guestStampCount, onDone, onCancel }
         event.preventDefault();
         if (busy || submitting.current) return;
         const address = email.trim();
-        if (!/^[^\s@]+@[^\s@]+$/.test(address)) {
+        if (mode !== 'setPassword' && !/^[^\s@]+@[^\s@]+$/.test(address)) {
           setValidation('account.error.invalidEmail');
           first.current?.focus();
           return;
@@ -72,7 +84,7 @@ export function AccountForm({ mode, account, guestStampCount, onDone, onCancel }
           setValidation('account.error.weakPassword');
           return;
         }
-        if (mode === 'upgrade' && password !== repeat) {
+        if (mode !== 'signIn' && password !== repeat) {
           setValidation('account.passwordMismatch');
           return;
         }
@@ -80,10 +92,21 @@ export function AccountForm({ mode, account, guestStampCount, onDone, onCancel }
         setSubmitted(true);
         submitting.current = true;
         try {
-          const ok = await account.getState()[mode](address, password);
+          const ok =
+            mode === 'setPassword'
+              ? await account.getState().setPassword(password)
+              : await account.getState()[mode](address, password);
           if (ok && active.current) {
             clear();
             onDone();
+          } else if (
+            !ok &&
+            active.current &&
+            mode === 'upgrade' &&
+            account.getState().error === 'passwordNotSet'
+          ) {
+            clear();
+            onPasswordNotSet();
           }
         } catch {
           // Only translated categories reach the UI, never SDK text or credentials.
@@ -97,24 +120,29 @@ export function AccountForm({ mode, account, guestStampCount, onDone, onCancel }
       {mode === 'signIn' && guestStampCount > 0 && (
         <p className="passport-warning">{t('account.guestWarning', locale)}</p>
       )}
-      <label htmlFor={`${id}-email`}>{t('account.email', locale)}</label>
-      <input
-        ref={first}
-        id={`${id}-email`}
-        name="email"
-        type="email"
-        autoComplete="email"
-        required
-        value={email}
-        disabled={busy}
-        onChange={(event) => setEmail(event.target.value)}
-      />
+      {mode !== 'setPassword' && (
+        <>
+          <label htmlFor={`${id}-email`}>{t('account.email', locale)}</label>
+          <input
+            ref={first}
+            id={`${id}-email`}
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            disabled={busy}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </>
+      )}
       <label htmlFor={`${id}-password`}>{t('account.password', locale)}</label>
       <input
+        ref={mode === 'setPassword' ? first : undefined}
         id={`${id}-password`}
         name="password"
         type="password"
-        autoComplete={mode === 'upgrade' ? 'new-password' : 'current-password'}
+        autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
         required
         minLength={6}
         value={password}
@@ -122,7 +150,7 @@ export function AccountForm({ mode, account, guestStampCount, onDone, onCancel }
         aria-describedby={`${id}-note`}
         onChange={(event) => setPassword(event.target.value)}
       />
-      {mode === 'upgrade' && (
+      {mode !== 'signIn' && (
         <>
           <label htmlFor={`${id}-repeat`}>{t('account.repeatPassword', locale)}</label>
           <input
