@@ -455,3 +455,5 @@ export {
 } from './passport/logic.ts';
 export type { PassportCatalogEntry, PassportNetworkLike } from './passport/logic.ts';
 export * from './season/season.ts';
+
+export { placeFlowers, type FlowerPatch } from './scenery/flowers.ts';

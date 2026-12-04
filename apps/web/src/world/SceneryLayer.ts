@@ -12,6 +12,8 @@ import type {
   SceneryKind,
   ScenerySpawn,
   TerrainTile,
+  SeasonParams,
+  PlacementInput,
 } from '@phuot/shared';
 import {
   Camera,
@@ -111,6 +113,7 @@ type Entry = {
   model: SceneryModel;
   matrix: Matrix4;
   heights: number[];
+  blossomStyle: number;
   obstacle: Obstacle;
 };
 type Block = {
@@ -159,12 +162,14 @@ export class SceneryLayer {
   readonly detail = new SceneryDetail();
   private roadSources: RoadSource[];
   private seed: number;
+  private season: SeasonParams | undefined;
   private exclusions: readonly { x: number; z: number; radiusM: number }[];
   constructor(
     route: Pick<Route, 'points'> | RoadNetwork,
     seed: number,
     exclusions: readonly { x: number; z: number; radiusM: number }[] = [],
     mainSegmentId?: string,
+    season?: SeasonParams,
   ) {
     // Keep the main road first so distant tiles receive the legacy placement input.
     const routes =
@@ -198,8 +203,25 @@ export class SceneryLayer {
         }
       }
     }
+    this.season = season;
     this.seed = seed;
     this.exclusions = exclusions;
+  }
+
+  setSeason(season: SeasonParams) {
+    if (this.season?.id === season.id) return;
+    this.dispose();
+    this.season = season;
+  }
+
+  placementInput(tile: TerrainTile): PlacementInput {
+    return {
+      tile,
+      seed: this.seed,
+      exclusions: this.exclusions,
+      road: this.roadForTile(tile, this.roadSources[0]!),
+      roads: this.roadSources.slice(1).map((source) => this.roadForTile(tile, source)),
+    };
   }
 
   setSeed(seed: number) {
@@ -376,6 +398,13 @@ export class SceneryLayer {
             model: piece.model,
             matrix: this.transform.matrix.clone(),
             heights,
+            // Hash CPU dùng seed phiên và tâm cụm: cả nhóm nhận đúng cùng màu hoa.
+            blossomStyle:
+              ((Math.imul(Math.round(spawn.x * 100), 73856093) ^
+                Math.imul(Math.round(spawn.z * 100), 19349663) ^
+                this.seed) >>>
+                0) %
+              10,
             // Build only accepted pieces, within the existing grounding budget, using
             // final transforms (terraces override both rotation and scale above).
             obstacle: sceneryObstacle(
@@ -418,7 +447,7 @@ export class SceneryLayer {
           const current = block.meshes.get(kind);
           if (current && current.instanceMatrix.count >= count) continue;
           if (current) this.discard(block, current);
-          const model = createSceneryModel(kind);
+          const model = createSceneryModel(kind, this.season);
           // Headroom so tiles finishing one by one do not rebuild the mesh every time.
           const mesh = new InstancedMesh(model.geometry, model.material, Math.ceil(count * 1.5));
           if (kind === 'terrace')
@@ -427,6 +456,11 @@ export class SceneryLayer {
                 `terrain${row}`,
                 new InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3),
               );
+          if (kind === 'tree' || kind === 'shrub')
+            mesh.geometry.setAttribute(
+              'blossomStyle',
+              new InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count), 1),
+            );
           mesh.frustumCulled = true;
           mesh.castShadow = kind !== 'terrace' && kind !== 'corn';
           mesh.receiveShadow = kind === 'terrace' || kind === 'corn';
@@ -458,11 +492,15 @@ export class SceneryLayer {
                     entry.heights[row * 3 + 1]!,
                     entry.heights[row * 3 + 2]!,
                   );
+            const blossom = mesh.geometry.getAttribute('blossomStyle');
+            if (blossom) blossom.setX(mesh.count, entry.blossomStyle);
             mesh.setMatrixAt(mesh.count++, entry.matrix);
           }
         }
         for (const mesh of block.meshes.values()) {
           mesh.instanceMatrix.needsUpdate = true;
+          const blossom = mesh.geometry.getAttribute('blossomStyle');
+          if (blossom) blossom.needsUpdate = true;
           for (let row = 0; row < 3; row++) {
             const heights = mesh.geometry.getAttribute(`terrain${row}`);
             if (heights) heights.needsUpdate = true;

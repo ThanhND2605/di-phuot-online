@@ -42,6 +42,7 @@ import type {
 } from '@phuot/shared';
 import {
   seasonById,
+  seasons,
   bikes,
   items,
   packLimits,
@@ -130,6 +131,7 @@ const PASSPORT_DEV_PARAMS = [
   'dir',
   'cutscene',
   'cliff',
+  'season',
   'wall',
   'tree',
   'crash',
@@ -178,9 +180,10 @@ export class SimSession {
   saveFailed = false;
   private bikeId = 'wave';
   private realWeather = false;
+  private debugSeasonId: SeasonId | undefined;
   private selectedSeasonId: SeasonId;
   get seasonId(): SeasonId {
-    return this.selectedSeasonId;
+    return (!this.group && this.debugSeasonId) || this.selectedSeasonId;
   }
   get economy() {
     // Giá thuyền là thuộc tính không enumerable trong content, nên giữ riêng khi tạo bảng mùa.
@@ -543,6 +546,7 @@ export class SimSession {
     },
     now: () => number = () => Date.now(),
   ) {
+    this.debugSeasonId = seasons.find((season) => season.id === query.get('season'))?.id;
     this.now = now;
     this.selectedSeasonId = seasonForMonth(this.currentMonth);
     this.storage = storage;

@@ -1,0 +1,169 @@
+import { placeFlowers, TERRAIN_TILE_SIZE_M } from '@phuot/shared';
+import type { SeasonParams } from '@phuot/shared';
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Camera,
+  Color,
+  Group,
+  InstancedMesh,
+  MeshLambertMaterial,
+  Object3D,
+} from 'three';
+import type { TerrainStreamer } from './streamers';
+import { createSurfaceSampler, type SceneryLayer } from './SceneryLayer';
+
+// Một instance là bảy bông sáu cánh thấp: 42 tam giác, không texture và không bóng đổ.
+// Cụm đủ rộng để mảng vẫn liền ở detail thấp, thay vì chỉ còn vài chấm đơn lẻ.
+function flowerTuft() {
+  const positions: number[] = [];
+  for (let flower = 0; flower < 7; flower++) {
+    const angle = (flower * Math.PI) / 3;
+    const x = flower === 6 ? 0 : Math.cos(angle) * 0.8;
+    const z = flower === 6 ? 0 : Math.sin(angle) * 0.8;
+    for (let petal = 0; petal < 6; petal++) {
+      const a = (petal * Math.PI) / 3,
+        b = ((petal + 1) * Math.PI) / 3;
+      positions.push(
+        x,
+        0.12,
+        z,
+        x + Math.cos(b) * 0.56,
+        0,
+        z + Math.sin(b) * 0.56,
+        x + Math.cos(a) * 0.56,
+        0,
+        z + Math.sin(a) * 0.56,
+      );
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+type FlowerTile = { mesh: InstancedMesh; signature: string };
+
+/** Một mesh mỗi tile với instance color; hoa không đăng ký vào chỉ mục vật cản. */
+export class FlowerLayer {
+  readonly group = new Group();
+  private tiles = new Map<string, FlowerTile>();
+  private geometry = flowerTuft();
+  private material = new MeshLambertMaterial({ color: '#ffffff', flatShading: true });
+  private signature = '';
+  count = 0;
+  update(
+    terrain: TerrainStreamer,
+    scenery: SceneryLayer,
+    season: SeasonParams,
+    seed: number,
+    camera: Camera,
+  ) {
+    const signature = `${season.id}:${seed}`;
+    if (signature !== this.signature) {
+      this.clear();
+      this.signature = signature;
+    }
+    for (const [key, entry] of this.tiles)
+      if (!terrain.tiles.has(key)) {
+        this.release(entry);
+        this.tiles.delete(key);
+      }
+    // LOD chỉ cập nhật khi đi qua ô 100 m, tránh dựng mesh lại mỗi frame.
+    const viewX = Math.floor(camera.position.x / 100) * 100 + 50;
+    const viewZ = Math.floor(camera.position.z / 100) * 100 + 50;
+    const viewSignature = `${viewX}:${viewZ}:${scenery.detail.level}`;
+    const ordered = [...terrain.tiles].sort(
+      ([, a], [, b]) =>
+        Math.hypot(
+          (a.coord.ix + 0.5) * TERRAIN_TILE_SIZE_M - viewX,
+          -(a.coord.iy + 0.5) * TERRAIN_TILE_SIZE_M - viewZ,
+        ) -
+        Math.hypot(
+          (b.coord.ix + 0.5) * TERRAIN_TILE_SIZE_M - viewX,
+          -(b.coord.iy + 0.5) * TERRAIN_TILE_SIZE_M - viewZ,
+        ),
+    );
+    if (season.flowerField)
+      for (const [key, tile] of ordered) {
+        const old = this.tiles.get(key);
+        if (old?.signature === viewSignature) continue;
+        const ground = terrain.meshes.get(key);
+        if (!ground) continue;
+        const sample = createSurfaceSampler(ground);
+        const patches = placeFlowers(scenery.placementInput(tile), season.flowerField);
+        const work = patches.map((patch) => {
+          const distance = Math.hypot(patch.x - viewX, -patch.z - viewZ);
+          // Gần đường/camera luôn giữ ít nhất nửa mật độ, xa giảm mạnh để tiết kiệm GPU.
+          const count =
+            distance < 370
+              ? Math.round(96 * Math.max(0.5, scenery.detail.level))
+              : distance < 670
+                ? Math.round(32 * scenery.detail.level)
+                : Math.round(8 * scenery.detail.level);
+          return { patch, count };
+        });
+        const mesh = new InstancedMesh(
+          this.geometry,
+          this.material,
+          work.reduce((sum, item) => sum + item.count, 0),
+        );
+        const transform = new Object3D();
+        const color = new Color();
+        mesh.count = 0;
+        for (const { patch, count } of work)
+          for (let i = 0; i < count; i++) {
+            const angle = i * 2.399963229728653;
+            const radius = Math.sqrt(i / count) * (patch.radius - 1.36);
+            const x = patch.x + Math.cos(angle) * radius,
+              z = patch.z + Math.sin(angle) * radius;
+            const y = sample(x, -z);
+            if (y === undefined) continue;
+            transform.position.set(x, y + 0.3, -z);
+            // Nghiêng cụm theo mặt đất để mép hoa không chìm vào triền dốc.
+            const east = sample(x + 1, -z) ?? y,
+              west = sample(x - 1, -z) ?? y;
+            const north = sample(x, -z + 1) ?? y,
+              south = sample(x, -z - 1) ?? y;
+            transform.rotation.set(-Math.atan2(north - south, 2), 0, Math.atan2(east - west, 2));
+            transform.updateMatrix();
+            mesh.setMatrixAt(mesh.count, transform.matrix);
+            mesh.setColorAt(
+              mesh.count++,
+              color.set(patch.color).multiplyScalar(0.94 + (i % 3) * 0.06),
+            );
+          }
+        mesh.computeBoundingSphere();
+        if (old) this.release(old);
+        this.tiles.set(key, { mesh, signature: viewSignature });
+        this.group.add(mesh);
+        // Giới hạn một tile mỗi frame, giữ mesh cũ cho đến khi mesh thay thế sẵn sàng.
+        break;
+      }
+    this.count = [...this.tiles.values()].reduce((sum, entry) => sum + entry.mesh.count, 0);
+    const telemetry = document.querySelector<HTMLElement>('[data-ride-speed]');
+    if (telemetry) {
+      telemetry.dataset.flowerInstances = String(this.count);
+      telemetry.dataset.flowerPending = String(
+        season.flowerField
+          ? ordered.filter(([key]) => this.tiles.get(key)?.signature !== viewSignature).length
+          : 0,
+      );
+      telemetry.dataset.season = season.id;
+    }
+  }
+  private release(entry: FlowerTile) {
+    this.group.remove(entry.mesh);
+    entry.mesh.dispose();
+  }
+  private clear() {
+    for (const entry of this.tiles.values()) this.release(entry);
+    this.tiles.clear();
+  }
+  dispose() {
+    this.clear();
+    this.geometry.dispose();
+    this.material.dispose();
+  }
+}

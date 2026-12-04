@@ -1,3 +1,5 @@
+import { seasonById } from '@phuot/content';
+import { FlowerLayer } from './FlowerLayer';
 import { CutsceneStage } from '../cutscene/CutsceneStage';
 import type { GroupRideSync } from '../net/group-ride-sync';
 import type { PhotoSession } from '../net/group-photo';
@@ -615,6 +617,7 @@ class RideSession {
 // Keep simulation orchestration outside React; components only mount and draw the runtime.
 class WorldRuntime {
   readonly scenery: SceneryLayer;
+  readonly flowers = new FlowerLayer();
   readonly water: WaterLayer;
   readonly guardRails: GuardRailLayer;
   readonly landmarks: LandmarkLayer;
@@ -702,6 +705,7 @@ class WorldRuntime {
       landmarks.map((l) => ({ x: l.x, z: l.y, radiusM: l.exclusionM })),
       data.route.id,
     );
+    scene.add(this.flowers.group);
     scene.add(this.roads.group, this.terrain.group, this.scenery.group, this.landmarks.group);
   }
 
@@ -822,7 +826,11 @@ class WorldRuntime {
     } else this.clearRemoteRiders();
     // Continuing a saved trip changes sim.seed after the world was constructed.
     if (this.ride) this.scenery.setSeed(this.ride.sim.seed);
+    const season = seasonById(this.ride?.sim.seasonId ?? 'hoa-dao');
+    this.scenery.setSeason(season);
+    this.terrain.setSeason(season);
     this.scenery.update(this.terrain, camera);
+    this.flowers.update(this.terrain, this.scenery, season, this.ride?.sim.seed ?? 1, camera);
     this.landmarks.update(camera, this.terrain.group);
     this.markers.update(this.ride?.state ?? this.flyPosition, camera, this.terrain.group);
     // POI signs belong to navigation and can obscure actors at the scene origin.
@@ -883,6 +891,8 @@ class WorldRuntime {
     this.water.dispose();
     scene.remove(this.guardRails.group);
     this.guardRails.dispose();
+    scene.remove(this.flowers.group);
+    this.flowers.dispose();
     this.scenery.dispose();
     this.landmarks.dispose();
     scene.remove(this.markers.group);
