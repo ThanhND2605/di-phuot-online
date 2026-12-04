@@ -71,6 +71,8 @@ export function createPassportStore(deps: PassportStoreDeps): StoreApi<PassportS
   let refreshing: Promise<void> | undefined;
   // The nil owner is only used to reuse shared dedupe for the ownerless RAM queue.
   const unboundOwner = '00000000-0000-0000-0000-000000000000';
+  // Account initialization can fail before setUser runs, so restore ownerless stamps here.
+  const initialUnbound = deps.storage.loadUnboundStamps();
 
   return createStore<PassportStoreState>((set, get) => {
     const active = (token: number, userId: string | null) =>
@@ -198,9 +200,9 @@ export function createPassportStore(deps: PassportStoreDeps): StoreApi<PassportS
       userId: null,
       confirmed: [],
       pending: [],
-      unbound: [],
+      unbound: initialUnbound.ok ? initialUnbound.value : [],
       status: 'idle',
-      error: null,
+      error: initialUnbound.ok ? null : initialUnbound.reason,
       localSaveFailed: false,
       setUser: (userId, options) => {
         if (disposed) return;
