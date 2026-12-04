@@ -830,7 +830,10 @@ class WorldRuntime {
     this.scenery.setSeason(season);
     this.terrain.setSeason(season);
     this.scenery.update(this.terrain, camera);
-    this.flowers.update(this.terrain, this.scenery, season, this.ride?.sim.seed ?? 1, camera);
+    // Hoạt cảnh dùng sân khấu riêng; không dựng LOD hoa theo camera sân khấu.
+    this.flowers.group.visible = !this.ride?.sim.cutscene;
+    if (this.flowers.group.visible)
+      this.flowers.update(this.terrain, this.scenery, season, this.ride?.sim.seed ?? 1, camera);
     this.landmarks.update(camera, this.terrain.group);
     this.markers.update(this.ride?.state ?? this.flyPosition, camera, this.terrain.group);
     // POI signs belong to navigation and can obscure actors at the scene origin.
@@ -946,6 +949,9 @@ function Scene({
     runtime.current?.ride?.sim.setPassport(passport);
   }, [passport, data, scene, gl]);
   useFrame(({ camera, gl }, dt) => {
+    // Đọc số liệu frame trước để đo chi phí cảnh mà không tạo thêm lượt render.
+    const telemetry = document.querySelector<HTMLElement>('[data-ride-speed]');
+    if (telemetry) telemetry.dataset.renderTriangles = String(gl.info.render.triangles);
     runtime.current?.update(camera, dt, report, gl.info.render.calls);
     positionRef.current = runtime.current?.ride?.state ?? null;
   });

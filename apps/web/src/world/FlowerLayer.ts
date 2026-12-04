@@ -4,6 +4,7 @@ import {
   BufferAttribute,
   BufferGeometry,
   Camera,
+  Mesh,
   Color,
   Group,
   InstancedMesh,
@@ -51,6 +52,9 @@ export class FlowerLayer {
   private tiles = new Map<string, FlowerTile>();
   private geometry = flowerTuft();
   private material = new MeshLambertMaterial({ color: '#ffffff', flatShading: true });
+  // Cache theo mesh đất: LOD đổi không cần phân bucket tam giác và đặt mảng lại.
+  private surfaces = new WeakMap<Mesh, ReturnType<typeof createSurfaceSampler>>();
+  private patches = new WeakMap<Mesh, ReturnType<typeof placeFlowers>>();
   private signature = '';
   count = 0;
   update(
@@ -63,6 +67,7 @@ export class FlowerLayer {
     const signature = `${season.id}:${seed}`;
     if (signature !== this.signature) {
       this.clear();
+      this.patches = new WeakMap();
       this.signature = signature;
     }
     for (const [key, entry] of this.tiles)
@@ -91,17 +96,25 @@ export class FlowerLayer {
         if (old?.signature === viewSignature) continue;
         const ground = terrain.meshes.get(key);
         if (!ground) continue;
-        const sample = createSurfaceSampler(ground);
-        const patches = placeFlowers(scenery.placementInput(tile), season.flowerField);
+        let sample = this.surfaces.get(ground);
+        if (!sample) {
+          sample = createSurfaceSampler(ground);
+          this.surfaces.set(ground, sample);
+        }
+        let patches = this.patches.get(ground);
+        if (!patches) {
+          patches = placeFlowers(scenery.placementInput(tile), season.flowerField);
+          this.patches.set(ground, patches);
+        }
         const work = patches.map((patch) => {
           const distance = Math.hypot(patch.x - viewX, -patch.z - viewZ);
           // Gần đường/camera luôn giữ ít nhất nửa mật độ, xa giảm mạnh để tiết kiệm GPU.
           const count =
             distance < 370
-              ? Math.round(96 * Math.max(0.5, scenery.detail.level))
+              ? Math.round(64 * Math.max(0.5, scenery.detail.level))
               : distance < 670
-                ? Math.round(32 * scenery.detail.level)
-                : Math.round(8 * scenery.detail.level);
+                ? Math.round(16 * scenery.detail.level)
+                : 0;
           return { patch, count };
         });
         const mesh = new InstancedMesh(

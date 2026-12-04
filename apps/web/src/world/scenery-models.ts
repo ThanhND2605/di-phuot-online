@@ -176,15 +176,9 @@ export function createSceneryModel(kind: SceneryModel, season?: SeasonParams) {
         for (let col = 0; col < 8; col++) {
           const color =
             season.flowerField.colors[(row + col * 2) % season.flowerField.colors.length]!;
+          // Bông nhỏ chỉ cần mặt chóp nhìn từ trên; bỏ thân khuất trong luống để giảm đỉnh.
           part(
-            new CylinderGeometry(0.06, 0.08, 0.65, 3),
-            '#608342',
-            col * 0.85 - 2.975,
-            0.4,
-            row * 0.82 - 2.46,
-          );
-          part(
-            new IcosahedronGeometry(0.53, 0),
+            new ConeGeometry(0.53, 0.18, 4, 1, true),
             color,
             col * 0.85 - 2.975,
             0.75 + (col % 2) * 0.12,
