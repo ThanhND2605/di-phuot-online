@@ -1,4 +1,70 @@
 export const vi = {
+  'passport.title': 'Hộ chiếu và tài khoản',
+  'passport.close': 'Đóng',
+  'passport.stamps': 'Dấu hành trình',
+  'passport.savedCount': 'Đã lưu {count} / {total}',
+  'passport.pendingCount': 'Đang chờ đồng bộ {count}',
+  'passport.localCount': 'Chỉ lưu trên máy này {count}',
+  'passport.saved': 'Đã lưu',
+  'passport.pending': 'Chờ đồng bộ',
+  'passport.local': 'Chỉ trên máy',
+  'passport.unvisited': 'Chưa tới',
+  'passport.visitedAt': 'Ngày ghé:',
+  'passport.retry': 'Thử lại',
+  'passport.sync.syncing': 'Đang đồng bộ…',
+  'passport.sync.waiting': 'Đang chờ kết nối hoặc phiên đăng nhập để đồng bộ.',
+  'passport.sync.error': 'Chưa thể đồng bộ dấu.',
+  'passport.localSaveFailed': 'Chưa lưu được dấu trên máy; có thể mất khi đóng trang.',
+  'passport.error.network': 'Chờ mạng: chưa kết nối được máy chủ. Dấu vẫn đang chờ đồng bộ.',
+  'passport.error.auth': 'Phiên đăng nhập cần được làm mới. Hãy thử lại hoặc đăng nhập lại.',
+  'passport.error.rateLimited': 'Máy chủ đang giới hạn yêu cầu. Hãy chờ một chút rồi thử lại.',
+  'passport.error.forbidden': 'Tài khoản chưa có quyền lưu dấu. Hãy liên hệ người quản trị.',
+  'passport.error.invalid': 'Dữ liệu dấu chưa hợp lệ nên chưa được đồng bộ.',
+  'passport.error.userMismatch':
+    'Tài khoản đã thay đổi. Dấu của tài khoản cũ không được chuyển sang tài khoản mới.',
+  'passport.error.unavailable':
+    'Bộ nhớ trên máy không khả dụng. Hãy kiểm tra quyền lưu trữ của trình duyệt.',
+  'passport.error.corrupt': 'Dữ liệu hộ chiếu trên máy bị hỏng và không đọc được.',
+  'passport.error.write-failed':
+    'Không ghi được dữ liệu hộ chiếu trên máy. Hãy kiểm tra dung lượng lưu trữ.',
+  'passport.error.unconfigured': 'Chưa cấu hình dịch vụ đồng bộ. Dấu hiện chỉ lưu trên máy.',
+  'account.title': 'Bạn đồng hành',
+  'account.guest': 'Khách',
+  'account.upgrade': 'Lưu tài khoản',
+  'account.signIn': 'Đăng nhập',
+  'account.signOut': 'Đăng xuất',
+  'account.cancel': 'Huỷ',
+  'account.busy': 'Đang xử lý…',
+  'account.email': 'Email',
+  'account.password': 'Mật khẩu',
+  'account.repeatPassword': 'Nhập lại mật khẩu',
+  'account.passwordMismatch': 'Mật khẩu nhập lại chưa khớp.',
+  'account.passwordNote':
+    'Mật khẩu ít nhất 6 ký tự. Chưa có chức năng quên mật khẩu, hãy ghi nhớ mật khẩu.',
+  'account.guestWarning':
+    'Dấu của khách không chuyển sang tài khoản đăng nhập. Bạn có thể không truy cập lại được dấu của khách sau khi mất phiên đăng nhập. Hãy lưu tài khoản khách trước nếu muốn giữ quyền truy cập.',
+  'account.signOutPending':
+    'Dấu chưa lên máy chủ vẫn giữ trên máy cho tài khoản này. Bạn cần đăng nhập lại đúng tài khoản trên máy này để đồng bộ. Đăng xuất?',
+  'account.deviceNote':
+    'Tài khoản đồng bộ dấu đã lên máy chủ. Chuyến đi và album vẫn thuộc trình duyệt này, không tự chuyển sang máy khác.',
+  'account.error.locked':
+    'Hãy rời phòng và kết thúc chuyến đi trước khi đổi tài khoản hoặc đăng xuất.',
+  'account.error.unconfigured': 'Chưa cấu hình dịch vụ tài khoản.',
+  'account.error.network': 'Không kết nối được máy chủ. Hãy kiểm tra mạng và thử lại.',
+  'account.error.noSession': 'Chưa có phiên khách để lưu tài khoản. Hãy kết nối mạng và thử lại.',
+  'account.error.userChanged':
+    'Phiên tài khoản đã thay đổi. Hãy kiểm tra tài khoản hiện tại trước khi thử lại.',
+  'account.error.emailTaken':
+    'Email đã có tài khoản. Bạn có thể huỷ và chọn Đăng nhập; dấu của khách không được gộp vào tài khoản đó.',
+  'account.error.invalidEmail': 'Hãy nhập email hợp lệ, có dạng a@b.',
+  'account.error.weakPassword':
+    'Mật khẩu cần ít nhất 6 ký tự và đáp ứng yêu cầu bảo mật của dịch vụ.',
+  'account.error.invalidCredentials': 'Email hoặc mật khẩu chưa đúng.',
+  'account.error.emailNotConfirmed':
+    'Dịch vụ vẫn yêu cầu xác nhận email, chưa đúng cấu hình tài khoản của trò chơi. Hãy liên hệ người quản trị.',
+  'account.error.rateLimited': 'Thao tác quá nhanh. Hãy chờ một chút rồi thử lại.',
+  'account.error.unknown': 'Chưa hoàn tất thao tác tài khoản. Hãy thử lại.',
+
   'group.activity.crash': 'Ngã xe',
   'group.activity.rescue': 'Đang được cứu hộ',
   'group.activity.eating': 'Đang ăn',
