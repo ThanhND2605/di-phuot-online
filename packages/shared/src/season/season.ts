@@ -42,13 +42,42 @@ export const SeasonParamsSchema = z
   .strict();
 export type SeasonParams = z.infer<typeof SeasonParamsSchema>;
 
-// Chỉ khai báo hợp đồng để test chấp nhận dẫn dắt phần triển khai S1.
 export function seasonForMonth(month: number): SeasonId {
-  void month;
-  throw new Error('not implemented');
+  if (!Number.isInteger(month) || month < 1 || month > 12) {
+    throw new RangeError(`Invalid month: ${month}`);
+  }
+  if (month <= 3) return 'hoa-dao';
+  if (month <= 6) return 'nuoc-do';
+  if (month <= 8) return 'he-lua-xanh';
+  if (month === 9) return 'lua-chin';
+  if (month <= 11) return 'tam-giac-mach';
+  return 'hoa-cai';
 }
 
 export function parseSeasons(data: unknown): readonly SeasonParams[] {
-  void data;
-  throw new Error('not implemented');
+  const seasons = SeasonParamsSchema.array().parse(data);
+  if (seasons.length !== SEASON_IDS.length) {
+    throw new Error(`Expected exactly ${SEASON_IDS.length} seasons`);
+  }
+
+  const ids = new Set<SeasonId>();
+  for (const season of seasons) {
+    if (ids.has(season.id)) throw new Error(`duplicate id: ${season.id}`);
+    ids.add(season.id);
+  }
+
+  const monthOwners = new Map<number, SeasonId>();
+  for (const season of seasons) {
+    for (const month of season.months) {
+      if (monthOwners.has(month)) throw new Error(`month ${month} is assigned more than once`);
+      monthOwners.set(month, season.id);
+    }
+  }
+  for (let month = 1; month <= 12; month += 1) {
+    if (!monthOwners.has(month)) throw new Error(`month ${month} is missing`);
+    if (monthOwners.get(month) !== seasonForMonth(month)) {
+      throw new Error(`month ${month} season mismatch`);
+    }
+  }
+  return seasons;
 }
