@@ -5,6 +5,7 @@ import { stampKeyId, type PassportCatalogEntry } from '@phuot/shared';
 import type { PassportStoreState } from './passport-store';
 import type { AccountStoreState } from './account-store';
 import { AccountForm } from './AccountForm';
+import { usePassport } from './PassportProvider';
 import { t } from '../i18n';
 import { useLocale } from '../i18n/locale-store';
 import { stopNamesEn } from '@phuot/content';
@@ -19,6 +20,7 @@ type Props = {
 };
 
 export function PassportScreen({ passport, account, catalog, canSwitchAccount, onClose }: Props) {
+  const { recover } = usePassport();
   const state = useStore(passport);
   const auth = useStore(account);
   const locale = useLocale();
@@ -29,6 +31,7 @@ export function PassportScreen({ passport, account, catalog, canSwitchAccount, o
   const [mode, setMode] = useState<'upgrade' | 'signIn' | null>(null);
   const guest = !auth.session || auth.session.isAnonymous;
   const busy = auth.status !== 'ready';
+  const needsGuest = state.userId === null && state.unbound.length > 0;
   useEffect(() => {
     if (!refreshed.current && passport.getState().userId) {
       refreshed.current = true;
@@ -187,13 +190,17 @@ export function PassportScreen({ passport, account, catalog, canSwitchAccount, o
               {t('passport.localSaveFailed', locale)}
             </p>
           )}
-          {(state.error ||
+          {(needsGuest ||
+            state.error ||
             state.status === 'waiting' ||
             state.status === 'error' ||
             state.localSaveFailed) && (
             <button
               disabled={state.status === 'syncing'}
-              onClick={() => passport.getState().retry()}
+              onClick={() => {
+                if (needsGuest) void recover();
+                else passport.getState().retry();
+              }}
             >
               {t('passport.retry', locale)}
             </button>

@@ -9,6 +9,7 @@ import { useGameStore } from '../state/game-store';
 import type { PassportSink } from '../ride/sim-session';
 import { createPassportStore } from './passport-store';
 import { createAccountStore } from './account-store';
+import { createGuestRecovery } from './guest-recovery';
 
 function createStores() {
   const passport = createPassportStore({
@@ -45,11 +46,13 @@ function createStores() {
       return session?.preparing === true && (!room || room.getState().status === 'idle');
     },
   });
+  const recover = createGuestRecovery({ account, passport, isOnline: () => navigator.onLine });
   let mounts = 0;
   let initialized = false;
   return {
     passport,
     account,
+    recover,
     catalog: buildPassportCatalog(haGiangNetwork),
     mount() {
       mounts++;
@@ -81,7 +84,7 @@ function createStores() {
 
 type PassportContextValue = Pick<
   ReturnType<typeof createStores>,
-  'passport' | 'account' | 'catalog'
+  'passport' | 'account' | 'catalog' | 'recover'
 > & {
   sink: PassportSink;
 };
@@ -96,11 +99,17 @@ export function PassportProvider({ children }: { children: ReactNode }) {
   const value = useMemo(() => ({ ...stores, sink }), [stores, sink]);
   useEffect(() => {
     const unmount = stores.mount();
-    const online = () => stores.passport.getState().setOnline(navigator.onLine);
+    const online = () => {
+      stores.passport.getState().setOnline(navigator.onLine);
+      void stores.recover();
+    };
     const storageChanged = (event: StorageEvent) =>
       stores.passport.getState().handleStorageKey(event.key);
     const visible = () => {
-      if (document.visibilityState === 'visible') void stores.passport.getState().refresh();
+      if (document.visibilityState === 'visible') {
+        void stores.passport.getState().refresh();
+        void stores.recover();
+      }
     };
     window.addEventListener('online', online);
     window.addEventListener('offline', online);
