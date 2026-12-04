@@ -6,3 +6,4 @@ packages/shared/src/scenery/sky.test.ts 5b53073b079a # Bỏ khối skyAt cũ ghi
 packages/content/src/water.test.ts 30df55236816 # Test hành lang địa hình so với tuyến JSON gốc thay vì spline 57k điểm (quá giờ 5 s); assertion giữ nguyên (commit 21e4bda, người dùng duyệt 2026-11-13)
 apps/web/vite.config.ts beff5c814181 # T17: chỉ đăng ký plugin build sinh third-party-notices.txt (yêu cầu giấy phép MIT/BSD), không đổi cấu hình test; người dùng duyệt 2026-11-19
 packages/content/src/routes.test.ts 2e67e41875df # Gom vi phạm độ cao/khoảng cách thành 2 assertion thay vì ~16k expect() (quá giờ 5 s trên CI, run #65); điều kiện giữ nguyên kể cả NaN; người dùng duyệt 2026-11-25
+apps/web/playwright.config.ts 5f96387e4147 # T19: webServer e2e luôn để trống VITE_SUPABASE_URL/ANON_KEY như CI, tránh e2e local tạo user ẩn danh trên Supabase production (người dùng cho phép ngày 2026-12-04)
