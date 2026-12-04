@@ -19,6 +19,7 @@ import {
   forecastWeather,
 } from '@phuot/shared';
 import type {
+  StampKey,
   Cutscene,
   CrashTier,
   SaveGame,
@@ -93,7 +94,16 @@ export const CRASH_RECOVERY_MS: Readonly<Record<CrashTier, number>> = {
 // Giữ thời gian cứu hộ dự phòng khi content chưa có hoạt cảnh kéo xe.
 export const RESCUE_SCREEN_MS = 4000;
 
+export interface PassportSink {
+  recordArrival(key: StampKey): void;
+}
+
 export class SimSession {
+  setPassport(sink: PassportSink | undefined): void {
+    // P6A: acceptance-test stub; arrival integration follows in P6B.
+    void sink;
+  }
+
   private readonly persistentUrl: boolean;
   private readonly groupPersistentUrl: boolean;
   group: { code: string; difficultyId: DifficultyId; seed: number } | undefined;
