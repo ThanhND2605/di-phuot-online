@@ -1,6 +1,15 @@
 import type { vi } from './vi';
 
 export const en: Record<keyof typeof vi, string> = {
+  'hud.autopilot.label': 'Autopilot · L',
+  'hud.autopilot.controls': 'L: Autopilot',
+  'hud.autopilot.unavailableReal': 'Autopilot is unavailable on Real difficulty',
+  'hud.autopilot.arrived': 'Arrived at {stop}. Press L to continue',
+  'hud.autopilot.off': 'Autopilot off: {reason}',
+  'hud.autopilot.crash': 'crash',
+  'hud.autopilot.fuel': 'out of fuel',
+  'hud.autopilot.offroad': 'off road',
+  'hud.autopilot.deadEnd': 'dead end',
   'season.label': 'Trip season',
   'season.weatherHint':
     'Real weather is available only for the current season: Open-Meteo forecasts are for today.',

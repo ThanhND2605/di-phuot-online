@@ -1,4 +1,13 @@
 export const vi = {
+  'hud.autopilot.label': 'Tự lái · L',
+  'hud.autopilot.controls': 'L: Tự lái',
+  'hud.autopilot.unavailableReal': 'Tự lái không có ở độ khó Thật',
+  'hud.autopilot.arrived': 'Đã tới {stop}. Bấm L để đi tiếp',
+  'hud.autopilot.off': 'Tự lái đã tắt: {reason}',
+  'hud.autopilot.crash': 'ngã xe',
+  'hud.autopilot.fuel': 'hết xăng',
+  'hud.autopilot.offroad': 'ra ngoài đường',
+  'hud.autopilot.deadEnd': 'hết đường',
   'season.label': 'Mùa chuyến đi',
   'season.weatherHint':
     'Chỉ dùng thời tiết thật cho mùa hiện tại: dự báo Open-Meteo là của hôm nay.',
