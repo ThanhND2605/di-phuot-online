@@ -11,6 +11,7 @@ import {
   laneAssist,
 } from '@phuot/content';
 import {
+  AUTOPILOT_STOP_WINDOW_M,
   initSteerRide,
   RIDE_ROAD_HALF_WIDTH_M,
   routeFrameAt,
@@ -372,7 +373,7 @@ it('manual steering can leave the road and the resulting offroad surface disable
   expect(snapshot()).toMatchObject({ autopilotOn: false, autopilotOffReason: 'offroad' });
 });
 
-it('stops at the real Meo Vac landmark, then L continues to the existing trip prompt', () => {
+it('stops at the real Meo Vac landmark and opens the trip prompt on first arrival', () => {
   let ride = initSteerRide(haGiangNetwork, {
     segmentId: haGiangTrip.mainSegmentId,
     distM: haGiangRoute.lengthM - 300,
@@ -414,11 +415,9 @@ it('stops at the real Meo Vac landmark, then L continues to the existing trip pr
   drive();
   expect(snapshot()).toMatchObject({
     autopilotOn: false,
-    autopilotOffReason: 'stop',
-    autopilotNotice: { kind: 'arrivedStop', stopId: 'meo-vac' },
+    autopilotOffReason: 'tripPrompt',
+    autopilotNotice: null,
   });
-  key('KeyL');
-  drive();
   expect(session.busChoice).toBe(true);
   expect(snapshot()).toMatchObject({ autopilotOn: false, autopilotOffReason: 'tripPrompt' });
 });
@@ -452,4 +451,238 @@ it('a resumed group ride can use autopilot with only local simulation state', ()
   expect(session.steering(idle).throttle).toBeGreaterThan(0);
   expect(snapshot()).toMatchObject({ autopilotOn: true, autopilotNotice: null });
   expect(session.group?.code).toBe('ABC234');
+});
+
+// Use the shipped route frames, grade, lane assistance and physics on every tick.
+function realRoad(stopId: string, dir: 1 | -1 = 1, withTrip = false) {
+  const foundStop = haGiangRoute.stops.find((entry) => entry.id === stopId);
+  if (foundStop === undefined) throw new Error(`Missing real stop ${stopId}`);
+  const stop = foundStop;
+  let ride = initSteerRide(haGiangNetwork, {
+    segmentId: haGiangTrip.mainSegmentId,
+    distM: Math.min(haGiangRoute.lengthM, stop.distM - dir * 150),
+    dir,
+    odometerM: 0,
+    lateralM: 0,
+    speedMps: 0,
+    leanRad: 0,
+  });
+  const session = new SimSession(
+    defaultMotorbike,
+    difficulties,
+    new URLSearchParams('seed=1&weather=clear'),
+    ride,
+    { economy, haGiangPois, network: haGiangNetwork, ...(withTrip ? { trip: haGiangTrip } : {}) },
+    haGiangRoute,
+    { write: () => true },
+  );
+  const ctx: SteerRideContext = {
+    network: haGiangNetwork,
+    params: session.params,
+    dtS: 0.05,
+    assist: laneAssist.phuot,
+    roadHalfWidthM: RIDE_ROAD_HALF_WIDTH_M,
+    gradeAt: (road, at) => routeFrameAt(road.points, at).grade,
+    curvatureAt: (road, at) => routeFrameAt(road.points, at).curvaturePerM,
+    offRoad: { groundElevM: () => 100 },
+  };
+  function tick(input: RideInput = idle) {
+    ctx.params = session.params;
+    const command = { ...session.steering(input) };
+    const next = stepSteerRide(ride, command, ctx).state;
+    const road = haGiangNetwork.segments.find((entry) => entry.id === ride.segmentId);
+    if (road === undefined) throw new Error('Missing ride segment');
+    session.commit(ride, next, ctx.dtS, ctx.gradeAt(road, ride.distM) * ride.dir, input.brake);
+    ride = next;
+    return command;
+  }
+  function arrive() {
+    session.toggleAutopilot();
+    for (let i = 0; i < 2000 && session.autopilotOn; i++) tick();
+    expect(session.autopilotOn).toBe(false);
+    expect(Math.abs(ride.distM - stop.distM)).toBeLessThanOrEqual(AUTOPILOT_STOP_WINDOW_M);
+    expect(ride.speedMps).toBeLessThan(0.5);
+  }
+  function move(distM: number, dir: 1 | -1 = 1) {
+    const next = initSteerRide(haGiangNetwork, { ...ride, distM, dir, speedMps: 0 });
+    session.commit(ride, next, ctx.dtS, 0, 0);
+    ride = next;
+  }
+  return {
+    session,
+    tick,
+    arrive,
+    move,
+    stop,
+    get ride() {
+      return ride;
+    },
+  };
+}
+
+it.each([1, -1] as const)(
+  'holds the brakes for ten seconds on real Tham Ma slope dir %s',
+  (dir) => {
+    const game = realRoad('doc-tham-ma', dir);
+    game.arrive();
+    expect(snapshot().autopilotOffReason).toBe('stop');
+    expect(Math.abs(routeFrameAt(haGiangRoute.points, game.ride.distM).grade)).toBeGreaterThan(
+      0.01,
+    );
+    const at = game.ride.distM;
+    for (let i = 0; i < 200; i++) {
+      const command = game.tick({ ...idle, steer: i % 2 === 0 ? 1 : -1 });
+      expect(command).toMatchObject({ throttle: 0, brake: 1 });
+      expect(Math.abs(game.ride.distM - at)).toBeLessThanOrEqual(0.5);
+    }
+    expect(game.ride.speedMps).toBe(0);
+  },
+);
+
+it.each(['KeyW', 'KeyS', 'KeyL'])('%s releases the arrival brake on a real slope', (code) => {
+  const game = realRoad('doc-tham-ma', -1);
+  game.arrive();
+  const { input, key } = keyboard();
+  expect(game.tick()).toMatchObject({ throttle: 0, brake: 1 });
+  key(code);
+  if (code === 'KeyL') {
+    expect(game.session.autopilotOn).toBe(true);
+    for (let i = 0; i < 160; i++) game.tick(input.update(0.05));
+    expect(game.ride.distM).toBeLessThan(game.stop.distM - AUTOPILOT_STOP_WINDOW_M);
+  } else {
+    key(code, { up: true });
+    expect(game.tick(input.update(0.05))).toMatchObject({ throttle: 0, brake: 0 });
+  }
+});
+
+it.each([false, true])(
+  'enabling 150 m before a stop still stops there (reenable=%s)',
+  (reenable) => {
+    const game = setup('phuot', 850);
+    game.session.toggleAutopilot();
+    if (reenable) {
+      game.session.toggleAutopilot();
+      game.session.toggleAutopilot();
+    }
+    for (let i = 0; i < 2000 && game.session.autopilotOn; i++) game.tick();
+    expect(snapshot()).toMatchObject({
+      autopilotOffReason: 'stop',
+      autopilotNotice: { kind: 'arrivedStop', stopId: 'rest' },
+    });
+    expect(Math.abs(game.ride.distM - 1000)).toBeLessThanOrEqual(AUTOPILOT_STOP_WINDOW_M);
+  },
+);
+
+it('manually braking at a stop then L continues past it', () => {
+  const game = setup('phuot', 995);
+  for (let i = 0; i < 20; i++) game.tick({ ...idle, brake: 1 });
+  expect(game.ride.speedMps).toBe(0);
+  game.session.toggleAutopilot();
+  for (let i = 0; i < 160; i++) game.tick();
+  expect(game.ride.distM).toBeGreaterThan(1100);
+  expect(game.session.autopilotOn).toBe(true);
+});
+
+it.each(['bus', 'continue'] as const)(
+  'answers %s at the first autopilot Meo Vac arrival',
+  (choice) => {
+    const game = realRoad('meo-vac', 1, true);
+    game.arrive();
+    expect(game.session.busChoice).toBe(true);
+    expect(snapshot()).toMatchObject({ autopilotOffReason: 'tripPrompt', autopilotNotice: null });
+    if (choice === 'bus') {
+      game.session.chooseBus();
+      expect(game.session.busChoice).toBe(false);
+      expect(game.session.finished).toBe(true);
+      expect(game.session.stats).toMatchObject({ finished: true, finishKind: 'bus' });
+    } else {
+      game.session.chooseContinue();
+      expect(game.session.paused).toBe(false);
+      for (let i = 0; i < 20; i++) game.tick();
+      expect(game.session.busChoice).toBe(false);
+      game.session.toggleAutopilot();
+      for (let i = 0; i < 500 && game.ride.segmentId !== haGiangTrip.loopSegmentId; i++)
+        game.tick();
+      expect(game.ride.segmentId).toBe(haGiangTrip.loopSegmentId);
+      expect(game.session.busChoice).toBe(false);
+      expect(game.session.loopVisited).toBe(true);
+      expect(game.session.finished).toBe(false);
+    }
+  },
+);
+
+it('reverse Meo Vac arrival remains an ordinary stop', () => {
+  const game = realRoad('meo-vac', -1, true);
+  game.arrive();
+  expect(game.session.busChoice).toBe(false);
+  expect(snapshot()).toMatchObject({
+    autopilotOffReason: 'stop',
+    autopilotNotice: { kind: 'arrivedStop', stopId: 'meo-vac' },
+  });
+});
+
+it('keeps holding the brake after a dead end until a manual pedal', () => {
+  const game = setup('phuot', 200, 0, -1);
+  game.session.toggleAutopilot();
+  for (let i = 0; i < 1500 && game.session.autopilotOn; i++) game.tick();
+  expect(snapshot().autopilotOffReason).toBe('deadEnd');
+  const at = game.ride.distM;
+  for (let i = 0; i < 200; i++) {
+    game.tick();
+    expect(game.session.steering(idle).brake).toBe(1);
+    expect(Math.abs(game.ride.distM - at)).toBeLessThanOrEqual(0.5);
+  }
+  expect(game.session.steering({ ...idle, throttle: 1 })).toMatchObject({ throttle: 1, brake: 0 });
+});
+
+it('Meo Vac remains an ordinary stop after answering the manual trip prompt', () => {
+  const game = realRoad('meo-vac', 1, true);
+  game.move(haGiangRoute.lengthM);
+  expect(game.session.busChoice).toBe(true);
+  game.session.chooseContinue();
+  game.move(game.stop.distM - 60);
+  game.arrive();
+  expect(game.session.busChoice).toBe(false);
+  expect(snapshot()).toMatchObject({
+    autopilotOffReason: 'stop',
+    autopilotNotice: { kind: 'arrivedStop', stopId: 'meo-vac' },
+  });
+});
+
+it.each(['crash', 'rescue', 'fuelRescue', 'finish'] as const)(
+  'clears arrival braking on %s',
+  (reset) => {
+    const game = setup('phuot', 850);
+    game.session.toggleAutopilot();
+    for (let i = 0; i < 2000 && game.session.autopilotOn; i++) game.tick();
+    expect(game.session.steering(idle).brake).toBe(1);
+    if (reset === 'crash') {
+      expect(game.session.crash(20)).toBe(true);
+      game.session.endCrash();
+    } else if (reset === 'rescue') {
+      game.session.cliffFall({ minutes: 10, priceVnd: 0 });
+      game.session.endRescue();
+    } else if (reset === 'fuelRescue') {
+      game.session.state.fuelL = 0;
+      expect(game.session.callRescue()).toBe('success');
+    } else {
+      game.move({ distM: route.lengthM });
+      expect(game.session.finished).toBe(true);
+    }
+    expect(game.session.steering(idle)).toMatchObject({ throttle: 0, brake: 0 });
+  },
+);
+
+it('enabling while still moving inside the arrival window does not skip an unvisited stop', () => {
+  const game = setup('phuot', 975);
+  game.move({ speedMps: 2 });
+  game.session.toggleAutopilot();
+  for (let i = 0; i < 200 && game.session.autopilotOn; i++) game.tick();
+  expect(snapshot()).toMatchObject({
+    autopilotOn: false,
+    autopilotOffReason: 'stop',
+    autopilotNotice: { kind: 'arrivedStop', stopId: 'rest' },
+  });
+  expect(game.ride.speedMps).toBeLessThan(0.5);
+  expect(Math.abs(game.ride.distM - 1000)).toBeLessThanOrEqual(AUTOPILOT_STOP_WINDOW_M);
 });
