@@ -7,3 +7,4 @@ packages/content/src/water.test.ts 30df55236816 # Test hành lang địa hình s
 apps/web/vite.config.ts beff5c814181 # T17: chỉ đăng ký plugin build sinh third-party-notices.txt (yêu cầu giấy phép MIT/BSD), không đổi cấu hình test; người dùng duyệt 2026-11-19
 packages/content/src/routes.test.ts 2e67e41875df # Gom vi phạm độ cao/khoảng cách thành 2 assertion thay vì ~16k expect() (quá giờ 5 s trên CI, run #65); điều kiện giữ nguyên kể cả NaN; người dùng duyệt 2026-11-25
 apps/web/playwright.config.ts 5f96387e4147 # T19: webServer e2e luôn để trống VITE_SUPABASE_URL/ANON_KEY như CI, tránh e2e local tạo user ẩn danh trên Supabase production (người dùng cho phép ngày 2026-12-04)
+packages/content/src/events.test.ts 0c44739ea2d3 # T21: kiểm tra 10 sự kiện gốc chỉ trong nhóm quanh năm (không có trường seasons) vì T21 thêm 6 sự kiện theo mùa; danh sách 10 ID giữ nguyên (commit 3802b94, người dùng duyệt 2026-12-05)
