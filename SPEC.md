@@ -187,4 +187,11 @@ Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 (T23 C1 làm song song 
   - [x] W (M2): nối mùa vào phiên chơi (thời tiết, rét, giá ăn/ngủ cả lúc tính tiền lẫn menu, sự kiện, save, mùa phòng; vào lại phòng lệch mùa bị từ chối).
   - [x] S5 (M2): chọn mùa ở màn chuẩn bị, lobby hiện mùa, i18n, e2e.
   - [x] S6 (M3): hình ảnh theo mùa (màu đất, ruộng bậc thang, cây nở hoa, ruộng hoa instanced), ảnh chụp e2e mỗi mùa.
-- [ ] **T20 Lofi tự lái.** Tự lái trên mạng đường (giảm tốc vào cua/dốc, giữ làn, dừng ở điểm dừng), nhạc lofi CC0 phát bằng HTMLAudioElement, phím `L`, không có ở độ khó Thật.
+- [ ] **T20 Lofi tự lái.** Tự lái trên mạng đường (giảm tốc vào cua/dốc, giữ làn, dừng ở điểm dừng), phím `L`, không có ở độ khó Thật; trình phát nhạc riêng phát bằng HTMLAudioElement.
+  Người dùng chốt 2026-12-05: tự lái ở ngã rẽ đi tiếp đường đang đi (A/D gần ngã rẽ để rẽ); tới điểm dừng thì phanh dừng hẳn và tắt tự lái, bấm L đi tiếp (điểm vừa dừng không dừng lại); tới Mèo Vạc tắt tự lái, hộp chọn như cũ. Khi tự lái: A/D bẻ lái tạm thời rồi giữ làn mới; W/S, ngã xe, hết xăng, hoạt cảnh, menu điểm dừng, ra ngoài đường thì tắt. Đi nhóm vẫn dùng được. Nhạc tách khỏi tự lái, mở bất cứ lúc nào (phím `M`/nút HUD, mọi độ khó), không lưu bài trong repo, không có khung video: 3 nguồn — tìm bài trên Jamendo API (`VITE_JAMENDO_CLIENT_ID`, ghi tên tác giả bài đang phát), đài radio lofi qua Radio Browser API (chỉ luồng https), file nhạc trên máy (chỉ phát tại máy, không tải lên). Bỏ ZingMP3 (không có API công khai) và YouTube (bắt buộc hiện khung video).
+  - [ ] A1 (M2): test chấp nhận logic tự lái (shared + chạy thử trên dữ liệu thật). Test trước.
+  - [ ] A2 (M2): logic tự lái thuần `packages/shared/src/ride/autopilot.ts`.
+  - [ ] M-A (M2): schema + hàm thuần cho Radio Browser/Jamendo (shared).
+  - [ ] M-B (M2): trình phát HTMLAudioElement + client Radio Browser/Jamendo (web).
+  - [ ] W (M2): nối tự lái vào game (phím L, HUD, luật tắt), e2e.
+  - [ ] M-C (M2): bảng nhạc (3 tab), i18n, e2e.
