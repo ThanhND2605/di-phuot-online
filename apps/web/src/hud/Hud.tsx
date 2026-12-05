@@ -7,6 +7,7 @@ import { TripSummary } from './TripSummary';
 import { PhotoPanel } from './PhotoPanel';
 import { GroupPhotoHud } from './GroupPhotoHud';
 import { EventCard } from './EventCard';
+import { MusicPanel } from './MusicPanel';
 import { BackpackPanel } from './BackpackPanel';
 import { useEffect, useState } from 'react';
 import type { RefObject } from 'react';
@@ -681,6 +682,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
             {t('photo.entry')}
           </button>
         )}
+        {!fly && <MusicPanel visible={!photo && !finished && !cutscene} />}
         {!fly && <EventCard />}
         <footer className="hud-footer">
           <span>{t(fly ? 'world.controls' : 'ride.controls')}</span>

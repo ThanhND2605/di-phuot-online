@@ -2029,3 +2029,236 @@
   font-size: 12px;
   color: #786456;
 }
+
+.music-entry {
+  position: absolute;
+  right: 24px;
+  top: 242px;
+  pointer-events: auto;
+}
+.hud:has(.hud-clock [role='status']) .music-entry {
+  top: 292px;
+}
+.hud:has(.music-entry) .group-photo-entry {
+  top: 340px;
+}
+.music-playing {
+  padding: 10px 16px;
+  pointer-events: auto;
+}
+.music-playing-compact {
+  position: absolute;
+  top: 298px;
+  right: 24px;
+  width: 260px;
+  min-height: 58px;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hud:has(.hud-clock [role='status']) .music-playing-compact {
+  top: 348px;
+}
+.music-playing-compact .music-track {
+  flex: 1;
+}
+.music-playing-compact .music-track > small:first-child {
+  display: none;
+}
+.music-playing-compact .music-track strong {
+  font-size: 13px;
+  line-height: 16px;
+}
+.music-playing-compact .music-track small {
+  font-size: 10px;
+  line-height: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.music-playing-compact .music-controls {
+  flex: none;
+  margin: 0;
+}
+.music-playing-compact .music-controls button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+.music-track {
+  min-width: 0;
+}
+.music-track strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.music-track small {
+  display: block;
+  font-size: 12px;
+}
+.music-track a {
+  margin-left: 8px;
+  color: #72513b;
+}
+.music-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.music-controls input {
+  min-width: 0;
+  width: 100%;
+  accent-color: #718960;
+}
+.music-controls button {
+  min-width: 44px;
+}
+.music-backdrop {
+  z-index: 6;
+}
+.music-panel {
+  width: min(520px, calc(100vw - 24px));
+  padding: 20px;
+  max-height: calc(100dvh - 190px);
+  overflow: auto;
+  pointer-events: auto;
+}
+.music-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 18px 0;
+}
+.music-tabs button {
+  flex: 1;
+  padding: 10px 6px;
+}
+.music-tabs [aria-selected='true'] {
+  background: #dceacb;
+  border-color: #7d946b;
+}
+.music-body {
+  min-height: 160px;
+}
+.music-search {
+  display: flex;
+  gap: 8px;
+}
+.music-search input {
+  min-width: 0;
+  flex: 1;
+  border: 2px solid #d2b99d;
+  border-radius: 14px;
+  padding: 10px;
+  background: #fffdf7;
+  font: inherit;
+}
+.music-message {
+  padding: 16px 0;
+  font-size: 14px;
+}
+.music-message button {
+  display: block;
+  margin-top: 12px;
+}
+.music-results {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.music-results button {
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.music-file {
+  display: grid;
+  gap: 20px;
+  padding: 12px 0;
+}
+.music-file input {
+  display: block;
+  max-width: 100%;
+  margin-top: 12px;
+}
+.music-panel :focus-visible,
+.music-playing :focus-visible {
+  outline: 3px solid #46624f;
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  .music-entry {
+    top: 230px;
+    right: 12px;
+    font-size: 12px;
+  }
+  .hud:has(.hud-clock [role='status']) .music-entry {
+    top: 275px;
+  }
+  .music-playing-compact {
+    top: 282px;
+    right: 12px;
+    width: 112px;
+    gap: 4px;
+    padding: 4px;
+  }
+  .hud:has(.hud-clock [role='status']) .music-playing-compact {
+    top: 327px;
+  }
+  .music-panel {
+    padding: 14px;
+    box-sizing: border-box;
+  }
+  .music-tabs button {
+    font-size: 12px;
+  }
+}
+
+.music-panel,
+.music-playing {
+  background: #fff9eb;
+}
+.music-panel:focus {
+  outline: none;
+}
+.music-panel .music-playing {
+  position: static;
+  transform: none;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 16px;
+  background: #f2ecd9;
+  box-shadow: none;
+}
+.music-file label {
+  position: relative;
+}
+.music-file input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.music-file label:focus-within {
+  outline: 3px solid #46624f;
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  .hud:has(.music-entry) .hud-upcoming {
+    top: 180px;
+    left: 12px;
+    transform: none;
+    width: 134px;
+    max-width: 134px;
+    box-sizing: border-box;
+    font-size: 12px;
+  }
+}
