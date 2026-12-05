@@ -291,3 +291,165 @@ describe('MusicPlayer', () => {
     expect(player.getSnapshot().status).toBe('idle');
   });
 });
+
+describe('MusicPlayer playback deadlines', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    players.forEach((player) => player.dispose());
+    vi.useRealTimers();
+  });
+
+  it('releases a hung startup at 15 seconds and allows retrying', async () => {
+    const { player, audio } = setup();
+    audio.play.mockImplementationOnce(() => new Promise<void>(() => undefined));
+    void player.playQueue([radio]);
+    vi.advanceTimersByTime(14_999);
+    expect(player.getSnapshot().status).toBe('loading');
+    vi.advanceTimersByTime(1);
+    expect(player.getSnapshot()).toMatchObject({ status: 'error', error: 'media' });
+    expect(audio.src).toBe('');
+    expect(audio.pause).toHaveBeenCalledTimes(1);
+    expect(audio.load).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+    await player.resume();
+    expect(audio.src).toBe(radio.streamUrl);
+    expect(player.getSnapshot()).toMatchObject({ status: 'playing', error: undefined });
+  });
+
+  it('clears the startup deadline when play resolves before it', async () => {
+    const { player, audio } = setup();
+    let resolvePlay: (() => void) | undefined;
+    audio.play.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (resolvePlay = resolve)),
+    );
+    const pending = player.playQueue([radio]);
+    vi.advanceTimersByTime(14_999);
+    if (resolvePlay === undefined) throw new Error('Missing pending play');
+    resolvePlay();
+    await pending;
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(40_000);
+    expect(player.getSnapshot()).toMatchObject({ status: 'playing', error: undefined });
+    expect(audio.src).toBe(radio.streamUrl);
+  });
+
+  it('clears the startup deadline on rejection', async () => {
+    const { player, audio } = setup();
+    audio.play.mockRejectedValueOnce(new DOMException('Denied', 'NotAllowedError'));
+    await player.playQueue([radio]);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(15_000);
+    expect(player.getSnapshot()).toMatchObject({ status: 'error', error: 'blocked' });
+  });
+
+  it('does not let an old startup deadline overwrite a new track', async () => {
+    const { player, audio } = setup();
+    audio.play.mockImplementationOnce(() => new Promise<void>(() => undefined));
+    void player.playQueue([song]);
+    vi.advanceTimersByTime(10_000);
+    await player.playQueue([radio]);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(40_000);
+    expect(player.getSnapshot()).toMatchObject({
+      status: 'playing',
+      track: radio,
+      error: undefined,
+    });
+    expect(audio.src).toBe(radio.streamUrl);
+  });
+
+  it('ignores late completion without clearing the new generation deadline', async () => {
+    const { player, audio } = setup();
+    let resolveOld: (() => void) | undefined;
+    audio.play
+      .mockImplementationOnce(() => new Promise<void>((resolve) => (resolveOld = resolve)))
+      .mockImplementationOnce(() => new Promise<void>(() => undefined));
+    const old = player.playQueue([song]);
+    vi.advanceTimersByTime(10_000);
+    void player.playQueue([radio]);
+    if (resolveOld === undefined) throw new Error('Missing old play');
+    resolveOld();
+    await old;
+    vi.advanceTimersByTime(5_000);
+    expect(player.getSnapshot()).toMatchObject({ status: 'loading', track: radio });
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(10_000);
+    expect(player.getSnapshot()).toMatchObject({ status: 'error', error: 'media' });
+    expect(audio.src).toBe('');
+  });
+
+  it.each(['stalled', 'waiting'])('releases a stream after 20 seconds of %s', async (event) => {
+    const { player, audio } = setup();
+    await player.playQueue([radio]);
+    audio.dispatchEvent(new Event(event));
+    vi.advanceTimersByTime(19_999);
+    expect(player.getSnapshot().status).toBe('playing');
+    audio.dispatchEvent(new Event(event));
+    vi.advanceTimersByTime(1);
+    expect(player.getSnapshot()).toMatchObject({ status: 'error', error: 'media' });
+    expect(audio.src).toBe('');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(['playing', 'timeupdate'])('clears a stall on %s', async (event) => {
+    const { player, audio } = setup();
+    await player.playQueue([radio]);
+    audio.dispatchEvent(new Event('stalled'));
+    vi.advanceTimersByTime(19_999);
+    audio.dispatchEvent(new Event(event));
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(40_000);
+    expect(player.getSnapshot()).toMatchObject({ status: 'playing', error: undefined });
+    audio.dispatchEvent(new Event('waiting'));
+    vi.advanceTimersByTime(20_000);
+    expect(player.getSnapshot()).toMatchObject({ status: 'error', error: 'media' });
+  });
+
+  it.each(['pause', 'stop', 'dispose'] as const)('clears a pending startup on %s', (action) => {
+    const { player, audio } = setup();
+    audio.play.mockImplementationOnce(() => new Promise<void>(() => undefined));
+    void player.playQueue([radio]);
+    expect(vi.getTimerCount()).toBe(1);
+    player[action]();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(40_000);
+    expect(player.getSnapshot()).toMatchObject({
+      status: action === 'pause' ? 'paused' : 'idle',
+      error: undefined,
+    });
+  });
+
+  it.each(['pause', 'stop', 'dispose'] as const)('clears a stall on %s', async (action) => {
+    const { player, audio } = setup();
+    await player.playQueue([radio]);
+    audio.dispatchEvent(new Event('waiting'));
+    expect(vi.getTimerCount()).toBe(1);
+    player[action]();
+    audio.dispatchEvent(new Event('stalled'));
+    audio.dispatchEvent(new Event('waiting'));
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(40_000);
+    expect(player.getSnapshot()).toMatchObject({
+      status: action === 'pause' ? 'paused' : 'idle',
+      error: undefined,
+    });
+  });
+
+  it('clears a stall when switching tracks or reaching the end', async () => {
+    const { player, audio } = setup();
+    await player.playQueue([song]);
+    audio.dispatchEvent(new Event('stalled'));
+    await player.playQueue([radio]);
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(20_000);
+    expect(player.getSnapshot()).toMatchObject({ status: 'playing', track: radio });
+    audio.dispatchEvent(new Event('waiting'));
+    audio.dispatchEvent(new Event('ended'));
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(20_000);
+    expect(player.getSnapshot()).toMatchObject({ status: 'paused', error: undefined });
+  });
+});

@@ -1,5 +1,10 @@
 import { MusicTrackSchema, type MusicTrack } from '@phuot/shared';
 
+// Radio servers can keep connections open without supplying enough data to start.
+const STARTUP_TIMEOUT_MS = 15_000;
+// Allow brief buffering, but release streams that stop making playback progress.
+const STALL_TIMEOUT_MS = 20_000;
+
 export interface MusicSnapshot {
   readonly track: Readonly<MusicTrack> | null;
   readonly status: 'idle' | 'loading' | 'playing' | 'paused' | 'error';
@@ -32,6 +37,8 @@ export class MusicPlayer {
   private objectUrl: string | undefined;
   private generation = 0;
   private disposed = false;
+  private startupTimer: ReturnType<typeof setTimeout> | undefined;
+  private stallTimer: ReturnType<typeof setTimeout> | undefined;
 
   private readonly audioFactory: () => HTMLAudioElement;
 
@@ -72,8 +79,28 @@ export class MusicPlayer {
 
   private onError = (): void => {
     if (this.snapshot.track === null) return;
-    this.generation++;
+    this.release();
     this.update({ status: 'error', error: 'media' });
+  };
+
+  private clearTimers(): void {
+    clearTimeout(this.startupTimer);
+    clearTimeout(this.stallTimer);
+    this.startupTimer = undefined;
+    this.stallTimer = undefined;
+  }
+
+  private onStalled = (): void => {
+    if (this.snapshot.status !== 'playing' || this.stallTimer !== undefined) return;
+    const generation = this.generation;
+    this.stallTimer = setTimeout(() => {
+      if (generation === this.generation) this.onError();
+    }, STALL_TIMEOUT_MS);
+  };
+
+  private onProgress = (): void => {
+    clearTimeout(this.stallTimer);
+    this.stallTimer = undefined;
   };
 
   private onEnded = (): void => {
@@ -85,6 +112,7 @@ export class MusicPlayer {
       void this.next();
     } else {
       this.generation++;
+      this.clearTimers();
       this.update({ status: 'paused' });
     }
   };
@@ -95,12 +123,17 @@ export class MusicPlayer {
       this.audio.volume = this.snapshot.volume;
       this.audio.addEventListener('error', this.onError);
       this.audio.addEventListener('ended', this.onEnded);
+      this.audio.addEventListener('stalled', this.onStalled);
+      this.audio.addEventListener('waiting', this.onStalled);
+      this.audio.addEventListener('playing', this.onProgress);
+      this.audio.addEventListener('timeupdate', this.onProgress);
     }
     return this.audio;
   }
 
   private release(): void {
     this.generation++;
+    this.clearTimers();
     if (this.audio !== undefined) {
       this.audio.pause();
       this.audio.removeAttribute('src');
@@ -114,6 +147,7 @@ export class MusicPlayer {
 
   private async start(): Promise<void> {
     if (this.disposed || this.snapshot.track === null) return;
+    this.clearTimers();
     const generation = ++this.generation;
     this.update({ status: 'loading' });
     try {
@@ -121,10 +155,17 @@ export class MusicPlayer {
       if (audio.getAttribute('src') !== this.snapshot.track.streamUrl) {
         audio.src = this.snapshot.track.streamUrl;
       }
+      this.startupTimer = setTimeout(() => {
+        if (generation === this.generation) this.onError();
+      }, STARTUP_TIMEOUT_MS);
       await audio.play();
-      if (generation === this.generation) this.update({ status: 'playing' });
+      if (generation === this.generation) {
+        this.clearTimers();
+        this.update({ status: 'playing' });
+      }
     } catch (error) {
       if (generation !== this.generation) return;
+      this.clearTimers();
       const name = error instanceof Error ? error.name : '';
       this.update({
         status: 'error',
@@ -171,6 +212,7 @@ export class MusicPlayer {
   pause(): void {
     if (this.disposed || this.snapshot.track === null) return;
     this.generation++;
+    this.clearTimers();
     this.audio?.pause();
     this.update({ status: 'paused' });
   }
@@ -209,6 +251,10 @@ export class MusicPlayer {
     this.disposed = true;
     this.audio?.removeEventListener('error', this.onError);
     this.audio?.removeEventListener('ended', this.onEnded);
+    this.audio?.removeEventListener('stalled', this.onStalled);
+    this.audio?.removeEventListener('waiting', this.onStalled);
+    this.audio?.removeEventListener('playing', this.onProgress);
+    this.audio?.removeEventListener('timeupdate', this.onProgress);
     this.stop();
     this.listeners.clear();
   }
