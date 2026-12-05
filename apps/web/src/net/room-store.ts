@@ -3,6 +3,7 @@ import {
   normalizeNickname,
   normalizeRoomCode,
   type DifficultyId,
+  type SeasonId,
   type LobbyMember,
   type Room,
   type RideSnapshot,
@@ -27,7 +28,7 @@ export interface RoomStoreState extends Partial<RoomSignalActions> {
   members: LobbyMember[];
   hostLeft: boolean;
   error: RoomError | 'invalidNickname' | undefined;
-  create(nickname: string, difficultyId: DifficultyId): Promise<void>;
+  create(nickname: string, difficultyId: DifficultyId, seasonId?: SeasonId): Promise<void>;
   join(nickname: string, codeInput: string): Promise<void>;
   rejoin(nickname: string, codeInput: string): Promise<void>;
   sendRide(snapshot: RideSnapshot): Promise<boolean>;
@@ -79,6 +80,7 @@ export function createRoomStore(
       nicknameInput: string,
       target: DifficultyId | { code: string },
       rejoin = false,
+      seasonId?: SeasonId,
     ) => {
       if (get().status !== 'idle') return;
       const nickname = normalizeNickname(nicknameInput);
@@ -148,7 +150,7 @@ export function createRoomStore(
         const userId = await transport.signIn();
         const room =
           typeof target === 'string'
-            ? await transport.createRoom(target)
+            ? await transport.createRoom(target, ...(seasonId === undefined ? [] : [seasonId]))
             : await transport.getRoom(code!);
         if (!room) throw new RoomTransportError('notFound');
         if (rejoin && room.status !== 'riding') throw new RoomTransportError('notStarted');
@@ -197,7 +199,7 @@ export function createRoomStore(
 
     return {
       ...idle(),
-      create: (nickname, difficultyId) => enter(nickname, difficultyId),
+      create: (nickname, difficultyId, seasonId) => enter(nickname, difficultyId, false, seasonId),
       join: (nickname, code) => enter(nickname, { code }),
       rejoin: (nickname, code) => enter(nickname, { code }, true),
       onSignal: (listener) => {

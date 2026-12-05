@@ -14,8 +14,9 @@ import type {
   Route,
   TerrainIndex,
   TerrainTile,
+  SeasonParams,
 } from '@phuot/shared';
-import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshLambertMaterial } from 'three';
 import { TERRAIN_CARVE } from './terrain-config';
 import { TerrainCache } from './loader';
 
@@ -139,6 +140,13 @@ export class TerrainStreamer extends MeshStream {
     this.worker.onerror = (event) => {
       this.workerError = event.message;
     };
+  }
+  private seasonId: SeasonParams['id'] | undefined;
+  setSeason(season: SeasonParams) {
+    if (this.seasonId === season.id) return;
+    this.seasonId = season.id;
+    // Pha nhẹ với nền cỏ chibi gốc; phần đá dốc trong shader vẫn giữ màu trung tính.
+    this.material.color.set('#b6ca92').lerp(new Color(season.palette.ground), 0.55);
   }
   get error() {
     return this.cache.error || this.workerError;

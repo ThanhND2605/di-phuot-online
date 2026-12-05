@@ -19,9 +19,13 @@ import {
   initEventState,
   nextEvent,
   seededWeather,
+  seasonForMonth,
+  saveSeasonId,
+  seasonalEconomy,
   forecastWeather,
 } from '@phuot/shared';
 import type {
+  SeasonId,
   PassportCatalogEntry,
   StampKey,
   Cutscene,
@@ -36,7 +40,16 @@ import type {
   Forecast,
   Weather,
 } from '@phuot/shared';
-import { bikes, items, packLimits, eventDefs, eventRatePerKm, photoOptions } from '@phuot/content';
+import {
+  seasonById,
+  seasons,
+  bikes,
+  items,
+  packLimits,
+  eventDefs,
+  eventRatePerKm,
+  photoOptions,
+} from '@phuot/content';
 import { hasItem, packTotals, useItem as consumeItem } from '@phuot/shared';
 import type { Inventory, ItemId, FinalizePrepResult } from '@phuot/shared';
 import type { economy, haGiangPois } from '@phuot/content';
@@ -87,6 +100,7 @@ import type { TimedSimEvent } from '../state/game-store';
 import { writeSave } from '../lib/save-storage';
 import { writeGroupSave } from '../lib/group-save-storage';
 import { fetchWeather } from '../lib/weather';
+import { roomSeasonForClock } from '../net/room-transport';
 import { parseStartHour } from './start-hour';
 
 export const CRASH_RECOVERY_MS: Readonly<Record<CrashTier, number>> = {
@@ -117,6 +131,7 @@ const PASSPORT_DEV_PARAMS = [
   'dir',
   'cutscene',
   'cliff',
+  'season',
   'wall',
   'tree',
   'crash',
@@ -165,7 +180,30 @@ export class SimSession {
   saveFailed = false;
   private bikeId = 'wave';
   private realWeather = false;
+  private debugSeasonId: SeasonId | undefined;
+  private selectedSeasonId: SeasonId;
+  get seasonId(): SeasonId {
+    return this.selectedSeasonId;
+  }
+  get economy() {
+    // Giá thuyền là thuộc tính không enumerable trong content, nên giữ riêng khi tạo bảng mùa.
+    return {
+      ...seasonalEconomy(this.content.economy, seasonById(this.seasonId)),
+      nhoQueBoatVnd: this.content.economy.nhoQueBoatVnd,
+    };
+  }
+  private get currentMonth(): number {
+    return new Date(this.now()).getMonth() + 1;
+  }
+  private get seasonalDifficulty(): DifficultyParams {
+    // Helper shared tự tạo SimInput; hệ số này đưa rét vào phần hao, không đổi hồi thể lực.
+    return {
+      ...this.difficulty,
+      staminaMul: this.difficulty.staminaMul * seasonById(this.seasonId).coldStaminaMul,
+    };
+  }
   private sinceSaveS = 0;
+  private readonly now: () => number;
   private readonly storage: {
     write(save: SaveGame): boolean;
     writeGroup?(roomCode: string, save: SaveGame): boolean;
@@ -188,7 +226,13 @@ export class SimSession {
     return (
       this.forcedWeather ??
       (this.forecast && forecastWeather(this.forecast, state.clockMin)) ??
-      seededWeather(this.seed, state.clockMin, this.ride.distM, this.fogCenterM)
+      seededWeather(
+        this.seed,
+        state.clockMin,
+        this.ride.distM,
+        this.fogCenterM,
+        seasonById(this.seasonId),
+      )
     );
   }
   private schedule(prevDistM: number, prevWeather: Weather, simEvents: SimEvent[] = []) {
@@ -196,6 +240,7 @@ export class SimSession {
     const result = nextEvent(
       this.eventState,
       {
+        seasonId: this.seasonId,
         prevDistM,
         nextDistM: this.ride.odometerM,
         weather: this.weather,
@@ -227,7 +272,7 @@ export class SimSession {
       this.state,
       this.inventory,
       choice,
-      this.difficulty,
+      this.seasonalDifficulty,
       items,
       packLimits,
     );
@@ -252,7 +297,7 @@ export class SimSession {
       this.state,
       this.inventory,
       choice,
-      this.difficulty,
+      this.seasonalDifficulty,
       items,
       packLimits,
     );
@@ -499,7 +544,12 @@ export class SimSession {
       write: writeSave,
       writeGroup: (code, save) => writeGroupSave({ version: 1, roomCode: code, save }),
     },
+    now: () => number = () => Date.now(),
   ) {
+    this.debugSeasonId = seasons.find((season) => season.id === query.get('season'))?.id;
+    this.now = now;
+    // URL có ?season= không đọc save nên mùa debug là mùa ban đầu của chuyến solo trực tiếp (?km=).
+    this.selectedSeasonId = this.debugSeasonId ?? seasonForMonth(this.currentMonth);
     this.storage = storage;
     this.difficulties = difficulties;
     this.groupPersistentUrl = ![
@@ -512,6 +562,8 @@ export class SimSession {
       'hour',
       'weather',
       'skipPrep',
+      // Mùa debug không được đọc/ghi đè save thật, kể cả khi vào lại phòng.
+      'season',
     ].some((key) => query.has(key));
     // Local transport can resume group trips; solo persistence keeps its existing URL guard.
     this.persistentUrl = this.groupPersistentUrl && !query.has('net');
@@ -604,6 +656,7 @@ export class SimSession {
   enterGroup(room: Room): boolean {
     if (!this.preparing || this.tripId) return false;
     this.group = { code: room.code, difficultyId: room.difficultyId, seed: room.seed };
+    this.selectedSeasonId = room.seasonId ?? roomSeasonForClock(this.now);
     this.tripSeed = room.seed;
     this.difficulty = this.difficulties[room.difficultyId];
     this.event = undefined;
@@ -622,9 +675,14 @@ export class SimSession {
 
   startPrepared(
     result: Extract<FinalizePrepResult, { ok: true }>,
-    options: { bikeId?: string; realWeather?: boolean } = {},
+    options: { bikeId?: string; realWeather?: boolean; seasonId?: SeasonId } = {},
   ) {
     if (!this.preparing) return;
+    // Mùa của phòng là quyết định chung, không bị lựa chọn cá nhân ghi đè khi chuẩn bị xong.
+    // Debug chỉ là mặc định cho chuyến solo mới; lựa chọn rõ ràng của người chơi thắng.
+    if (!this.group)
+      this.selectedSeasonId =
+        options.seasonId ?? this.debugSeasonId ?? seasonForMonth(this.currentMonth);
     this.state = result.state;
     if (this.startHour !== undefined) this.state.clockMin = this.startHour * 60;
     this.inventory = result.inventory;
@@ -634,7 +692,7 @@ export class SimSession {
     this.realWeather = options.realWeather ?? false;
     this.tripId =
       globalThis.crypto?.randomUUID?.() ??
-      `trip-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+      `trip-${this.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     this.stats = initTripStats(this.state.clockMin);
     this.preparing = false;
     this.checkPassportArrival();
@@ -642,13 +700,14 @@ export class SimSession {
     this.saveNow();
   }
 
-  toSave(now = Date.now()): SaveGame {
+  toSave(now = this.now()): SaveGame {
     // Copy nested state so a later simulation step cannot mutate an exported snapshot.
     return structuredClone({
       version: SAVE_VERSION,
       savedAt: now,
       tripId: this.tripId,
       seed: this.seed,
+      seasonId: this.seasonId,
       difficultyId: this.difficulty.id,
       bikeId: this.bikeId,
       realWeather: this.realWeather,
@@ -698,13 +757,15 @@ export class SimSession {
       this.tripId ||
       save.seed !== room.seed ||
       save.difficultyId !== room.difficultyId ||
+      (save.seasonId !== undefined &&
+        save.seasonId !== (room.seasonId ?? roomSeasonForClock(this.now))) ||
       save.stats.finished ||
       !bike ||
       !this.validSavePosition(save)
     )
       return 'unavailable';
     this.group = { code: room.code, difficultyId: room.difficultyId, seed: room.seed };
-    this.restoreSave(save, bike);
+    this.restoreSave({ ...save, seasonId: room.seasonId ?? roomSeasonForClock(this.now) }, bike);
     this.checkPassportArrival();
     return 'success';
   }
@@ -712,11 +773,15 @@ export class SimSession {
   private restoreSave(save: SaveGame, bike: (typeof bikes)[number]): void {
     // Both resume paths restore the same snapshot and derived values without writing a new save.
     const snapshot = structuredClone(save);
+    this.selectedSeasonId = saveSeasonId(snapshot, this.currentMonth);
     this.state = snapshot.sim;
     this.inventory = snapshot.inventory;
     this.tripSeed = snapshot.seed;
     this.bikeId = snapshot.bikeId;
-    this.realWeather = snapshot.realWeather;
+    // Dự báo hiện tại chỉ khớp mùa thật, không khớp chuyến lưu từ mùa khác.
+    this.realWeather = snapshot.realWeather && this.seasonId === seasonForMonth(this.currentMonth);
+    this.forecast = null;
+    this.weatherStatus = 'off';
     this.difficulty = effectiveDifficulty(this.difficulties[snapshot.difficultyId], bike);
     this.baseParams = { ...bike.params };
     this.limits = rideLimits(this.state);
@@ -845,7 +910,7 @@ export class SimSession {
   }
 
   buyMeal(id: string) {
-    const meal = this.content.economy.meals.find((item) => item.id === id);
+    const meal = this.economy.meals.find((item) => item.id === id);
     if (!meal || !this.menu || !('osmId' in this.menu) || this.menu.kind !== 'food')
       return 'unavailable';
     const status = this.finish(buyMeal(this.state, meal));
@@ -859,8 +924,8 @@ export class SimSession {
     const status = this.finish(
       stayOvernight(
         this.state,
-        this.content.economy.lodgingPerNightVnd,
-        this.difficulty,
+        this.economy.lodgingPerNightVnd,
+        this.seasonalDifficulty,
         this.content.economy.wakeMinuteOfDay,
       ),
     );
@@ -884,7 +949,7 @@ export class SimSession {
     if (!this.menu || 'osmId' in this.menu) return 'unavailable';
     return this.finish({
       ok: true,
-      state: restBreak(this.state, this.content.economy.scenicRestMinutes, this.difficulty),
+      state: restBreak(this.state, this.content.economy.scenicRestMinutes, this.seasonalDifficulty),
     });
   }
 
@@ -901,7 +966,7 @@ export class SimSession {
       this.ride.distM,
       next.distM,
       this.route.points,
-      this.difficulty,
+      this.seasonalDifficulty,
       { loadKg: packTotals(this.inventory, items).weightKg },
     );
     if (!result.ok) return result.reason;
@@ -981,18 +1046,21 @@ export class SimSession {
     this.weather = this.weatherAt();
     const result = stepSim(
       this.state,
-      simInputFromRide({
-        prevDistM: prev.odometerM,
-        nextDistM: next.odometerM,
-        realDtS: dtS,
-        speedMps: (prev.speedMps + next.speedMps) / 2,
-        grade,
-        brake,
-        roadRoughness: 0,
-        raining: this.weather.raining,
-        hasRaincoat: hasItem(this.inventory, 'raincoat'),
-        loadKg: packTotals(this.inventory, items).weightKg,
-      }),
+      {
+        ...simInputFromRide({
+          prevDistM: prev.odometerM,
+          nextDistM: next.odometerM,
+          realDtS: dtS,
+          speedMps: (prev.speedMps + next.speedMps) / 2,
+          grade,
+          brake,
+          roadRoughness: 0,
+          raining: this.weather.raining,
+          hasRaincoat: hasItem(this.inventory, 'raincoat'),
+          loadKg: packTotals(this.inventory, items).weightKg,
+        }),
+        coldStaminaMul: seasonById(this.seasonId).coldStaminaMul,
+      },
       this.difficulty,
     );
     this.stats = recordStep(this.stats, {

@@ -1,4 +1,5 @@
 import { nextRandom } from '../sim/bike.ts';
+import type { SeasonId } from '../season/season.ts';
 import type { SimEvent } from '../sim/types.ts';
 import type { EventDef, EventState, Weather } from './schema.ts';
 
@@ -22,12 +23,19 @@ export function nextEvent(
     prevWeather: Weather;
     simEvents: SimEvent[];
     fogZone: boolean;
+    seasonId?: SeasonId;
   },
   defs: readonly EventDef[],
   ratePerKm: number,
 ): { eventState: EventState; event?: EventDef } {
   const eventState = { ...es, counts: { ...es.counts } };
-  const eligible = defs.filter((def) => (es.counts[def.id] ?? 0) < def.maxPerTrip);
+  // tại sao: lọc mùa trước cả ưu tiên sự cố/thời tiết, không rút thêm RNG hay đổi thứ tự pool.
+  const eligible = defs.filter(
+    (def) =>
+      (def.seasons === undefined ||
+        (ctx.seasonId !== undefined && def.seasons.includes(ctx.seasonId))) &&
+      (es.counts[def.id] ?? 0) < def.maxPerTrip,
+  );
   const emit = (event: EventDef) => ({
     event,
     eventState: {

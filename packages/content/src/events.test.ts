@@ -3,7 +3,9 @@ import { eventDefs, eventRatePerKm } from './events.ts';
 
 describe('initial event content', () => {
   it('contains the ten contracted event IDs with free exits and all fault types', () => {
-    expect(eventDefs.map(({ id }) => id).sort()).toEqual([
+    // T21 thêm sự kiện theo mùa (có trường seasons); mười sự kiện gốc vẫn phải giữ nguyên.
+    const yearRound = eventDefs.filter((event) => !('seasons' in event));
+    expect(yearRound.map(({ id }) => id).sort()).toEqual([
       'brake-fade',
       'broken-chain',
       'corn-seller',

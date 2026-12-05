@@ -19,6 +19,10 @@ export function validateInput(input: SimInput): void {
   requireRange('grade', input.grade, -Infinity);
   requireRange('brake', input.brake, 0, 1);
   requireRange('roadRoughness', input.roadRoughness, 0, 1);
+  // tại sao: thiếu hệ số giữ hành vi cũ; hệ số được truyền phải nằm trong hợp đồng mùa.
+  if (input.coldStaminaMul !== undefined) {
+    requireRange('coldStaminaMul', input.coldStaminaMul, 1, 2);
+  }
   if (input.distanceM > 0 && input.activity !== 'riding') {
     throw new RangeError('Only riding can cover distance');
   }

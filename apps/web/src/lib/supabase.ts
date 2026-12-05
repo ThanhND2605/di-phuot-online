@@ -13,6 +13,7 @@ import type { ConfirmedStamp } from '@phuot/shared';
 import { createClient } from '@supabase/supabase-js';
 import {
   RoomSchema,
+  SeasonIdSchema,
   parseConfirmedStamp,
   stampKeyId,
   lobbyMembers,
@@ -59,7 +60,7 @@ export interface SupabaseRoomClient {
     }>;
     signInAnonymously(): PromiseLike<{ data: { user: { id: string } | null }; error: unknown }>;
   };
-  rpc(name: string, params: Record<string, string>): PromiseLike<Result>;
+  rpc(name: string, params: Record<string, string | null>): PromiseLike<Result>;
   channel(
     name: string,
     options: { config: { presence: { key: string }; broadcast: { self: boolean } } },
@@ -73,6 +74,7 @@ export function mapRoomRow(row: unknown): Room {
     code: value.code,
     hostId: value.host_id,
     difficultyId: value.difficulty_id,
+    ...(value.season_id === undefined ? {} : { seasonId: value.season_id }),
     seed: value.seed,
     status: value.status,
   });
@@ -126,7 +128,7 @@ function configuredClient(): ConfiguredClient {
 }
 export function createSupabaseRoomTransport(injected?: SupabaseRoomClient): RoomTransport {
   const client = () => injected ?? configuredClient();
-  const rpc = async (name: string, params: Record<string, string>, nullable = false) => {
+  const rpc = async (name: string, params: Record<string, string | null>, nullable = false) => {
     const result = await withTimeout(client().rpc(name, params));
     if (result.error) throw new RoomTransportError(mapServerError(result.error));
     // PostgREST returns a NULL composite as an object whose fields are all null.
@@ -145,7 +147,14 @@ export function createSupabaseRoomTransport(injected?: SupabaseRoomClient): Room
         throw error;
       }
     },
-    createRoom: async (difficultyId) => (await rpc('create_room', { p_difficulty: difficultyId }))!,
+    createRoom: async (difficultyId, seasonId) => {
+      if (seasonId !== undefined && !SeasonIdSchema.safeParse(seasonId).success)
+        throw new RoomTransportError('network');
+      return (await rpc('create_room', {
+        p_difficulty: difficultyId,
+        ...(seasonId === undefined ? {} : { p_season: seasonId }),
+      }))!;
+    },
     getRoom: (code) => rpc('get_room', { p_code: code }, true),
     startRoom: async (code) => (await rpc('start_room', { p_code: code }))!,
     joinChannel: async (code, me, handlers, hostId, options) => {

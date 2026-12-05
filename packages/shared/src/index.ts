@@ -254,6 +254,7 @@ export {
   normalizeSaveRide,
 } from './save/schema.ts';
 export type { SaveGame } from './save/schema.ts';
+export { saveSeasonId } from './save/season.ts';
 export {
   FINISH_TOLERANCE_M,
   initTripStats,
@@ -429,6 +430,7 @@ export {
 export type { Trip } from './trip/trip.ts';
 export { parseStopNamesEn } from './i18n/stop-names.ts';
 export { economySchema, maintenanceVndSchema } from './economy/schema.ts';
+export { seasonalEconomy } from './economy/season.ts';
 export { itemsSchema } from './economy/items.ts';
 export { bikesSchema } from './economy/bikes.ts';
 
@@ -452,3 +454,6 @@ export {
   countPassport,
 } from './passport/logic.ts';
 export type { PassportCatalogEntry, PassportNetworkLike } from './passport/logic.ts';
+export * from './season/season.ts';
+
+export { placeFlowers, type FlowerPatch } from './scenery/flowers.ts';

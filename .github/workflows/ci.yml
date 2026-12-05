@@ -37,7 +37,9 @@ jobs:
       - run: pnpm build
 
   # Browser dependencies make E2E slower, so run it after the checks pass.
-  # Four shards run in parallel: with three, shards reached 32-33 of their 40 minutes (run 47100300258).
+  # Sixteen shards keep each one well under the limit: with four, shard 2 hit 40 minutes (run 47468043841)
+  # and with ten the group-ride tests still clustered into a 22-minute shard (run 47508756867).
+  # Setup costs only ~40 s per shard, so total billed minutes barely grow.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -45,7 +47,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -55,8 +57,9 @@ jobs:
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @phuot/web exec playwright install --with-deps chromium
-      - run: pnpm --filter @phuot/web exec playwright test --shard=${{ matrix.shard }}/4
-      - if: failure()
+      - run: pnpm --filter @phuot/web exec playwright test --shard=${{ matrix.shard }}/16
+      # Also keep the report when a shard is cancelled by the timeout, to see which test was slow.
+      - if: failure() || cancelled()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report-${{ matrix.shard }}

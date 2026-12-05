@@ -91,7 +91,7 @@ export function StopMenu() {
   }, []);
   if (!snapshot) return null;
   const { session, nearbyPoi, nearbyStop, speedKmh, sim } = snapshot;
-  const { economy } = session.content;
+  const { economy } = session;
   const act = (action: () => string, success: MessageKey = 'poi.success') => {
     const result = action();
     setToast({ text: t(result === 'success' ? success : (results[result] ?? 'poi.unavailable')) });

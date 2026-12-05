@@ -112,6 +112,8 @@ test('main stop rests and fast travels to next stop', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 test('real difficulty locks fast travel and low fuel gives a reason', async ({ page }) => {
+  // Two full world loads: at the 1–2 FPS of CI software rendering they exceed the default 30 s.
+  test.setTimeout(90_000);
   const { errors } = await start(page, stop.distM, 'difficulty=real');
   await page.getByRole('button', { name: `${vi['poi.prompt']} ${stop.name}`, exact: true }).click();
   await expect(

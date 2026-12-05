@@ -1,3 +1,5 @@
+import { seasonById } from '@phuot/content';
+import { FlowerLayer } from './FlowerLayer';
 import { CutsceneStage } from '../cutscene/CutsceneStage';
 import type { GroupRideSync } from '../net/group-ride-sync';
 import type { PhotoSession } from '../net/group-photo';
@@ -615,6 +617,7 @@ class RideSession {
 // Keep simulation orchestration outside React; components only mount and draw the runtime.
 class WorldRuntime {
   readonly scenery: SceneryLayer;
+  readonly flowers = new FlowerLayer();
   readonly water: WaterLayer;
   readonly guardRails: GuardRailLayer;
   readonly landmarks: LandmarkLayer;
@@ -702,6 +705,7 @@ class WorldRuntime {
       landmarks.map((l) => ({ x: l.x, z: l.y, radiusM: l.exclusionM })),
       data.route.id,
     );
+    scene.add(this.flowers.group);
     scene.add(this.roads.group, this.terrain.group, this.scenery.group, this.landmarks.group);
   }
 
@@ -822,7 +826,14 @@ class WorldRuntime {
     } else this.clearRemoteRiders();
     // Continuing a saved trip changes sim.seed after the world was constructed.
     if (this.ride) this.scenery.setSeed(this.ride.sim.seed);
+    const season = seasonById(this.ride?.sim.seasonId ?? 'hoa-dao');
+    this.scenery.setSeason(season);
+    this.terrain.setSeason(season);
     this.scenery.update(this.terrain, camera);
+    // Hoạt cảnh dùng sân khấu riêng; không dựng LOD hoa theo camera sân khấu.
+    this.flowers.group.visible = !this.ride?.sim.cutscene;
+    if (this.flowers.group.visible)
+      this.flowers.update(this.terrain, this.scenery, season, this.ride?.sim.seed ?? 1, camera);
     this.landmarks.update(camera, this.terrain.group);
     this.markers.update(this.ride?.state ?? this.flyPosition, camera, this.terrain.group);
     // POI signs belong to navigation and can obscure actors at the scene origin.
@@ -883,6 +894,8 @@ class WorldRuntime {
     this.water.dispose();
     scene.remove(this.guardRails.group);
     this.guardRails.dispose();
+    scene.remove(this.flowers.group);
+    this.flowers.dispose();
     this.scenery.dispose();
     this.landmarks.dispose();
     scene.remove(this.markers.group);
@@ -936,6 +949,9 @@ function Scene({
     runtime.current?.ride?.sim.setPassport(passport);
   }, [passport, data, scene, gl]);
   useFrame(({ camera, gl }, dt) => {
+    // Đọc số liệu frame trước để đo chi phí cảnh mà không tạo thêm lượt render.
+    const telemetry = document.querySelector<HTMLElement>('[data-ride-speed]');
+    if (telemetry) telemetry.dataset.renderTriangles = String(gl.info.render.triangles);
     runtime.current?.update(camera, dt, report, gl.info.render.calls);
     positionRef.current = runtime.current?.ride?.state ?? null;
   });

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ItemId } from '../prep/types.ts';
+import { SeasonIdSchema } from '../season/season.ts';
 import type { FaultId } from '../sim/types.ts';
 
 const ItemIdSchema = z.enum([
@@ -57,6 +58,14 @@ const EventDefSchema = z
     trigger: TriggerSchema,
     weight: finite.nonnegative(),
     maxPerTrip: finite.int().nonnegative(),
+    seasons: z
+      .array(SeasonIdSchema)
+      .min(1)
+      // tại sao: mùa lặp là lỗi dữ liệu, không nên tự xoá để che lỗi nội dung.
+      .refine((seasons) => new Set(seasons).size === seasons.length, {
+        message: 'Season IDs must be unique within an event',
+      })
+      .optional(),
     choices: z.array(ChoiceSchema).min(2).max(4),
   })
   .strict()

@@ -1,4 +1,4 @@
-import type { SceneryKind, ScenerySpawn } from '@phuot/shared';
+import type { SceneryKind, ScenerySpawn, SeasonParams } from '@phuot/shared';
 import {
   BoxGeometry,
   BufferAttribute,
@@ -9,6 +9,7 @@ import {
   IcosahedronGeometry,
   InstancedBufferAttribute,
   MeshLambertMaterial,
+  MeshPhongMaterial,
 } from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -65,9 +66,17 @@ export function expandScenerySpawn(spawn: ScenerySpawn): SceneryPiece[] {
 }
 
 // Vertex colours keep all parts of a model in a single draw call.
-export function createSceneryModel(kind: SceneryModel) {
+export function createSceneryModel(kind: SceneryModel, season?: SeasonParams) {
   const parts: BufferGeometry[] = [];
-  const part = (source: BufferGeometry, color: string, x: number, y: number, z: number, rz = 0) => {
+  const part = (
+    source: BufferGeometry,
+    color: string,
+    x: number,
+    y: number,
+    z: number,
+    rz = 0,
+    canopy = false,
+  ) => {
     const geometry = source.index ? source.toNonIndexed() : source.clone();
     source.dispose();
     geometry.rotateZ(rz);
@@ -76,6 +85,11 @@ export function createSceneryModel(kind: SceneryModel) {
     const colors = new Float32Array(geometry.getAttribute('position').count * 3);
     for (let i = 0; i < colors.length; i += 3) rgb.toArray(colors, i);
     geometry.setAttribute('color', new BufferAttribute(colors, 3));
+    if (kind === 'tree')
+      geometry.setAttribute(
+        'canopyMask',
+        new BufferAttribute(new Float32Array(colors.length / 3).fill(canopy ? 1 : 0), 1),
+      );
     parts.push(geometry);
   };
   if (kind === 'karst' || kind === 'shrub') {
@@ -93,7 +107,7 @@ export function createSceneryModel(kind: SceneryModel) {
         z * warp,
       );
     }
-    part(rock, kind === 'karst' ? '#a3a49c' : '#47653b', 0, 0, 0);
+    part(rock, kind === 'karst' ? '#a3a49c' : (season?.palette.treeCanopy ?? '#47653b'), 0, 0, 0);
     if (kind === 'shrub') part(new CylinderGeometry(0.17, 0.3, 2.8, 5), '#66533a', 0, 0.4, 0);
     else {
       const geometry = parts[0]!;
@@ -119,7 +133,11 @@ export function createSceneryModel(kind: SceneryModel) {
       const z = (i - 4.5) * 2.8;
       const vertices: number[] = [];
       const colors: number[] = [];
-      const green = new Color(i % 4 === 0 ? '#b7bd5b' : '#7fb24a');
+      const green = new Color(
+        i % 4 === 0
+          ? (season?.palette.terraceHigh ?? '#b7bd5b')
+          : (season?.palette.terraceLow ?? '#7fb24a'),
+      );
       const brown = new Color('#a68e61');
       const bank = new Color('#8fa66b');
       const triangle = (a: number[], b: number[], c: number[], color: Color) => {
@@ -150,16 +168,35 @@ export function createSceneryModel(kind: SceneryModel) {
     }
   } else if (kind === 'corn') {
     part(new BoxGeometry(7, 3, 6), '#80653c', 0, -1.5, 0);
-    for (let row = 0; row < 3; row++)
-      for (let col = 0; col < 4; col++) {
-        part(
-          new ConeGeometry(0.65, 1.8, 4, 1, true),
-          (row + col) % 3 ? '#789543' : '#acb45b',
-          col * 1.5 - 2.25,
-          0.8,
-          row * 1.7 - 1.7,
-        );
-      }
+    if (season?.flowerField) {
+      // Luân canh sau vụ ngô: chỉ đổi hình vẽ trong đúng footprint 7 × 6 m.
+      // Gộp cả luống và bông vào một geometry, giữ kind corn và vật cản cũ.
+      part(new BoxGeometry(6.8, 0.25, 5.8), '#6f914e', 0, 0.1, 0);
+      for (let row = 0; row < 7; row++)
+        for (let col = 0; col < 8; col++) {
+          const color =
+            season.flowerField.colors[(row + col * 2) % season.flowerField.colors.length]!;
+          // Bông nhỏ chỉ cần mặt chóp nhìn từ trên; bỏ thân khuất trong luống để giảm đỉnh.
+          part(
+            new ConeGeometry(0.53, 0.18, 4, 1, true),
+            color,
+            col * 0.85 - 2.975,
+            0.75 + (col % 2) * 0.12,
+            row * 0.82 - 2.46,
+          );
+        }
+    } else {
+      for (let row = 0; row < 3; row++)
+        for (let col = 0; col < 4; col++) {
+          part(
+            new ConeGeometry(0.65, 1.8, 4, 1, true),
+            (row + col) % 3 ? '#789543' : '#acb45b',
+            col * 1.5 - 2.25,
+            0.8,
+            row * 1.7 - 1.7,
+          );
+        }
+    }
   } else if (kind === 'house') {
     part(new BoxGeometry(7, 6, 5), '#c8a272', 0, 0.5, 0);
     part(new BoxGeometry(1.4, 2.6, 0.12), '#44382d', 0, 1.2, 2.55);
@@ -180,10 +217,12 @@ export function createSceneryModel(kind: SceneryModel) {
     for (let i = 0; i < 3; i++)
       part(
         new ConeGeometry(3.2 - i * 0.7, 4.8, 7, 1, true),
-        i % 2 ? '#35583c' : '#294d37',
+        season?.palette.treeCanopy ?? (i % 2 ? '#35583c' : '#294d37'),
         0,
         4.5 + i * 2,
         0,
+        0,
+        true,
       );
   }
   const merged = mergeGeometries(parts);
@@ -191,7 +230,35 @@ export function createSceneryModel(kind: SceneryModel) {
   merged.dispose();
   for (const p of parts) p.dispose();
   geometry.computeVertexNormals();
-  const material = new MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  // Ánh bạc dùng Phong rẻ, không tạo pass phản chiếu hay texture động.
+  const material =
+    kind === 'terrace' && season?.terraceWater
+      ? new MeshPhongMaterial({
+          vertexColors: true,
+          shininess: 65,
+          specular: '#c4e6ff',
+          flatShading: true,
+        })
+      : new MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  if (kind === 'tree' && season?.palette.blossom) {
+    // Chỉ tán tree có mask mới nhận hoa; shrub đa diện, thân và đá không dùng shader này.
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.blossom = { value: new Color(season.palette.blossom) };
+      shader.vertexShader =
+        'uniform vec3 blossom;\nattribute float blossomStyle;\nattribute float canopyMask;\n' +
+        shader.vertexShader;
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <color_vertex>',
+        `
+#include <color_vertex>
+#ifdef USE_INSTANCING
+float flowerHash = blossomStyle / 10.0;
+if (canopyMask > 0.5 && flowerHash < 0.55) vColor.rgb = mix(blossom, vec3(0.95,0.92,0.88), step(0.32, flowerHash));
+#endif
+`,
+      );
+    };
+  }
   if (kind === 'terrace') {
     for (let row = 0; row < 3; row++)
       geometry.setAttribute(`terrain${row}`, new InstancedBufferAttribute(new Float32Array(0), 3));

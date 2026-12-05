@@ -1,13 +1,49 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import { difficulties } from '@phuot/content';
-import type { DifficultyId } from '@phuot/shared';
+import { SEASON_IDS } from '@phuot/shared';
+import type { DifficultyId, SeasonId } from '@phuot/shared';
 import type { createRoomStore } from '../net/room-store';
 import { t } from '../i18n';
 import { ChatPanel } from '../hud/ChatPanel';
+import { roomSeasonForClock } from '../net/room-transport';
 import { getChatStore } from '../net/room-client';
 
 type Store = ReturnType<typeof createRoomStore>;
+// Radio gốc giữ thao tác bàn phím và chỉ cho phép chọn một mùa.
+export function SeasonPicker({
+  value,
+  onChange,
+  disabled = false,
+}: {
+  value: SeasonId;
+  onChange: (id: SeasonId) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <fieldset className="season-picker" disabled={disabled}>
+      <legend>{t('season.label')}</legend>
+      <div className="season-options">
+        {SEASON_IDS.map((id) => (
+          <label className="poi-button prep-card season-option" key={id}>
+            <span>
+              <input
+                type="radio"
+                name="season"
+                value={id}
+                checked={value === id}
+                onChange={() => onChange(id)}
+              />{' '}
+              <strong>{t(`season.${id}.name`)}</strong>
+            </span>
+            <small>{t(`season.${id}.months`)}</small>
+            <p>{t(`season.${id}.description`)}</p>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 export function GroupBanner({ store }: { store: Store }) {
   const { room, members, leave, status } = useStore(store);
   if (!room) return null;
@@ -29,7 +65,17 @@ export function GroupBanner({ store }: { store: Store }) {
     </div>
   );
 }
-export function GroupLobby({ store, onBack }: { store: Store; onBack: () => void }) {
+export function GroupLobby({
+  store,
+  seasonId,
+  onSeasonChange,
+  onBack,
+}: {
+  store: Store;
+  seasonId: SeasonId;
+  onSeasonChange: (id: SeasonId) => void;
+  onBack: () => void;
+}) {
   const state = useStore(store);
   const [nickname, setNickname] = useState(() => {
     try {
@@ -49,6 +95,8 @@ export function GroupLobby({ store, onBack }: { store: Store; onBack: () => void
   // Allocate chat only after joining a lobby, never on the solo/entry screen.
   const chat = state.status === 'lobby' ? getChatStore() : undefined;
   const busy = state.status === 'busy';
+  // Phòng cũ phải dùng cùng múi giờ Việt Nam với transport và phiên chơi.
+  const roomSeasonId = state.room?.seasonId ?? roomSeasonForClock(Date.now);
   const remember = () => {
     try {
       localStorage.setItem('phuot-chibi:nickname', nickname);
@@ -94,6 +142,11 @@ export function GroupLobby({ store, onBack }: { store: Store; onBack: () => void
             {copyFailed && <p role="status">{t('group.copyFailed')}</p>}
             <p>
               {t('prep.step1')} · <b>{t(`prep.${state.room.difficultyId}`)}</b>
+            </p>
+            <p data-testid="room-season">
+              {t('season.label')} · <b>{t(`season.${roomSeasonId}.name`)}</b>
+              {' · '}
+              {t(`season.${roomSeasonId}.months`)}
             </p>
           </div>
           <h3 data-testid="member-count">
@@ -174,12 +227,13 @@ export function GroupLobby({ store, onBack }: { store: Store; onBack: () => void
                   ))}
                 </div>
               </fieldset>
+              <SeasonPicker value={seasonId} onChange={onSeasonChange} disabled={busy} />
               <button
                 className="poi-button prep-primary"
                 disabled={busy}
                 onClick={() => {
                   remember();
-                  void state.create(nickname, difficulty);
+                  void state.create(nickname, difficulty, seasonId);
                 }}
               >
                 {t('group.create')}

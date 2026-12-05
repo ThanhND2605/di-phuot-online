@@ -50,9 +50,11 @@ export function applyBody(
   const night = isNight(state.clockMin);
   const gameH = (input.realDtS * TIME_SCALE) / SECONDS_PER_HOUR;
   let staminaRate = STAMINA_PER_HOUR[input.activity];
+  // tại sao: rét chỉ tăng hao thể lực, không làm tăng mức hồi khi nghỉ hoặc ngủ.
   if (staminaRate < 0) {
     staminaRate *=
       difficulty.staminaMul *
+      (input.coldStaminaMul ?? 1) *
       (input.raining && !input.hasRaincoat ? RAIN_PENALTY : 1) *
       (night ? NIGHT_PENALTY : 1) *
       (state.satiety < LOW_NUTRITION_THRESHOLD ? LOW_NUTRITION_PENALTY : 1) *

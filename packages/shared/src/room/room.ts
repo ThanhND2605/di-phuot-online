@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SeasonIdSchema } from '../season/season.ts';
 import { DifficultyParamsSchema } from '../sim/types.ts';
 
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -14,6 +15,8 @@ export const RoomSchema = z
     code: RoomCodeSchema,
     hostId: z.uuid(),
     difficultyId: DifficultyParamsSchema.shape.id,
+    // Cho phép dữ liệu phòng cũ; transport luôn bổ sung mùa trước khi trả về.
+    seasonId: SeasonIdSchema.optional(),
     seed: z.number().int().min(0).max(ROOM_SEED_MAX),
     status: z.enum(['lobby', 'riding']),
   })

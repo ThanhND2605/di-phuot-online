@@ -8,7 +8,7 @@ select plan(71);
 -- Schema and table ACLs (catalog assertions also report missing objects).
 select has_table('public', 'rooms', 'rooms exists');
 select columns_are('public', 'rooms', array[
-  'code', 'host_id', 'difficulty_id', 'seed', 'status', 'created_at', 'started_at'
+  'code', 'host_id', 'difficulty_id', 'seed', 'status', 'created_at', 'started_at', 'season_id'
 ], 'rooms has exactly the specified columns');
 select col_type_is('public', 'rooms', 'code', 'text', 'code has the specified type');
 select col_type_is('public', 'rooms', 'host_id', 'uuid', 'host_id has the specified type');
@@ -26,11 +26,11 @@ select table_privs_are('public', 'rooms', 'anon', array[]::text[], 'anon has no 
 select table_privs_are('public', 'rooms', 'authenticated', array[]::text[], 'authenticated has no table privileges');
 
 -- function_privs_are checks effective EXECUTE, including inherited PUBLIC grants.
-select has_function('public', 'create_room', array['text'], 'create_room(text) exists');
-select function_privs_are('public', 'create_room', array['text'], 'anon', array[]::text[], 'anon EXECUTE on create_room');
-select function_privs_are('public', 'create_room', array['text'], 'authenticated', array['EXECUTE'], 'authenticated EXECUTE on create_room');
-select is_definer('public', 'create_room', array['text'], 'create_room is security definer');
-select is((select proconfig from pg_proc where oid = to_regprocedure('public.create_room(text)')), array['search_path=""']::text[], 'create_room has an empty search_path');
+select has_function('public', 'create_room', array['text', 'text'], 'create_room(text, text) exists');
+select function_privs_are('public', 'create_room', array['text', 'text'], 'anon', array[]::text[], 'anon EXECUTE on create_room');
+select function_privs_are('public', 'create_room', array['text', 'text'], 'authenticated', array['EXECUTE'], 'authenticated EXECUTE on create_room');
+select is_definer('public', 'create_room', array['text', 'text'], 'create_room is security definer');
+select is((select proconfig from pg_proc where oid = to_regprocedure('public.create_room(text, text)')), array['search_path=""']::text[], 'create_room has an empty search_path');
 select has_function('public', 'get_room', array['text'], 'get_room(text) exists');
 select function_privs_are('public', 'get_room', array['text'], 'anon', array[]::text[], 'anon EXECUTE on get_room');
 select function_privs_are('public', 'get_room', array['text'], 'authenticated', array['EXECUTE'], 'authenticated EXECUTE on get_room');
