@@ -287,7 +287,8 @@ test('front oblique portraits show all standing poses from content', async ({ pa
 });
 
 test('photo UI captures, previews, persists and manages the album', async ({ page }) => {
-  test.setTimeout(120_000);
+  // Two world loads plus capture and album steps; CI software rendering runs at 1–2 FPS.
+  test.setTimeout(240_000);
   const world = await ready(page, '?km=10&weather=clear');
   const canvas = page.locator('canvas[data-engine]');
   const originalFilter = await canvas.evaluate((element) => element.style.filter);
