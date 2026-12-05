@@ -9,6 +9,9 @@ export default defineConfig({
   // Shard by test, not by file, so heavy files (group rides) spread across CI shards.
   fullyParallel: true,
   retries: process.env.CI ? 2 : 0,
+  // CI renders WebGL in software at 1-2 FPS, so UI updates and world loads need longer waits there.
+  timeout: process.env.CI ? 60_000 : 30_000,
+  expect: { timeout: process.env.CI ? 15_000 : 5_000 },
   // CI also prints per-test lines so a timed-out shard still shows its slow tests in the log.
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
