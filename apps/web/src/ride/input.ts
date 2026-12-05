@@ -28,25 +28,45 @@ export class RideKeyboard {
       this.release();
       return;
     }
-    if (!controls.has(event.code)) return;
+    if (!controls.has(event.code) && event.code !== 'KeyL') return;
     if (
       event.target instanceof HTMLElement &&
       (event.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName))
     )
       return;
     event.preventDefault();
+    if (event.code === 'KeyL') {
+      if (!event.repeat) useGameStore.getState()?.session.toggleAutopilot();
+      return;
+    }
     this.pressed.add(event.code);
+    this.publishKeys();
   };
 
   private keyUp = (event: KeyboardEvent) => {
     if (!controls.has(event.code)) return;
     event.preventDefault();
     this.pressed.delete(event.code);
+    this.publishKeys();
   };
+
+  private publishKeys() {
+    useGameStore
+      .getState()
+      ?.session.setAutopilotKeys(
+        Number(this.pressed.has('KeyD') || this.pressed.has('ArrowRight')) -
+          Number(this.pressed.has('KeyA') || this.pressed.has('ArrowLeft')),
+        this.pressed.has('KeyW') ||
+          this.pressed.has('ArrowUp') ||
+          this.pressed.has('KeyS') ||
+          this.pressed.has('ArrowDown'),
+      );
+  }
 
   release = () => {
     // A lost keyup must never leave the throttle held after switching windows.
     this.pressed.clear();
+    this.publishKeys();
     this.input.throttle = this.input.brake = this.input.steer = 0;
   };
 
@@ -55,6 +75,7 @@ export class RideKeyboard {
   };
 
   update(dtS: number): RideInput {
+    this.publishKeys();
     const throttle = Number(this.pressed.has('KeyW') || this.pressed.has('ArrowUp'));
     const brake = Number(this.pressed.has('KeyS') || this.pressed.has('ArrowDown'));
     const steer =

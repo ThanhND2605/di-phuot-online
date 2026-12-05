@@ -5,7 +5,26 @@ import type { DifficultyId, RideLimits, SimEvent, SimState } from '@phuot/shared
 
 export type TimedSimEvent = { event: SimEvent; clockMin: number };
 
+export type AutopilotNotice = null | 'unavailableReal' | { kind: 'arrivedStop'; stopId: string };
+export type AutopilotOffReason =
+  | null
+  | 'user'
+  | 'pedal'
+  | 'stop'
+  | 'deadEnd'
+  | 'crash'
+  | 'fuel'
+  | 'cutscene'
+  | 'menu'
+  | 'tripPrompt'
+  | 'offroad'
+  | 'paused'
+  | 'finished';
+
 export interface GameSnapshot {
+  autopilotOn: boolean;
+  autopilotNotice: AutopilotNotice;
+  autopilotOffReason: AutopilotOffReason;
   session: SimSession;
   event: EventDef | undefined;
   weather: Weather;
