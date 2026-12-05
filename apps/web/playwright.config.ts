@@ -6,8 +6,11 @@ export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',
   forbidOnly: !!process.env.CI,
+  // Shard by test, not by file, so heavy files (group rides) spread across CI shards.
+  fullyParallel: true,
   retries: process.env.CI ? 2 : 0,
-  reporter: process.env.CI ? 'html' : 'list',
+  // CI also prints per-test lines so a timed-out shard still shows its slow tests in the log.
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: 'http://localhost:5173',
   },
