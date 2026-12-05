@@ -458,3 +458,4 @@ export * from './season/season.ts';
 
 export { placeFlowers, type FlowerPatch } from './scenery/flowers.ts';
 export * from './ride/autopilot.ts';
+export * from './music/schema.ts';
