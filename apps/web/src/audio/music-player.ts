@@ -1,4 +1,6 @@
-import { MusicTrackSchema, type MusicTrack } from '@phuot/shared';
+import { MusicTrackSchema, parseYouTubeLink, type MusicTrack } from '@phuot/shared';
+
+import { loadYouTubeAPI, YouTubePlayer } from './youtube-player';
 
 // Radio servers can keep connections open without supplying enough data to start.
 const STARTUP_TIMEOUT_MS = 15_000;
@@ -8,7 +10,7 @@ const STALL_TIMEOUT_MS = 20_000;
 export interface MusicSnapshot {
   readonly track: Readonly<MusicTrack> | null;
   readonly status: 'idle' | 'loading' | 'playing' | 'paused' | 'error';
-  readonly error?: 'blocked' | 'media' | 'unsupported';
+  readonly error?: 'blocked' | 'media' | 'unsupported' | 'embedBlocked' | 'notFound';
   readonly volume: number;
   readonly queue: readonly Readonly<MusicTrack>[];
   readonly index: number;
@@ -31,6 +33,9 @@ function writeStored(key: string, value: string): void {
 }
 
 export class MusicPlayer {
+  private youtube: YouTubePlayer | undefined;
+  private youtubeWantsPlayback = false;
+  private youtubeHost: HTMLElement | null = null;
   private audio: HTMLAudioElement | undefined;
   private listeners = new Set<() => void>();
   private snapshot: MusicSnapshot;
@@ -77,7 +82,7 @@ export class MusicPlayer {
   }
 
   private onError = (): void => {
-    if (this.snapshot.track === null) return;
+    if (this.snapshot.track?.source !== 'radio') return;
     this.release();
     this.update({ status: 'error', error: 'media' });
   };
@@ -90,6 +95,7 @@ export class MusicPlayer {
   }
 
   private onStalled = (): void => {
+    if (this.snapshot.track?.source !== 'radio') return;
     if (this.snapshot.status !== 'playing' || this.stallTimer !== undefined) return;
     const generation = this.generation;
     this.stallTimer = setTimeout(() => {
@@ -103,7 +109,7 @@ export class MusicPlayer {
   };
 
   private onEnded = (): void => {
-    if (this.snapshot.track === null) return;
+    if (this.snapshot.track?.source !== 'radio') return;
     this.generation++;
     this.clearTimers();
     this.update({ status: 'paused' });
@@ -126,6 +132,11 @@ export class MusicPlayer {
   private release(): void {
     this.generation++;
     this.clearTimers();
+    this.youtubeWantsPlayback = false;
+    const youtube = this.youtube;
+    this.youtube = undefined;
+    youtube?.destroy();
+    this.youtubeHost?.replaceChildren();
     if (this.audio !== undefined) {
       this.audio.pause();
       this.audio.removeAttribute('src');
@@ -135,11 +146,7 @@ export class MusicPlayer {
 
   private async start(): Promise<void> {
     if (this.disposed || this.snapshot.track === null) return;
-    // YouTube needs its own player; never send identifiers to the audio element.
-    if (this.snapshot.track.source === 'youtube') {
-      this.update({ status: 'error', error: 'unsupported' });
-      return;
-    }
+    if (this.snapshot.track.source === 'youtube') return this.startYouTube();
     this.clearTimers();
     const generation = ++this.generation;
     this.update({ status: 'loading' });
@@ -167,6 +174,102 @@ export class MusicPlayer {
     }
   }
 
+  attachYouTubeHost(host: HTMLElement | null): void {
+    if (this.disposed || this.youtubeHost === host) return;
+    if (this.snapshot.track?.source === 'youtube' && this.youtubeHost !== null) this.stop();
+    this.youtubeHost = host;
+  }
+
+  playYouTubeLink(text: string): boolean {
+    const link = parseYouTubeLink(text);
+    if (link === null) return false;
+    void this.playQueue([
+      {
+        source: 'youtube',
+        id: `youtube:${link.videoId ?? ''}:${link.playlistId ?? ''}`,
+        title: 'YouTube',
+        ...link,
+      },
+    ]);
+    return true;
+  }
+
+  private armYouTubeStartup(generation: number): void {
+    this.clearTimers();
+    this.startupTimer = setTimeout(() => {
+      if (generation !== this.generation) return;
+      // Keep the visible iframe so its own play button can recover from autoplay blocking.
+      this.clearTimers();
+      this.update({ status: 'error', error: 'blocked' });
+    }, STARTUP_TIMEOUT_MS);
+  }
+
+  private async startYouTube(): Promise<void> {
+    const track = this.snapshot.track;
+    if (track?.source !== 'youtube') return;
+    if (this.youtubeHost === null) {
+      this.update({ status: 'error', error: 'unsupported' });
+      return;
+    }
+    this.youtubeWantsPlayback = true;
+    this.update({ status: 'loading' });
+    if (this.youtube !== undefined) {
+      this.armYouTubeStartup(this.generation);
+      this.youtube.play();
+      return;
+    }
+    const generation = ++this.generation;
+    const current = () => generation === this.generation && !this.disposed;
+    try {
+      const api = await loadYouTubeAPI();
+      if (!current() || this.youtubeHost === null) return;
+      this.armYouTubeStartup(generation);
+      let ready = false;
+      this.youtube = new YouTubePlayer(api, this.youtubeHost, track, {
+        ready: () => {
+          if (!current()) return;
+          ready = true;
+          this.youtube?.setVolume(this.snapshot.volume);
+          if (!this.youtubeWantsPlayback) this.youtube?.pause();
+          else this.youtube?.play();
+        },
+        state: (state, title) => {
+          if (!current()) return;
+          // Playlist ENDED is transient: YouTube advances its own playlist.
+          // Once ready, iframe controls express user intent just like panel controls.
+          if (ready && state === 'playing') this.youtubeWantsPlayback = true;
+          if (ready && state === 'paused') this.youtubeWantsPlayback = false;
+          const status = !this.youtubeWantsPlayback
+            ? 'paused'
+            : state === 'playing'
+              ? 'playing'
+              : state === 'paused' || (state === 'ended' && track.playlistId === undefined)
+                ? 'paused'
+                : state === 'buffering'
+                  ? 'loading'
+                  : this.snapshot.status;
+          if (state === 'playing' || state === 'ended') this.clearTimers();
+          const updated = title === '' ? this.snapshot.track : Object.freeze({ ...track, title });
+          const queue = Object.freeze(
+            this.snapshot.queue.map((item, index) =>
+              index === this.snapshot.index && updated !== null ? updated : item,
+            ),
+          );
+          this.update({ status, track: updated, queue });
+        },
+        error: (error) => {
+          if (!current()) return;
+          this.release();
+          this.update({ status: 'error', error });
+        },
+      });
+    } catch {
+      if (!current()) return;
+      this.release();
+      this.update({ status: 'error', error: 'media' });
+    }
+  }
+
   async playQueue(tracks: readonly MusicTrack[], index = 0): Promise<void> {
     if (this.disposed) return;
     if (tracks.length === 0) {
@@ -189,8 +292,10 @@ export class MusicPlayer {
 
   pause(): void {
     if (this.disposed || this.snapshot.track === null) return;
-    this.generation++;
+    if (this.youtube === undefined) this.generation++;
     this.clearTimers();
+    this.youtubeWantsPlayback = false;
+    this.youtube?.pause();
     this.audio?.pause();
     this.update({ status: 'paused' });
   }
@@ -205,12 +310,20 @@ export class MusicPlayer {
   }
 
   next(): Promise<void> {
+    if (this.snapshot.track?.source === 'youtube') {
+      if (this.snapshot.track.playlistId !== undefined) this.youtube?.next();
+      return Promise.resolve();
+    }
     const { queue, index } = this.snapshot;
     if (index + 1 >= queue.length) return Promise.resolve();
     return this.playQueue(queue, index + 1);
   }
 
   previous(): Promise<void> {
+    if (this.snapshot.track?.source === 'youtube') {
+      if (this.snapshot.track.playlistId !== undefined) this.youtube?.previous();
+      return Promise.resolve();
+    }
     const { queue, index } = this.snapshot;
     if (index <= 0) return Promise.resolve();
     return this.playQueue(queue, index - 1);
@@ -220,6 +333,7 @@ export class MusicPlayer {
     if (this.disposed) return;
     const volume = Number.isNaN(value) ? 0.6 : Math.min(1, Math.max(0, value));
     if (this.audio !== undefined) this.audio.volume = volume;
+    this.youtube?.setVolume(volume);
     writeStored('phuot.music.volume', String(volume));
     this.update({ volume });
   }

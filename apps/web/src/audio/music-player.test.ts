@@ -417,3 +417,333 @@ describe('MusicPlayer playback deadlines', () => {
     expect(player.getSnapshot()).toMatchObject({ status: 'paused', error: undefined });
   });
 });
+
+// The IFrame API is simulated in Node: these tests never load remote scripts.
+describe('MusicPlayer YouTube', () => {
+  const video: MusicTrack = {
+    source: 'youtube',
+    id: 'yt',
+    title: 'YouTube',
+    videoId: 'abcdefghijk',
+  };
+  const playlist: MusicTrack = { ...video, playlistId: 'PL1234567890' };
+  type Options = import('./youtube-player').YouTubeOptions;
+  let instances: { options: Options; raw: ReturnType<typeof makeRaw> }[];
+  function makeRaw() {
+    return {
+      playVideo: vi.fn(),
+      pauseVideo: vi.fn(),
+      nextVideo: vi.fn(),
+      previousVideo: vi.fn(),
+      setVolume: vi.fn(),
+      destroy: vi.fn(),
+      getVideoData: vi.fn(() => ({ title: 'Actual title' })),
+    };
+  }
+  function latest() {
+    const instance = instances.at(-1);
+    if (instance === undefined) throw new Error('Missing YouTube player');
+    return instance;
+  }
+  function host() {
+    const childNodes: HTMLElement[] = [];
+    return {
+      childNodes,
+      appendChild: vi.fn((child: HTMLElement) => childNodes.push(child)),
+      replaceChildren: vi.fn(() => childNodes.splice(0)),
+    } as unknown as HTMLElement;
+  }
+  async function play(player: MusicPlayer, track = video) {
+    player.attachYouTubeHost(host());
+    await player.playQueue([track]);
+    return latest();
+  }
+  beforeEach(() => {
+    vi.useFakeTimers();
+    instances = [];
+    vi.stubGlobal('window', {
+      YT: {
+        Player: vi.fn(function (_child: HTMLElement, options: Options) {
+          const raw = makeRaw();
+          instances.push({ options, raw });
+          return raw;
+        }),
+      },
+    });
+    vi.stubGlobal('document', { createElement: () => ({}) });
+  });
+  afterEach(() => {
+    players.forEach((player) => player.dispose());
+    vi.useRealTimers();
+  });
+
+  it('rejects invalid links without changing the snapshot and gives stable valid IDs', async () => {
+    const { player } = setup();
+    const initial = player.getSnapshot();
+    expect(player.playYouTubeLink('https://example.com/watch?v=abcdefghijk')).toBe(false);
+    expect(player.getSnapshot()).toBe(initial);
+    player.attachYouTubeHost(host());
+    expect(player.playYouTubeLink('https://youtu.be/abcdefghijk')).toBe(true);
+    await Promise.resolve();
+    const id = player.getSnapshot().track?.id;
+    expect(player.playYouTubeLink('https://youtube.com/watch?v=abcdefghijk')).toBe(true);
+    await Promise.resolve();
+    expect(player.getSnapshot().track?.id).toBe(id);
+    expect(player.getSnapshot().track?.title).toBe('YouTube');
+  });
+
+  it('releases radio, publishes frozen title updates, handles states and preserves radio storage', async () => {
+    const { player, audio } = setup();
+    await player.playQueue([radio]);
+    const saved = storage.get('phuot.music.lastStation');
+    const { options, raw } = await play(player);
+    expect(audio.pause).toHaveBeenCalled();
+    expect(audio.src).toBe('');
+    expect(audio.load).toHaveBeenCalled();
+    options.events.onReady();
+    expect(raw.setVolume).toHaveBeenCalledWith(60);
+    expect(raw.playVideo).toHaveBeenCalledTimes(1);
+    options.events.onStateChange({ data: 5 });
+    expect(player.getSnapshot().status).toBe('loading');
+    const loading = player.getSnapshot();
+    options.events.onStateChange({ data: 1 });
+    expect(player.getSnapshot()).toMatchObject({
+      status: 'playing',
+      track: { title: 'Actual title' },
+    });
+    expect(player.getSnapshot()).not.toBe(loading);
+    expect(Object.isFrozen(player.getSnapshot().track)).toBe(true);
+    expect(Object.isFrozen(player.getSnapshot().queue)).toBe(true);
+    expect(player.getSnapshot().queue[0]).toBe(player.getSnapshot().track);
+    options.events.onStateChange({ data: 3 });
+    expect(player.getSnapshot().status).toBe('loading');
+    vi.advanceTimersByTime(40_000);
+    expect(player.getSnapshot().status).toBe('loading');
+    options.events.onStateChange({ data: 2 });
+    expect(player.getSnapshot().status).toBe('paused');
+    options.events.onStateChange({ data: 0 });
+    expect(player.getSnapshot().status).toBe('paused');
+    expect(storage.get('phuot.music.lastStation')).toBe(saved);
+  });
+
+  it.each([
+    [150, 'embedBlocked'],
+    [100, 'notFound'],
+    [5, 'media'],
+  ] as const)('reports error %s', async (data, error) => {
+    const { player } = setup();
+    const { options, raw } = await play(player);
+    options.events.onError({ data });
+    expect(player.getSnapshot()).toMatchObject({ status: 'error', error });
+    expect(raw.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports missing host as unsupported', async () => {
+    const { player } = setup();
+    await player.playQueue([video]);
+    expect(player.getSnapshot()).toMatchObject({ status: 'error', error: 'unsupported' });
+  });
+
+  it.each(['iframe', 'panel'] as const)(
+    'keeps the iframe after autoplay timeout and recovers via %s',
+    async (control) => {
+      const { player } = setup();
+      const container = host();
+      player.attachYouTubeHost(container);
+      await player.playQueue([video]);
+      const instance = latest();
+      instance.options.events.onReady();
+      const child = container.childNodes[0];
+      if (child === undefined) throw new Error('Missing iframe child');
+      vi.advanceTimersByTime(14_999);
+      expect(player.getSnapshot().status).toBe('loading');
+      vi.advanceTimersByTime(1);
+      expect(player.getSnapshot()).toMatchObject({ status: 'error', error: 'blocked' });
+      expect(instance.raw.destroy).not.toHaveBeenCalled();
+      expect(instance.raw.pauseVideo).not.toHaveBeenCalled();
+      expect(container.childNodes).toHaveLength(1);
+      expect(container.childNodes[0]).toBe(child);
+      expect(vi.getTimerCount()).toBe(0);
+      if (control === 'panel') {
+        await player.resume();
+        expect(instance.raw.playVideo).toHaveBeenCalledTimes(2);
+      }
+      instance.options.events.onStateChange({ data: 1 });
+      expect(player.getSnapshot()).toMatchObject({ status: 'playing', error: undefined });
+      expect(instances).toHaveLength(1);
+      expect(latest()).toBe(instance);
+      expect(instance.raw.destroy).not.toHaveBeenCalled();
+      expect(container.childNodes[0]).toBe(child);
+      expect(vi.getTimerCount()).toBe(0);
+    },
+  );
+
+  it('accepts iframe play and pause after pausing from the panel', async () => {
+    const { player } = setup();
+    const { options, raw } = await play(player);
+    options.events.onReady();
+    options.events.onStateChange({ data: 1 });
+    player.pause();
+    options.events.onStateChange({ data: 2 });
+    expect(player.getSnapshot().status).toBe('paused');
+    expect(raw.pauseVideo).toHaveBeenCalledTimes(1);
+    options.events.onStateChange({ data: 1 });
+    expect(player.getSnapshot()).toMatchObject({ status: 'playing', error: undefined });
+    expect(raw.pauseVideo).toHaveBeenCalledTimes(1);
+    options.events.onStateChange({ data: 2 });
+    expect(player.getSnapshot().status).toBe('paused');
+    options.events.onStateChange({ data: 3 });
+    expect(player.getSnapshot().status).toBe('paused');
+  });
+
+  it('pauses, resumes and applies restored and changed volume', async () => {
+    storage.set('phuot.music.volume', '0.37');
+    const { player } = setup();
+    const { options, raw } = await play(player);
+    options.events.onReady();
+    options.events.onStateChange({ data: 1 });
+    expect(raw.setVolume).toHaveBeenCalledWith(37);
+    player.pause();
+    options.events.onStateChange({ data: 2 });
+    expect(player.getSnapshot().status).toBe('paused');
+    expect(raw.pauseVideo).toHaveBeenCalledTimes(1);
+    await player.resume();
+    options.events.onStateChange({ data: 1 });
+    expect(player.getSnapshot().status).toBe('playing');
+    player.setVolume(0.2);
+    expect(raw.setVolume).toHaveBeenLastCalledWith(20);
+    expect(raw.destroy).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(40_000);
+    expect(player.getSnapshot().status).toBe('playing');
+  });
+
+  it.each([false, true])(
+    'uses playlist navigation only with playlistId (%s)',
+    async (hasPlaylist) => {
+      const { player } = setup();
+      const { options, raw } = await play(player, hasPlaylist ? playlist : video);
+      options.events.onReady();
+      await player.next();
+      await player.previous();
+      expect(raw.nextVideo).toHaveBeenCalledTimes(hasPlaylist ? 1 : 0);
+      expect(raw.previousVideo).toHaveBeenCalledTimes(hasPlaylist ? 1 : 0);
+      options.events.onStateChange({ data: 1 });
+      options.events.onStateChange({ data: 0 });
+      expect(player.getSnapshot().status).toBe(hasPlaylist ? 'playing' : 'paused');
+    },
+  );
+
+  it('destroys YouTube on radio switch and ignores all stale callbacks and metadata', async () => {
+    const { player } = setup();
+    const { options, raw } = await play(player);
+    options.events.onReady();
+    await player.playQueue([radio]);
+    const snapshot = player.getSnapshot();
+    expect(raw.pauseVideo).toHaveBeenCalledTimes(1);
+    expect(raw.destroy).toHaveBeenCalledTimes(1);
+    options.events.onReady();
+    options.events.onStateChange({ data: 1 });
+    options.events.onError({ data: 100 });
+    expect(raw.getVideoData).not.toHaveBeenCalled();
+    expect(player.getSnapshot()).toBe(snapshot);
+  });
+
+  it.each(['stop', 'dispose', 'detach'] as const)(
+    'destroys YouTube and ignores stale events after %s',
+    async (action) => {
+      const { player } = setup();
+      const { options, raw } = await play(player);
+      if (action === 'detach') player.attachYouTubeHost(null);
+      else player[action]();
+      expect(raw.destroy).toHaveBeenCalledTimes(1);
+      const snapshot = player.getSnapshot();
+      options.events.onReady();
+      options.events.onStateChange({ data: 1 });
+      expect(player.getSnapshot()).toBe(snapshot);
+      expect(snapshot.status).toBe('idle');
+    },
+  );
+
+  it('cancels pending API creation after stop and reports API timeout as media', async () => {
+    let ready: (() => void) | undefined;
+    const target = {
+      YT: undefined as unknown,
+      get onYouTubeIframeAPIReady() {
+        return ready;
+      },
+      set onYouTubeIframeAPIReady(value) {
+        ready = value;
+      },
+    };
+    vi.stubGlobal('window', target);
+    vi.stubGlobal('document', {
+      createElement: () => ({ remove: vi.fn() }),
+      head: { appendChild: vi.fn() },
+    });
+    const { player } = setup();
+    player.attachYouTubeHost(host());
+    const pending = player.playQueue([video]);
+    vi.advanceTimersByTime(15_000);
+    await pending;
+    expect(player.getSnapshot()).toMatchObject({ status: 'error', error: 'media' });
+    const retry = player.resume();
+    player.stop();
+    target.YT = { Player: vi.fn() };
+    ready?.();
+    await retry;
+    expect(player.getSnapshot().status).toBe('idle');
+    expect(instances).toHaveLength(0);
+  });
+  it('honors a panel pause before ready without starting playback', async () => {
+    const { player } = setup();
+    const { options, raw } = await play(player);
+    player.pause();
+    options.events.onReady();
+    expect(raw.playVideo).not.toHaveBeenCalled();
+    expect(raw.pauseVideo).toHaveBeenCalledTimes(1);
+    expect(player.getSnapshot().status).toBe('paused');
+    await player.resume();
+    options.events.onStateChange({ data: 1 });
+    expect(player.getSnapshot().status).toBe('playing');
+  });
+
+  it('ignores callbacks from an older YouTube track', async () => {
+    const { player } = setup();
+    const old = await play(player);
+    await player.playQueue([playlist]);
+    const snapshot = player.getSnapshot();
+    old.options.events.onReady();
+    old.options.events.onStateChange({ data: 1 });
+    old.options.events.onError({ data: 150 });
+    expect(player.getSnapshot()).toBe(snapshot);
+    expect(old.raw.getVideoData).not.toHaveBeenCalled();
+    latest().options.events.onReady();
+    latest().options.events.onStateChange({ data: 1 });
+    expect(player.getSnapshot().status).toBe('playing');
+  });
+
+  it('cancels creation when paused during API loading and retries on resume', async () => {
+    const Player = vi.fn(function (_child: HTMLElement, options: Options) {
+      const raw = makeRaw();
+      instances.push({ options, raw });
+      return raw;
+    });
+    const target: { YT?: unknown; onYouTubeIframeAPIReady?: () => void } = {};
+    vi.stubGlobal('window', target);
+    vi.stubGlobal('document', {
+      createElement: () => ({ remove: vi.fn() }),
+      head: { appendChild: vi.fn() },
+    });
+    const { player } = setup();
+    player.attachYouTubeHost(host());
+    const pending = player.playQueue([video]);
+    player.pause();
+    target.YT = { Player };
+    target.onYouTubeIframeAPIReady?.();
+    await pending;
+    expect(Player).not.toHaveBeenCalled();
+    expect(player.getSnapshot().status).toBe('paused');
+    await player.resume();
+    expect(Player).toHaveBeenCalledTimes(1);
+  });
+});
