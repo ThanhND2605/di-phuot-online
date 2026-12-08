@@ -45,6 +45,31 @@ for (const width of [1280, 390]) {
         ],
       });
     });
+    await page.route('https://www.youtube.com/iframe_api', (route) =>
+      route.fulfill({
+        contentType: 'application/javascript',
+        body: `
+        window.YT = { Player: class {
+          constructor(element, options) {
+            this.options = options;
+            this.frame = document.createElement('iframe');
+            this.frame.width = '200'; this.frame.height = '200';
+            this.frame.title = 'YouTube';
+            element.replaceWith(this.frame);
+            setTimeout(() => { options.events.onReady(); }, 0);
+          }
+          playVideo() { this.options.events.onStateChange({ data: 1 }); }
+          pauseVideo() { this.options.events.onStateChange({ data: 2 }); }
+          nextVideo() {}
+          previousVideo() {}
+          setVolume() {}
+          getVideoData() { return { title: 'Bài thử' }; }
+          destroy() { this.frame.remove(); }
+        }};
+        window.onYouTubeIframeAPIReady();
+      `,
+      }),
+    );
     await page.route('https://tiles.openfreemap.org/**', (route) =>
       route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
     );
@@ -54,7 +79,7 @@ for (const width of [1280, 390]) {
     await page.keyboard.press('KeyM');
     const dialog = page.getByRole('dialog', { name: vi['music.title'] });
     await expect(dialog).toBeVisible({ timeout: 15_000 });
-    await expect(dialog.getByRole('tab')).toHaveCount(1);
+    await expect(dialog.getByRole('tab')).toHaveCount(2);
     await expect(dialog.getByRole('button', { name: 'VOV Việt Nam' })).toBeVisible();
     await expect(dialog.getByText('Unsafe Radio')).toHaveCount(0);
     const search = dialog.getByRole('textbox');
@@ -146,5 +171,52 @@ for (const width of [1280, 390]) {
     await expect(
       playing.getByRole('button', { name: vi['music.pause'], exact: true }),
     ).toBeVisible();
+
+    await page.keyboard.press('KeyM');
+    await dialog.getByRole('tab', { name: vi['music.youtube'], exact: true }).click();
+    const link = dialog.getByRole('textbox', { name: vi['music.youtubeHint'] });
+    const frame = page.locator('.youtube-frame');
+    await link.fill('invalid');
+    await link.press('Enter');
+    await expect(dialog.getByRole('alert')).toHaveText(vi['music.invalidLink']);
+    await expect(frame).toBeHidden();
+    await link.fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    await link.press('Enter');
+    await expect(frame).toBeVisible();
+    await expect(playing).toContainText('Bài thử');
+    await expect(playing.getByRole('button', { name: vi['music.next'] })).toHaveCount(0);
+    const video = await frame.locator('iframe').boundingBox();
+    expect(video!.width).toBeGreaterThanOrEqual(200);
+    expect(video!.height).toBeGreaterThanOrEqual(200);
+    const box = await frame.boundingBox();
+    expect(width - box!.x - box!.width).toBeLessThanOrEqual(24);
+    expect(box!.y).toBeLessThanOrEqual(140);
+    for (const selector of ['.hud-clock', '.backpack-toggle', '.photo-entry', '.music-panel']) {
+      const other = await page.locator(selector).boundingBox();
+      expect(
+        box!.x < other!.x + other!.width &&
+          box!.x + box!.width > other!.x &&
+          box!.y < other!.y + other!.height &&
+          box!.y + box!.height > other!.y,
+      ).toBe(false);
+    }
+    await page.screenshot({ path: `screenshots/music-${width}-youtube-open.png` });
+    await dialog.getByRole('tab', { name: vi['music.youtube'], exact: true }).focus();
+    await page.keyboard.press('KeyM');
+    await expect(dialog).toBeHidden();
+    await expect(frame).toBeVisible();
+    await page.screenshot({ path: `screenshots/music-${width}-youtube-closed.png` });
+    await frame.getByRole('button', { name: vi['music.stop'] }).click();
+    await expect(frame).toBeHidden();
+    await page.keyboard.press('KeyM');
+    await dialog.getByRole('tab', { name: vi['music.youtube'], exact: true }).click();
+    await link.fill('https://www.youtube.com/playlist?list=PL1234567890');
+    await link.press('Enter');
+    await expect(playing).toContainText('Bài thử');
+    await expect(playing.getByRole('button', { name: vi['music.next'] })).toBeVisible();
+    await dialog.getByRole('tab', { name: vi['music.radio'], exact: true }).click();
+    await dialog.getByRole('button', { name: 'VOV Việt Nam' }).click();
+    await expect(frame).toBeHidden();
+    await expect(playing).toContainText('VOV Việt Nam');
   });
 }

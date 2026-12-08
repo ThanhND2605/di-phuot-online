@@ -1,6 +1,16 @@
 import type { vi } from './vi';
 
 export const en: Record<keyof typeof vi, string> = {
+  'music.youtube': 'YouTube',
+  'music.youtubeHint': 'Paste a YouTube video or playlist link',
+  'music.invalidLink': 'Invalid YouTube link. Please try again!',
+  'music.youtubeBlocked': 'Press ▶ inside the YouTube player to listen',
+  'music.embedBlocked': 'This video cannot be played in the game',
+  'music.notFound': 'Video not found',
+  'music.unsupported': 'Playback is not supported on this device',
+  'music.next': 'Next',
+  'music.stop': 'Stop YouTube',
+  'music.closeIcon': '✕',
   'music.entry': '🎵 Music (M)',
   'music.title': '🎵 Road trip music',
   'music.now': 'Now playing',
