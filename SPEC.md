@@ -196,3 +196,8 @@ Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 (T23 C1 làm song song 
   - [x] W (M2): nối tự lái vào game (phím L, HUD, luật tắt), e2e.
   - [x] M-C (M2): bảng nhạc (3 tab), i18n, e2e.
   - [x] Sửa sau adversarial review: giữ phanh sau khi tới điểm, chỉ bỏ qua điểm vừa dừng, Mèo Vạc mở hộp chọn ngay; hạn khởi động/chững luồng nhạc.
+- [ ] **T24 Nhạc YouTube (thử nghiệm).** Người dùng chốt 2026-12-08 (thay phần nhạc của T20): bỏ Jamendo (gần như không có nhạc Việt), file nhạc trên máy và đài lofi mặc định; chỉ giữ radio Việt Nam qua Radio Browser (`countrycode=VN`, chỉ luồng https); thêm YouTube bằng cách dán link video/playlist (không API key, không tìm trong game), phát qua YouTube IFrame Player API (youtube-nocookie). Điều khoản YouTube bắt khung video luôn hiện ≥ 200×200 khi đang phát: khung nổi ở góc trên phải, có nút ✕; danh sách Mix tự động (`list=RD…`) bị bỏ, chỉ phát video.
+  - [x] YA (M2): test chấp nhận đọc link YouTube + radio VN. Test trước.
+  - [x] YB (M2): code shared + xoá Jamendo/file/lofi.
+  - [x] YC (M2): trình phát YouTube (IFrame API).
+  - [ ] YD (M3): bảng nhạc 2 tab, khung YouTube góc trên phải, i18n, e2e.
