@@ -226,10 +226,10 @@ Lý do:
 
 ### Task
 
-- [ ] **T26 Sửa lỗi HUD sau va chạm và sửa xe.** Người dùng chốt 2026-12-08, hai lỗi:
+- [x] **T26 Sửa lỗi HUD sau va chạm và sửa xe.** Người dùng chốt 2026-12-08, hai lỗi:
   - **Thanh thể lực sai:** sau khi đâm, số hiện 60% nhưng thanh xanh vẫn gần đầy. Nguyên nhân khả dĩ: `ResourceBar` trong `apps/web/src/hud/Hud.tsx` tính độ dài thanh theo **trần chấn thương** (`INJURY_MAX_STAMINA`) thay vì 100, nên 60/65 hiện thành ~92%. Sửa: thanh luôn tính trên thang 100 (khớp với số), vẽ thêm vạch/vùng mờ cho phần bị chấn thương chặn để người chơi hiểu vì sao không hồi đầy. Cảnh báo thấp vẫn theo giá trị thật.
   - **Thông báo hỏng xe không tắt sau khi sửa:** nguyên nhân khả dĩ: `Alerts` trong `Hud.tsx` hết lỗi xe thì rơi về sự kiện gần nhất trong `recentEvents`, mà sự kiện đó vẫn là `breakdown`, nên vẫn hiện "hỏng xe". Sửa: sửa xong (ở tiệm hoặc bằng đồ trong balo) thì không còn thông báo hỏng xe; thông báo sự kiện cũ không hiện lại mãi.
-  - [ ] B1 (M2, test trước): test cho cả hai lỗi (thanh khớp số trên thang 100 khi có chấn thương; sửa xe xong thì mất thông báo hỏng xe, kể cả khi sự kiện cuối là `breakdown`), rồi sửa. Ảnh chụp e2e HUD lúc chấn thương. Kiểm thêm: một va chạm chỉ trừ thể lực một lần; property test "thể lực luôn trong [0, trần]".
+  - [x] B1 (M2, test trước): test cho cả hai lỗi (thanh khớp số trên thang 100 khi có chấn thương; sửa xe xong thì mất thông báo hỏng xe, kể cả khi sự kiện cuối là `breakdown`), rồi sửa. Ảnh chụp e2e HUD lúc chấn thương. Kiểm thêm: một va chạm chỉ trừ thể lực một lần; property test "thể lực luôn trong [0, trần]".
 - [ ] **T27 Giá ăn và homestay dao động.** Thay giá cố định trong `packages/content/src/economy.ts` bằng khoảng giá `[min, max]` cho từng món ăn và từng homestay (mặc định từ giá hiện tại ±20%). Giá xăng, sửa xe giữ nguyên.
   - Giá sinh bằng hàm thuần trong `shared`, seed = (seed chuyến/phòng, id điểm dừng, ngày trong game, id món): cùng quán cùng ngày thì cùng giá, cả nhóm thấy giống nhau, tải lại trang không đổi giá. Sang ngày mới giá có thể khác.
   - Hệ số giá theo mùa (T21) vẫn nhân sau khi sinh giá. Làm tròn tới 5.000đ. Menu hiện đúng số tiền sẽ bị trừ.
