@@ -460,3 +460,5 @@ export { placeFlowers, type FlowerPatch } from './scenery/flowers.ts';
 export * from './ride/autopilot.ts';
 export * from './music/schema.ts';
 export * from './music/youtube.ts';
+export * from './music/queue.ts';
+export * from './music/youtube-search.ts';
