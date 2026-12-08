@@ -11,7 +11,7 @@ import { MusicPanel } from './MusicPanel';
 import { BackpackPanel } from './BackpackPanel';
 import { useEffect, useState } from 'react';
 import type { RefObject } from 'react';
-import { INJURY_MAX_STAMINA, isNight, SIM_CONSTANTS, timeOfDay, weekday } from '@phuot/shared';
+import { isNight, timeOfDay, weekday } from '@phuot/shared';
 import { t } from '../i18n';
 import { useLocale } from '../i18n/locale-store';
 import { placeName } from '../i18n/place-name';
@@ -24,6 +24,8 @@ import { FpsMeter } from '../world/FpsMeter';
 import type { WorldStats } from '../world/FpsMeter';
 import { MiniMap } from './MiniMap';
 import { StopMenu, money } from './StopMenu';
+import { hudAlertKey, resourceBarModel } from './hud-status';
+import type { HudResource } from './hud-status';
 import './hud.css';
 
 // Preserve the original world element for existing consumers without subscribing World.
@@ -151,27 +153,19 @@ function Speed({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   );
 }
 
-type Resource = 'fuelL' | 'stamina' | 'satiety' | 'hydration';
 function ResourceBar({
   resource,
   icon,
   label,
 }: {
-  resource: Resource;
+  resource: HudResource;
   icon: string;
   label: MessageKey;
 }) {
   const value = useGameStore((s) => s?.sim[resource]);
   const fuel = resource === 'fuelL';
   const injury = useGameStore((s) => s?.sim.injury ?? 'none');
-  const max = fuel
-    ? SIM_CONSTANTS.tankL
-    : resource === 'stamina'
-      ? INJURY_MAX_STAMINA[injury]
-      : 100;
-  const percent = ((value ?? 0) / max) * 100;
-  const danger =
-    value !== undefined && (fuel ? percent < 15 : resource === 'stamina' && value < 30);
+  const { max, fillPercent, capPercent, danger } = resourceBarModel(resource, value, injury);
   return (
     <div className={`hud-resource ${resource}${danger ? ' hud-danger' : ''}`}>
       <span className="hud-icon" aria-hidden="true">
@@ -195,7 +189,15 @@ function ResourceBar({
           aria-valuemax={max}
           aria-valuenow={value}
         >
-          <span style={{ width: `${percent}%` }} />
+          <span style={{ width: `${fillPercent}%` }} />
+          {capPercent !== null && (
+            <div
+              className="hud-stamina-cap"
+              data-testid="hud-stamina-cap"
+              style={{ left: `${capPercent}%`, width: `${100 - capPercent}%` }}
+              title={t('hud.injury')}
+            />
+          )}
         </div>
       </div>
     </div>
@@ -309,20 +311,8 @@ function AutopilotNotice() {
 
 function Alerts() {
   const crash = useGameStore((s) => s?.session.activeCrash);
-  const events = useGameStore((s) => s?.recentEvents);
-  const fuelEmpty = useGameStore((s) => s?.sim.fuelL === 0);
-  const exhausted = useGameStore((s) => s?.sim.stamina === 0);
-  const faults = useGameStore((s) => s?.sim.faults.join(','));
-  const latest = events?.at(-1)?.event;
-  const key = fuelEmpty
-    ? 'hud.outOfFuel'
-    : exhausted
-      ? 'hud.exhausted'
-      : faults
-        ? 'hud.breakdown'
-        : latest
-          ? (`hud.${latest.type}` as const)
-          : undefined;
+  // Historical events survive repairs, so only current sim state can keep an alert active.
+  const key = useGameStore((s) => (s ? hudAlertKey(s.sim) : undefined));
   return (
     <div className="hud-alerts" role="status" aria-live="polite">
       <AutopilotNotice />
