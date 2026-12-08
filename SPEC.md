@@ -207,3 +207,4 @@ Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 (T23 C1 làm song song 
   - [x] SC (M2): migration bảng lưu kết quả/lượt tìm + Edge Function + client gọi qua `lib/supabase.ts`.
   - [x] SD (M2): trình phát chạy theo danh sách (hết bài sang bài kế, lặp, lưu máy).
   - [x] SE (M3): giao diện tối giản icon + tooltip, kết quả tìm, danh sách kéo thả, e2e.
+  Rủi ro chấp nhận (người dùng chốt 2026-12-08 sau review): một người có thể tạo nhiều tài khoản ẩn danh để vượt giới hạn 10 lần tìm/ngày. Không mất tiền (hạn mức miễn phí của Google); tệ nhất hạn mức chung ~100 lần tìm/ngày hết sớm và cả nhóm dùng ô dán link tới 15:00 hôm sau. Không giới hạn theo IP vì game chỉ chơi với nhóm bạn.

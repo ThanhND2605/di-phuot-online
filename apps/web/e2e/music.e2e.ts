@@ -232,6 +232,7 @@ for (const width of [1280, 390]) {
         window.YT = { Player: class {
           constructor(element, options) {
             this.options = options;
+            this.videoId = options.videoId;
             this.frame = document.createElement('iframe');
             this.frame.width = '200'; this.frame.height = '200';
             this.frame.title = 'YouTube';
@@ -239,12 +240,12 @@ for (const width of [1280, 390]) {
             setTimeout(() => { options.events.onReady(); }, 0);
           }
           playVideo() { this.options.events.onStateChange({ data: 1 }); }
-          loadVideoById() { this.options.events.onStateChange({ data: -1 }); this.playVideo(); }
+          loadVideoById(id) { this.videoId = id; this.options.events.onStateChange({ data: -1 }); this.playVideo(); }
           pauseVideo() { this.options.events.onStateChange({ data: 2 }); }
           nextVideo() {}
           previousVideo() {}
           setVolume() {}
-          getVideoData() { return { title: 'Bài thử' }; }
+          getVideoData() { return { title: 'Bài thử', video_id: this.videoId }; }
           destroy() { this.frame.remove(); }
         }};
         window.onYouTubeIframeAPIReady();
