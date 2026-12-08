@@ -7,6 +7,7 @@ import { TripSummary } from './TripSummary';
 import { PhotoPanel } from './PhotoPanel';
 import { GroupPhotoHud } from './GroupPhotoHud';
 import { EventCard } from './EventCard';
+import { MusicPanel } from './MusicPanel';
 import { BackpackPanel } from './BackpackPanel';
 import { useEffect, useState } from 'react';
 import type { RefObject } from 'react';
@@ -18,6 +19,7 @@ import { getChatStore, getGroupRideSync, getRoomStore } from '../net/room-client
 import type { FriendRide, RideWarning } from '../net/group-ride-sync';
 import type { MessageKey } from '../i18n';
 import { useGameStore } from '../state/game-store';
+import type { AutopilotNotice } from '../state/game-store';
 import { FpsMeter } from '../world/FpsMeter';
 import type { WorldStats } from '../world/FpsMeter';
 import { MiniMap } from './MiniMap';
@@ -45,6 +47,8 @@ export function SimTelemetry({
           : s.weather.fog
             ? 'fog'
             : 'clear',
+        autopilot: s.autopilotOn ? '1' : '0',
+        autopilotReason: s.autopilotOffReason ?? '',
         simSatiety: String(s.sim.satiety),
         simHydration: String(s.sim.hydration),
         simMoney: String(s.sim.moneyVnd),
@@ -111,6 +115,7 @@ function Speed({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   const speed = useGameStore((s) => Math.round(s?.speedKmh ?? 0));
   const km = useGameStore((s) => (s?.km ?? 0).toFixed(2));
   const limit = useGameStore((s) => s?.limits.maxSpeedKmh ?? Infinity);
+  const autopilotOn = useGameStore((s) => s?.autopilotOn);
   const pushing = useGameStore((s) => s?.sim.fuelL === 0);
   return (
     <section className="hud-speed hud-panel" aria-label={t('hud.speed')}>
@@ -129,6 +134,11 @@ function Speed({ stats, fly }: { stats: WorldStats; fly: boolean }) {
           <small>{t('ride.speedUnit')}</small>
         </div>
       </div>
+      {!fly && autopilotOn && (
+        <small className="hud-autopilot" data-testid="autopilot-label" role="status">
+          {t('hud.autopilot.label')}
+        </small>
+      )}
       <div className="hud-distance">
         <span data-testid="km">{fly ? stats.km.toFixed(2) : km}</span> {t('world.km')}
       </div>
@@ -238,6 +248,65 @@ function RescueOverlay() {
   );
 }
 
+const autopilotReasons = {
+  crash: 'hud.autopilot.crash',
+  fuel: 'hud.autopilot.fuel',
+  offroad: 'hud.autopilot.offroad',
+  deadEnd: 'hud.autopilot.deadEnd',
+} as const;
+
+type AutopilotToast = Exclude<AutopilotNotice, null> | keyof typeof autopilotReasons;
+
+function AutopilotNotice() {
+  const locale = useLocale();
+  const [toast, setToast] = useState<AutopilotToast>();
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unsubscribe = useGameStore.subscribe((state, previous) => {
+      if (
+        state?.autopilotNotice === previous?.autopilotNotice &&
+        state?.autopilotOffReason === previous?.autopilotOffReason
+      )
+        return;
+      clearTimeout(timer);
+      const reason = state?.autopilotOffReason;
+      const next =
+        state?.autopilotNotice ??
+        (reason && reason in autopilotReasons
+          ? (reason as keyof typeof autopilotReasons)
+          : undefined);
+      setToast(next);
+      if (next) timer = setTimeout(() => setToast(undefined), 4000);
+    });
+    return () => {
+      unsubscribe();
+      clearTimeout(timer);
+    };
+  }, []);
+  if (!toast) return null;
+  let text: string;
+  if (typeof toast === 'object') {
+    const session = useGameStore.getState()?.session;
+    const stop = (
+      session?.content.network?.segments.flatMap((segment) => segment.stops) ??
+      session?.route.stops ??
+      []
+    ).find((stop) => stop.id === toast.stopId);
+    if (!stop) return null;
+    text = t('hud.autopilot.arrived', locale).replace('{stop}', () => placeName(stop, locale));
+  } else {
+    text =
+      toast === 'unavailableReal'
+        ? t('hud.autopilot.unavailableReal', locale)
+        : t('hud.autopilot.off', locale).replace('{reason}', t(autopilotReasons[toast], locale));
+  }
+  return (
+    <div className="hud-toast" data-testid="autopilot-notice">
+      {text}
+    </div>
+  );
+}
+
 function Alerts() {
   const crash = useGameStore((s) => s?.session.activeCrash);
   const events = useGameStore((s) => s?.recentEvents);
@@ -256,6 +325,7 @@ function Alerts() {
           : undefined;
   return (
     <div className="hud-alerts" role="status" aria-live="polite">
+      <AutopilotNotice />
       {crash ? (
         <div
           className="hud-toast hud-crash"
@@ -543,6 +613,7 @@ function DataCredits() {
 
 export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   const group = useGroupHud();
+  const realDifficulty = useGameStore((s) => s?.difficultyId === 'real');
   const cutscene = useGameStore((s) => Boolean(s?.session.cutscene));
   const inGroup = useGameStore((s) => Boolean(s?.session.group));
   const room = inGroup && !fly ? getRoomStore() : undefined;
@@ -611,9 +682,11 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
             {t('photo.entry')}
           </button>
         )}
+        {!fly && <MusicPanel visible={!photo && !finished && !cutscene} />}
         {!fly && <EventCard />}
         <footer className="hud-footer">
           <span>{t(fly ? 'world.controls' : 'ride.controls')}</span>
+          {!fly && !realDifficulty && <span>{t('hud.autopilot.controls')}</span>}
           <FpsMeter stats={stats} />
           <DataCredits />
         </footer>

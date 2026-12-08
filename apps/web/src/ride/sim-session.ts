@@ -1,4 +1,10 @@
 import {
+  autopilotCommand,
+  AUTOPILOT_STOP_WINDOW_M,
+  AUTOPILOT_ARRIVE_SPEED_MPS,
+  RIDE_ROAD_HALF_WIDTH_M,
+  STEER_SHOULDER_M,
+  routeFrameAt,
   buildPassportCatalog,
   findArrivalStamp,
   stampKeyId,
@@ -96,7 +102,7 @@ import type {
   GroupActivity,
 } from '@phuot/shared';
 import { useGameStore } from '../state/game-store';
-import type { TimedSimEvent } from '../state/game-store';
+import type { AutopilotNotice, AutopilotOffReason, TimedSimEvent } from '../state/game-store';
 import { writeSave } from '../lib/save-storage';
 import { writeGroupSave } from '../lib/group-save-storage';
 import { fetchWeather } from '../lib/weather';
@@ -139,6 +145,70 @@ const PASSPORT_DEV_PARAMS = [
 ] as const;
 
 export class SimSession {
+  autopilotOn = false;
+  autopilotNotice: AutopilotNotice = null;
+  autopilotOffReason: AutopilotOffReason = null;
+  private laneOffsetM = 0;
+  private readonly skipStopIds = new Set<string>();
+  private manualKeys: { steer: number; pedal: boolean } | undefined;
+  private wasManualSteer = false;
+  private autopilotStep = false;
+  // Arrival turns off steering automation; keep its brake until an explicit takeover/reset.
+  private arrivalBrakeHeld = false;
+
+  private captureLane() {
+    const limit = RIDE_ROAD_HALF_WIDTH_M - 0.6;
+    this.laneOffsetM = Math.max(-limit, Math.min(limit, this.ride.lateralM));
+  }
+
+  toggleAutopilot() {
+    if (this.paused) return;
+    if (this.autopilotOn) this.stopAutopilot('user');
+    else if (this.difficulty.id === 'real') this.autopilotNotice = 'unavailableReal';
+    else {
+      this.captureLane();
+      this.arrivalBrakeHeld = false;
+      const stop = stopAt(this.currentStops, this.ride.distM, AUTOPILOT_STOP_WINDOW_M);
+      if (stop && this.ride.speedMps < AUTOPILOT_ARRIVE_SPEED_MPS) this.skipStopIds.add(stop.id);
+      this.autopilotOn = true;
+      this.autopilotNotice = null;
+      this.autopilotOffReason = null;
+      this.wasManualSteer = false;
+    }
+    this.publish(this.ride);
+  }
+
+  // Raw keys distinguish a released key from RideKeyboard's smoothed tail.
+  setAutopilotKeys(steer: number, pedal: boolean) {
+    this.manualKeys = { steer, pedal };
+    if (pedal) this.arrivalBrakeHeld = false;
+    if (pedal && this.autopilotOn) {
+      this.stopAutopilot('pedal');
+      this.publish(this.ride);
+    }
+  }
+
+  private stopAutopilot(reason: Exclude<AutopilotOffReason, null>) {
+    if (!this.autopilotOn) return;
+    this.autopilotOn = false;
+    this.autopilotOffReason = reason;
+  }
+
+  private checkAutopilot() {
+    if (this.finished) this.arrivalBrakeHeld = false;
+    if (!this.autopilotOn) return;
+    if (this.activeCrash || this.activeRescue) this.stopAutopilot('crash');
+    else if (this.finished) this.stopAutopilot('finished');
+    else if (this.busChoice) this.stopAutopilot('tripPrompt');
+    else if (this.cutscene) this.stopAutopilot('cutscene');
+    else if (this.menu) this.stopAutopilot('menu');
+    else if (this.paused) this.stopAutopilot('paused');
+    else if (this.state.fuelL <= 0) this.stopAutopilot('fuel');
+    // Same road/shoulder boundary as stepSteerRide's surface classification.
+    else if (Math.abs(this.ride.lateralM) > RIDE_ROAD_HALF_WIDTH_M + STEER_SHOULDER_M)
+      this.stopAutopilot('offroad');
+  }
+
   private passport: PassportSink | undefined;
   private readonly passportCatalog: readonly PassportCatalogEntry[];
   private readonly passportEnabled: boolean;
@@ -344,6 +414,7 @@ export class SimSession {
     this.publish(this.ride);
   }
   private stopForRecovery() {
+    this.arrivalBrakeHeld = false;
     // Cả ngã xe và rơi vực phải dừng cả hai bản vị trí, tránh giữ ga khi hồi phục.
     this.ride.speedMps = this.rideSource.speedMps = 0;
     this.input.throttle = this.input.brake = this.input.steer = 0;
@@ -683,6 +754,7 @@ export class SimSession {
     if (!this.group)
       this.selectedSeasonId =
         options.seasonId ?? this.debugSeasonId ?? seasonForMonth(this.currentMonth);
+    this.arrivalBrakeHeld = false;
     this.state = result.state;
     if (this.startHour !== undefined) this.state.clockMin = this.startHour * 60;
     this.inventory = result.inventory;
@@ -772,6 +844,7 @@ export class SimSession {
 
   private restoreSave(save: SaveGame, bike: (typeof bikes)[number]): void {
     // Both resume paths restore the same snapshot and derived values without writing a new save.
+    this.arrivalBrakeHeld = false;
     const snapshot = structuredClone(save);
     this.selectedSeasonId = saveSeasonId(snapshot, this.currentMonth);
     this.state = snapshot.sim;
@@ -970,6 +1043,7 @@ export class SimSession {
       { loadKg: packTotals(this.inventory, items).weightKg },
     );
     if (!result.ok) return result.reason;
+    this.arrivalBrakeHeld = false;
     this.ride.odometerM += result.arrivedM - startDistM;
     this.ride.distM = result.arrivedM;
     this.rideSource.distM = result.arrivedM;
@@ -987,10 +1061,82 @@ export class SimSession {
 
   callRescue() {
     if (this.paused || this.state.fuelL > 0) return 'unavailable';
-    return this.finish(callRescue(this.state, this.content.economy.rescueFuelVnd));
+    const result = callRescue(this.state, this.content.economy.rescueFuelVnd);
+    if (result.ok) {
+      this.arrivalBrakeHeld = false;
+      this.stopAutopilot('crash');
+    }
+    return this.finish(result);
   }
 
   steering(input: RideInput): RideInput {
+    const wasOn = this.autopilotOn;
+    this.checkAutopilot();
+    const manualSteer = this.manualKeys?.steer ?? input.steer;
+    if (this.manualKeys?.pedal ?? (input.throttle > 0 || input.brake > 0)) {
+      this.arrivalBrakeHeld = false;
+      this.stopAutopilot('pedal');
+    }
+    this.autopilotStep = this.autopilotOn;
+    if (this.autopilotOn) {
+      if (this.wasManualSteer && manualSteer === 0) this.captureLane();
+      this.wasManualSteer = manualSteer !== 0;
+      const network = this.content.network ?? {
+        ...this.route,
+        segments: [this.route],
+        junctions: [],
+      };
+      const ride = this.ride;
+      const pose =
+        'x' in ride &&
+        'y' in ride &&
+        'headingRad' in ride &&
+        typeof ride.x === 'number' &&
+        typeof ride.y === 'number' &&
+        typeof ride.headingRad === 'number'
+          ? { ...ride, x: ride.x, y: ride.y, headingRad: ride.headingRad }
+          : initSteerRide(network, ride);
+      const command = autopilotCommand(pose, {
+        network,
+        params: this.params,
+        roadHalfWidthM: RIDE_ROAD_HALF_WIDTH_M,
+        gradeAt: (road, distM) => routeFrameAt(road.points, distM).grade,
+        curvatureAt: (road, distM) => routeFrameAt(road.points, distM).curvaturePerM,
+        stops: this.currentStops,
+        skipStopIds: this.skipStopIds,
+        laneOffsetM: this.laneOffsetM,
+      });
+      input = { ...command.input, steer: manualSteer !== 0 ? input.steer : command.input.steer };
+      if (command.arrived !== null) {
+        this.arrivalBrakeHeld = true;
+        if (command.arrived.kind === 'stop') {
+          this.skipStopIds.add(command.arrived.stopId);
+          const trip = this.content.trip;
+          if (
+            trip &&
+            this.ride.segmentId === trip.mainSegmentId &&
+            this.ride.dir === 1 &&
+            command.arrived.stopId === trip.busStopId &&
+            !this.busChoiceAnswered
+          ) {
+            this.busChoice = true;
+            this.autopilotNotice = null;
+            this.stopAutopilot('tripPrompt');
+            this.stopForRecovery();
+            this.arrivalBrakeHeld = true;
+            this.saveNow();
+          } else {
+            this.autopilotNotice = { kind: 'arrivedStop', stopId: command.arrived.stopId };
+            this.stopAutopilot('stop');
+          }
+        } else this.stopAutopilot('deadEnd');
+      }
+    }
+    if (this.arrivalBrakeHeld) {
+      input = { ...input, throttle: 0, brake: 1 };
+      this.autopilotStep = true;
+    }
+    if (wasOn !== this.autopilotOn) this.publish(this.ride);
     this.input.throttle = input.throttle;
     this.input.brake = input.brake;
     this.input.steer = shakeSteer(input.steer, this.limits.steerShake, this.elapsedS);
@@ -1053,7 +1199,7 @@ export class SimSession {
           realDtS: dtS,
           speedMps: (prev.speedMps + next.speedMps) / 2,
           grade,
-          brake,
+          brake: this.autopilotStep ? this.input.brake : brake,
           roadRoughness: 0,
           raining: this.weather.raining,
           hasRaincoat: hasItem(this.inventory, 'raincoat'),
@@ -1104,7 +1250,15 @@ export class SimSession {
       this.sinceSaveS %= 30;
       this.saveNow();
     }
-    if (this.event || this.sincePublishS >= 0.1 || result.events.length > 0) this.publish(next);
+    const wasAutopilotOn = this.autopilotOn;
+    this.checkAutopilot();
+    if (
+      wasAutopilotOn !== this.autopilotOn ||
+      this.event ||
+      this.sincePublishS >= 0.1 ||
+      result.events.length > 0
+    )
+      this.publish(next);
   }
 
   chooseBus() {
@@ -1152,9 +1306,13 @@ export class SimSession {
   }
 
   private publish(ride: NetRideState) {
+    this.checkAutopilot();
     useGameStore.setState(
       {
         session: this,
+        autopilotOn: this.autopilotOn,
+        autopilotNotice: this.autopilotNotice,
+        autopilotOffReason: this.autopilotOffReason,
         event: this.event,
         weather: this.weather,
         weatherStatus: this.weatherStatus,
