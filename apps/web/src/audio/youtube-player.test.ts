@@ -194,3 +194,60 @@ it('defers volume and playback commands until the iframe is ready', () => {
   expect(raw.playVideo).toHaveBeenCalledTimes(1);
   adapter.destroy();
 });
+
+it('reuses the iframe, defers loads until ready and filters events from the previous load', () => {
+  let id = 'abcdefghijk';
+  let position = 0;
+  const raw = {
+    ...fakePlayer(),
+    getVideoData: () => ({ title: id, video_id: id }),
+    loadVideoById: vi.fn(),
+    loadPlaylist: vi.fn(),
+    getPlaylist: () => ['abcdefghijk', 'lmnopqrstuv'],
+    getPlaylistIndex: () => position,
+  };
+  let options: YouTubeOptions | undefined;
+  const Player = vi.fn(function (_child: HTMLElement, value: YouTubeOptions) {
+    options = value;
+    return raw;
+  });
+  vi.stubGlobal('document', { createElement: () => ({}) });
+  const original = { ready: vi.fn(), state: vi.fn(), error: vi.fn() };
+  const current = { ready: vi.fn(), state: vi.fn(), error: vi.fn() };
+  const adapter = new YouTubePlayer(
+    { Player },
+    { appendChild: vi.fn() } as unknown as HTMLElement,
+    { videoId: id },
+    original,
+  );
+  adapter.load({ videoId: 'lmnopqrstuv' }, current);
+  expect(raw.loadVideoById).not.toHaveBeenCalled();
+  if (options === undefined) throw new Error('Missing iframe options');
+  options.events.onReady();
+  expect(raw.loadVideoById).toHaveBeenCalledWith('lmnopqrstuv');
+  expect(original.ready).not.toHaveBeenCalled();
+  expect(current.ready).toHaveBeenCalledTimes(1);
+  options.events.onStateChange({ data: 1 });
+  options.events.onError({ data: 150 });
+  expect(current.state).not.toHaveBeenCalled();
+  expect(current.error).not.toHaveBeenCalled();
+  options.events.onStateChange({ data: -1 });
+  options.events.onStateChange({ data: 0 });
+  expect(current.state).not.toHaveBeenCalled();
+  id = 'lmnopqrstuv';
+  options.events.onStateChange({ data: 1 });
+  expect(current.state).toHaveBeenCalledWith('playing', id);
+  adapter.load({ playlistId: 'PL1234567890' }, current);
+  expect(raw.loadPlaylist).toHaveBeenCalledWith({ list: 'PL1234567890', listType: 'playlist' });
+  // Shared IDs in two playlists must not make the preceding load's event current.
+  options.events.onStateChange({ data: 1 });
+  expect(current.state).toHaveBeenCalledTimes(1);
+  options.events.onStateChange({ data: -1 });
+  options.events.onStateChange({ data: 1 });
+  position = 1;
+  expect(adapter.getPlaylist()).toEqual(['abcdefghijk', 'lmnopqrstuv']);
+  expect(adapter.getPlaylistIndex()).toBe(1);
+  expect(Player).toHaveBeenCalledTimes(1);
+  expect(raw.destroy).not.toHaveBeenCalled();
+  adapter.destroy();
+});

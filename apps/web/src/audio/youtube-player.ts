@@ -7,7 +7,11 @@ export interface YouTubePlayerAPI {
   nextVideo(): void;
   previousVideo(): void;
   setVolume(volume: number): void;
-  getVideoData(): { title?: string };
+  getVideoData(): { title?: string; video_id?: string };
+  loadVideoById?(videoId: string): void;
+  loadPlaylist?(options: { list: string; listType: 'playlist'; index?: number }): void;
+  getPlaylist?(): string[];
+  getPlaylistIndex?(): number;
   destroy(): void;
 }
 
@@ -94,7 +98,18 @@ export function loadYouTubeAPI(): Promise<YouTubeAPI> {
   return pending;
 }
 
+interface Callbacks {
+  ready(): void;
+  state(state: YouTubeState, title: string): void;
+  error(error: YouTubeError): void;
+}
+
 export class YouTubePlayer {
+  private callbacks: Callbacks;
+  private track: { videoId?: string; playlistId?: string };
+  private pendingLoad = false;
+  private awaitingPlayback = false;
+  private loadStarted = false;
   private readonly player: YouTubePlayerAPI;
   private active = true;
   private ready = false;
@@ -104,12 +119,10 @@ export class YouTubePlayer {
     api: YouTubeAPI,
     host: HTMLElement,
     track: { videoId?: string; playlistId?: string },
-    callbacks: {
-      ready(): void;
-      state(state: YouTubeState, title: string): void;
-      error(error: YouTubeError): void;
-    },
+    callbacks: Callbacks,
   ) {
+    this.callbacks = callbacks;
+    this.track = track;
     // YouTube replaces this child, leaving the React-owned host intact.
     const child = document.createElement('div');
     host.appendChild(child);
@@ -131,10 +144,20 @@ export class YouTubePlayer {
           if (!this.active) return;
           this.ready = true;
           if (this.volume !== undefined) this.player.setVolume(this.volume);
-          callbacks.ready();
+          if (this.pendingLoad) {
+            this.pendingLoad = false;
+            this.loadCurrent();
+          }
+          this.callbacks.ready();
         },
         onStateChange: ({ data }) => {
           if (!this.active) return;
+          // Every load emits UNSTARTED. Until that boundary, events still belong
+          // to the preceding video, even when two remote lists share video IDs.
+          if (data === -1 && this.awaitingPlayback) {
+            this.loadStarted = true;
+            return;
+          }
           const states: Record<number, YouTubeState> = {
             1: 'playing',
             2: 'paused',
@@ -143,17 +166,55 @@ export class YouTubePlayer {
             5: 'cued',
           };
           const state = states[data];
-          if (state !== undefined)
-            callbacks.state(state, this.player.getVideoData().title?.trim() ?? '');
+          if (state === undefined || !this.matchesTrack()) return;
+          // ENDED/PAUSED from the previous load can arrive before the new video starts.
+          if (this.awaitingPlayback && state !== 'playing') return;
+          if (state === 'playing') this.awaitingPlayback = false;
+          this.callbacks.state(state, this.player.getVideoData().title?.trim() ?? '');
         },
         onError: ({ data }) => {
-          if (!this.active) return;
-          callbacks.error(
+          if (!this.active || !this.matchesTrack()) return;
+          this.callbacks.error(
             data === 100 ? 'notFound' : data === 101 || data === 150 ? 'embedBlocked' : 'media',
           );
         },
       },
     });
+  }
+
+  private matchesTrack(): boolean {
+    if (this.awaitingPlayback && !this.loadStarted) return false;
+    const id = this.player.getVideoData().video_id;
+    // Some embeds withhold metadata until playback; UNSTARTED still fences
+    // the previous load in that case.
+    if (id === undefined) return true;
+    if (this.track.playlistId !== undefined) return this.getPlaylist()?.includes(id) === true;
+    return id === this.track.videoId;
+  }
+
+  load(track: { videoId?: string; playlistId?: string }, callbacks: Callbacks): void {
+    this.track = track;
+    this.callbacks = callbacks;
+    this.awaitingPlayback = true;
+    this.loadStarted = false;
+    if (this.ready) this.loadCurrent();
+    else this.pendingLoad = true;
+  }
+
+  private loadCurrent(): void {
+    if (this.track.playlistId !== undefined) {
+      this.player.loadPlaylist?.({ list: this.track.playlistId, listType: 'playlist' });
+    } else if (this.track.videoId !== undefined) {
+      this.player.loadVideoById?.(this.track.videoId);
+    }
+  }
+
+  getPlaylist(): string[] | undefined {
+    return this.ready ? this.player.getPlaylist?.() : undefined;
+  }
+
+  getPlaylistIndex(): number | undefined {
+    return this.ready ? this.player.getPlaylistIndex?.() : undefined;
   }
 
   play(): void {

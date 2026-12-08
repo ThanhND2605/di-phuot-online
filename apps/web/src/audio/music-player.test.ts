@@ -747,3 +747,287 @@ describe('MusicPlayer YouTube', () => {
     expect(Player).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('YouTube persistent playlist', () => {
+  const first = { source: 'youtube', id: 'first', title: 'First', videoId: 'abcdefghijk' } as const;
+  const second = { ...first, id: 'second', title: 'Second', videoId: 'lmnopqrstuv' };
+  const third = { ...first, id: 'third', videoId: '12345678901' };
+  type Options = import('./youtube-player').YouTubeOptions;
+  function queueSetup() {
+    let videoId = first.videoId as string;
+    let title = 'First';
+    let ids = [first.videoId as string, second.videoId];
+    let position = 0;
+    const raw = {
+      playVideo: vi.fn(),
+      pauseVideo: vi.fn(),
+      destroy: vi.fn(),
+      setVolume: vi.fn(),
+      nextVideo: vi.fn(),
+      previousVideo: vi.fn(),
+      loadVideoById: vi.fn(),
+      loadPlaylist: vi.fn(),
+      getPlaylist: () => ids,
+      getPlaylistIndex: () => position,
+      getVideoData: () => ({ title, video_id: videoId }),
+    };
+    const options: Options[] = [];
+    const Player = vi.fn(function (_child: HTMLElement, value: Options) {
+      options.push(value);
+      return raw;
+    });
+    vi.stubGlobal('window', { YT: { Player } });
+    vi.stubGlobal('document', { createElement: () => ({}) });
+    const { player, audio } = setup();
+    const host = { appendChild: vi.fn(), replaceChildren: vi.fn() } as unknown as HTMLElement;
+    player.attachYouTubeHost(host);
+    const latest = () => {
+      const value = options.at(-1);
+      if (value === undefined) throw new Error('Missing iframe options');
+      return value;
+    };
+    return {
+      player,
+      audio,
+      raw,
+      Player,
+      host,
+      latest,
+      state: (data: number) => latest().events.onStateChange({ data }),
+      metadata: (id: string, name = id) => {
+        videoId = id;
+        title = name;
+        latest().events.onStateChange({ data: -1 });
+      },
+      playlist: (list: string[], index: number) => {
+        ids = list;
+        position = index;
+      },
+      async start() {
+        player.addYouTubeTrack(first);
+        player.addYouTubeTrack(second);
+        await player.playPlaylistIndex(0);
+        latest().events.onReady();
+        latest().events.onStateChange({ data: 1 });
+      },
+    };
+  }
+
+  it('validates input, inserts next, deduplicates and freezes every playlist level', async () => {
+    const q = queueSetup();
+    expect(q.player.addYouTubeLink('invalid')).toBe(false);
+    expect(q.player.addYouTubeTrack({ ...first, videoId: 'bad' })).toBe(false);
+    await q.start();
+    expect(q.player.addYouTubeTrack(third, { next: true })).toBe(true);
+    expect(q.player.getSnapshot().playlist.items.map((item) => item.id)).toEqual([
+      'first',
+      'third',
+      'second',
+    ]);
+    expect(q.player.addYouTubeTrack(second, { play: true })).toBe(true);
+    expect(q.player.getSnapshot().playlist.current).toBe(2);
+    expect(q.player.getSnapshot().playlist.items).toHaveLength(3);
+    const snapshot = q.player.getSnapshot();
+    expect(snapshot.track).toBe(snapshot.playlist.items[2]);
+    expect(Object.isFrozen(snapshot.playlist)).toBe(true);
+    expect(Object.isFrozen(snapshot.playlist.items)).toBe(true);
+    expect(Object.isFrozen(snapshot.playlist.items[0])).toBe(true);
+    expect(q.raw.loadVideoById).toHaveBeenCalledWith(second.videoId);
+  });
+
+  it('rejects a 201st item without throwing but still plays duplicates at capacity', async () => {
+    const q = queueSetup();
+    for (let index = 0; index < 200; index++) {
+      expect(q.player.addYouTubeTrack({ ...first, id: String(index) })).toBe(true);
+    }
+    expect(q.player.addYouTubeTrack(first)).toBe(false);
+    expect(q.player.addYouTubeTrack({ ...first, id: '199' }, { play: true })).toBe(true);
+    await Promise.resolve();
+    expect(q.player.getSnapshot().playlist.current).toBe(199);
+    expect(q.player.getSnapshot().playlist.items).toHaveLength(200);
+  });
+
+  it.each([false, true])('finishes the last item with repeat=%s', async (repeat) => {
+    const q = queueSetup();
+    await q.start();
+    q.player.setPlaylistRepeat(repeat);
+    q.state(0);
+    expect(q.raw.loadVideoById).toHaveBeenCalledWith(second.videoId);
+    q.metadata(second.videoId);
+    q.state(1);
+    q.state(0);
+    expect(q.player.getSnapshot()).toMatchObject({
+      playlist: { current: repeat ? 0 : 1, repeat },
+      status: repeat ? 'loading' : 'paused',
+    });
+    if (repeat) expect(q.raw.loadVideoById).toHaveBeenLastCalledWith(first.videoId);
+    expect(q.Player).toHaveBeenCalledTimes(1);
+    expect(q.raw.destroy).not.toHaveBeenCalled();
+  });
+
+  it('navigates inside remote playlists and crosses their boundaries only at first/last video', async () => {
+    const q = queueSetup();
+    q.player.addYouTubeTrack({ ...first, playlistId: 'PL1234567890' });
+    q.player.addYouTubeTrack(second);
+    await q.player.playPlaylistIndex(0);
+    q.latest().events.onReady();
+    q.state(1);
+    q.state(0);
+    expect(q.player.getSnapshot().playlist.current).toBe(0);
+    await q.player.next();
+    expect(q.raw.nextVideo).toHaveBeenCalledTimes(1);
+    q.playlist([first.videoId, second.videoId], 1);
+    q.metadata(second.videoId);
+    await q.player.previous();
+    expect(q.raw.previousVideo).toHaveBeenCalledTimes(1);
+    q.state(0);
+    expect(q.player.getSnapshot().playlist.current).toBe(1);
+    q.state(-1);
+    q.state(1);
+    await q.player.previous();
+    expect(q.raw.loadPlaylist).toHaveBeenCalledWith({ list: 'PL1234567890', listType: 'playlist' });
+    q.playlist([first.videoId, second.videoId], 0);
+    q.metadata(first.videoId);
+    q.state(1);
+    q.player.setPlaylistRepeat(true);
+    await q.player.previous();
+    expect(q.player.getSnapshot().playlist.current).toBe(1);
+  });
+
+  it('keeps playback through moves, shuffle and removal of another item', async () => {
+    const q = queueSetup();
+    await q.start();
+    q.player.addYouTubeTrack(third);
+    q.player.movePlaylistItem(0, 2);
+    expect(q.player.getSnapshot().track?.id).toBe('first');
+    expect(q.player.getSnapshot().playlist.current).toBe(2);
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    q.player.shufflePlaylist();
+    expect(q.player.getSnapshot().playlist.current).toBe(0);
+    expect(q.player.getSnapshot().playlist.items.map((item) => item.id)).toEqual([
+      'first',
+      'third',
+      'second',
+    ]);
+    q.player.removeFromPlaylist(1);
+    expect(q.player.getSnapshot().status).toBe('playing');
+    expect(q.raw.loadVideoById).not.toHaveBeenCalled();
+    expect(q.raw.pauseVideo).not.toHaveBeenCalled();
+    expect(q.Player).toHaveBeenCalledTimes(1);
+  });
+
+  it('plays the replacement when removing the playing item and stops when no replacement exists', async () => {
+    const q = queueSetup();
+    await q.start();
+    q.player.removeFromPlaylist(0);
+    expect(q.player.getSnapshot().track?.id).toBe('second');
+    expect(q.raw.loadVideoById).toHaveBeenCalledWith(second.videoId);
+    q.metadata(second.videoId);
+    q.state(1);
+    q.player.removeFromPlaylist(0);
+    expect(q.player.getSnapshot()).toMatchObject({
+      track: null,
+      status: 'idle',
+      playlist: { items: [], current: -1 },
+    });
+    expect(q.raw.destroy).toHaveBeenCalledTimes(1);
+    expect(q.host.replaceChildren).toHaveBeenCalled();
+  });
+
+  it('persists metadata, restores without autoplay and tolerates corrupt or unavailable storage', async () => {
+    const q = queueSetup();
+    await q.start();
+    q.metadata(first.videoId, 'Updated title');
+    q.state(1);
+    q.player.setPlaylistRepeat(true);
+    const restored = setup();
+    expect(restored.player.getSnapshot()).toMatchObject({
+      status: 'idle',
+      playlist: { current: 0, repeat: true, items: [{ title: 'Updated title' }, second] },
+    });
+    expect(restored.factory).not.toHaveBeenCalled();
+    expect(q.Player).toHaveBeenCalledTimes(1);
+    for (const corrupt of ['broken', '{}', '{"items":[{}],"current":0,"repeat":false}']) {
+      storage.set('phuot.music.playlist', corrupt);
+      expect(setup().player.getSnapshot().playlist).toEqual({
+        items: [],
+        current: -1,
+        repeat: false,
+      });
+    }
+    vi.stubGlobal('localStorage', {
+      getItem: () => {
+        throw new Error('Denied');
+      },
+      setItem: () => {
+        throw new Error('Full');
+      },
+    });
+    expect(setup().player.addYouTubeTrack(first)).toBe(true);
+  });
+
+  it('keeps the playlist when radio plays and resumes YouTube through its selected row', async () => {
+    const q = queueSetup();
+    await q.start();
+    const saved = q.player.getSnapshot().playlist;
+    await q.player.playQueue([radio]);
+    expect(q.player.getSnapshot().playlist).toBe(saved);
+    expect(q.raw.destroy).toHaveBeenCalledTimes(1);
+    await q.player.playPlaylistIndex(0);
+    q.latest().events.onReady();
+    q.state(1);
+    q.player.pause();
+    await q.player.resume();
+    expect(q.raw.playVideo).toHaveBeenCalled();
+    expect(q.audio.src).toBe('');
+    expect(q.player.getSnapshot().playlist.current).toBe(0);
+  });
+
+  it('rejects old metadata, ended and errors during a reused player transition', async () => {
+    const q = queueSetup();
+    await q.start();
+    await q.player.playPlaylistIndex(1);
+    const snapshot = q.player.getSnapshot();
+    q.state(0);
+    q.state(1);
+    q.latest().events.onError({ data: 150 });
+    expect(q.player.getSnapshot()).toBe(snapshot);
+    q.metadata(second.videoId, 'Second title');
+    q.state(1);
+    expect(q.player.getSnapshot()).toMatchObject({
+      status: 'playing',
+      track: { id: 'second', title: 'Second title' },
+    });
+  });
+  it('keeps a replacement paused and rejects invalid indices with RangeError', async () => {
+    const q = queueSetup();
+    await q.start();
+    q.player.pause();
+    q.player.removeFromPlaylist(0);
+    expect(q.player.getSnapshot()).toMatchObject({
+      track: second,
+      status: 'paused',
+      playlist: { current: 0 },
+    });
+    await q.player.resume();
+    expect(q.Player).toHaveBeenCalledTimes(2);
+    expect(() => q.player.removeFromPlaylist(-1)).toThrow(RangeError);
+    expect(() => q.player.movePlaylistItem(0, 3)).toThrow(RangeError);
+    await expect(q.player.playPlaylistIndex(8)).rejects.toThrow(RangeError);
+  });
+
+  it('uses the newest selection when the existing iframe has not become ready yet', async () => {
+    const q = queueSetup();
+    q.player.addYouTubeTrack(first);
+    q.player.addYouTubeTrack(second);
+    await q.player.playPlaylistIndex(0);
+    await q.player.playPlaylistIndex(1);
+    expect(q.raw.loadVideoById).not.toHaveBeenCalled();
+    q.latest().events.onReady();
+    expect(q.raw.loadVideoById).toHaveBeenCalledWith(second.videoId);
+    q.metadata(second.videoId);
+    q.state(1);
+    expect(q.player.getSnapshot()).toMatchObject({ track: { id: 'second' }, status: 'playing' });
+    expect(q.Player).toHaveBeenCalledTimes(1);
+  });
+});
