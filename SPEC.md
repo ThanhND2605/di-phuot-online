@@ -202,8 +202,8 @@ Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 (T23 C1 làm song song 
   - [x] YC (M2): trình phát YouTube (IFrame API).
   - [x] YD (M3): bảng nhạc 2 tab, khung YouTube góc trên phải, i18n, e2e.
   Người dùng chốt thêm 2026-12-08: tìm bài YouTube theo tên qua Supabase Edge Function `youtube-search` (key `YOUTUBE_API_KEY` là secret trên server; kết quả lưu sẵn 7 ngày trong bảng mới; mỗi người tối đa 10 lần tìm/ngày theo giờ Việt Nam; hết lượt hoặc hết hạn mức thì dùng ô dán link). Danh sách phát chỉ gồm bài YouTube: thêm nhiều bài, xoá, sắp xếp bằng nút ↑↓ và kéo thả (máy tính), lưu trên máy (localStorage), lặp lại danh sách, nút trộn (một lần, bài đang phát lên đầu). Giao diện nhạc tối giản kiểu YouTube Music: nút chỉ có icon, rê chuột hiện chữ giải thích.
-  - [ ] SA (M2): test chấp nhận danh sách phát + tìm bài (shared). Test trước.
-  - [ ] SB (M2): code shared cho SA.
-  - [ ] SC (M2): migration bảng lưu kết quả/lượt tìm + Edge Function + client gọi qua `lib/supabase.ts`.
-  - [ ] SD (M2): trình phát chạy theo danh sách (hết bài sang bài kế, lặp, lưu máy).
-  - [ ] SE (M3): giao diện tối giản icon + tooltip, kết quả tìm, danh sách kéo thả, e2e.
+  - [x] SA (M2): test chấp nhận danh sách phát + tìm bài (shared). Test trước.
+  - [x] SB (M2): code shared cho SA.
+  - [x] SC (M2): migration bảng lưu kết quả/lượt tìm + Edge Function + client gọi qua `lib/supabase.ts`.
+  - [x] SD (M2): trình phát chạy theo danh sách (hết bài sang bài kế, lặp, lưu máy).
+  - [x] SE (M3): giao diện tối giản icon + tooltip, kết quả tìm, danh sách kéo thả, e2e.
