@@ -176,7 +176,7 @@ for (const width of [1280, 390]) {
     await dialog.getByRole('tab', { name: vi['music.youtube'], exact: true }).click();
     const link = dialog.getByRole('textbox', { name: vi['music.youtubeHint'] });
     const frame = page.locator('.youtube-frame');
-    await link.fill('invalid');
+    await link.fill('https://www.youtube.com/watch?v=bad');
     await link.press('Enter');
     await expect(dialog.getByRole('alert')).toHaveText(vi['music.invalidLink']);
     await expect(frame).toBeHidden();
@@ -218,5 +218,122 @@ for (const width of [1280, 390]) {
     await dialog.getByRole('button', { name: 'VOV Việt Nam' }).click();
     await expect(frame).toBeHidden();
     await expect(playing).toContainText('VOV Việt Nam');
+  });
+}
+
+for (const width of [1280, 390]) {
+  test(`YouTube playlist controls and search at ${width}px`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 720 });
+    await page.route('https://www.youtube.com/iframe_api', (route) =>
+      route.fulfill({
+        contentType: 'application/javascript',
+        body: `
+        window.YT = { Player: class {
+          constructor(element, options) {
+            this.options = options;
+            this.frame = document.createElement('iframe');
+            this.frame.width = '200'; this.frame.height = '200';
+            this.frame.title = 'YouTube';
+            element.replaceWith(this.frame);
+            setTimeout(() => { options.events.onReady(); }, 0);
+          }
+          playVideo() { this.options.events.onStateChange({ data: 1 }); }
+          loadVideoById() { this.options.events.onStateChange({ data: -1 }); this.playVideo(); }
+          pauseVideo() { this.options.events.onStateChange({ data: 2 }); }
+          nextVideo() {}
+          previousVideo() {}
+          setVolume() {}
+          getVideoData() { return { title: 'Bài thử' }; }
+          destroy() { this.frame.remove(); }
+        }};
+        window.onYouTubeIframeAPIReady();
+      `,
+      }),
+    );
+
+    await page.route('https://*.api.radio-browser.info/**', (route) => route.fulfill({ json: [] }));
+    await page.route('https://tiles.openfreemap.org/**', (route) =>
+      route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
+    );
+    await page.goto('/?km=0&difficulty=real&weather=clear&hour=12&seed=2&skipPrep=1');
+    await expect(page.locator('[data-ride-speed]')).toHaveAttribute('data-world-ready', 'true', {
+      timeout: 60_000,
+    });
+    await page.keyboard.press('KeyM');
+    const dialog = page.getByRole('dialog', { name: vi['music.title'] });
+    await dialog.getByRole('tab', { name: vi['music.youtube'], exact: true }).click();
+    const input = dialog.getByRole('textbox', { name: vi['music.youtubeHint'] });
+    await input.fill('https://www.youtube.com/watch?v=bad');
+    await input.press('Enter');
+    await expect(dialog.getByRole('alert')).toHaveText(vi['music.invalidLink']);
+    await expect(dialog.getByRole('status')).toHaveCount(0);
+    await expect(dialog.locator('.music-queue > li')).toHaveCount(0);
+    await input.fill('Nhạc đường xa');
+    await input.press('Enter');
+    await expect(dialog.getByRole('status')).toContainText(vi['music.searchDisabled']);
+    await dialog.getByRole('button', { name: vi['music.clearResults'] }).click();
+    const ids = ['dQw4w9WgXcQ', 'jNQXAC9IVRw', '9bZkp7q19f0'];
+    for (const id of ids) {
+      await input.fill(`https://www.youtube.com/watch?v=${id}`);
+      await input.press('Enter');
+      await expect(
+        dialog.getByRole('button', { name: vi['music.pause'], exact: true }),
+      ).toBeVisible();
+    }
+    const rows = dialog.locator('.music-queue > li');
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(2).locator('[aria-current="true"]')).toBeVisible();
+    const order = () =>
+      rows.evaluateAll((elements) =>
+        elements.map((element) => element.getAttribute('data-track-id')),
+      );
+    const original = ids.map((id) => `youtube:${id}:`);
+    await expect.poll(order).toEqual(original);
+    await rows.nth(1).getByRole('button', { name: vi['music.moveUp'], exact: true }).click();
+    await expect.poll(order).toEqual([original[1], original[0], original[2]]);
+    const repeat = dialog.getByRole('button', { name: vi['music.repeat'], exact: true });
+    await expect(repeat).toHaveAttribute('aria-pressed', 'false');
+    await repeat.click();
+    await expect(repeat).toHaveAttribute('aria-pressed', 'true');
+    await repeat.click();
+    await expect(repeat).toHaveAttribute('aria-pressed', 'false');
+    await repeat.hover();
+    await expect(repeat.getByRole('tooltip')).toBeVisible();
+    await expect(repeat.getByRole('tooltip')).toHaveText(vi['music.repeat']);
+    await dialog.getByRole('button', { name: vi['music.shuffle'], exact: true }).click();
+    await expect(rows.first()).toHaveAttribute('data-track-id', original[2]!);
+    const beforeDrag = await order();
+    await rows.first().dragTo(rows.last());
+    await expect.poll(order).toEqual([beforeDrag[1], beforeDrag[2], beforeDrag[0]]);
+    await input.focus();
+    await page.keyboard.press('Tab');
+    const searchButton = dialog.getByRole('button', { name: vi['music.search'], exact: true });
+    await expect(searchButton).toBeFocused();
+    await expect(searchButton.getByRole('tooltip')).toBeVisible();
+    await expect(searchButton.getByRole('tooltip')).toHaveText(vi['music.search']);
+    await expect(
+      rows.first().getByRole('button', { name: vi['music.moveUp'], exact: true }),
+    ).toBeDisabled();
+    await expect(
+      rows.last().getByRole('button', { name: vi['music.moveDown'], exact: true }),
+    ).toBeDisabled();
+    await input.fill('');
+    await input.focus();
+    await page.screenshot({
+      path: `screenshots/music-youtube-${width === 390 ? 'mobile' : 'desktop'}.png`,
+    });
+    await rows.nth(1).getByRole('button', { name: vi['music.remove'], exact: true }).click();
+    await expect(rows).toHaveCount(2);
+    const saved = await order();
+    await page.reload();
+    await expect(page.locator('[data-ride-speed]')).toHaveAttribute('data-world-ready', 'true', {
+      timeout: 60_000,
+    });
+    await expect(page.locator('.youtube-frame')).toBeHidden();
+    await expect(page.getByTestId('music-playing')).toHaveCount(0);
+    await page.keyboard.press('KeyM');
+    await dialog.getByRole('tab', { name: vi['music.youtube'], exact: true }).click();
+    await expect.poll(order).toEqual(saved);
   });
 }

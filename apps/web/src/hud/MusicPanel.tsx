@@ -3,10 +3,11 @@ import type { MusicTrack } from '@phuot/shared';
 import { musicPlayer } from '../audio/music-player';
 import { MusicSourceError, searchRadio } from '../audio/music-sources';
 import { t } from '../i18n';
+import { MusicIconButton, MusicYouTube } from './MusicYouTube';
 import { useLocale } from '../i18n/locale-store';
 
 function NowPlaying({ compact = false }: { compact?: boolean }) {
-  const { track, status, error, volume } = useSyncExternalStore(
+  const { track, status, error, volume, playlist } = useSyncExternalStore(
     musicPlayer.subscribe,
     musicPlayer.getSnapshot,
   );
@@ -34,22 +35,20 @@ function NowPlaying({ compact = false }: { compact?: boolean }) {
         )}
       </div>
       <div className="music-controls">
-        <button
-          className="poi-button"
-          aria-label={t(status === 'playing' ? 'music.pause' : 'music.play')}
+        <MusicIconButton
+          icon={status === 'playing' ? 'pause' : 'play'}
+          label={status === 'playing' ? 'music.pause' : 'music.play'}
           onClick={() => (status === 'playing' ? musicPlayer.pause() : void musicPlayer.resume())}
-        >
-          {t(status === 'playing' ? 'music.pauseIcon' : 'music.playIcon')}
-        </button>
-        {track.source === 'youtube' && track.playlistId !== undefined && (
-          <button
-            className="poi-button"
-            aria-label={t('music.next')}
-            onClick={() => void musicPlayer.next()}
-          >
-            {t('music.next')}
-          </button>
-        )}
+        />
+        {/* A queued song or a YouTube playlist both have somewhere to skip to. */}
+        {track.source === 'youtube' &&
+          (track.playlistId !== undefined || playlist.items.length > 1) && (
+            <MusicIconButton
+              icon="next"
+              label="music.next"
+              onClick={() => void musicPlayer.next()}
+            />
+          )}
         {!compact && (
           <input
             type="range"
@@ -68,8 +67,6 @@ function NowPlaying({ compact = false }: { compact?: boolean }) {
 
 function Library({ close }: { close: () => void }) {
   const [source, setSource] = useState<'radio' | 'youtube'>('radio');
-  const [link, setLink] = useState('');
-  const [invalid, setInvalid] = useState(false);
   const [query, setQuery] = useState('');
   const [request, setRequest] = useState({ query: '', serial: 0 });
   const [tracks, setTracks] = useState<MusicTrack[]>([]);
@@ -158,9 +155,7 @@ function Library({ close }: { close: () => void }) {
       >
         <header className="poi-heading">
           <h2 id="music-title">{t('music.title')}</h2>
-          <button className="poi-button" onClick={close}>
-            {t('poi.close')}
-          </button>
+          <MusicIconButton icon="close" label="poi.close" onClick={close} />
         </header>
         <div role="tablist" aria-label={t('music.sources')} className="music-tabs">
           {(['radio', 'youtube'] as const).map((tab) => (
@@ -194,40 +189,7 @@ function Library({ close }: { close: () => void }) {
           ))}
         </div>
         {source === 'youtube' ? (
-          <section
-            role="tabpanel"
-            id="music-page-youtube"
-            aria-labelledby="music-tab-youtube"
-            className="music-body"
-          >
-            <p>{t('music.youtubeHint')}</p>
-            <form
-              className="music-search"
-              onSubmit={(event) => {
-                event.preventDefault();
-                setInvalid(!musicPlayer.playYouTubeLink(link));
-              }}
-            >
-              <input
-                aria-label={t('music.youtubeHint')}
-                value={link}
-                aria-invalid={invalid}
-                aria-describedby={invalid ? 'music-link-error' : undefined}
-                onChange={(event) => {
-                  setLink(event.target.value);
-                  setInvalid(false);
-                }}
-              />
-              <button className="poi-button" type="submit">
-                {t('music.play')}
-              </button>
-            </form>
-            {invalid && (
-              <p id="music-link-error" role="alert">
-                {t('music.invalidLink')}
-              </p>
-            )}
-          </section>
+          <MusicYouTube />
         ) : (
           <section
             role="tabpanel"
