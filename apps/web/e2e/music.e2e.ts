@@ -3,7 +3,8 @@ import { vi } from '../src/i18n/vi';
 
 for (const width of [1280, 390]) {
   test(`music library and persistent playback at ${width}px`, async ({ page }) => {
-    test.setTimeout(180_000);
+    // Paste steps now press each row's play button; CI at 1-2 FPS needs more than 180 s.
+    test.setTimeout(300_000);
     await page.setViewportSize({ width, height: width === 390 ? 844 : 720 });
     await page.addInitScript(() => {
       HTMLMediaElement.prototype.play = function () {
