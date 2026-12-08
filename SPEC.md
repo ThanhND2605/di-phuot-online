@@ -200,4 +200,4 @@ Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 (T23 C1 làm song song 
   - [x] YA (M2): test chấp nhận đọc link YouTube + radio VN. Test trước.
   - [x] YB (M2): code shared + xoá Jamendo/file/lofi.
   - [x] YC (M2): trình phát YouTube (IFrame API).
-  - [ ] YD (M3): bảng nhạc 2 tab, khung YouTube góc trên phải, i18n, e2e.
+  - [x] YD (M3): bảng nhạc 2 tab, khung YouTube góc trên phải, i18n, e2e.
