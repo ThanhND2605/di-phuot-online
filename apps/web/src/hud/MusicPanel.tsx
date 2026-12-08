@@ -1,21 +1,17 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { MusicTrackSchema, type MusicTrack } from '@phuot/shared';
+import type { MusicTrack } from '@phuot/shared';
 import { musicPlayer } from '../audio/music-player';
-import { MusicSourceError, searchJamendo, searchRadio } from '../audio/music-sources';
+import { MusicSourceError, searchRadio } from '../audio/music-sources';
 import { t } from '../i18n';
+import { MusicIconButton, MusicYouTube } from './MusicYouTube';
 import { useLocale } from '../i18n/locale-store';
 
-type Tab = 'jamendo' | 'radio' | 'file';
-const tabs: Tab[] = ['jamendo', 'radio', 'file'];
-
 function NowPlaying({ compact = false }: { compact?: boolean }) {
-  const { track, status, error, volume, index, queue } = useSyncExternalStore(
+  const { track, status, error, volume, playlist } = useSyncExternalStore(
     musicPlayer.subscribe,
     musicPlayer.getSnapshot,
   );
   if (!track) return null;
-  const parsed = MusicTrackSchema.safeParse(track);
-  const license = parsed.success ? parsed.data.licenseUrl : undefined;
   return (
     <section
       className={`music-playing hud-panel${compact ? ' music-playing-compact' : ''}`}
@@ -28,38 +24,31 @@ function NowPlaying({ compact = false }: { compact?: boolean }) {
           {track.title}
           {track.artist ? ` — ${track.artist}` : ''}
         </strong>
-        {track.source === 'jamendo' && (
-          <small>
-            {t('music.credit').replace('{artist}', () => track.artist ?? '')}
-            {license && (
-              <a href={license} target="_blank" rel="noopener noreferrer">
-                {t('music.license')}
-              </a>
+        {error && (
+          <small role="status">
+            {t(
+              error === 'blocked' && track.source === 'youtube'
+                ? 'music.youtubeBlocked'
+                : `music.${error}`,
             )}
           </small>
         )}
-        {error && (
-          <small role="status">{t(error === 'blocked' ? 'music.blocked' : 'music.media')}</small>
-        )}
       </div>
       <div className="music-controls">
-        <button
-          className="poi-button"
-          aria-label={t(status === 'playing' ? 'music.pause' : 'music.play')}
+        <MusicIconButton
+          icon={status === 'playing' ? 'pause' : 'play'}
+          label={status === 'playing' ? 'music.pause' : 'music.play'}
           onClick={() => (status === 'playing' ? musicPlayer.pause() : void musicPlayer.resume())}
-        >
-          {t(status === 'playing' ? 'music.pauseIcon' : 'music.playIcon')}
-        </button>
-        {!compact && track.source !== 'radio' && (
-          <button
-            className="poi-button"
-            aria-label={t('music.next')}
-            disabled={index + 1 >= queue.length}
-            onClick={() => void musicPlayer.next()}
-          >
-            {t('music.nextIcon')}
-          </button>
-        )}
+        />
+        {/* A queued song or a YouTube playlist both have somewhere to skip to. */}
+        {track.source === 'youtube' &&
+          (track.playlistId !== undefined || playlist.items.length > 1) && (
+            <MusicIconButton
+              icon="next"
+              label="music.next"
+              onClick={() => void musicPlayer.next()}
+            />
+          )}
         {!compact && (
           <input
             type="range"
@@ -77,9 +66,9 @@ function NowPlaying({ compact = false }: { compact?: boolean }) {
 }
 
 function Library({ close }: { close: () => void }) {
-  const [tab, setTab] = useState<Tab>('jamendo');
+  const [source, setSource] = useState<'radio' | 'youtube'>('radio');
   const [query, setQuery] = useState('');
-  const [request, setRequest] = useState({ tab: 'jamendo' as Tab, query: '', serial: 0 });
+  const [request, setRequest] = useState({ query: '', serial: 0 });
   const [tracks, setTracks] = useState<MusicTrack[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<MusicSourceError['kind']>();
@@ -103,10 +92,8 @@ function Library({ close }: { close: () => void }) {
     };
   }, []);
   useEffect(() => {
-    if (request.tab === 'file') return;
     const controller = new AbortController();
-    const search = request.tab === 'jamendo' ? searchJamendo : searchRadio;
-    void search(request.query, { signal: controller.signal }).then(
+    void searchRadio(request.query, { signal: controller.signal }).then(
       (result) => {
         if (!controller.signal.aborted) {
           setTracks(result);
@@ -122,11 +109,11 @@ function Library({ close }: { close: () => void }) {
     );
     return () => controller.abort();
   }, [request]);
-  const search = (nextTab = tab, nextQuery = query) => {
+  const search = () => {
     setTracks([]);
     setError(undefined);
     setLoading(true);
-    setRequest((old) => ({ tab: nextTab, query: nextQuery, serial: old.serial + 1 }));
+    setRequest((old) => ({ query, serial: old.serial + 1 }));
   };
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -138,9 +125,9 @@ function Library({ close }: { close: () => void }) {
         event.preventDefault();
         event.stopImmediatePropagation();
         const controls = Array.from(
-          dialog.current?.querySelectorAll<HTMLElement>(
-            'button:not(:disabled), input, a[href], [role="tab"][tabindex="0"]',
-          ) ?? [],
+          document.querySelectorAll<HTMLElement>(
+            '.music-panel button:not(:disabled), .music-panel input, .youtube-frame:not([hidden]) button, .youtube-frame:not([hidden]) iframe',
+          ),
         ).filter((element) => element.tabIndex >= 0);
         const index = controls.indexOf(document.activeElement as HTMLElement);
         const next =
@@ -155,11 +142,6 @@ function Library({ close }: { close: () => void }) {
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
   }, [close]);
-  const select = (next: Tab) => {
-    setTab(next);
-    setQuery('');
-    search(next, '');
-  };
   return (
     <div className="poi-backdrop music-backdrop">
       <div
@@ -167,121 +149,131 @@ function Library({ close }: { close: () => void }) {
         tabIndex={-1}
         className="hud-panel music-panel"
         role="dialog"
-        aria-modal="true"
+        aria-modal="false"
         aria-labelledby="music-title"
         onKeyDown={(event) => event.stopPropagation()}
       >
         <header className="poi-heading">
           <h2 id="music-title">{t('music.title')}</h2>
-          <button className="poi-button" onClick={close}>
-            {t('poi.close')}
-          </button>
+          <MusicIconButton icon="close" label="poi.close" onClick={close} />
         </header>
         <div role="tablist" aria-label={t('music.sources')} className="music-tabs">
-          {tabs.map((item, index) => (
+          {(['radio', 'youtube'] as const).map((tab) => (
             <button
-              key={item}
-              id={`music-tab-${item}`}
+              key={tab}
+              id={`music-tab-${tab}`}
               role="tab"
-              aria-selected={tab === item}
-              aria-controls={`music-page-${item}`}
-              tabIndex={tab === item ? 0 : -1}
+              aria-selected={source === tab}
+              aria-controls={`music-page-${tab}`}
+              tabIndex={source === tab ? 0 : -1}
               className="poi-button"
-              onClick={() => select(item)}
+              onClick={() => setSource(tab)}
               onKeyDown={(event) => {
-                if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-                event.preventDefault();
-                const next =
-                  tabs[
+                if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+                  event.preventDefault();
+                  const next =
                     event.key === 'Home'
-                      ? 0
+                      ? 'radio'
                       : event.key === 'End'
-                        ? 2
-                        : (index + (event.key === 'ArrowRight' ? 1 : 2)) % 3
-                  ]!;
-                select(next);
-                document.getElementById(`music-tab-${next}`)?.focus();
+                        ? 'youtube'
+                        : source === 'radio'
+                          ? 'youtube'
+                          : 'radio';
+                  setSource(next);
+                  document.getElementById(`music-tab-${next}`)?.focus();
+                }
               }}
             >
-              {t(`music.${item}`)}
+              {t(`music.${tab}`)}
             </button>
           ))}
         </div>
-        <section
-          role="tabpanel"
-          id={`music-page-${tab}`}
-          aria-labelledby={`music-tab-${tab}`}
-          className="music-body"
-        >
-          {tab === 'file' ? (
-            <div className="music-file">
-              <p>{t('music.private')}</p>
-              <label className="poi-button">
-                {t('music.choose')}
-                <input
-                  type="file"
-                  accept="audio/*"
-                  aria-label={t('music.choose')}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    if (file) void musicPlayer.playFile(file);
-                    event.target.value = '';
-                  }}
-                />
-              </label>
-            </div>
-          ) : (
-            <>
-              <form
-                className="music-search"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  search();
-                }}
-              >
-                <input
-                  aria-label={t(tab === 'radio' ? 'music.stationSearch' : 'music.songSearch')}
-                  placeholder={t(tab === 'radio' ? 'music.stationSearch' : 'music.songSearch')}
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                />
-                <button className="poi-button" type="submit">
-                  {t('music.search')}
+        {source === 'youtube' ? (
+          <MusicYouTube />
+        ) : (
+          <section
+            role="tabpanel"
+            id="music-page-radio"
+            aria-labelledby="music-tab-radio"
+            className="music-body"
+          >
+            <form
+              className="music-search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                search();
+              }}
+            >
+              <input
+                aria-label={t('music.stationSearch')}
+                placeholder={t('music.stationSearch')}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+              <button className="poi-button" type="submit">
+                {t('music.search')}
+              </button>
+            </form>
+            <div role="status" className="music-message">
+              {loading
+                ? t('music.loading')
+                : error
+                  ? t(`music.${error}`)
+                  : !tracks.length
+                    ? t('music.empty')
+                    : ''}
+              {error && (
+                <button className="poi-button" onClick={() => search()}>
+                  {t('music.retry')}
                 </button>
-              </form>
-              <div role="status" className="music-message">
-                {loading
-                  ? t('music.loading')
-                  : error
-                    ? t(`music.${error}`)
-                    : !tracks.length
-                      ? t('music.empty')
-                      : ''}
-                {error && error !== 'notConfigured' && (
-                  <button className="poi-button" onClick={() => search()}>
-                    {t('music.retry')}
+              )}
+            </div>
+            <ul className="music-results">
+              {tracks.map((track, index) => (
+                <li key={track.id}>
+                  <button
+                    className="poi-button"
+                    onClick={() => void musicPlayer.playQueue(tracks, index)}
+                  >
+                    {track.title}
+                    {track.artist ? ` — ${track.artist}` : ''}
                   </button>
-                )}
-              </div>
-              <ul className="music-results">
-                {tracks.map((track, index) => (
-                  <li key={track.id}>
-                    <button
-                      className="poi-button"
-                      onClick={() => void musicPlayer.playQueue(tracks, index)}
-                    >
-                      {track.title}
-                      {track.artist ? ` — ${track.artist}` : ''}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <NowPlaying />
       </div>
     </div>
+  );
+}
+
+const attachYouTubeHost = (host: HTMLDivElement | null) => musicPlayer.attachYouTubeHost(host);
+
+function YouTubeFrame() {
+  const { track, error } = useSyncExternalStore(musicPlayer.subscribe, musicPlayer.getSnapshot);
+  return (
+    <section
+      className="hud-panel youtube-frame"
+      hidden={track?.source !== 'youtube'}
+      aria-label={t('music.youtube')}
+    >
+      <header>
+        <small>{t('music.youtube')}</small>
+        <button
+          className="poi-button"
+          aria-label={t('music.stop')}
+          onClick={() => musicPlayer.stop()}
+        >
+          {t('music.closeIcon')}
+        </button>
+      </header>
+      <div className="youtube-host" ref={attachYouTubeHost} />
+      {error && (
+        <p role="status">{t(error === 'blocked' ? 'music.youtubeBlocked' : `music.${error}`)}</p>
+      )}
+    </section>
   );
 }
 
@@ -305,18 +297,23 @@ export function MusicPanel({ visible }: { visible: boolean }) {
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
   }, [visible]);
-  if (!visible) return null;
+
   return (
     <>
-      <button
-        className="hud-panel poi-button music-entry"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        {t('music.entry')}
-      </button>
-      {!open && <NowPlaying compact />}
-      {open && <Library close={() => setOpen(false)} />}
+      <YouTubeFrame />
+      {visible && (
+        <>
+          <button
+            className="hud-panel poi-button music-entry"
+            aria-expanded={open}
+            onClick={() => setOpen(!open)}
+          >
+            {t('music.entry')}
+          </button>
+          {!open && <NowPlaying compact />}
+          {open && <Library close={() => setOpen(false)} />}
+        </>
+      )}
     </>
   );
 }

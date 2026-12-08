@@ -196,3 +196,15 @@ Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 (T23 C1 làm song song 
   - [x] W (M2): nối tự lái vào game (phím L, HUD, luật tắt), e2e.
   - [x] M-C (M2): bảng nhạc (3 tab), i18n, e2e.
   - [x] Sửa sau adversarial review: giữ phanh sau khi tới điểm, chỉ bỏ qua điểm vừa dừng, Mèo Vạc mở hộp chọn ngay; hạn khởi động/chững luồng nhạc.
+- [ ] **T24 Nhạc YouTube (thử nghiệm).** Người dùng chốt 2026-12-08 (thay phần nhạc của T20): bỏ Jamendo (gần như không có nhạc Việt), file nhạc trên máy và đài lofi mặc định; chỉ giữ radio Việt Nam qua Radio Browser (`countrycode=VN`, chỉ luồng https); thêm YouTube bằng cách dán link video/playlist (không API key, không tìm trong game), phát qua YouTube IFrame Player API (youtube-nocookie). Điều khoản YouTube bắt khung video luôn hiện ≥ 200×200 khi đang phát: khung nổi ở góc trên phải, có nút ✕; danh sách Mix tự động (`list=RD…`) bị bỏ, chỉ phát video.
+  - [x] YA (M2): test chấp nhận đọc link YouTube + radio VN. Test trước.
+  - [x] YB (M2): code shared + xoá Jamendo/file/lofi.
+  - [x] YC (M2): trình phát YouTube (IFrame API).
+  - [x] YD (M3): bảng nhạc 2 tab, khung YouTube góc trên phải, i18n, e2e.
+  Người dùng chốt thêm 2026-12-08: tìm bài YouTube theo tên qua Supabase Edge Function `youtube-search` (key `YOUTUBE_API_KEY` là secret trên server; kết quả lưu sẵn 7 ngày trong bảng mới; mỗi người tối đa 10 lần tìm/ngày theo giờ Việt Nam; hết lượt hoặc hết hạn mức thì dùng ô dán link). Danh sách phát chỉ gồm bài YouTube: thêm nhiều bài, xoá, sắp xếp bằng nút ↑↓ và kéo thả (máy tính), lưu trên máy (localStorage), lặp lại danh sách, nút trộn (một lần, bài đang phát lên đầu). Giao diện nhạc tối giản kiểu YouTube Music: nút chỉ có icon, rê chuột hiện chữ giải thích.
+  - [x] SA (M2): test chấp nhận danh sách phát + tìm bài (shared). Test trước.
+  - [x] SB (M2): code shared cho SA.
+  - [x] SC (M2): migration bảng lưu kết quả/lượt tìm + Edge Function + client gọi qua `lib/supabase.ts`.
+  - [x] SD (M2): trình phát chạy theo danh sách (hết bài sang bài kế, lặp, lưu máy).
+  - [x] SE (M3): giao diện tối giản icon + tooltip, kết quả tìm, danh sách kéo thả, e2e.
+  Rủi ro chấp nhận (người dùng chốt 2026-12-08 sau review): một người có thể tạo nhiều tài khoản ẩn danh để vượt giới hạn 10 lần tìm/ngày. Không mất tiền (hạn mức miễn phí của Google); tệ nhất hạn mức chung ~100 lần tìm/ngày hết sớm và cả nhóm dùng ô dán link tới 15:00 hôm sau. Không giới hạn theo IP vì game chỉ chơi với nhóm bạn.

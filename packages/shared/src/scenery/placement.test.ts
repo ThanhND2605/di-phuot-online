@@ -128,6 +128,8 @@ describe('placeScenery acceptance', () => {
         expect(spawns.length).toBeLessThanOrEqual(MAX_SPAWNS_PER_TILE);
       }
     },
+    // Several seeds per slope take ~5–6 s on CI with coverage; same budget style as the property test below.
+    30_000,
   );
 
   it('produces houses and corn on flat terrain; every house is 15–70 m from the road on slope <0.3', () => {
