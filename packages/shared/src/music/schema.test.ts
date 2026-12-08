@@ -13,19 +13,12 @@ declare const URL: {
     protocol: string;
     searchParams: Iterable<[string, string]> & {
       get(name: string): string | null;
+      getAll(name: string): string[];
       has(name: string): boolean;
     };
   };
 };
-import {
-  JamendoError,
-  MusicTrackSchema,
-  RADIO_DEFAULT_TAG,
-  jamendoSearchUrl,
-  parseJamendoTracks,
-  pickPlayableStations,
-  radioSearchPath,
-} from './schema.ts';
+import { MusicTrackSchema, pickPlayableStations, radioSearchPath } from './schema.ts';
 
 // Fields follow the station example at https://de1.api.radio-browser.info/.
 const station = {
@@ -38,19 +31,6 @@ const station = {
   codec: 'MP3',
   lastcheckok: 1,
 };
-// Jamendo's tracks example, with an HTTPS CC URL to meet the local policy.
-const jamendoTrack = {
-  id: '1848357',
-  name: 'mañana será tarde',
-  artist_name: 'fankel',
-  audio: 'https://prod-1.storage.jamendo.com/?trackid=1848357&format=mp31&from=app-devsite',
-  license_ccurl: 'https://creativecommons.org/licenses/by-nc-nd/3.0/',
-  shareurl: 'https://www.jamendo.com/track/1848357',
-};
-const response = (results: unknown) => ({
-  headers: { status: 'success', code: 0, error_message: '', results_count: 1 },
-  results,
-});
 
 const unsafeUrls = [
   'http://example.com/audio',
@@ -59,96 +39,149 @@ const unsafeUrls = [
   'bad',
 ];
 
+const videoId = 'dQw4w9WgXcQ';
+const playlistId = 'PLx0sYbCqOb8TBPRdmBHs5Iftvv9TPboYG';
+
 describe('MusicTrackSchema', () => {
-  it('accepts remote tracks and local blob URLs', () => {
-    for (const source of ['radio', 'jamendo', 'file'] as const) {
-      expect(
-        MusicTrackSchema.parse({ id: '1', source, title: 'Music', streamUrl: 'https://a.test/1' }),
-      ).toEqual({ id: '1', source, title: 'Music', streamUrl: 'https://a.test/1' });
-    }
-    expect(
-      MusicTrackSchema.parse({
-        id: 'local',
-        source: 'file',
-        title: 'Local',
-        streamUrl: 'blob:local',
-      }).source,
-    ).toBe('file');
+  it('accepts an HTTPS radio track with all URL fields', () => {
+    const track = {
+      id: 'radio',
+      source: 'radio',
+      title: 'Radio',
+      streamUrl: 'https://a.test/stream',
+      pageUrl: 'https://a.test/page',
+      licenseUrl: 'https://a.test/license',
+    };
+    expect(MusicTrackSchema.parse(track)).toEqual(track);
   });
 
-  it.each(['radio', 'jamendo'] as const)('requires HTTPS in all %s URL fields', (source) => {
+  it('requires HTTPS in all radio URL fields', () => {
     for (const field of ['streamUrl', 'pageUrl', 'licenseUrl']) {
       for (const url of unsafeUrls) {
-        expect(() =>
+        const parse = () =>
           MusicTrackSchema.parse({
-            id: '1',
-            source,
-            title: 'Music',
-            streamUrl: 'https://a.test/1',
+            id: 'radio',
+            source: 'radio',
+            title: 'Radio',
+            streamUrl: 'https://a.test/stream',
             [field]: url,
-          }),
-        ).toThrow(ZodError);
+          });
+        expect(parse).toThrow(ZodError);
+        expect(parse).toThrow(new RegExp(field));
       }
     }
   });
+
+  it.each([{ videoId }, { playlistId }, { videoId, playlistId }])(
+    'accepts YouTube identifiers without adding undefined keys: %j',
+    (ids) => {
+      const track = { id: 'youtube', source: 'youtube', title: 'YouTube', ...ids };
+      const parsed = MusicTrackSchema.parse(track);
+      expect(parsed).toEqual(track);
+      expect(parsed).toStrictEqual(track);
+    },
+  );
+
+  it('rejects YouTube tracks without either identifier', () => {
+    const parse = () =>
+      MusicTrackSchema.parse({ id: 'youtube', source: 'youtube', title: 'YouTube' });
+    expect(parse).toThrow(ZodError);
+    expect(parse).toThrow(/videoId|playlistId/);
+  });
+
+  it.each(['a'.repeat(10), 'a'.repeat(12), 'abc def ghij', 'abc defghij', '<script>abc'])(
+    'rejects malformed YouTube videoId %j even with a valid playlist',
+    (invalidVideoId) => {
+      const parse = () =>
+        MusicTrackSchema.parse({
+          id: 'youtube',
+          source: 'youtube',
+          title: 'YouTube',
+          videoId: invalidVideoId,
+          playlistId,
+        });
+      expect(parse).toThrow(ZodError);
+      expect(parse).toThrow(/videoId/);
+    },
+  );
+
+  it.each(['', 'a'.repeat(9), 'a'.repeat(65), 'PLabc defgh', '<script>ab'])(
+    'rejects malformed YouTube playlistId %j even with a valid video',
+    (invalidPlaylistId) => {
+      const parse = () =>
+        MusicTrackSchema.parse({
+          id: 'youtube',
+          source: 'youtube',
+          title: 'YouTube',
+          videoId,
+          playlistId: invalidPlaylistId,
+        });
+      expect(parse).toThrow(ZodError);
+      expect(parse).toThrow(/playlistId/);
+    },
+  );
+
+  it.each([
+    { id: 'old-jamendo', source: 'jamendo', title: 'Old track', streamUrl: 'https://a.test/old' },
+    { id: 'old-file', source: 'file', title: 'Old track', streamUrl: 'blob:local' },
+  ])('rejects retired source in persisted track %j', (track) => {
+    const parse = () => MusicTrackSchema.parse(track);
+    expect(parse).toThrow(ZodError);
+    expect(parse).toThrow(/source/);
+  });
 });
 
-describe('search builders', () => {
-  it.each(['', ' \t\n '])('uses lofi for blank queries %j', (query) => {
+describe('radioSearchPath', () => {
+  it.each(['', ' \t\n '])('searches only HTTPS Vietnamese stations for blank query %j', (query) => {
     const radio = new URL(radioSearchPath(query), 'https://de1.api.radio-browser.info');
     expect(radio.pathname).toBe('/json/stations/search');
     expect(Object.fromEntries(radio.searchParams)).toEqual({
-      tag: RADIO_DEFAULT_TAG,
+      countrycode: 'VN',
+      is_https: 'true',
       hidebroken: 'true',
       order: 'votes',
       reverse: 'true',
       limit: '20',
     });
-    const jamendo = new URL(jamendoSearchUrl(' public-id ', query));
-    expect(jamendo.origin).toBe('https://api.jamendo.com');
-    expect(jamendo.pathname).toBe('/v3.0/tracks/');
-    expect(Object.fromEntries(jamendo.searchParams)).toEqual({
-      client_id: 'public-id',
-      format: 'json',
-      limit: '20',
-      audioformat: 'mp31',
-      include: 'licenses',
-      tags: 'lofi',
+  });
+
+  it.each([50, 1])('trims and round trips Vietnamese and delimiters with limit %i', (limit) => {
+    const query = 'VOV giao thông & nhạc + tin?#';
+    const radio = new URL(radioSearchPath(` \t${query} \n`, limit), 'https://example.com');
+    expect(radio.pathname).toBe('/json/stations/search');
+    expect(Object.fromEntries(radio.searchParams)).toEqual({
+      countrycode: 'VN',
+      is_https: 'true',
+      hidebroken: 'true',
+      order: 'votes',
+      reverse: 'true',
+      limit: String(limit),
+      name: query,
     });
   });
 
-  it('round trips Vietnamese and query delimiters without parameter injection', () => {
-    const query = 'Đà Lạt & mưa + nắng? #nhạc';
-    const radio = new URL(radioSearchPath(` ${query} `, 50), 'https://example.com');
-    const jamendo = new URL(jamendoSearchUrl('id+&', ` ${query} `, 1));
-    expect(radio.searchParams.get('name')).toBe(query);
+  it('does not allow query text to inject a different country', () => {
+    const radio = new URL(radioSearchPath('x&countrycode=US'), 'https://example.com');
+    expect(radio.searchParams.get('name')).toBe('x&countrycode=US');
+    expect(radio.searchParams.get('countrycode')).toBe('VN');
+    expect(radio.searchParams.getAll('countrycode')).toEqual(['VN']);
+    expect(radio.searchParams.getAll('countrycode')).not.toContain('US');
+    expect(radio.searchParams.get('is_https')).toBe('true');
     expect(radio.searchParams.has('tag')).toBe(false);
-    expect(radio.searchParams.get('limit')).toBe('50');
-    expect(jamendo.searchParams.get('search')).toBe(query);
-    expect(jamendo.searchParams.has('tags')).toBe(false);
-    expect(jamendo.searchParams.get('client_id')).toBe('id+&');
-    expect(jamendo.searchParams.get('limit')).toBe('1');
   });
 
   it.each([0, -1, 51, 1.5, NaN, Infinity, -Infinity])(
     'rejects invalid limit %s everywhere',
     (limit) => {
-      const calls = [
+      for (const call of [
         () => radioSearchPath('', limit),
-        () => jamendoSearchUrl('id', '', limit),
         () => pickPlayableStations([], limit),
-      ];
-      for (const call of calls) {
+      ]) {
         expect(call).toThrow(RangeError);
         expect(call).toThrow(/limit.*integer.*1.*50/);
       }
     },
   );
-
-  it.each(['', ' \t '])('rejects blank client ID %j', (id) => {
-    expect(() => jamendoSearchUrl(id, '')).toThrow(RangeError);
-    expect(() => jamendoSearchUrl(id, '')).toThrow(/clientId.*empty/);
-  });
 });
 
 describe('pickPlayableStations', () => {
@@ -262,68 +295,4 @@ describe('pickPlayableStations', () => {
       ),
     );
   });
-});
-
-describe('parseJamendoTracks', () => {
-  it('maps documented fields and tolerates unknown API metadata', () => {
-    expect(parseJamendoTracks(response([{ ...jamendoTrack, duration: 272 }]))).toEqual([
-      {
-        id: '1848357',
-        source: 'jamendo',
-        title: 'mañana será tarde',
-        artist: 'fankel',
-        streamUrl: jamendoTrack.audio,
-        licenseUrl: jamendoTrack.license_ccurl,
-        pageUrl: jamendoTrack.shareurl,
-      },
-    ]);
-    expect(parseJamendoTracks(response([]))).toEqual([]);
-    expect(
-      parseJamendoTracks(
-        response([{ id: '1', name: 'Song', artist_name: 'Artist', audio: 'https://a.test/song' }]),
-      ),
-    ).toEqual([
-      {
-        id: '1',
-        source: 'jamendo',
-        title: 'Song',
-        artist: 'Artist',
-        streamUrl: 'https://a.test/song',
-      },
-    ]);
-  });
-
-  it('skips bad rows including unsafe audio, license and page URLs', () => {
-    const invalid = [
-      null,
-      [],
-      1,
-      {},
-      { ...jamendoTrack, id: 1848357 },
-      { ...jamendoTrack, name: ' ' },
-      { ...jamendoTrack, artist_name: null },
-    ];
-    for (const field of ['audio', 'license_ccurl', 'shareurl']) {
-      for (const url of unsafeUrls) invalid.push({ ...jamendoTrack, [field]: url });
-    }
-    expect(parseJamendoTracks(response([...invalid, jamendoTrack]))).toHaveLength(1);
-  });
-
-  it('throws the API error message before examining results', () => {
-    const parse = () =>
-      parseJamendoTracks({
-        headers: { status: 'failed', error_message: 'Invalid client id' },
-        results: null,
-      });
-    expect(parse).toThrow(JamendoError);
-    expect(parse).toThrow(/Invalid client id/);
-  });
-
-  it.each([null, [], 'tracks', 1, {}, { headers: { status: 'success' } }, response({})])(
-    'rejects malformed envelopes %j',
-    (raw) => {
-      expect(() => parseJamendoTracks(raw)).toThrow(ZodError);
-      expect(() => parseJamendoTracks(raw)).toThrow(/Invalid input|Invalid option/);
-    },
-  );
 });
