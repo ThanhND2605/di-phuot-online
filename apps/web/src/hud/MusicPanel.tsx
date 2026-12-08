@@ -1,21 +1,16 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { MusicTrackSchema, type MusicTrack } from '@phuot/shared';
+import type { MusicTrack } from '@phuot/shared';
 import { musicPlayer } from '../audio/music-player';
-import { MusicSourceError, searchJamendo, searchRadio } from '../audio/music-sources';
+import { MusicSourceError, searchRadio } from '../audio/music-sources';
 import { t } from '../i18n';
 import { useLocale } from '../i18n/locale-store';
 
-type Tab = 'jamendo' | 'radio' | 'file';
-const tabs: Tab[] = ['jamendo', 'radio', 'file'];
-
 function NowPlaying({ compact = false }: { compact?: boolean }) {
-  const { track, status, error, volume, index, queue } = useSyncExternalStore(
+  const { track, status, error, volume } = useSyncExternalStore(
     musicPlayer.subscribe,
     musicPlayer.getSnapshot,
   );
   if (!track) return null;
-  const parsed = MusicTrackSchema.safeParse(track);
-  const license = parsed.success ? parsed.data.licenseUrl : undefined;
   return (
     <section
       className={`music-playing hud-panel${compact ? ' music-playing-compact' : ''}`}
@@ -28,16 +23,6 @@ function NowPlaying({ compact = false }: { compact?: boolean }) {
           {track.title}
           {track.artist ? ` — ${track.artist}` : ''}
         </strong>
-        {track.source === 'jamendo' && (
-          <small>
-            {t('music.credit').replace('{artist}', () => track.artist ?? '')}
-            {license && (
-              <a href={license} target="_blank" rel="noopener noreferrer">
-                {t('music.license')}
-              </a>
-            )}
-          </small>
-        )}
         {error && (
           <small role="status">{t(error === 'blocked' ? 'music.blocked' : 'music.media')}</small>
         )}
@@ -50,16 +35,6 @@ function NowPlaying({ compact = false }: { compact?: boolean }) {
         >
           {t(status === 'playing' ? 'music.pauseIcon' : 'music.playIcon')}
         </button>
-        {!compact && track.source !== 'radio' && (
-          <button
-            className="poi-button"
-            aria-label={t('music.next')}
-            disabled={index + 1 >= queue.length}
-            onClick={() => void musicPlayer.next()}
-          >
-            {t('music.nextIcon')}
-          </button>
-        )}
         {!compact && (
           <input
             type="range"
@@ -77,9 +52,8 @@ function NowPlaying({ compact = false }: { compact?: boolean }) {
 }
 
 function Library({ close }: { close: () => void }) {
-  const [tab, setTab] = useState<Tab>('jamendo');
   const [query, setQuery] = useState('');
-  const [request, setRequest] = useState({ tab: 'jamendo' as Tab, query: '', serial: 0 });
+  const [request, setRequest] = useState({ query: '', serial: 0 });
   const [tracks, setTracks] = useState<MusicTrack[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<MusicSourceError['kind']>();
@@ -103,10 +77,8 @@ function Library({ close }: { close: () => void }) {
     };
   }, []);
   useEffect(() => {
-    if (request.tab === 'file') return;
     const controller = new AbortController();
-    const search = request.tab === 'jamendo' ? searchJamendo : searchRadio;
-    void search(request.query, { signal: controller.signal }).then(
+    void searchRadio(request.query, { signal: controller.signal }).then(
       (result) => {
         if (!controller.signal.aborted) {
           setTracks(result);
@@ -122,11 +94,11 @@ function Library({ close }: { close: () => void }) {
     );
     return () => controller.abort();
   }, [request]);
-  const search = (nextTab = tab, nextQuery = query) => {
+  const search = () => {
     setTracks([]);
     setError(undefined);
     setLoading(true);
-    setRequest((old) => ({ tab: nextTab, query: nextQuery, serial: old.serial + 1 }));
+    setRequest((old) => ({ query, serial: old.serial + 1 }));
   };
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -155,11 +127,6 @@ function Library({ close }: { close: () => void }) {
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
   }, [close]);
-  const select = (next: Tab) => {
-    setTab(next);
-    setQuery('');
-    search(next, '');
-  };
   return (
     <div className="poi-backdrop music-backdrop">
       <div
@@ -178,106 +145,66 @@ function Library({ close }: { close: () => void }) {
           </button>
         </header>
         <div role="tablist" aria-label={t('music.sources')} className="music-tabs">
-          {tabs.map((item, index) => (
-            <button
-              key={item}
-              id={`music-tab-${item}`}
-              role="tab"
-              aria-selected={tab === item}
-              aria-controls={`music-page-${item}`}
-              tabIndex={tab === item ? 0 : -1}
-              className="poi-button"
-              onClick={() => select(item)}
-              onKeyDown={(event) => {
-                if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-                event.preventDefault();
-                const next =
-                  tabs[
-                    event.key === 'Home'
-                      ? 0
-                      : event.key === 'End'
-                        ? 2
-                        : (index + (event.key === 'ArrowRight' ? 1 : 2)) % 3
-                  ]!;
-                select(next);
-                document.getElementById(`music-tab-${next}`)?.focus();
-              }}
-            >
-              {t(`music.${item}`)}
-            </button>
-          ))}
+          <button
+            id="music-tab-radio"
+            role="tab"
+            aria-selected="true"
+            aria-controls="music-page-radio"
+            className="poi-button"
+          >
+            {t('music.radio')}
+          </button>
         </div>
         <section
           role="tabpanel"
-          id={`music-page-${tab}`}
-          aria-labelledby={`music-tab-${tab}`}
+          id="music-page-radio"
+          aria-labelledby="music-tab-radio"
           className="music-body"
         >
-          {tab === 'file' ? (
-            <div className="music-file">
-              <p>{t('music.private')}</p>
-              <label className="poi-button">
-                {t('music.choose')}
-                <input
-                  type="file"
-                  accept="audio/*"
-                  aria-label={t('music.choose')}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    if (file) void musicPlayer.playFile(file);
-                    event.target.value = '';
-                  }}
-                />
-              </label>
-            </div>
-          ) : (
-            <>
-              <form
-                className="music-search"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  search();
-                }}
-              >
-                <input
-                  aria-label={t(tab === 'radio' ? 'music.stationSearch' : 'music.songSearch')}
-                  placeholder={t(tab === 'radio' ? 'music.stationSearch' : 'music.songSearch')}
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                />
-                <button className="poi-button" type="submit">
-                  {t('music.search')}
+          <form
+            className="music-search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              search();
+            }}
+          >
+            <input
+              aria-label={t('music.stationSearch')}
+              placeholder={t('music.stationSearch')}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <button className="poi-button" type="submit">
+              {t('music.search')}
+            </button>
+          </form>
+          <div role="status" className="music-message">
+            {loading
+              ? t('music.loading')
+              : error
+                ? t(`music.${error}`)
+                : !tracks.length
+                  ? t('music.empty')
+                  : ''}
+            {error && (
+              <button className="poi-button" onClick={() => search()}>
+                {t('music.retry')}
+              </button>
+            )}
+          </div>
+          <ul className="music-results">
+            {tracks.map((track, index) => (
+              <li key={track.id}>
+                <button
+                  className="poi-button"
+                  onClick={() => void musicPlayer.playQueue(tracks, index)}
+                >
+                  {track.title}
+                  {track.artist ? ` — ${track.artist}` : ''}
                 </button>
-              </form>
-              <div role="status" className="music-message">
-                {loading
-                  ? t('music.loading')
-                  : error
-                    ? t(`music.${error}`)
-                    : !tracks.length
-                      ? t('music.empty')
-                      : ''}
-                {error && error !== 'notConfigured' && (
-                  <button className="poi-button" onClick={() => search()}>
-                    {t('music.retry')}
-                  </button>
-                )}
-              </div>
-              <ul className="music-results">
-                {tracks.map((track, index) => (
-                  <li key={track.id}>
-                    <button
-                      className="poi-button"
-                      onClick={() => void musicPlayer.playQueue(tracks, index)}
-                    >
-                      {track.title}
-                      {track.artist ? ` — ${track.artist}` : ''}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+              </li>
+            ))}
+          </ul>
         </section>
         <NowPlaying />
       </div>

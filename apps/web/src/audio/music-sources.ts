@@ -1,14 +1,7 @@
-import {
-  JamendoError,
-  jamendoSearchUrl,
-  parseJamendoTracks,
-  pickPlayableStations,
-  radioSearchPath,
-  type MusicTrack,
-} from '@phuot/shared';
+import { pickPlayableStations, radioSearchPath, type MusicTrack } from '@phuot/shared';
 
 export class MusicSourceError extends Error {
-  readonly kind: 'notConfigured' | 'network' | 'timeout' | 'badResponse' | 'api';
+  readonly kind: 'network' | 'timeout' | 'badResponse';
 
   constructor(kind: MusicSourceError['kind'], message: string) {
     super(message);
@@ -73,9 +66,8 @@ async function requestTracks(
   try {
     const raw: unknown = await response.json();
     return parse(raw);
-  } catch (error) {
+  } catch {
     if (signal.aborted) throw signal.reason;
-    if (error instanceof JamendoError) throw new MusicSourceError('api', error.message);
     throw new MusicSourceError('badResponse', 'Invalid music service response');
   }
 }
@@ -105,24 +97,4 @@ export function searchRadio(
     }
     throw lastError;
   });
-}
-
-export function searchJamendo(
-  query: string,
-  options: MusicSearchOptions = {},
-): Promise<MusicTrack[]> {
-  const clientId = import.meta.env.VITE_JAMENDO_CLIENT_ID?.trim();
-  if (!clientId) {
-    return Promise.reject(
-      new MusicSourceError('notConfigured', 'Jamendo client_id is not configured'),
-    );
-  }
-  return withDeadline(options, (signal) =>
-    requestTracks(
-      jamendoSearchUrl(clientId, query),
-      signal,
-      options.fetchImpl ?? fetch,
-      parseJamendoTracks,
-    ),
-  );
 }

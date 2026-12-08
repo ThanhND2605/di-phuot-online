@@ -25,7 +25,7 @@ const radio: MusicTrack = {
 const song: MusicTrack = {
   id: 's',
   title: 'Song',
-  source: 'jamendo',
+  source: 'radio',
   streamUrl: 'https://music.test/song',
 };
 const song2: MusicTrack = { ...song, id: 's2', streamUrl: 'https://music.test/song2' };
@@ -105,52 +105,6 @@ describe('MusicPlayer', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
-  it('revokes file URLs on replacement, stop and dispose without uploading', async () => {
-    const create = vi
-      .spyOn(URL, 'createObjectURL')
-      .mockReturnValueOnce('blob:first')
-      .mockReturnValueOnce('blob:second')
-      .mockReturnValueOnce('blob:third');
-    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
-    const { player, audio } = setup();
-    const file = new File(['music'], 'local.mp3', { type: 'audio/mpeg' });
-    await player.playFile(file);
-    expect(create).toHaveBeenCalledWith(file);
-    expect(player.getSnapshot().track).toMatchObject({
-      source: 'file',
-      title: 'local.mp3',
-      streamUrl: 'blob:first',
-    });
-    await player.playFile(file);
-    expect(revoke).toHaveBeenCalledWith('blob:first');
-    await player.playQueue([radio]);
-    expect(revoke).toHaveBeenCalledWith('blob:second');
-    await player.playFile(file);
-    player.dispose();
-    player.dispose();
-    expect(revoke.mock.calls).toEqual([['blob:first'], ['blob:second'], ['blob:third']]);
-    expect(audio.src).toBe('');
-    audio.dispatchEvent(new Event('error'));
-    audio.dispatchEvent(new Event('ended'));
-    await player.playFile(file);
-    await player.resume();
-    expect(create).toHaveBeenCalledTimes(3);
-    expect(player.getSnapshot().status).toBe('idle');
-  });
-
-  it('releases a local file URL on stop and does not auto advance files', async () => {
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:local');
-    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
-    const { player, audio } = setup();
-    await player.playFile(new File(['music'], 'local.mp3'));
-    audio.dispatchEvent(new Event('ended'));
-    expect(player.getSnapshot()).toMatchObject({ status: 'paused', index: 0 });
-    expect(audio.play).toHaveBeenCalledTimes(1);
-    player.stop();
-    expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:local');
-    expect(player.getSnapshot()).toMatchObject({ status: 'idle', track: null });
-  });
-
   it.each([
     ['NotAllowedError', 'blocked'],
     ['NotSupportedError', 'unsupported'],
@@ -217,14 +171,8 @@ describe('MusicPlayer', () => {
     expect(player.getSnapshot()).toMatchObject({ status: 'playing', track: radio });
   });
 
-  it('advances ended Jamendo songs, stops at queue end and never auto advances radio', async () => {
+  it('pauses ended radio without automatically advancing', async () => {
     const { player, audio } = setup();
-    await player.playQueue([song, song2]);
-    audio.dispatchEvent(new Event('ended'));
-    await Promise.resolve();
-    expect(player.getSnapshot()).toMatchObject({ index: 1, status: 'playing' });
-    audio.dispatchEvent(new Event('ended'));
-    expect(player.getSnapshot()).toMatchObject({ index: 1, status: 'paused' });
     await player.playQueue([radio, song]);
     audio.dispatchEvent(new Event('ended'));
     expect(player.getSnapshot()).toMatchObject({ index: 0, track: radio, status: 'paused' });
@@ -257,9 +205,9 @@ describe('MusicPlayer', () => {
     const { player } = setup();
     await player.playQueue([radio]);
     await player.playQueue([song]);
-    expect(JSON.parse(storage.get('phuot.music.lastStation') ?? 'null')).toEqual(radio);
+    expect(JSON.parse(storage.get('phuot.music.lastStation') ?? 'null')).toEqual(song);
     const restored = setup();
-    expect(restored.player.getSnapshot()).toMatchObject({ track: radio, status: 'idle' });
+    expect(restored.player.getSnapshot()).toMatchObject({ track: song, status: 'idle' });
     expect(restored.factory).not.toHaveBeenCalled();
   });
 
@@ -267,10 +215,26 @@ describe('MusicPlayer', () => {
     'broken json',
     '{}',
     JSON.stringify({ ...radio, streamUrl: 'http://unsafe.test' }),
-    JSON.stringify(song),
+    JSON.stringify({ id: 'youtube', title: 'Video', source: 'youtube', videoId: 'dQw4w9WgXcQ' }),
   ])('ignores an invalid saved station %s', (value) => {
     storage.set('phuot.music.lastStation', value);
     expect(setup().player.getSnapshot().track).toBeNull();
+  });
+
+  // Escaped JSON also exercises legacy records serialized with Unicode escapes.
+  it.each([
+    '{"id":"old","title":"Old","source":"\\u006aamendo","streamUrl":"https://music.test/old"}',
+    '{"id":"old","title":"Old","source":"file","streamUrl":"blob:local"}',
+  ])('ignores a retired source in saved station %s', (value) => {
+    storage.set('phuot.music.lastStation', value);
+    const { player, factory } = setup();
+    expect(player.getSnapshot()).toMatchObject({
+      track: null,
+      queue: [],
+      index: -1,
+      status: 'idle',
+    });
+    expect(factory).not.toHaveBeenCalled();
   });
 
   it('plays when localStorage throws and handles empty or invalid queues', async () => {

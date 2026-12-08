@@ -34,7 +34,6 @@ export class MusicPlayer {
   private audio: HTMLAudioElement | undefined;
   private listeners = new Set<() => void>();
   private snapshot: MusicSnapshot;
-  private objectUrl: string | undefined;
   private generation = 0;
   private disposed = false;
   private startupTimer: ReturnType<typeof setTimeout> | undefined;
@@ -105,16 +104,9 @@ export class MusicPlayer {
 
   private onEnded = (): void => {
     if (this.snapshot.track === null) return;
-    if (
-      this.snapshot.track.source === 'jamendo' &&
-      this.snapshot.index + 1 < this.snapshot.queue.length
-    ) {
-      void this.next();
-    } else {
-      this.generation++;
-      this.clearTimers();
-      this.update({ status: 'paused' });
-    }
+    this.generation++;
+    this.clearTimers();
+    this.update({ status: 'paused' });
   };
 
   private getAudio(): HTMLAudioElement {
@@ -139,14 +131,15 @@ export class MusicPlayer {
       this.audio.removeAttribute('src');
       this.audio.load();
     }
-    if (this.objectUrl !== undefined) {
-      URL.revokeObjectURL(this.objectUrl);
-      this.objectUrl = undefined;
-    }
   }
 
   private async start(): Promise<void> {
     if (this.disposed || this.snapshot.track === null) return;
+    // YouTube needs its own player; never send identifiers to the audio element.
+    if (this.snapshot.track.source === 'youtube') {
+      this.update({ status: 'error', error: 'unsupported' });
+      return;
+    }
     this.clearTimers();
     const generation = ++this.generation;
     this.update({ status: 'loading' });
@@ -191,21 +184,6 @@ export class MusicPlayer {
     this.release();
     this.update({ track, queue, index, status: 'loading' });
     if (track.source === 'radio') writeStored('phuot.music.lastStation', JSON.stringify(track));
-    await this.start();
-  }
-
-  async playFile(file: File): Promise<void> {
-    if (this.disposed) return;
-    this.release();
-    const streamUrl = URL.createObjectURL(file);
-    this.objectUrl = streamUrl;
-    const track = Object.freeze({
-      id: streamUrl,
-      source: 'file' as const,
-      title: file.name,
-      streamUrl,
-    });
-    this.update({ track, queue: Object.freeze([track]), index: 0, status: 'loading' });
     await this.start();
   }
 
