@@ -132,7 +132,7 @@ Các hệ số đặt trong `packages/content/difficulty.ts`, không viết cứ
 
 ## 12. Ý tưởng sau MVP
 
-Ô tô, xe khách giường nằm, máy bay kết hợp thuê xe · cung Đà Lạt, Hải Vân, Tây Bắc · tuỳ biến nhân vật và xe · bưu thiếp gửi bạn · xuất lịch trình để đi thật. (Mùa hoa, hộ chiếu cột mốc, lofi tự lái, tiếng Anh, rẽ nhánh Lũng Cú và vòng Du Già đã đưa vào Mốc 5.)
+Ô tô, xe khách giường nằm, máy bay kết hợp thuê xe · cung Đà Lạt, Hải Vân, Tây Bắc · tuỳ biến xe · bưu thiếp gửi bạn · xuất lịch trình để đi thật. (Mùa hoa, hộ chiếu cột mốc, lofi tự lái, tiếng Anh, rẽ nhánh Lũng Cú và vòng Du Già đã đưa vào Mốc 5; tuỳ biến nhân vật đưa vào Mốc 6.)
 
 ## 13. Mốc 5 (sau MVP): Hà Giang trọn vẹn
 
@@ -196,3 +196,75 @@ Người dùng duyệt ngày 2026-11-25. Thứ tự: T22 (T23 C1 làm song song 
   - [x] W (M2): nối tự lái vào game (phím L, HUD, luật tắt), e2e.
   - [x] M-C (M2): bảng nhạc (3 tab), i18n, e2e.
   - [x] Sửa sau adversarial review: giữ phanh sau khi tới điểm, chỉ bỏ qua điểm vừa dừng, Mèo Vạc mở hộp chọn ngay; hạn khởi động/chững luồng nhạc.
+
+## 14. Mốc 6: Nhân vật, giao diện gọn và đi đôi
+
+Người dùng đề xuất và **duyệt 2026-12-08**. Câu hỏi thiết kế đã chốt cùng ngày (ghi trong từng task). Cũng đã duyệt: "điểm hồ sơ" = các điểm đóng dấu hộ chiếu (T19); điểm thuê xe ở TP Hà Giang, Yên Minh, Đồng Văn, Mèo Vạc; xe quay lại đón thì ghép lại được; mất kết nối không tính là xuống xe.
+
+**Thứ tự đề xuất:** T24 và T25 (nhạc nhóm, nhánh `feat/group-music`) xong và merge → T26 → T27 → T28 → T29 → T30 (H1) → T31. T32 chạy song song từ sau T28; T30 H2 (hoạt cảnh điểm hộ chiếu) làm sau T32 G3 (sửa `world/`, không đụng `hud/`).
+
+Lý do:
+- **T26 trước tiên:** là bug, nhỏ, và T31 (hai người, hai thanh thể lực) dùng lại thanh thể lực và thông báo HUD. Sửa trước để không nhân đôi lỗi.
+- **T27 tiếp:** nhỏ, chỉ logic thuần + dữ liệu, ít rủi ro; làm nhanh trong lúc chờ chốt thiết kế UI.
+- **T28 trước T29/T31:** T29 và T31 đều thêm nút mới (đổi lái, nhân vật). Có mục Cài đặt và bố cục gọn trước thì nút mới vào đúng chỗ, không phải làm lại HUD. T28 sửa `Hud.tsx` nên phải đợi T24 (đang sửa `hud/`) merge.
+- **T29 trước T30/T31:** hoạt cảnh mới và người ngồi sau đều cần nhân vật đã có giới tính, màu trang phục.
+- **T31 cuối:** lớn nhất, chạm mô phỏng, save, đồng bộ nhóm (hai người chơi thật chung một xe), thêm đi bộ, người hỗ trợ và điểm thuê xe.
+- **T30 H2 sau T32 G3:** cảnh quay tại điểm hộ chiếu cần model công trình của điểm đó, làm trước thì phải dựng lại.
+- **T32 song song:** chủ yếu là model 3D, tách biệt với HUD và mô phỏng.
+
+### Task
+
+- [ ] **T26 Sửa lỗi HUD sau va chạm và sửa xe.** Người dùng chốt 2026-12-08, hai lỗi:
+  - **Thanh thể lực sai:** sau khi đâm, số hiện 60% nhưng thanh xanh vẫn gần đầy. Nguyên nhân khả dĩ: `ResourceBar` trong `apps/web/src/hud/Hud.tsx` tính độ dài thanh theo **trần chấn thương** (`INJURY_MAX_STAMINA`) thay vì 100, nên 60/65 hiện thành ~92%. Sửa: thanh luôn tính trên thang 100 (khớp với số), vẽ thêm vạch/vùng mờ cho phần bị chấn thương chặn để người chơi hiểu vì sao không hồi đầy. Cảnh báo thấp vẫn theo giá trị thật.
+  - **Thông báo hỏng xe không tắt sau khi sửa:** nguyên nhân khả dĩ: `Alerts` trong `Hud.tsx` hết lỗi xe thì rơi về sự kiện gần nhất trong `recentEvents`, mà sự kiện đó vẫn là `breakdown`, nên vẫn hiện "hỏng xe". Sửa: sửa xong (ở tiệm hoặc bằng đồ trong balo) thì không còn thông báo hỏng xe; thông báo sự kiện cũ không hiện lại mãi.
+  - [ ] B1 (M2, test trước): test cho cả hai lỗi (thanh khớp số trên thang 100 khi có chấn thương; sửa xe xong thì mất thông báo hỏng xe, kể cả khi sự kiện cuối là `breakdown`), rồi sửa. Ảnh chụp e2e HUD lúc chấn thương. Kiểm thêm: một va chạm chỉ trừ thể lực một lần; property test "thể lực luôn trong [0, trần]".
+- [ ] **T27 Giá ăn và homestay dao động.** Thay giá cố định trong `packages/content/src/economy.ts` bằng khoảng giá `[min, max]` cho từng món ăn và từng homestay (mặc định từ giá hiện tại ±20%). Giá xăng, sửa xe giữ nguyên.
+  - Giá sinh bằng hàm thuần trong `shared`, seed = (seed chuyến/phòng, id điểm dừng, ngày trong game, id món): cùng quán cùng ngày thì cùng giá, cả nhóm thấy giống nhau, tải lại trang không đổi giá. Sang ngày mới giá có thể khác.
+  - Hệ số giá theo mùa (T21) vẫn nhân sau khi sinh giá. Làm tròn tới 5.000đ. Menu hiện đúng số tiền sẽ bị trừ.
+  - Save cũ vẫn đọc được.
+  - [ ] P1 (M2): test chấp nhận (giá luôn trong khoảng, cùng seed cùng giá, khác ngày có thể khác, làm tròn, mùa). Test trước.
+  - [ ] P2 (M2): code shared + content + nối vào menu và tính tiền.
+- [ ] **T28 Giao diện gọn và Cài đặt.**
+  - Đồng hồ tốc độ là trung tâm. Xăng, thể lực, đói, khát thành **icon nhỏ gắn quanh công tơ mét** (⛽, ⚡, 🍜, 💧 hoặc icon vẽ riêng cùng phong cách), mỗi icon có vòng/vạch mức và đổi màu xanh → vàng → đỏ; nhấp nháy khi thấp. Rê chuột hoặc chạm giữ thì hiện số. Bỏ các thanh dài hiện tại.
+  - Các nút chức năng (balo, bản đồ, chụp ảnh, nhạc, chat, đổi camera, tự lái, ...) gom vào một menu. Thêm mục **Cài đặt (⚙)** để người chơi chọn nút nào ghim ra màn hình; mặc định chỉ ghim vài nút hay dùng. Lưu lựa chọn trên máy. Phím tắt vẫn dùng được dù nút không ghim.
+  - Icon dễ hiểu, mỗi nút có tooltip; văn bản qua i18n (vi, en).
+  - [ ] U1 (M3): thiết kế bố cục + cụm icon quanh công tơ mét + màn Cài đặt; ảnh chụp e2e desktop và điện thoại.
+  - [ ] U2 (M2): áp dụng cho các nút/màn còn lại theo mẫu U1; e2e.
+- [ ] **T29 Tuỳ biến nhân vật.** Ở màn chuẩn bị có mục Nhân vật: chọn **nam/nữ**, **kiểu tóc**, **kiểu mũ bảo hiểm**, màu áo, màu quần, màu mũ (bảng màu cố định, khoảng 8 màu pastel), xem trước nhân vật xoay. Người dùng chốt 2026-12-08: có cả kiểu tóc và kiểu mũ. Đề xuất số lượng: 4 kiểu tóc mỗi giới, 3 kiểu mũ (nửa đầu, 3/4, mũ phượt có kính).
+  - Ngoại hình là dữ liệu có Zod schema trong `shared`; lưu trên máy và trong save.
+  - Chơi nhóm: gửi ngoại hình qua Presence khi vào phòng hoặc khi đổi (không gửi mỗi khung hình); bạn bè thấy đúng nhân vật của nhau. Không thêm bảng DB.
+  - Cùng một ngoại hình dùng cho lúc lái, hoạt cảnh, chế độ chụp ảnh và ảnh nhóm.
+  - [ ] K1 (M2): schema ngoại hình + test. Test trước.
+  - [ ] K2 (M3): model chibi nữ, các kiểu tóc, kiểu mũ, đổi màu trang phục (procedural hoặc GLB CC0 ≤ 2MB mỗi file); tóc che bởi mũ khi lái phải trông hợp lý; ảnh chụp e2e.
+  - [ ] K3 (M2): màn chọn nhân vật, lưu, Presence, i18n, e2e.
+- [ ] **T30 Hoạt cảnh nghỉ ngơi, đổ xăng, ăn uống.** Dùng bộ phát hoạt cảnh của T23. Hiện có `nghi-chan` trong `packages/content/src/cutscenes.ts` nhưng chưa gắn vào hành động nào; ăn và đổ xăng chưa có hoạt cảnh.
+  - Đổ xăng: nhân viên bơm, đồng hồ cột bơm chạy số. Ăn: ngồi bàn quán, bát bốc khói, khác nhau theo món (phở/cơm, thắng cố, cháo ấu tẩu). Nghỉ: gắn `nghi-chan` vào hành động nghỉ chân.
+  - Mỗi hoạt cảnh 3–8 giây, bỏ qua được như T23; chỉ là trình diễn, không đổi tiền/thời gian/chỉ số. Chơi nhóm: chỉ người thực hiện xem.
+  - [ ] H1 (M3): ba hoạt cảnh + gắn vào hành động; e2e + ảnh chụp.
+  - [ ] H2 (M3): **hoạt cảnh tại điểm hộ chiếu** (người dùng chốt 2026-12-08): dừng ở mỗi điểm đóng dấu hộ chiếu (T19) thì có một cảnh quay riêng cho địa điểm đó: camera lướt quanh công trình/cảnh đặc trưng (Cổng trời Quản Bạ, Núi đôi, Dốc Thẩm Mã, Nhà Vương, Phố cổ Đồng Văn, Mã Pí Lèng nhìn xuống sông Nho Quế, Cột cờ Lũng Cú, ...), nhân vật tạo dáng, kết bằng con dấu hộ chiếu. Mỗi điểm một định nghĩa hoạt cảnh trong `packages/content`; chỉ phát lần đầu đóng dấu, xem lại được từ hộ chiếu. Làm sau T32 G3 (cần model công trình của điểm check-in).
+- [ ] **T31 Đi đôi và đổi lái (chơi nhóm).** Người dùng chốt 2026-12-08: người ngồi sau là **một người chơi thật khác trong phòng** (không có bạn đồng hành do máy điều khiển). Chơi một mình thì không có đi đôi. Mọi thứ làm **như ngoài đời thật**.
+  - **Chọn từ đầu:** ở lobby/màn chuẩn bị, hai người trong phòng ghép thành một cặp "đi đôi" (một người mời, người kia đồng ý) và chọn ai lái trước. Cặp chỉ thuê/chuẩn bị **một xe**. Từ lúc xuất phát, cặp đó luôn chỉ có một xe; không có xe thứ hai cất sẵn.
+  - **Người lái** điều khiển xe như bình thường; client người lái mô phỏng xe và broadcast như T15 (≤ 5 lần/giây). Client người ngồi sau gắn nhân vật vào yên sau của xe người lái, nội suy theo broadcast.
+  - **Người ngồi sau** làm được vài thao tác vui: vẫy chào / biểu cảm (người trong nhóm thấy), **chỉ đường** (bấm trái/phải/thẳng → mũi tên gợi ý hiện trên màn hình người lái, nhất là gần ngã rẽ), chụp ảnh, nhìn quanh bằng camera. Không điều khiển ga, phanh, lái.
+  - **Đổi lái:** chỉ khi xe đã dừng. Một người bấm "Đổi lái", người kia đồng ý; quyền mô phỏng xe (vị trí, hướng, xăng, tình trạng xe) chuyển sang người kia; hoạt cảnh ngắn hai người đổi chỗ. Khi thể lực người lái thấp, HUD gợi ý đổi lái.
+  - **Xuống xe = bị bỏ lại:** khi xe dừng, ai cũng có thể bấm "Xuống xe" (hỏi xác nhận: "Bạn sẽ ở lại đây, xe đi tiếp với bạn đồng hành"). Người ở lại xe giữ xe (thành người lái nếu đang ngồi sau). Người xuống xe:
+    - **Đi bộ** dọc đường (rất chậm, tốn thể lực), có hoạt cảnh/chuyển động đi bộ.
+    - **Gọi người hỗ trợ đi đường** (xe ôm/người dân): chờ vài phút trong game, trả tiền theo quãng đường, được chở tới **điểm thuê xe** gần nhất.
+    - Ở điểm thuê xe: **thuê xe** (giá theo `bikes.ts`) rồi đi tiếp một mình, hoặc **về** bằng xe khách (kết thúc chuyến như MVP).
+    - Nếu xe của bạn đồng hành quay lại và dừng gần (≤ ~10 m), hai người có thể ghép lại ("Lên xe") khi người đi bộ chưa thuê xe khác.
+  - **Điểm thuê xe** là dữ liệu POI mới trong `packages/content` (TP Hà Giang, Yên Minh, Đồng Văn, Mèo Vạc; đề xuất, chỉnh theo thực tế).
+  - **Mất kết nối** không phải là "xuống xe": người lái mất kết nối quá ~10 s thì người ngồi sau thành người lái (xe dừng tại chỗ). Người mất kết nối vào lại phòng thì ngồi lại yên sau của xe cặp mình.
+  - **Mô phỏng:** mỗi người có thể lực, đói, khát, tiền riêng. Người ngồi sau mất thể lực chậm hơn người lái; thể lực **người đang lái** quyết định rung tay lái, mờ tầm nhìn. Chở hai người tăng tải: tốn xăng hơn, lên dốc chậm hơn. Mỗi người tự trả tiền ăn, ngủ; người đang lái trả tiền xăng, sửa xe. Ngã xe thì cả hai cùng bị ảnh hưởng chấn thương.
+  - **Save:** lưu chế độ đi đôi, id bạn đồng hành, vai trò và trạng thái (trên xe / đi bộ / chờ hỗ trợ / đã thuê xe riêng). Save cũ = đi một mình.
+  - Chế độ Thật vẫn cho đi đôi. Không thêm bảng DB (dùng Realtime Broadcast/Presence + save hiện có).
+  - [ ] D1 (M2, test trước): logic thuần đi đôi trong `shared` (thể lực người ngồi sau, tải hai người, ngã ảnh hưởng cả hai, điều kiện đổi lái/xuống xe/ghép lại, gợi ý đổi lái, ai trả tiền gì).
+  - [ ] D2 (M2, test trước): logic thuần bị bỏ lại: đi bộ trên mạng đường, gọi hỗ trợ (thời gian chờ, giá theo quãng đường), tìm điểm thuê xe gần nhất theo đường, thuê xe/về xe khách; dữ liệu điểm thuê xe.
+  - [ ] D3 (M2, test trước): giao thức Realtime + save: ghép cặp ở lobby, đổi lái, xuống xe, ghép lại, chỉ đường, biểu cảm, chuyển quyền mô phỏng, mất kết nối/vào lại.
+  - [ ] D4 (M3): hiển thị hai người trên một xe, camera và nút của người ngồi sau, mũi tên chỉ đường, hoạt cảnh đổi chỗ, đi bộ, người hỗ trợ chở đi, màn thuê xe; i18n; e2e hai trình duyệt + ảnh chụp.
+  - [ ] D5: checklist chơi thử hai người.
+- [ ] **T32 Công trình ở điểm dừng.** Thay biển POI đơn lẻ bằng công trình 3D chibi theo loại: cây xăng (mái che, cột bơm), quán ăn (quán tạm, bàn ghế nhựa), homestay (nhà trình tường), tiệm sửa xe; các điểm check-in có model riêng như Cột cờ (Cổng trời Quản Bạ, Núi đôi, Dinh thự họ Vương, ...). Giữ biển nhỏ cạnh công trình để đọc tên.
+  - Loại POI → model định nghĩa bằng dữ liệu trong `packages/content`. Công trình không đè lên đường; nền được san phẳng như Cột cờ.
+  - Procedural hoặc GLB CC0 (≤ 2MB, ghi `CREDITS.md`); dùng instancing khi lặp lại; giữ 60fps.
+  - [ ] G1 (M3): mẫu phong cách + cây xăng và quán ăn; ảnh chụp e2e.
+  - [ ] G2 (M2): homestay, tiệm sửa xe theo mẫu G1.
+  - [ ] G3 (M3): công trình cho các điểm check-in.
