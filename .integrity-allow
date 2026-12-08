@@ -11,3 +11,4 @@ packages/content/src/events.test.ts 0c44739ea2d3 # T21: kiểm tra 10 sự kiệ
 apps/web/src/audio/music-player.test.ts 509c5759778f # T24 (2026-12-08): người dùng cho xoá test Jamendo/file/lofi khi bỏ các nguồn nhạc đó; sau đó SD chỉ THÊM test danh sách phát YouTube (không sửa/xoá test cũ so với 7824da3)
 apps/web/src/audio/music-sources.test.ts 25e62fbd897d # T24 (2026-12-08): người dùng cho xoá test Jamendo/file/lofi khi bỏ các nguồn nhạc đó
 packages/shared/src/music/schema.test.ts 35c721627b17 # T24 (2026-12-08): người dùng cho xoá test Jamendo/file/lofi khi bỏ các nguồn nhạc đó
+packages/shared/src/scenery/placement.test.ts 4d363656f333 # Chỉ thêm timeout 30 s cho it.each "obeys road..." (CI có coverage chạy 5,1–6 s > 5 s mặc định, run 48039877984 và 48040328169); assertion giữ nguyên; người dùng yêu cầu "sửa đến khi CI xanh" ngày 2026-12-08
