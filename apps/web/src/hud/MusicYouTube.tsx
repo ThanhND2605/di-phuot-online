@@ -68,7 +68,7 @@ export function MusicYouTube() {
   const submit = () => {
     setError(undefined);
     if (parseYouTubeLink(text)) {
-      if (!musicPlayer.addYouTubeLink(text, { play: true })) setError('music.queueFull');
+      if (!musicPlayer.addYouTubeLink(text)) setError('music.queueFull');
     } else if (/^https?:\/\/|youtube\.com|youtu\.be|youtube-nocookie\.com/i.test(text.trim())) {
       setError('music.invalidLink');
     } else void youtubeSearch.search(text);

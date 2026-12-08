@@ -176,12 +176,18 @@ for (const width of [1280, 390]) {
     await dialog.getByRole('tab', { name: vi['music.youtube'], exact: true }).click();
     const link = dialog.getByRole('textbox', { name: vi['music.youtubeHint'] });
     const frame = page.locator('.youtube-frame');
+    const queueRows = dialog.locator('.music-queue > li');
+    const radioPlaying = await playing.textContent();
     await link.fill('https://www.youtube.com/watch?v=bad');
     await link.press('Enter');
     await expect(dialog.getByRole('alert')).toHaveText(vi['music.invalidLink']);
     await expect(frame).toBeHidden();
     await link.fill('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
     await link.press('Enter');
+    await expect(queueRows).toHaveCount(1);
+    await expect(queueRows.last()).toHaveAttribute('data-track-id', 'youtube:dQw4w9WgXcQ:');
+    await expect(playing).toContainText(radioPlaying ?? 'VOV Việt Nam');
+    await queueRows.last().locator('.music-song-play').click();
     await expect(frame).toBeVisible();
     await expect(playing).toContainText('Bài thử');
     await expect(playing.getByRole('button', { name: vi['music.next'] })).toHaveCount(0);
@@ -210,8 +216,24 @@ for (const width of [1280, 390]) {
     await expect(frame).toBeHidden();
     await page.keyboard.press('KeyM');
     await dialog.getByRole('tab', { name: vi['music.youtube'], exact: true }).click();
+    const current = queueRows.locator('[aria-current="true"]');
+    const currentTrack =
+      (await current.count()) > 0
+        ? await current.locator('xpath=..').getAttribute('data-track-id')
+        : null;
+    const queueCount = await queueRows.count();
     await link.fill('https://www.youtube.com/playlist?list=PL1234567890');
     await link.press('Enter');
+    await expect(queueRows).not.toHaveCount(queueCount);
+    await expect(queueRows.last()).toHaveAttribute('data-track-id', 'youtube::PL1234567890');
+    if (currentTrack === null) {
+      await expect(frame).toBeHidden();
+    } else {
+      await expect(
+        queueRows.locator(`[data-track-id="${currentTrack}"] [aria-current="true"]`),
+      ).toBeVisible();
+    }
+    await queueRows.last().locator('.music-song-play').click();
     await expect(playing).toContainText('Bài thử');
     await expect(playing.getByRole('button', { name: vi['music.next'] })).toBeVisible();
     await dialog.getByRole('tab', { name: vi['music.radio'], exact: true }).click();
@@ -275,14 +297,31 @@ for (const width of [1280, 390]) {
     await expect(dialog.getByRole('status')).toContainText(vi['music.searchDisabled']);
     await dialog.getByRole('button', { name: vi['music.clearResults'] }).click();
     const ids = ['dQw4w9WgXcQ', 'jNQXAC9IVRw', '9bZkp7q19f0'];
+    const rows = dialog.locator('.music-queue > li');
+    const playing = page.getByTestId('music-playing');
     for (const id of ids) {
+      const active = rows.locator('[aria-current="true"]');
+      const activeBefore =
+        (await active.count()) > 0
+          ? await active.locator('xpath=..').getAttribute('data-track-id')
+          : null;
       await input.fill(`https://www.youtube.com/watch?v=${id}`);
       await input.press('Enter');
+      await expect(rows.last()).toHaveAttribute('data-track-id', `youtube:${id}:`);
+      if (activeBefore === null) {
+        await expect(playing).toHaveCount(0);
+      } else {
+        await expect(
+          dialog.locator(
+            `.music-queue > li[data-track-id="${activeBefore}"] [aria-current="true"]`,
+          ),
+        ).toBeVisible();
+      }
+      await rows.last().locator('.music-song-play').click();
       await expect(
         dialog.getByRole('button', { name: vi['music.pause'], exact: true }),
       ).toBeVisible();
     }
-    const rows = dialog.locator('.music-queue > li');
     await expect(rows).toHaveCount(3);
     await expect(rows.nth(2).locator('[aria-current="true"]')).toBeVisible();
     const order = () =>
