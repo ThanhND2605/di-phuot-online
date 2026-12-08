@@ -10,6 +10,7 @@ import {
   type PassportTransport,
 } from './passport-transport';
 import type { ConfirmedStamp } from '@phuot/shared';
+import { normalizeSearchQuery, SearchReplySchema } from '@phuot/shared';
 import { createClient } from '@supabase/supabase-js';
 import {
   RoomSchema,
@@ -100,7 +101,21 @@ export function mapServerError(error: { message: string }): RoomError {
 export function isSupabaseConfigured(): boolean {
   return Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
 }
-type ConfiguredClient = SupabaseRoomClient & SupabasePassportClient & { auth: SupabaseAuthLike };
+export interface SupabaseYouTubeSearchClient {
+  auth: Pick<SupabaseAuthLike, 'getSession' | 'signInAnonymously'>;
+  functions: {
+    invoke(
+      name: string,
+      options: { body: { query: string }; signal: AbortSignal },
+    ): PromiseLike<{
+      data: unknown;
+      error: unknown;
+    }>;
+  };
+}
+type ConfiguredClient = SupabaseRoomClient &
+  SupabasePassportClient &
+  SupabaseYouTubeSearchClient & { auth: SupabaseAuthLike };
 let lazyClient: ConfiguredClient | undefined;
 function configuredClient(): ConfiguredClient {
   if (!isSupabaseConfigured()) throw new RoomTransportError('unconfigured');
@@ -112,6 +127,7 @@ function configuredClient(): ConfiguredClient {
     // The adapter keeps the injectable interface independent of the SDK's generics.
     lazyClient = {
       auth: client.auth,
+      functions: client.functions,
       insertStamps: (rows, options) => client.from('passport_stamps').upsert([...rows], options),
       selectStamps: (userId) =>
         client
@@ -125,6 +141,65 @@ function configuredClient(): ConfiguredClient {
     };
   }
   return lazyClient;
+}
+
+export function createSupabaseYouTubeSearchTransport(
+  injected?: SupabaseYouTubeSearchClient,
+): import('./youtube-search-transport').YouTubeSearchTransport {
+  return {
+    search: async (query, signal) => {
+      if (!injected && !isSupabaseConfigured()) return { status: 'error', reason: 'notConfigured' };
+      const normalized = normalizeSearchQuery(query);
+      if (normalized === null) return { status: 'error', reason: 'badQuery' };
+      const client = injected ?? configuredClient();
+      try {
+        await ensureAuthSession(client.auth);
+      } catch {
+        return { status: 'error', reason: 'unauthorized' };
+      }
+      if (signal?.aborted) throw new DOMException('The operation was aborted', 'AbortError');
+      const controller = new AbortController();
+      let rejectAbort: ((error: DOMException) => void) | undefined;
+      const callerAbort = new Promise<never>((_, reject) => {
+        rejectAbort = reject;
+      });
+      const abort = () => {
+        controller.abort(signal?.reason);
+        rejectAbort?.(new DOMException('The operation was aborted', 'AbortError'));
+      };
+      signal?.addEventListener('abort', abort, { once: true });
+      let rejectTimeout: ((error: Error) => void) | undefined;
+      const timeout = new Promise<never>((_, reject) => {
+        rejectTimeout = reject;
+      });
+      const timer = setTimeout(() => {
+        controller.abort();
+        rejectTimeout?.(new Error('youtube-search timeout'));
+      }, 10_000);
+      try {
+        const result = await Promise.race([
+          Promise.resolve().then(() =>
+            client.functions.invoke('youtube-search', {
+              body: { query: query.trim() },
+              signal: controller.signal,
+            }),
+          ),
+          timeout,
+          callerAbort,
+        ]);
+        if (signal?.aborted) throw new DOMException('The operation was aborted', 'AbortError');
+        if (result.error) return { status: 'error', reason: 'upstream' };
+        const parsed = SearchReplySchema.safeParse(result.data);
+        return parsed.success ? parsed.data : { status: 'error', reason: 'upstream' };
+      } catch {
+        if (signal?.aborted) throw new DOMException('The operation was aborted', 'AbortError');
+        return { status: 'error', reason: 'upstream' };
+      } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', abort);
+      }
+    },
+  };
 }
 export function createSupabaseRoomTransport(injected?: SupabaseRoomClient): RoomTransport {
   const client = () => injected ?? configuredClient();
