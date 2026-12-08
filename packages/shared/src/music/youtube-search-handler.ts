@@ -92,7 +92,13 @@ export async function handleYouTubeSearch(
     }
     if (response.status < 200 || response.status >= 300) throw new Error('upstream_status');
     const results = parseYouTubeSearch(response.body);
-    await deps.cache.put(query, results);
+    reserved = false;
+    try {
+      await deps.cache.put(query, results);
+    } catch {
+      // Google already served this search: cache failure must neither refund its
+      // allowance nor discard valid results, or repeated writes could bypass quota.
+    }
     return SearchReplySchema.parse({ status: 'ok', results, cached: false, remaining });
   } catch {
     // Never expose provider responses, credentials, or database errors to the caller.

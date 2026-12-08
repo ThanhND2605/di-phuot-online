@@ -11,6 +11,7 @@ export interface YouTubePlayerAPI {
   loadVideoById?(videoId: string): void;
   loadPlaylist?(options: { list: string; listType: 'playlist'; index?: number }): void;
   getPlaylist?(): string[];
+  getVideoUrl?(): string;
   getPlaylistIndex?(): number;
   destroy(): void;
 }
@@ -109,7 +110,7 @@ export class YouTubePlayer {
   private track: { videoId?: string; playlistId?: string };
   private pendingLoad = false;
   private awaitingPlayback = false;
-  private loadStarted = false;
+  private hasLoaded = false;
   private readonly player: YouTubePlayerAPI;
   private active = true;
   private ready = false;
@@ -152,12 +153,6 @@ export class YouTubePlayer {
         },
         onStateChange: ({ data }) => {
           if (!this.active) return;
-          // Every load emits UNSTARTED. Until that boundary, events still belong
-          // to the preceding video, even when two remote lists share video IDs.
-          if (data === -1 && this.awaitingPlayback) {
-            this.loadStarted = true;
-            return;
-          }
           const states: Record<number, YouTubeState> = {
             1: 'playing',
             2: 'paused',
@@ -183,12 +178,25 @@ export class YouTubePlayer {
   }
 
   private matchesTrack(): boolean {
-    if (this.awaitingPlayback && !this.loadStarted) return false;
     const id = this.player.getVideoData().video_id;
-    // Some embeds withhold metadata until playback; UNSTARTED still fences
-    // the previous load in that case.
-    if (id === undefined) return true;
-    if (this.track.playlistId !== undefined) return this.getPlaylist()?.includes(id) === true;
+    // Metadata may be absent during the initial handshake. After reusing the
+    // iframe, fail closed until its identity matches: even UNSTARTED can be late.
+    if (!id) return !this.hasLoaded;
+    if (this.track.playlistId !== undefined) {
+      if (this.getPlaylist()?.includes(id) !== true) return false;
+      // getPlaylist() returns video IDs, not a playlist ID; two lists can share
+      // videos. Check the loaded URL's list too, rather than counting events.
+      const url = this.player.getVideoUrl?.();
+      if (url === undefined) return !this.hasLoaded;
+      try {
+        const list = new URL(url).searchParams.get('list');
+        // The API does not promise a list parameter; without it, membership is the
+        // strongest fence left, and blocking would hang every playlist entry.
+        return list === null || list === this.track.playlistId;
+      } catch {
+        return false;
+      }
+    }
     return id === this.track.videoId;
   }
 
@@ -196,7 +204,7 @@ export class YouTubePlayer {
     this.track = track;
     this.callbacks = callbacks;
     this.awaitingPlayback = true;
-    this.loadStarted = false;
+    this.hasLoaded = true;
     if (this.ready) this.loadCurrent();
     else this.pendingLoad = true;
   }

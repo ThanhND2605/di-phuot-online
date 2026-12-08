@@ -251,3 +251,91 @@ it('reuses the iframe, defers loads until ready and filters events from the prev
   expect(raw.destroy).not.toHaveBeenCalled();
   adapter.destroy();
 });
+
+it.each(['video', 'playlist'] as const)(
+  'isolates late B events during A → B → C for a %s selection',
+  async (kind) => {
+    const { MusicPlayer } = await import('./music-player');
+    let id = 'abcdefghijk';
+    let list = 'PLaaaaaaaaaa';
+    let ids = [id];
+    const raw = {
+      ...fakePlayer(),
+      loadVideoById: vi.fn(),
+      loadPlaylist: vi.fn(),
+      getVideoData: () => ({ title: `Title ${id}`, video_id: id }),
+      getVideoUrl: () => `https://www.youtube.com/watch?v=${id}&list=${list}`,
+      getPlaylist: () => ids,
+      getPlaylistIndex: () => 0,
+    };
+    let options: YouTubeOptions | undefined;
+    const Player = vi.fn(function (_child: HTMLElement, value: YouTubeOptions) {
+      options = value;
+      return raw;
+    });
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() });
+    vi.stubGlobal('window', { YT: { Player } });
+    vi.stubGlobal('document', { createElement: () => ({}) });
+    const player = new MusicPlayer();
+    player.attachYouTubeHost({
+      appendChild: vi.fn(),
+      replaceChildren: vi.fn(),
+    } as unknown as HTMLElement);
+    const tracks = [
+      { id: 'A', videoId: 'abcdefghijk', playlistId: 'PLaaaaaaaaaa' },
+      { id: 'B', videoId: 'lmnopqrstuv', playlistId: 'PLbbbbbbbbbb' },
+      { id: 'C', videoId: '12345678901', playlistId: 'PLcccccccccc' },
+    ];
+    for (const track of tracks) {
+      player.addYouTubeTrack({
+        source: 'youtube',
+        id: track.id,
+        title: track.id,
+        ...(kind === 'playlist' ? { playlistId: track.playlistId } : { videoId: track.videoId }),
+      });
+    }
+    await player.playPlaylistIndex(0);
+    if (options === undefined) throw new Error('Missing iframe options');
+    const events = options.events;
+    events.onReady();
+    events.onStateChange({ data: 1 });
+    await player.playPlaylistIndex(1);
+    await player.playPlaylistIndex(2);
+    const snapshot = player.getSnapshot();
+    expect(snapshot).toMatchObject({ status: 'loading', track: { id: 'C', title: 'C' } });
+    expect(vi.getTimerCount()).toBe(1);
+    id = 'lmnopqrstuv';
+    list = 'PLbbbbbbbbbb';
+    // B and C may share videos: membership alone cannot identify the requested list.
+    ids = [id, '12345678901'];
+    for (const data of [-1, 1, 0]) {
+      events.onStateChange({ data });
+      expect(player.getSnapshot()).toBe(snapshot);
+      expect(vi.getTimerCount()).toBe(1);
+    }
+    events.onError({ data: 150 });
+    expect(player.getSnapshot()).toBe(snapshot);
+    vi.advanceTimersByTime(14_999);
+    expect(player.getSnapshot()).toBe(snapshot);
+    vi.advanceTimersByTime(1);
+    expect(player.getSnapshot()).toMatchObject({ status: 'error', error: 'blocked' });
+    // The iframe play button can recover after the genuine startup deadline.
+    list = 'PLcccccccccc';
+    if (kind === 'video') id = '12345678901';
+    ids = [id, '12345678901'];
+    events.onStateChange({ data: -1 });
+    events.onStateChange({ data: 1 });
+    expect(player.getSnapshot()).toMatchObject({
+      status: 'playing',
+      track: { id: 'C', title: `Title ${id}` },
+    });
+    const playing = player.getSnapshot();
+    id = 'lmnopqrstuv';
+    list = 'PLbbbbbbbbbb';
+    for (const data of [-1, 1, 0]) events.onStateChange({ data });
+    expect(player.getSnapshot()).toBe(playing);
+    expect(Player).toHaveBeenCalledTimes(1);
+    expect(raw.destroy).not.toHaveBeenCalled();
+    player.dispose();
+  },
+);

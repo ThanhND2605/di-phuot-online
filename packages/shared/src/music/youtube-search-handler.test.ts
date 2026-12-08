@@ -137,8 +137,48 @@ describe('handleYouTubeSearch', () => {
     if (kind === 'network') deps.fetchJson.mockRejectedValue(new Error('network'));
     if (kind === 'parse') deps.fetchJson.mockResolvedValue({ status: 200, body: {} });
     if (kind === 'write') deps.cache.put.mockRejectedValue(new Error('database'));
-    expect(await run()).toEqual({ status: 'error', reason: 'upstream' });
-    expect(deps.usage.refund).toHaveBeenCalledExactlyOnceWith('user', '2026-12-09');
+    if (kind === 'write') {
+      expect(await run()).toEqual({ status: 'ok', results: [result], cached: false, remaining: 9 });
+      expect(deps.usage.refund).not.toHaveBeenCalled();
+    } else {
+      expect(await run()).toEqual({ status: 'error', reason: 'upstream' });
+      expect(deps.usage.refund).toHaveBeenCalledExactlyOnceWith('user', '2026-12-09');
+    }
+  });
+  it('keeps a successful Google reservation when cache writes fail', async () => {
+    const { deps, run } = fixture();
+    deps.cache.put.mockRejectedValue(new Error('database'));
+    expect(await run()).toEqual({ status: 'ok', results: [result], cached: false, remaining: 9 });
+    expect(deps.usage.consume).toHaveBeenCalledTimes(1);
+    expect(deps.fetchJson).toHaveBeenCalledTimes(1);
+    expect(deps.usage.refund).not.toHaveBeenCalled();
+  });
+  it('limits Google to ten calls even when every cache write fails', async () => {
+    const { deps, run } = fixture();
+    let used = 0;
+    deps.usage.consume.mockImplementation(async (_user, _day, limit) => {
+      if (used >= limit) return -1;
+      return limit - ++used;
+    });
+    deps.usage.refund.mockImplementation(async () => {
+      used--;
+    });
+    deps.cache.put.mockRejectedValue(new Error('database'));
+    const replies = [];
+    for (let index = 0; index < 11; index++) replies.push(await run());
+    expect(replies[10]).toEqual({ status: 'error', reason: 'rateLimited' });
+    expect(replies.slice(0, 10)).toEqual(
+      Array.from({ length: 10 }, (_, index) => ({
+        status: 'ok',
+        results: [result],
+        cached: false,
+        remaining: 9 - index,
+      })),
+    );
+    expect(deps.usage.consume).toHaveBeenCalledTimes(11);
+    expect(deps.fetchJson).toHaveBeenCalledTimes(10);
+    expect(deps.usage.refund).not.toHaveBeenCalled();
+    expect(used).toBe(10);
   });
   it('passes an abort signal with an eight second deadline', async () => {
     const { deps, run } = fixture();
