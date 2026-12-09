@@ -178,3 +178,119 @@ test('big map network failure retains dialog, credits and close', async ({ page 
   await map.getByRole('button', { name: vi['poi.close'] }).click();
   await expect(map).toHaveCount(0);
 });
+
+const rasterStyle = {
+  ...minimalStyle,
+  sources: {
+    raster: {
+      type: 'raster',
+      tiles: ['https://tiles.openfreemap.org/big-map-tiles/{z}/{x}/{y}.png'],
+      tileSize: 128,
+    },
+  },
+  layers: [...minimalStyle.layers, { id: 'raster', type: 'raster', source: 'raster' }],
+};
+const rasterTile = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP49PHOfwAJVwO/+/1FOwAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+test('big map canvas receives navigation while game shortcuts and driving stay isolated', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.route('https://tiles.openfreemap.org/styles/liberty', (route) =>
+    route.fulfill({ json: rasterStyle }),
+  );
+  await page.route('https://tiles.openfreemap.org/big-map-tiles/**', (route) =>
+    route.fulfill({ contentType: 'image/png', body: rasterTile }),
+  );
+  await page.goto('/?km=0&weather=clear&skipPrep=1');
+  await expect(page.locator('[data-world-ready]')).toHaveAttribute('data-world-ready', 'true', {
+    timeout: 60_000,
+  });
+  await page.keyboard.press('KeyN');
+  const map = page.getByTestId('big-map');
+  await expect(map).toHaveAttribute('data-big-map-status', 'ready', { timeout: 30_000 });
+  const canvas = map.locator('.maplibregl-canvas');
+  await page.keyboard.press('Tab');
+  await expect(canvas).toBeFocused();
+  const snapshot = () =>
+    page.evaluate(() => {
+      const view = document.querySelector<HTMLElement>('.big-map-canvas')!;
+      const world = document.querySelector<HTMLElement>('[data-ride-speed]')!;
+      return {
+        center: view.dataset.bigMapCenter,
+        zoom: Number(view.dataset.bigMapZoom),
+        ride: {
+          km: world.dataset.rideKm,
+          speed: world.dataset.rideSpeed,
+          fuel: world.dataset.simFuel,
+          clock: world.dataset.simClock,
+          autopilot: world.dataset.autopilot,
+        },
+        panels: document.querySelectorAll('.photo-mode, .backpack-panel, .music-panel').length,
+        dialogs: document.querySelectorAll('[role="dialog"]').length,
+      };
+    });
+  const before = await snapshot();
+  await page.keyboard.down('ArrowUp');
+  try {
+    await page.keyboard.press('ArrowRight');
+    await expect
+      .poll(async () => (await snapshot()).center, { timeout: 15_000 })
+      .not.toBe(before.center);
+    const panned = await snapshot();
+    await page.keyboard.press('Shift+Equal');
+    await expect
+      .poll(async () => (await snapshot()).zoom, { timeout: 15_000 })
+      .toBeGreaterThan(panned.zoom);
+    for (const key of ['KeyB', 'KeyP', 'KeyM', 'KeyL', 'Enter']) await page.keyboard.press(key);
+    const after = await snapshot();
+    expect(after.ride).toEqual(before.ride);
+    expect(after.panels).toBe(0);
+    expect(after.dialogs).toBe(1);
+    await expect(canvas).toBeFocused();
+  } finally {
+    await page.keyboard.up('ArrowUp');
+  }
+  await page.keyboard.press('Escape');
+  await expect(map).toHaveCount(0);
+  await page.keyboard.press('KeyN');
+  await expect(map).toHaveAttribute('data-big-map-status', 'ready', { timeout: 30_000 });
+  await canvas.focus();
+  await page.keyboard.press('KeyN');
+  await expect(map).toHaveCount(0);
+});
+
+test('big map reaches ready after a real raster tile fails before load', async ({ page }) => {
+  test.setTimeout(120_000);
+  let bigMapOpening = false;
+  let failedTiles = 0;
+  await page.route('https://tiles.openfreemap.org/styles/liberty', (route) =>
+    route.fulfill({ json: rasterStyle }),
+  );
+  await page.route('https://tiles.openfreemap.org/big-map-tiles/**', (route) => {
+    if (bigMapOpening && failedTiles === 0) {
+      failedTiles++;
+      return route.fulfill({ status: 500, contentType: 'text/plain', body: 'Tile unavailable' });
+    }
+    return route.fulfill({ contentType: 'image/png', body: rasterTile });
+  });
+  await page.goto('/?km=0&weather=clear&skipPrep=1');
+  await expect(page.locator('[data-world-ready]')).toHaveAttribute('data-world-ready', 'true', {
+    timeout: 60_000,
+  });
+  await expect(page.getByTestId('minimap-slot')).toHaveAttribute('data-minimap-status', 'ready', {
+    timeout: 30_000,
+  });
+  bigMapOpening = true;
+  await page.keyboard.press('KeyN');
+  const map = page.getByTestId('big-map');
+  await expect.poll(() => failedTiles, { timeout: 15_000 }).toBe(1);
+  await expect(map).toHaveAttribute('data-big-map-status', 'ready', { timeout: 30_000 });
+  await expect(map.locator('.hud-map-player')).toBeVisible();
+  await expect(map.locator('.maplibregl-canvas')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(map).toHaveCount(0);
+});

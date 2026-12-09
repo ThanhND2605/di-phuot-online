@@ -32,7 +32,16 @@ export function BigMap({
     const opener = document.activeElement;
     window.dispatchEvent(new Event('blur'));
     dialog.current?.querySelector('button')?.focus();
+    const element = dialog.current;
+    const mapNavigation = (event: KeyboardEvent) =>
+      container.current?.contains(document.activeElement) &&
+      event.target instanceof Node &&
+      container.current.contains(event.target) &&
+      /^(Arrow(Up|Down|Left|Right)|Equal|Minus|NumpadAdd|NumpadSubtract)$/.test(event.code);
+    // Only map navigation reaches the canvas. Other keys stay isolated even when
+    // dispatched outside the dialog; capture shortcuts such as Music also guard modals.
     const key = (event: KeyboardEvent) => {
+      if (mapNavigation(event)) return;
       event.stopImmediatePropagation();
       if (event.code === 'Escape' || event.code === 'KeyN') {
         event.preventDefault();
@@ -48,10 +57,22 @@ export function BigMap({
         controls[(index + (event.shiftKey ? -1 : 1) + controls.length) % controls.length]?.focus();
       }
     };
+    const keyUp = (event: KeyboardEvent) => {
+      if (!mapNavigation(event)) event.stopImmediatePropagation();
+    };
+    // MapLibre handles keys on its canvas before this native bubble boundary.
+    // RideKeyboard, World and Backpack listen on window in the bubble phase.
+    const stop = (event: KeyboardEvent) => event.stopPropagation();
+    element?.addEventListener('keydown', stop);
+    element?.addEventListener('keyup', stop);
     window.addEventListener('keydown', key, true);
+    window.addEventListener('keyup', keyUp, true);
     return () => {
       session?.setHudOverlay('map', false);
       window.removeEventListener('keydown', key, true);
+      window.removeEventListener('keyup', keyUp, true);
+      element?.removeEventListener('keydown', stop);
+      element?.removeEventListener('keyup', stop);
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
     };
   }, [close, session]);
@@ -78,7 +99,6 @@ export function BigMap({
       });
     let disposed = false;
     let failed = false;
-    let loaded = false;
     let map: LibreMap | undefined;
     let self: Marker | undefined;
     let release: (() => void) | undefined;
@@ -113,10 +133,20 @@ export function BigMap({
           transformRequest: (url) => ({ url: /^https?:/.test(url) ? `hud-big-map://${url}` : url }),
         });
         map.addControl(new libre.NavigationControl({ showCompass: false }));
-        // Tile/glyph errors after load are recoverable; only a failed style load hides the map.
+        // Consume resource errors before and after load: tiles, glyphs and sprites
+        // can fail while a valid style is still loading. The 20s load deadline
+        // handles an unavailable style or a map that cannot finish loading.
         map.on('error', () => {
-          if (!loaded) fail();
+          // MapLibre keeps loading the remaining resources and can still emit load.
         });
+        const publishView = () => {
+          if (!map || disposed) return;
+          const center = map.getCenter();
+          host.dataset.bigMapCenter = JSON.stringify([center.lng, center.lat]);
+          host.dataset.bigMapZoom = String(map.getZoom());
+        };
+        map.on('moveend', publishView);
+        publishView();
         fly.current = (id) => {
           const friend = located().find(({ friend }) => friend.userId === id);
           if (friend) map?.flyTo({ center: friend.point, zoom: 14 });
@@ -166,7 +196,6 @@ export function BigMap({
             }
             timer = setInterval(() => paint.current?.(), 200);
             clearTimeout(timeout);
-            loaded = true;
             setStatus('ready');
           } catch {
             fail();
