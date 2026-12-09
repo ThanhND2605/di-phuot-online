@@ -2858,3 +2858,125 @@
     width: 156px;
   }
 }
+
+.big-map-backdrop {
+  position: fixed;
+  padding: 0;
+  z-index: 150;
+}
+.big-map {
+  width: 84vw;
+  height: 84dvh;
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+  gap: 12px;
+  color: #39483d;
+  pointer-events: auto;
+}
+.big-map .poi-heading {
+  flex-shrink: 0;
+}
+.big-map-close {
+  min-width: 44px;
+  min-height: 44px;
+}
+.big-map-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 16px;
+}
+.big-map-surface {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #f2f1dc;
+}
+.big-map .big-map-canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+}
+.big-map-message {
+  position: absolute;
+  inset: 40% 12px auto;
+  text-align: center;
+  background: #fff9ed;
+  padding: 14px;
+  border-radius: 14px;
+}
+.big-map aside {
+  width: 190px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.big-map ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.big-map li button {
+  width: 100%;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.big-map footer {
+  font-size: 11px;
+  text-align: right;
+}
+.big-map-friend {
+  width: 14px;
+  height: 14px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: var(--friend-color);
+  box-shadow: 0 1px 4px #39483d66;
+}
+.big-map-friend-name {
+  position: absolute;
+  left: 17px;
+  top: -8px;
+  padding: 4px 8px;
+  border: 1px solid var(--friend-color);
+  border-radius: 9px;
+  background: #fff9ed;
+  color: #39483d;
+  font: 700 13px sans-serif;
+  white-space: nowrap;
+  max-width: 145px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.big-map-self-key {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  background: #d9855b;
+  border: 2px solid white;
+  border-radius: 50%;
+}
+@media (max-width: 600px) {
+  .big-map {
+    width: 100vw;
+    height: 100dvh;
+    box-sizing: border-box;
+    border-radius: 0;
+    padding: 12px;
+  }
+  .big-map-body {
+    flex-direction: column;
+    gap: 8px;
+  }
+  .big-map aside {
+    width: auto;
+    max-height: 150px;
+  }
+  .big-map aside h3,
+  .big-map aside p {
+    margin: 5px 0;
+  }
+}

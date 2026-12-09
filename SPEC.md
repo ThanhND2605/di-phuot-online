@@ -244,7 +244,7 @@ Lý do:
   - Người dùng chốt 2026-12-09: mặc định ghim Balo, Chụp ảnh, Nhạc, Chat (Chat chỉ khi đi nhóm), nút ghim **chỉ hiện icon kèm phím tắt** (Balo thêm phím B). Mọi phím tắt vẫn chạy. Menu có mục **Bản đồ** mở **bản đồ lớn** xem bạn cùng nhóm đang ở đâu, có **tên từng người** trên bản đồ; tên trên đầu nhân vật trong 3D thu nhỏ lại (nhỏ nhưng đủ đọc). Cài đặt gồm chọn nút ghim, khôi phục mặc định và đổi ngôn ngữ Việt/Anh ngay lúc chơi.
   - [x] U1a (M3): cụm đồng hồ tốc độ + 4 icon vòng mức quanh công tơ mét, bỏ thanh dài; ảnh chụp e2e desktop và điện thoại.
   - [x] U1b (M3): menu ☰ + Cài đặt (ghim, ngôn ngữ, lưu trên máy) + nút ghim dạng icon (Balo, Ảnh, Tự lái); e2e + ảnh chụp.
-  - [ ] U3 (M2): bản đồ lớn (mục Bản đồ trong menu) có tên bạn cùng nhóm; thu nhỏ tên trên đầu nhân vật; e2e.
+  - [x] U3 (M2): bản đồ lớn (mục Bản đồ trong menu) có tên bạn cùng nhóm; thu nhỏ tên trên đầu nhân vật; e2e.
   - [x] U2 (M2): áp dụng cho các nút/màn còn lại theo mẫu U1; e2e.
 - [ ] **T29 Tuỳ biến nhân vật.** Ở màn chuẩn bị có mục Nhân vật: chọn **nam/nữ**, **kiểu tóc**, **kiểu mũ bảo hiểm**, màu áo, màu quần, màu mũ (bảng màu cố định, khoảng 8 màu pastel), xem trước nhân vật xoay. Người dùng chốt 2026-12-08: có cả kiểu tóc và kiểu mũ. Đề xuất số lượng: 4 kiểu tóc mỗi giới, 3 kiểu mũ (nửa đầu, 3/4, mũ phượt có kính).
   - Ngoại hình là dữ liệu có Zod schema trong `shared`; lưu trên máy và trong save.

@@ -1,3 +1,4 @@
+import { remoteLabelScale } from './remote-label';
 import { directedSampleAt, sampleRouteAt, RIDE_ROAD_HALF_WIDTH_M } from '@phuot/shared';
 import type { NetPos, RoadNetwork, RideMotion } from '@phuot/shared';
 import { CanvasTexture, Group, Sprite, SpriteMaterial, SRGBColorSpace } from 'three';
@@ -112,11 +113,11 @@ class FriendModel {
     ctx.strokeStyle = '#29364d';
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.roundRect(8, activity === 'riding' ? 42 : 10, 496, activity === 'riding' ? 108 : 172, 34);
+    ctx.roundRect(8, 10, 496, 172, 34);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#ffffff';
-    let fontSize = 68;
+    let fontSize = 92;
     ctx.font = `800 ${fontSize}px sans-serif`;
     while (fontSize > 40 && ctx.measureText(nickname).width > 444) {
       fontSize -= 2;
@@ -257,8 +258,8 @@ export class RemoteRiders {
       const cameraDistance = camera.position.distanceTo(model.rider.group.position);
       // Nearby overlays stay readable through fog/terrain without revealing distant riders.
       model.label.visible = cameraDistance <= 200;
-      // At the normal 65° FOV this keeps a ~48px-high badge at 768px viewport height.
-      const scale = Math.max(3.2, Math.min(64, cameraDistance * 0.32));
+      // Players found the old names too large; keep the sprite near 25px at 768px/FOV65.
+      const scale = remoteLabelScale(cameraDistance);
       model.label.scale.set(scale, (scale * 192) / 512, 1);
     }
   }

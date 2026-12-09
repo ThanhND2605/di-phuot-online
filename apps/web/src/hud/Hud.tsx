@@ -12,7 +12,7 @@ import { MusicPanel } from './MusicPanel';
 import { HudMenu, HudPin, type HudAction } from './HudMenu';
 import { useHudPins } from './hud-prefs';
 import { BackpackPanel } from './BackpackPanel';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { RefObject } from 'react';
 import { isNight, timeOfDay, weekday } from '@phuot/shared';
 import { t } from '../i18n';
@@ -25,6 +25,7 @@ import { useGameStore } from '../state/game-store';
 import type { AutopilotNotice } from '../state/game-store';
 import { FpsMeter } from '../world/FpsMeter';
 import type { WorldStats } from '../world/FpsMeter';
+import { BigMap } from './BigMap';
 import { MiniMap } from './MiniMap';
 import { StopMenu, money } from './StopMenu';
 import { hudAlertKey, resourceBarModel, resourceGaugeLevel } from './hud-status';
@@ -651,6 +652,31 @@ function DataCredits() {
 export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   useLocale();
   const pins = useHudPins();
+  const [bigMap, setBigMap] = useState(false);
+  const closeBigMap = useCallback(() => setBigMap(false), []);
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      const current = useGameStore.getState();
+      if (
+        event.code !== 'KeyN' ||
+        event.repeat ||
+        event.defaultPrevented ||
+        !current ||
+        current.preparing ||
+        current.menu ||
+        current.event ||
+        current.session.paused ||
+        document.querySelector('[role="dialog"], dialog[open]') ||
+        (event.target instanceof HTMLElement &&
+          (event.target.isContentEditable || event.target.closest('input, textarea, select')))
+      )
+        return;
+      event.preventDefault();
+      setBigMap(true);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
   const state = useGameStore();
   const [pinHost, setPinHost] = useState<HTMLDivElement | null>(null);
   const musicOpen = useMusicOpen();
@@ -663,6 +689,14 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
     () => chat?.getState().unread ?? 0,
   );
   const actions: HudAction[] = [
+    {
+      id: 'map',
+      icon: '🗺️',
+      key: 'N',
+      label: 'hud.bigMap',
+      run: () => setBigMap(true),
+      disabled: Boolean(state?.session.paused),
+    },
     {
       id: 'backpack',
       icon: '🎒',
@@ -796,7 +830,9 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
                       ? 'photo-entry'
                       : action.id === 'music'
                         ? 'music-entry'
-                        : 'autopilot-entry'
+                        : action.id === 'map'
+                          ? 'map-entry'
+                          : 'autopilot-entry'
                   }
                   aria-expanded={action.id === 'music' ? musicOpen : undefined}
                   onClick={action.id === 'music' ? () => setMusicOpen(!musicOpen) : action.run}
@@ -818,6 +854,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
       </div>
       {room && !finished && !cutscene && <GroupChat room={room} pinHost={pinHost} />}
       {room && !finished && !cutscene && <GroupPhotoHud room={room} />}
+      {bigMap && <BigMap friends={group.friends} close={closeBigMap} />}
       <RescueOverlay />
       {rescuing && stats.failed && (
         <p className="rescue-error" role="status">
