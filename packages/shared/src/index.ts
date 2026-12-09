@@ -430,7 +430,6 @@ export {
 export type { Trip } from './trip/trip.ts';
 export { parseStopNamesEn } from './i18n/stop-names.ts';
 export { economySchema, maintenanceVndSchema } from './economy/schema.ts';
-export { seasonalEconomy } from './economy/season.ts';
 export {
   PRICE_STEP_VND,
   LODGING_ITEM_ID,
