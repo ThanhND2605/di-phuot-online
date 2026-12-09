@@ -1,19 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { economySchema } from './schema.ts';
-import { seasonalEconomy } from './season.ts';
+import { LODGING_ITEM_ID, rollPriceVnd, stopPrices, type PriceRangeVnd } from './stop-price.ts';
+
+const multiplier = fc.double({ min: 1, max: 3, noNaN: true, noDefaultInfinity: true });
+const validRange = fc
+  .tuple(fc.integer({ min: 1, max: 1_000_000 }), fc.integer({ min: 0, max: 1_000 }))
+  .map(([a, b]): PriceRangeVnd => [5_000 * a, 5_000 * (a + b)]);
+const validKey = fc.record({
+  seed: fc.maxSafeInteger(),
+  stopId: fc.string({ minLength: 1 }),
+  day: fc.integer({ min: 0, max: 3650 }),
+  itemId: fc.string({ minLength: 1 }),
+});
+const key = { seed: 7, stopId: 'poi-a', day: 12 };
+const season = { mealPriceMul: 1.1, lodgingPriceMul: 1.3 };
 
 function sampleEconomy() {
-  // Dựng dữ liệu cùng giá content tại đây để shared không phụ thuộc ngược vào content.
-  return economySchema.parse({
-    nhoQueBoatVnd: 150_000,
-    fuelPricePerL: 25_000,
+  // Tại sao: fixture độc lập giữ shared không phụ thuộc ngược vào content.
+  return {
     meals: [
-      { id: 'com-pho', specialty: false, priceVnd: 50_000, satiety: 35, hydration: 10, stamina: 5 },
+      {
+        id: 'com-pho',
+        specialty: false,
+        priceRangeVnd: [40_000, 60_000] as PriceRangeVnd,
+        satiety: 35,
+        hydration: 10,
+        stamina: 5,
+      },
       {
         id: 'thang-co',
         specialty: true,
-        priceVnd: 80_000,
+        priceRangeVnd: [65_000, 95_000] as PriceRangeVnd,
         satiety: 40,
         hydration: 15,
         stamina: 10,
@@ -21,181 +38,188 @@ function sampleEconomy() {
       {
         id: 'chao-au-tau',
         specialty: true,
-        priceVnd: 40_000,
+        priceRangeVnd: [30_000, 50_000] as PriceRangeVnd,
         satiety: 25,
         hydration: 20,
         stamina: 10,
       },
-      { id: 'tra', specialty: false, priceVnd: 15_000, satiety: 0, hydration: 35, stamina: 0 },
+      {
+        id: 'tra',
+        specialty: false,
+        priceRangeVnd: [10_000, 20_000] as PriceRangeVnd,
+        satiety: 0,
+        hydration: 35,
+        stamina: 0,
+      },
     ],
-    lodgingPerNightVnd: 250_000,
-    wakeMinuteOfDay: 360,
-    repairPriceVnd: {
-      flatTyre: 50_000,
-      brakeFade: 120_000,
-      brokenChain: 150_000,
-      overheat: 100_000,
-    },
-    rescueFuelVnd: 200_000,
-    scenicRestMinutes: 30,
-  });
-}
-
-function withBasePrice(priceVnd: number) {
-  const economy = sampleEconomy();
-  return {
-    ...economy,
-    meals: economy.meals.map((meal) => ({ ...meal, priceVnd })),
-    lodgingPerNightVnd: priceVnd,
+    lodgingRangeVnd: [200_000, 300_000] as PriceRangeVnd,
   };
 }
 
-function prices(economy: ReturnType<typeof sampleEconomy>) {
-  return [...economy.meals.map((meal) => meal.priceVnd), economy.lodgingPerNightVnd];
+function frozenEconomy() {
+  const economy = sampleEconomy();
+  for (const meal of economy.meals) {
+    Object.freeze(meal.priceRangeVnd);
+    Object.freeze(meal);
+  }
+  Object.freeze(economy.meals);
+  Object.freeze(economy.lodgingRangeVnd);
+  return Object.freeze(economy);
 }
 
-const multiplier = fc.double({ min: 1, max: 3, noNaN: true, noDefaultInfinity: true });
-
-describe('seasonalEconomy (T21-S2b)', () => {
-  it.each([
-    { mealPriceMul: 1.1, expected: [55_000, 88_000, 44_000, 17_000] },
-    { mealPriceMul: 1.2, expected: [60_000, 96_000, 48_000, 18_000] },
-  ])(
-    'đổi giá ăn với hệ số $mealPriceMul và làm tròn nửa nghìn lên',
-    ({ mealPriceMul, expected }) => {
-      const result = seasonalEconomy(sampleEconomy(), { mealPriceMul, lodgingPriceMul: 1 });
-      expect(result.meals.map((meal) => meal.priceVnd)).toEqual(expected);
-      expect(result.lodgingPerNightVnd).toBe(250_000);
-    },
-  );
-
-  it.each([
-    { lodgingPriceMul: 1.3, expected: 325_000 },
-    { lodgingPriceMul: 1.4, expected: 350_000 },
-    { lodgingPriceMul: 1.2, expected: 300_000 },
-  ])('đổi riêng giá ngủ với hệ số $lodgingPriceMul', ({ lodgingPriceMul, expected }) => {
-    const economy = sampleEconomy();
-    const result = seasonalEconomy(economy, { mealPriceMul: 1, lodgingPriceMul });
-    expect(result.lodgingPerNightVnd).toBe(expected);
-    expect(result.meals).toEqual(economy.meals);
-  });
-
-  it('hệ số 1 trả object mới có giá trị bằng input', () => {
-    const economy = sampleEconomy();
-    const result = seasonalEconomy(economy, { mealPriceMul: 1, lodgingPriceMul: 1 });
-    expect(result).not.toBe(economy);
-    expect(result).toEqual(economy);
-  });
-
-  it('chấp nhận biên trên 3 cho cả ăn và ngủ', () => {
-    const result = seasonalEconomy(sampleEconomy(), { mealPriceMul: 3, lodgingPriceMul: 3 });
-    expect(prices(result)).toEqual([150_000, 240_000, 120_000, 45_000, 750_000]);
-  });
-
-  it('không sửa input và chỉ đổi giá ăn/ngủ, giữ mọi trường còn lại', () => {
-    const economy = sampleEconomy();
-    // Zod parse tạo clone sâu, phù hợp lib ES2022 không khai báo structuredClone.
-    const before = economySchema.parse(economy);
-    const result = seasonalEconomy(economy, { mealPriceMul: 1.2, lodgingPriceMul: 1.4 });
-    expect(economy).toEqual(before);
-    expect(result).not.toBe(economy);
-    expect(result).toEqual({
-      ...before,
-      meals: before.meals.map((meal, index) => {
-        const priceVnd = [60_000, 96_000, 48_000, 18_000][index];
-        if (priceVnd === undefined) throw new Error('Thiếu giá kỳ vọng cho món ăn');
-        return { ...meal, priceVnd };
+describe('hệ số mùa của giá điểm dừng (T27)', () => {
+  it('property: nhân mùa sau khi sinh giá gốc rồi làm tròn tới 5.000đ', () => {
+    fc.assert(
+      fc.property(validRange, validKey, multiplier, (range, priceKey, mul) => {
+        const base = rollPriceVnd(range, priceKey, 1);
+        // Tại sao: roll trên khoảng đã nhân mùa sẽ đổi số ứng viên và có thể đổi giá gốc.
+        expect(rollPriceVnd(range, priceKey, mul)).toBe(Math.round((base * mul) / 5_000) * 5_000);
       }),
-      lodgingPerNightVnd: 350_000,
+    );
+  });
+
+  it('property: hệ số hợp lệ không làm giá thấp hơn giá gốc', () => {
+    fc.assert(
+      fc.property(validRange, validKey, multiplier, (range, priceKey, mul) => {
+        expect(rollPriceVnd(range, priceKey, mul)).toBeGreaterThanOrEqual(
+          rollPriceVnd(range, priceKey, 1),
+        );
+      }),
+    );
+  });
+
+  it('property: giá theo mùa vẫn nguyên và chia hết 5.000đ', () => {
+    fc.assert(
+      fc.property(validRange, validKey, multiplier, (range, priceKey, mul) => {
+        const price = rollPriceVnd(range, priceKey, mul);
+        expect(Number.isInteger(price)).toBe(true);
+        expect(price % 5_000).toBe(0);
+      }),
+    );
+  });
+
+  it('property: giá đơn điệu không giảm theo hệ số', () => {
+    fc.assert(
+      fc.property(validRange, validKey, multiplier, multiplier, (range, priceKey, a, b) => {
+        expect(rollPriceVnd(range, priceKey, Math.max(a, b))).toBeGreaterThanOrEqual(
+          rollPriceVnd(range, priceKey, Math.min(a, b)),
+        );
+      }),
+    );
+  });
+
+  it('property: hệ số mặc định bằng 1', () => {
+    fc.assert(
+      fc.property(validRange, validKey, (range, priceKey) => {
+        expect(rollPriceVnd(range, priceKey)).toBe(rollPriceVnd(range, priceKey, 1));
+      }),
+    );
+  });
+
+  it.each([
+    { base: 50_000, mul: 1.1, expected: 55_000 },
+    { base: 15_000, mul: 1.1, expected: 15_000 },
+    { base: 250_000, mul: 1.3, expected: 325_000 },
+    { base: 250_000, mul: 1.4, expected: 350_000 },
+    { base: 250_000, mul: 1.2, expected: 300_000 },
+    { base: 80_000, mul: 1.2, expected: 95_000 },
+    { base: 50_000, mul: 1, expected: 50_000 },
+    { base: 5_000, mul: 1.5, expected: 10_000 },
+  ])('$base × $mul → $expected', ({ base, mul, expected }) => {
+    // Tại sao: ca nửa bước khóa Math.round, không cho thay bằng floor hoặc làm tròn chẵn.
+    expect(rollPriceVnd([base, base], { ...key, itemId: 'com-pho' }, mul)).toBe(expected);
+  });
+
+  it('stopPrices giữ thứ tự, mọi trường món và dùng đúng key/hệ số cho ăn và ngủ', () => {
+    const economy = sampleEconomy();
+    const result = stopPrices(economy, season, key);
+    expect(LODGING_ITEM_ID).toBe('lodging');
+    expect(result.meals.map((meal) => meal.id)).toEqual(economy.meals.map((meal) => meal.id));
+    expect(result).toEqual({
+      meals: economy.meals.map(({ priceRangeVnd, ...meal }) => ({
+        ...meal,
+        priceVnd: rollPriceVnd(priceRangeVnd, { ...key, itemId: meal.id }, season.mealPriceMul),
+      })),
+      lodgingPerNightVnd: rollPriceVnd(
+        economy.lodgingRangeVnd,
+        { ...key, itemId: LODGING_ITEM_ID },
+        season.lodgingPriceMul,
+      ),
+    });
+    expect(result).not.toHaveProperty('lodgingRangeVnd');
+    for (const meal of result.meals) expect(meal).not.toHaveProperty('priceRangeVnd');
+  });
+
+  it('stopPrices chạy với input freeze sâu và không sửa input', () => {
+    const economy = frozenEconomy();
+    const before = JSON.stringify(economy);
+    const frozenSeason = Object.freeze({ ...season });
+    const frozenKey = Object.freeze({ ...key });
+    const result = stopPrices(economy, frozenSeason, frozenKey);
+    expect(JSON.stringify(economy)).toBe(before);
+    expect(frozenSeason).toEqual(season);
+    expect(frozenKey).toEqual(key);
+    expect(result.meals).toHaveLength(4);
+    expect(result.meals).not.toBe(economy.meals);
+    result.meals.forEach((meal, index) => {
+      const original = economy.meals[index];
+      if (original === undefined) throw new Error('Thiếu món gốc để kiểm tra input');
+      expect(meal).not.toBe(original);
     });
   });
 
-  it('kết quả vẫn parse được bằng economySchema', () => {
-    const result = seasonalEconomy(sampleEconomy(), { mealPriceMul: 1.1, lodgingPriceMul: 1.3 });
-    expect(economySchema.parse(result)).toEqual(result);
-  });
-
-  it.each([1, 1.1])('chặn dưới bằng giá gốc không tròn nghìn khi hệ số %s', (mul) => {
-    const economy = withBasePrice(1_001);
-    const result = seasonalEconomy(economy, { mealPriceMul: mul, lodgingPriceMul: mul });
-    expect(prices(result)).toEqual([1_001, 1_001, 1_001, 1_001, 1_001]);
-  });
-
-  it('làm tròn xuống khi phần lẻ dưới nửa nghìn', () => {
-    const result = seasonalEconomy(withBasePrice(50_400), {
-      mealPriceMul: 1.1,
-      lodgingPriceMul: 1.1,
-    });
-    expect(prices(result)).toEqual([55_000, 55_000, 55_000, 55_000, 55_000]);
-  });
-
-  for (const field of ['mealPriceMul', 'lodgingPriceMul'] as const) {
-    it.each([0.9, 3.1, NaN, Infinity, -Infinity])(
-      'ném RangeError cho ' + field + ' = %s',
-      (mul) => {
-        expect(() =>
-          seasonalEconomy(sampleEconomy(), {
-            mealPriceMul: 1,
-            lodgingPriceMul: 1,
-            [field]: mul,
-          }),
-        ).toThrow(RangeError);
-      },
+  it('stopPrices hệ số 1 dùng nguyên giá gốc đã sinh', () => {
+    const economy = sampleEconomy();
+    const result = stopPrices(economy, { mealPriceMul: 1, lodgingPriceMul: 1 }, key);
+    expect(result.meals.map((meal) => meal.priceVnd)).toEqual(
+      economy.meals.map((meal) => rollPriceVnd(meal.priceRangeVnd, { ...key, itemId: meal.id })),
     );
-  }
-
-  it('property: giá nguyên dương không giảm với mọi hệ số hợp lệ', () => {
-    fc.assert(
-      fc.property(
-        fc.integer({ min: 1, max: 1_000_000_000 }),
-        multiplier,
-        multiplier,
-        (base, mealPriceMul, lodgingPriceMul) => {
-          const result = seasonalEconomy(withBasePrice(base), { mealPriceMul, lodgingPriceMul });
-          for (const price of prices(result)) expect(price).toBeGreaterThanOrEqual(base);
-        },
-      ),
+    expect(result.lodgingPerNightVnd).toBe(
+      rollPriceVnd(economy.lodgingRangeVnd, { ...key, itemId: LODGING_ITEM_ID }),
     );
   });
 
-  it('property: giá gốc là bội nghìn thì giá mới cũng là bội nghìn', () => {
-    fc.assert(
-      fc.property(
-        fc.integer({ min: 1, max: 1_000_000 }),
-        multiplier,
-        multiplier,
-        (thousands, mealPriceMul, lodgingPriceMul) => {
-          const result = seasonalEconomy(withBasePrice(thousands * 1_000), {
-            mealPriceMul,
-            lodgingPriceMul,
-          });
-          for (const price of prices(result)) expect(price % 1_000).toBe(0);
-        },
+  it('stopPrices chấp nhận biên trên 3 cho ăn và ngủ', () => {
+    const economy = sampleEconomy();
+    const result = stopPrices(economy, { mealPriceMul: 3, lodgingPriceMul: 3 }, key);
+    expect(result.meals.map((meal) => meal.priceVnd)).toEqual(
+      economy.meals.map(
+        (meal) => 3 * rollPriceVnd(meal.priceRangeVnd, { ...key, itemId: meal.id }),
       ),
+    );
+    expect(result.lodgingPerNightVnd).toBe(
+      3 * rollPriceVnd(economy.lodgingRangeVnd, { ...key, itemId: LODGING_ITEM_ID }),
     );
   });
 
-  it('property: giá ăn và ngủ đơn điệu theo hệ số', () => {
+  it.each([
+    { field: 'mealPriceMul', mul: 0.9 },
+    { field: 'mealPriceMul', mul: 3.1 },
+    { field: 'mealPriceMul', mul: NaN },
+    { field: 'mealPriceMul', mul: Infinity },
+    { field: 'mealPriceMul', mul: -Infinity },
+    { field: 'lodgingPriceMul', mul: 0.9 },
+    { field: 'lodgingPriceMul', mul: 3.1 },
+    { field: 'lodgingPriceMul', mul: NaN },
+    { field: 'lodgingPriceMul', mul: Infinity },
+    { field: 'lodgingPriceMul', mul: -Infinity },
+  ])('stopPrices ném RangeError khi $field = $mul', ({ field, mul }) => {
+    expect(() => stopPrices(sampleEconomy(), { ...season, [field]: mul }, key)).toThrow(RangeError);
+  });
+
+  it('property: stopPrices áp dụng độc lập hai hệ số trên cùng giá gốc', () => {
     fc.assert(
-      fc.property(
-        fc.integer({ min: 1, max: 1_000_000_000 }),
-        multiplier,
-        multiplier,
-        (base, a, b) => {
-          const low = Math.min(a, b);
-          const high = Math.max(a, b);
-          const economy = withBasePrice(base);
-          const lower = seasonalEconomy(economy, { mealPriceMul: low, lodgingPriceMul: low });
-          const upper = seasonalEconomy(economy, { mealPriceMul: high, lodgingPriceMul: high });
-          const upperPrices = prices(upper);
-          prices(lower).forEach((price, index) => {
-            const upperPrice = upperPrices[index];
-            if (upperPrice === undefined)
-              throw new Error('Thiếu giá tương ứng khi kiểm tra đơn điệu');
-            expect(upperPrice).toBeGreaterThanOrEqual(price);
-          });
-        },
-      ),
+      fc.property(validKey, multiplier, multiplier, (priceKey, mealPriceMul, lodgingPriceMul) => {
+        const economy = sampleEconomy();
+        const base = stopPrices(economy, { mealPriceMul: 1, lodgingPriceMul: 1 }, priceKey);
+        const result = stopPrices(economy, { mealPriceMul, lodgingPriceMul }, priceKey);
+        expect(result.meals.map((meal) => meal.priceVnd)).toEqual(
+          base.meals.map((meal) => Math.round((meal.priceVnd * mealPriceMul) / 5_000) * 5_000),
+        );
+        expect(result.lodgingPerNightVnd).toBe(
+          Math.round((base.lodgingPerNightVnd * lodgingPriceMul) / 5_000) * 5_000,
+        );
+      }),
     );
   });
 });
