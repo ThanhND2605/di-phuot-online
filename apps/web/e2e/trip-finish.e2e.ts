@@ -126,29 +126,44 @@ test('a sharp turn at the QL34 junction joins Ha Giang City road westbound', asy
   } finally {
     await page.keyboard.up('KeyS');
   }
+  // Latch the first rendered westbound sample in the page. A CDP poll can be
+  // serviced several frames later, after unassisted riding has reached the bend.
+  const crossing = await world.evaluateHandle((element, segment) => {
+    const entry = new Promise<{ km: number; lateral: number }>((resolve, reject) => {
+      const sample = () => {
+        if (
+          element.getAttribute('data-ride-segment') !== segment ||
+          element.getAttribute('data-ride-dir') !== '-1'
+        )
+          return;
+        observer.disconnect();
+        window.clearTimeout(timeout);
+        resolve({
+          km: Number(element.getAttribute('data-ride-km')),
+          lateral: Number(element.getAttribute('data-ride-lateral')),
+        });
+      };
+      const observer = new MutationObserver(sample);
+      const timeout = window.setTimeout(() => {
+        observer.disconnect();
+        reject(new Error('Did not enter Ha Giang City road westbound'));
+      }, 30_000);
+      observer.observe(element, {
+        attributes: true,
+        attributeFilter: ['data-ride-segment', 'data-ride-dir', 'data-ride-km'],
+      });
+      sample();
+    });
+    return { entry };
+  }, main.id);
   await page.keyboard.down('KeyW');
   try {
-    // Keep the first westbound sample: a later read would measure drift through the next bend.
-    let entry = { km: NaN, lateral: NaN };
-    await expect
-      .poll(
-        async () => {
-          const sample = await world.evaluate((element) => ({
-            segment: element.getAttribute('data-ride-segment'),
-            dir: element.getAttribute('data-ride-dir'),
-            km: Number(element.getAttribute('data-ride-km')),
-            lateral: Number(element.getAttribute('data-ride-lateral')),
-          }));
-          if (sample.segment === main.id && sample.dir === '-1') entry = sample;
-          return { segment: sample.segment, dir: sample.dir };
-        },
-        { timeout: 30_000, intervals: [50] },
-      )
-      .toEqual({ segment: main.id, dir: '-1' });
+    const entry = await crossing.evaluate((state) => state.entry);
     expect(entry.km).toBeLessThan(junctionMainM / 1000);
     expect(Math.abs(entry.lateral)).toBeLessThanOrEqual(RIDE_ROAD_HALF_WIDTH_M + STEER_SHOULDER_M);
   } finally {
     await page.keyboard.up('KeyW');
+    await crossing.dispose();
   }
   expect(errors).toEqual([]);
 });
