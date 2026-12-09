@@ -16,3 +16,4 @@ packages/content/vitest.config.ts 141d7a9a515b # Chỉ thêm testTimeout 30 s (m
 packages/shared/src/economy/season.test.ts 79429a601548 # T27 (2026-12-09): người dùng cho thay giá cố định bằng khoảng giá và xoá seasonalEconomy; file viết lại để test hệ số mùa của rollPriceVnd/stopPrices (12 khai báo giữ nguyên, 25 → 28 ca)
 apps/web/src/ride/sim-session.season.test.ts 85dac1e0e84d # T27 (2026-12-09): người dùng cho sửa test khoá giá cố định; chỉ viết lại 2 khối "charges the displayed homestay/meal price" để so với rollPriceVnd theo seed/điểm dừng/ngày/mùa, vẫn assert tiền trừ = giá hiển thị
 packages/content/src/economy.test.ts 412066fc6bd0 # T27 (2026-12-09): người dùng cho thay giá cố định bằng khoảng giá; test đổi sang priceRangeVnd/lodgingRangeVnd, thêm test khoảng bao giá cũ
+apps/web/src/hud/hud-status.test.ts 411ef4377e72 # T28 U1a: only adds resourceGaugeLevel import and new tests; existing tests unchanged

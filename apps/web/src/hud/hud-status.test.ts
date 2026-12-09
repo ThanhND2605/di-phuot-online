@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { INJURY_MAX_STAMINA, nextRandom, SIM_CONSTANTS } from '@phuot/shared';
-import { hudAlertKey, resourceBarModel } from './hud-status';
+import { hudAlertKey, resourceBarModel, resourceGaugeLevel } from './hud-status';
 import type { HudResource } from './hud-status';
 
 const resources: readonly HudResource[] = ['fuelL', 'stamina', 'satiety', 'hydration'];
@@ -106,5 +106,47 @@ describe('T26 alerts derived from current sim state', () => {
   });
   it('clears the alert when resources remain and no faults remain', () => {
     expect(hudAlertKey({ fuelL: 1, stamina: 50, faults: [] })).toBeUndefined();
+  });
+});
+
+describe('T28 resource gauge levels', () => {
+  it.each([
+    [49.99, 'warn'],
+    [50, 'ok'],
+    [24.99, 'low'],
+    [25, 'warn'],
+  ] as const)('classifies percent boundary %s', (value, level) => {
+    for (const resource of resources) {
+      const raw = resource === 'fuelL' ? (value * SIM_CONSTANTS.tankL) / 100 : value;
+      expect(resourceGaugeLevel(resource, raw, 'none')).toBe(
+        resource === 'stamina' && value < 30 ? 'low' : level,
+      );
+    }
+  });
+  it('preserves danger thresholds and treats missing telemetry as neutral', () => {
+    expect(resourceGaugeLevel('fuelL', SIM_CONSTANTS.tankL * 0.15, 'none')).toBe('low');
+    expect(resourceGaugeLevel('stamina', 29.9, 'injured')).toBe('low');
+    expect(resourceGaugeLevel('stamina', 30, 'injured')).toBe('warn');
+    for (const resource of resources) {
+      expect(resourceGaugeLevel(resource, undefined, 'severe')).toBe('ok');
+    }
+  });
+  it('is injury independent and monotonic (seeded property)', () => {
+    let seed = 28;
+    const rank = { low: 0, warn: 1, ok: 2 };
+    for (const resource of resources) {
+      for (let i = 0; i < 250; i += 1) {
+        const draw = nextRandom(seed);
+        seed = draw.seed;
+        const max = resource === 'fuelL' ? SIM_CONSTANTS.tankL : 100;
+        const value = (draw.value * 1.4 - 0.2) * max;
+        const level = resourceGaugeLevel(resource, value, 'none');
+        expect(resourceGaugeLevel(resource, value, 'severe')).toBe(level);
+        expect(rank[resourceGaugeLevel(resource, value + max / 10, 'none')]).toBeGreaterThanOrEqual(
+          rank[level],
+        );
+        if (resourceBarModel(resource, value, 'none').danger) expect(level).toBe('low');
+      }
+    }
   });
 });

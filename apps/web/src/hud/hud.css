@@ -122,9 +122,9 @@
 }
 .hud-speed {
   position: absolute;
-  left: 24px;
-  bottom: 65px;
-  width: 200px;
+  left: 62px;
+  top: 0;
+  width: 176px;
   padding: 10px 10px 15px;
   text-align: center;
 }
@@ -172,79 +172,129 @@
   color: #9c3f2d;
   font-weight: 900;
 }
+.hud-dashboard {
+  position: absolute;
+  left: 24px;
+  bottom: 65px;
+  width: 326px;
+  min-height: 240px;
+}
 .hud-resources {
   position: absolute;
-  bottom: 65px;
-  right: 24px;
-  width: 264px;
-  padding: 16px;
-  display: grid;
-  gap: 14px;
+  inset: 0 0 auto;
+  height: 170px;
 }
-.hud-resource {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.hud-gauge {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  border: 2px solid #d2b99d;
+  border-radius: 50%;
+  background: #fff9eb;
+  box-shadow: 0 4px 0 #6d574221;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  --gauge-color: #78a78b;
 }
-.hud-icon {
-  width: 30px;
-  height: 32px;
-  border-radius: 12px;
-  background: #f2e6cf;
+.hud-gauge.fuelL {
+  left: 10px;
+  top: 14px;
+}
+.hud-gauge.stamina {
+  left: 0;
+  top: 88px;
+}
+.hud-gauge.satiety {
+  right: 10px;
+  top: 14px;
+}
+.hud-gauge.hydration {
+  right: 0;
+  top: 88px;
+}
+.hud-gauge[data-level='warn'] {
+  --gauge-color: #c79b39;
+}
+.hud-gauge[data-level='low'] {
+  --gauge-color: #cd6658;
+}
+.hud-gauge svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.gauge-track,
+.gauge-fill,
+.gauge-cap {
+  fill: none;
+  stroke-width: 5;
+}
+.gauge-track {
+  stroke: #e9e0cf;
+}
+.gauge-fill {
+  stroke: var(--gauge-color);
+  stroke-linecap: round;
+}
+.gauge-cap {
+  stroke: #8b7c6966;
+  stroke-width: 7;
+}
+.gauge-icon {
+  position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
-  font-size: 24px;
-  font-weight: 900;
+  font-size: 25px;
 }
-.hud-resource-body {
-  flex: 1;
-  min-width: 0;
-}
-.hud-resource-label {
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
-  font-size: 12px;
-  margin-bottom: 4px;
-  font-weight: 800;
-}
-.hud-track {
-  position: relative;
-  height: 10px;
-  border-radius: 8px;
-  background: #e5ddcc;
-  overflow: hidden;
-}
-.hud-stamina-cap {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  box-sizing: border-box;
-  border-left: 1px solid #705c4380;
-  background: repeating-linear-gradient(135deg, #705c432e 0 2px, transparent 2px 5px);
-}
-.hud-track span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: #dda078;
-  transition: width 0.2s;
-}
-.stamina .hud-track span {
-  background: #78b49a;
-}
-.satiety .hud-track span {
-  background: #d6b861;
-}
-.hydration .hud-track span {
-  background: #80b5cf;
-}
-.hud-danger {
-  color: #a13d2d;
-}
-.hud-danger .hud-track span {
-  background: #cf654b;
+.hud-gauge[data-level='low'] .gauge-fill {
   animation: hud-pulse 1.8s ease-in-out infinite;
+}
+.hud-gauge:focus-visible {
+  outline: 3px solid #46624f;
+  outline-offset: 3px;
+}
+.gauge-tooltip {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  width: max-content;
+  padding: 8px 12px;
+  border: 2px solid #d2b99d;
+  border-radius: 14px;
+  background: #fff9eb;
+  color: #51443c;
+  font-size: 13px;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: 3;
+}
+.satiety .gauge-tooltip,
+.hydration .gauge-tooltip {
+  left: auto;
+  right: 0;
+}
+.hud-gauge:focus-visible .gauge-tooltip,
+.hud-gauge[data-held='true'] .gauge-tooltip {
+  visibility: visible;
+}
+@media (hover: hover) {
+  .hud-gauge[data-touch='false']:hover .gauge-tooltip {
+    visibility: visible;
+  }
+}
+.hud-dashboard-details {
+  position: relative;
+  margin-top: 200px;
+  text-align: center;
+  font-size: 12px;
+  background: #fff9ebed;
+  border-radius: 14px;
+  padding: 6px 10px;
+}
+.hud-dashboard:has(.hud-limit, .hud-autopilot) .hud-dashboard-details {
+  margin-top: 225px;
 }
 @keyframes hud-pulse {
   50% {
@@ -387,44 +437,46 @@
   .hud-sun {
     font-size: 27px;
   }
-  .hud-speed {
+  .hud-dashboard {
     left: 12px;
-    bottom: 86px;
-    width: 134px;
+    bottom: 118px;
+    width: 286px;
+    min-height: 190px;
+  }
+  .hud-speed {
+    left: 58px;
+    width: 150px;
     padding: 6px 6px 10px;
     border-radius: 22px;
   }
   .hud-dial {
-    height: 90px;
+    height: 100px;
   }
   .hud-speed-value {
-    top: 27px;
+    top: 30px;
   }
   .hud-speed-value strong {
-    font-size: 33px;
+    font-size: 38px;
   }
   .hud-distance {
     font-size: 15px;
   }
-  .hud-resources {
-    right: 12px;
-    bottom: 86px;
-    width: calc(100% - 168px);
-    max-width: 230px;
-    padding: 12px 10px;
-    gap: 10px;
-    border-radius: 22px;
+  .hud-gauge {
+    width: 48px;
+    height: 48px;
   }
-  .hud-resource {
-    gap: 6px;
+  .gauge-icon {
+    font-size: 22px;
   }
-  .hud-icon {
-    width: 23px;
-    font-size: 18px;
+  .hud-gauge.stamina,
+  .hud-gauge.hydration {
+    top: 80px;
   }
-  .hud-resource-label {
-    font-size: 10px;
-    gap: 3px;
+  .hud-dashboard-details {
+    margin-top: 164px;
+  }
+  .hud-dashboard:has(.hud-limit, .hud-autopilot) .hud-dashboard-details {
+    margin-top: 202px;
   }
   .hud-alerts {
     top: 190px;
@@ -450,7 +502,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hud-track span {
+  .hud-gauge[data-level='low'] .gauge-fill {
     animation: none;
     transition: none;
   }
