@@ -1,3 +1,6 @@
+import { createPortal } from 'react-dom';
+import { useHudPins } from './hud-prefs';
+import { HudPin } from './HudMenu';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import type { StoreApi } from 'zustand/vanilla';
@@ -9,10 +12,13 @@ import { openChat, registerChatFocus } from './chat-focus';
 export function ChatPanel({
   store,
   variant,
+  pinHost,
 }: {
   store: StoreApi<ChatStoreState>;
   variant: 'hud' | 'lobby';
+  pinHost?: HTMLDivElement | null;
 }) {
+  const pins = useHudPins();
   const { messages, unread, open } = useStore(store);
   const expanded = variant === 'lobby' || open;
   const panelId = useId();
@@ -238,25 +244,30 @@ export function ChatPanel({
         </div>
       ) : (
         <div className="chat-collapsed">
-          <button
-            ref={toggle}
-            type="button"
-            className="hud-panel poi-button chat-toggle"
-            data-testid="chat-toggle"
-            aria-label={
-              unread ? t('chat.openUnread').replace('{count}', String(unread)) : t('chat.open')
-            }
-            aria-expanded={false}
-            aria-controls={panelId}
-            onClick={() => openChat(store)}
-          >
-            <span aria-hidden="true">💬</span>
-            {unread > 0 && (
-              <span className="chat-badge" aria-hidden="true">
-                {unread}
-              </span>
+          {/* Only the toggle joins the pinbar; the log and toast keep their existing placement. */}
+          {pins.includes('chat') &&
+            pinHost &&
+            createPortal(
+              <HudPin
+                action={{
+                  id: 'chat',
+                  icon: '💬',
+                  key: 'Enter',
+                  label: 'chat.title',
+                  run: () => openChat(store),
+                  badge: unread,
+                }}
+                ref={toggle}
+                className="chat-toggle"
+                data-testid="chat-toggle"
+                aria-label={
+                  unread ? t('chat.openUnread').replace('{count}', String(unread)) : t('chat.open')
+                }
+                aria-expanded={false}
+                aria-controls={panelId}
+              />,
+              pinHost,
             )}
-          </button>
           {toast && (
             <p className="hud-panel chat-toast" role="status">
               <strong>{toast.nickname}</strong>: {toast.text}

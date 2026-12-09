@@ -2826,3 +2826,35 @@
     max-width: 134px;
   }
 }
+
+/* Playback stays below the entire pin row, even when its own pin is removed. */
+.hud .hud-pinbar .hud-pin.music-entry {
+  inset: auto;
+}
+.hud .hud-pinbar .music-playing-compact {
+  top: calc(100% + 8px);
+  right: 0;
+}
+.hud-pinbar {
+  max-width: calc(100% - 48px);
+  flex-wrap: wrap;
+}
+.hud-menu-badge,
+.hud-action-badge {
+  border-radius: 12px;
+  background: #a45138;
+  color: #fff9eb;
+  font-size: 12px;
+  padding: 2px 5px;
+}
+.hud-menu-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+}
+@media (max-width: 600px) {
+  /* Three touch targets per row leave the upcoming card its own left column. */
+  .hud-pinbar {
+    width: 156px;
+  }
+}

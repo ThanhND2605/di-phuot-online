@@ -6,6 +6,7 @@ export const vi = {
   'hud.pinHelp': 'Ghim nút thường dùng lên màn hình',
   'hud.resetPins': 'Khôi phục mặc định',
   'hud.language': 'Ngôn ngữ',
+  'hud.music': 'Nhạc',
   'hud.photo': 'Chụp ảnh',
   'hud.autopilotAction': 'Tự lái',
   'music.youtubeSearch': 'Tìm bài hoặc dán link YouTube',

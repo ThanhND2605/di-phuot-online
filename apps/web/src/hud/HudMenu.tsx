@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefAttributes, type ButtonHTMLAttributes } from 'react';
 import { t, type MessageKey } from '../i18n';
 import { setLocale, useLocale } from '../i18n/locale-store';
 import { resetPins, togglePin, useHudPins, type HudActionId } from './hud-prefs';
@@ -11,9 +11,15 @@ export interface HudAction {
   run: () => void;
   disabled?: boolean;
   pressed?: boolean;
+  badge?: number;
 }
 
-export function HudPin({ action, className = '' }: { action: HudAction; className?: string }) {
+export function HudPin({
+  action,
+  className = '',
+  ...props
+}: { action: HudAction; className?: string } & ButtonHTMLAttributes<HTMLButtonElement> &
+  RefAttributes<HTMLButtonElement>) {
   useLocale();
   const label = `${action.icon} ${t(action.label)} (${action.key})`;
   return (
@@ -24,9 +30,15 @@ export function HudPin({ action, className = '' }: { action: HudAction; classNam
       aria-pressed={action.pressed}
       disabled={action.disabled}
       onClick={action.run}
+      {...props}
     >
       <span aria-hidden="true">{action.icon}</span>
       <kbd aria-hidden="true">{action.key}</kbd>
+      {!!action.badge && (
+        <span className="chat-badge" aria-hidden="true">
+          {action.badge}
+        </span>
+      )}
       <span className="hud-pin-tooltip" aria-hidden="true">
         {label}
       </span>
@@ -37,6 +49,7 @@ export function HudPin({ action, className = '' }: { action: HudAction; classNam
 export function HudMenu({ actions }: { actions: HudAction[] }) {
   const locale = useLocale();
   const pins = useHudPins();
+  const unread = actions.find((action) => action.id === 'chat' && !pins.includes('chat'))?.badge;
   const [view, setView] = useState<'menu' | 'settings' | null>(null);
   const opener = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDivElement>(null);
@@ -80,6 +93,11 @@ export function HudMenu({ actions }: { actions: HudAction[] }) {
         onClick={() => setView('menu')}
       >
         ☰
+        {!!unread && (
+          <span className="hud-menu-badge" aria-hidden="true">
+            {unread}
+          </span>
+        )}
       </button>
       {view && (
         <div className="poi-backdrop hud-menu-backdrop">
@@ -112,6 +130,7 @@ export function HudMenu({ actions }: { actions: HudAction[] }) {
                     >
                       <span aria-hidden="true">{action.icon}</span>
                       <span>{t(action.label)}</span>
+                      {!!action.badge && <span className="hud-action-badge">{action.badge}</span>}
                       <kbd>{action.key}</kbd>
                     </button>
                   ))}

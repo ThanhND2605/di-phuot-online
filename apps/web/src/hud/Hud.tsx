@@ -7,11 +7,12 @@ import { TripSummary } from './TripSummary';
 import { PhotoPanel } from './PhotoPanel';
 import { GroupPhotoHud } from './GroupPhotoHud';
 import { EventCard } from './EventCard';
+import { setMusicOpen, useMusicOpen } from './music-open';
 import { MusicPanel } from './MusicPanel';
 import { HudMenu, HudPin, type HudAction } from './HudMenu';
 import { useHudPins } from './hud-prefs';
 import { BackpackPanel } from './BackpackPanel';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { RefObject } from 'react';
 import { isNight, timeOfDay, weekday } from '@phuot/shared';
 import { t } from '../i18n';
@@ -519,7 +520,13 @@ function Wallet() {
   );
 }
 
-function GroupChat({ room }: { room: NonNullable<ReturnType<typeof getRoomStore>> }) {
+function GroupChat({
+  room,
+  pinHost,
+}: {
+  room: NonNullable<ReturnType<typeof getRoomStore>>;
+  pinHost: HTMLDivElement | null;
+}) {
   const started = useStore(room, (state) => state.status === 'started');
   // Keep the room's existing history across the lobby-to-ride transition.
   const chat = started ? getChatStore() : undefined;
@@ -555,7 +562,7 @@ function GroupChat({ room }: { room: NonNullable<ReturnType<typeof getRoomStore>
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [chat, room]);
-  return chat ? <ChatPanel store={chat} variant="hud" /> : null;
+  return chat ? <ChatPanel store={chat} variant="hud" pinHost={pinHost} /> : null;
 }
 
 function DataCredits() {
@@ -645,6 +652,16 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   useLocale();
   const pins = useHudPins();
   const state = useGameStore();
+  const [pinHost, setPinHost] = useState<HTMLDivElement | null>(null);
+  const musicOpen = useMusicOpen();
+  const chat =
+    state?.session.group && getRoomStore()?.getState().status === 'started'
+      ? getChatStore()
+      : undefined;
+  const unread = useSyncExternalStore(
+    (listener) => chat?.subscribe(listener) ?? (() => {}),
+    () => chat?.getState().unread ?? 0,
+  );
   const actions: HudAction[] = [
     {
       id: 'backpack',
@@ -662,6 +679,25 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
       run: () => state?.session.enterPhoto(),
       disabled: Boolean(state?.session.paused),
     },
+    {
+      id: 'music',
+      icon: '🎵',
+      key: 'M',
+      label: 'hud.music',
+      run: () => setMusicOpen(true),
+    },
+    ...(chat
+      ? [
+          {
+            id: 'chat' as const,
+            icon: '💬',
+            key: 'Enter',
+            label: 'chat.title' as const,
+            run: () => openChat(chat),
+            badge: unread,
+          },
+        ]
+      : []),
     {
       id: 'autopilot',
       icon: '🛵',
@@ -740,13 +776,14 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
         </div>
         {!fly && !paused && <StopMenu />}
         {!fly && !preparing && !photo && !cutscene && (
-          <div className="hud-pinbar">
+          <div className="hud-pinbar" ref={setPinHost}>
             <HudMenu actions={actions} />
             <BackpackPanel />
             {actions
               .filter(
                 (action) =>
                   action.id !== 'backpack' &&
+                  action.id !== 'chat' &&
                   pins.includes(action.id) &&
                   (action.id !== 'photo' || canPhoto),
               )
@@ -754,12 +791,20 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
                 <HudPin
                   key={action.id}
                   action={action}
-                  className={action.id === 'photo' ? 'photo-entry' : 'autopilot-entry'}
+                  className={
+                    action.id === 'photo'
+                      ? 'photo-entry'
+                      : action.id === 'music'
+                        ? 'music-entry'
+                        : 'autopilot-entry'
+                  }
+                  aria-expanded={action.id === 'music' ? musicOpen : undefined}
+                  onClick={action.id === 'music' ? () => setMusicOpen(!musicOpen) : action.run}
                 />
               ))}
           </div>
         )}
-        {!fly && <MusicPanel visible={!photo && !finished && !cutscene} />}
+        {!fly && <MusicPanel pinHost={pinHost} visible={!photo && !finished && !cutscene} />}
         {!fly && <EventCard />}
         <footer className="hud-footer">
           <span>{t(fly ? 'world.controls' : 'ride.controls')}</span>
@@ -771,7 +816,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
           {stats.failed ? t('world.error') : !stats.ready ? t('app.loading') : ''}
         </div>
       </div>
-      {room && !finished && !cutscene && <GroupChat room={room} />}
+      {room && !finished && !cutscene && <GroupChat room={room} pinHost={pinHost} />}
       {room && !finished && !cutscene && <GroupPhotoHud room={room} />}
       <RescueOverlay />
       {rescuing && stats.failed && (

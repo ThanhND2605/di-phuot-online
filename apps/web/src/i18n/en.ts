@@ -8,6 +8,7 @@ export const en: Record<keyof typeof vi, string> = {
   'hud.pinHelp': 'Pin your favourite actions on screen',
   'hud.resetPins': 'Restore defaults',
   'hud.language': 'Language',
+  'hud.music': 'Music',
   'hud.photo': 'Take photo',
   'hud.autopilotAction': 'Autopilot',
   'music.youtubeSearch': 'Search songs or paste a YouTube link',
