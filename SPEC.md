@@ -237,7 +237,7 @@ Lý do:
   - Người dùng chốt 2026-12-09: một khoảng giá chung cho mọi homestay (200–300k; mỗi nhà ra giá riêng nhờ id điểm dừng trong seed); bỏ `seasonalEconomy`. Khoảng món: cơm/phở 40–60k, thắng cố 65–95k, cháo ấu tẩu 30–50k, trà 10–20k.
   - [x] P1 (M2): test chấp nhận (giá luôn trong khoảng, cùng seed cùng giá, khác ngày có thể khác, làm tròn, mùa). Test trước.
   - [x] P2 (M2): code shared + content + nối vào menu và tính tiền.
-- [ ] **T28 Giao diện gọn và Cài đặt.**
+- [x] **T28 Giao diện gọn và Cài đặt.**
   - Đồng hồ tốc độ là trung tâm. Xăng, thể lực, đói, khát thành **icon nhỏ gắn quanh công tơ mét** (⛽, ⚡, 🍜, 💧 hoặc icon vẽ riêng cùng phong cách), mỗi icon có vòng/vạch mức và đổi màu xanh → vàng → đỏ; nhấp nháy khi thấp. Rê chuột hoặc chạm giữ thì hiện số. Bỏ các thanh dài hiện tại.
   - Các nút chức năng (balo, bản đồ, chụp ảnh, nhạc, chat, đổi camera, tự lái, ...) gom vào một menu. Thêm mục **Cài đặt (⚙)** để người chơi chọn nút nào ghim ra màn hình; mặc định chỉ ghim vài nút hay dùng. Lưu lựa chọn trên máy. Phím tắt vẫn dùng được dù nút không ghim.
   - Icon dễ hiểu, mỗi nút có tooltip; văn bản qua i18n (vi, en).
