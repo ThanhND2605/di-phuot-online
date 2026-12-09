@@ -209,10 +209,19 @@
   font-weight: 800;
 }
 .hud-track {
+  position: relative;
   height: 10px;
   border-radius: 8px;
   background: #e5ddcc;
   overflow: hidden;
+}
+.hud-stamina-cap {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  border-left: 1px solid #705c4380;
+  background: repeating-linear-gradient(135deg, #705c432e 0 2px, transparent 2px 5px);
 }
 .hud-track span {
   display: block;
