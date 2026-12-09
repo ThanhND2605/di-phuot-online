@@ -1,6 +1,15 @@
 import type { vi } from './vi';
 
 export const en: Record<keyof typeof vi, string> = {
+  'hud.vietnamese': 'Vietnamese',
+  'hud.english': 'English',
+  'hud.menu': 'Ride menu',
+  'hud.settings': 'Settings',
+  'hud.pinHelp': 'Pin your favourite actions on screen',
+  'hud.resetPins': 'Restore defaults',
+  'hud.language': 'Language',
+  'hud.photo': 'Take photo',
+  'hud.autopilotAction': 'Autopilot',
   'music.youtubeSearch': 'Search songs or paste a YouTube link',
   'music.queueFull': 'Playlist is full (200 tracks).',
   'music.searchLimit': 'You have used all 10 searches today',

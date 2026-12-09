@@ -8,6 +8,8 @@ import { PhotoPanel } from './PhotoPanel';
 import { GroupPhotoHud } from './GroupPhotoHud';
 import { EventCard } from './EventCard';
 import { MusicPanel } from './MusicPanel';
+import { HudMenu, HudPin, type HudAction } from './HudMenu';
+import { useHudPins } from './hud-prefs';
 import { BackpackPanel } from './BackpackPanel';
 import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
@@ -640,6 +642,36 @@ function DataCredits() {
 }
 
 export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
+  useLocale();
+  const pins = useHudPins();
+  const state = useGameStore();
+  const actions: HudAction[] = [
+    {
+      id: 'backpack',
+      icon: '🎒',
+      key: 'B',
+      label: 'prep.bag',
+      run: () => state?.session.toggleBackpack(),
+      disabled: Boolean(state?.session.paused && !state.backpack),
+    },
+    {
+      id: 'photo',
+      icon: '📸',
+      key: 'P',
+      label: 'hud.photo',
+      run: () => state?.session.enterPhoto(),
+      disabled: Boolean(state?.session.paused),
+    },
+    {
+      id: 'autopilot',
+      icon: '🛵',
+      key: 'L',
+      label: 'hud.autopilotAction',
+      run: () => state?.session.toggleAutopilot(),
+      pressed: state?.autopilotOn,
+      disabled: Boolean(state?.session.paused),
+    },
+  ];
   const group = useGroupHud();
   const realDifficulty = useGameStore((s) => s?.difficultyId === 'real');
   const cutscene = useGameStore((s) => Boolean(s?.session.cutscene));
@@ -707,14 +739,25 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
           )}
         </div>
         {!fly && !paused && <StopMenu />}
-        {!fly && !photo && !cutscene && <BackpackPanel />}
-        {!fly && canPhoto && (
-          <button
-            className="hud-panel poi-button photo-entry"
-            onClick={() => useGameStore.getState()?.session.enterPhoto()}
-          >
-            {t('photo.entry')}
-          </button>
+        {!fly && !preparing && !photo && !cutscene && (
+          <div className="hud-pinbar">
+            <HudMenu actions={actions} />
+            <BackpackPanel />
+            {actions
+              .filter(
+                (action) =>
+                  action.id !== 'backpack' &&
+                  pins.includes(action.id) &&
+                  (action.id !== 'photo' || canPhoto),
+              )
+              .map((action) => (
+                <HudPin
+                  key={action.id}
+                  action={action}
+                  className={action.id === 'photo' ? 'photo-entry' : 'autopilot-entry'}
+                />
+              ))}
+          </div>
         )}
         {!fly && <MusicPanel visible={!photo && !finished && !cutscene} />}
         {!fly && <EventCard />}

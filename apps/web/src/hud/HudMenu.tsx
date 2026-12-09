@@ -1,0 +1,159 @@
+import { useEffect, useRef, useState } from 'react';
+import { t, type MessageKey } from '../i18n';
+import { setLocale, useLocale } from '../i18n/locale-store';
+import { resetPins, togglePin, useHudPins, type HudActionId } from './hud-prefs';
+
+export interface HudAction {
+  id: HudActionId;
+  icon: string;
+  key: string;
+  label: MessageKey;
+  run: () => void;
+  disabled?: boolean;
+  pressed?: boolean;
+}
+
+export function HudPin({ action, className = '' }: { action: HudAction; className?: string }) {
+  useLocale();
+  const label = `${action.icon} ${t(action.label)} (${action.key})`;
+  return (
+    <button
+      className={`hud-panel poi-button hud-pin ${className}`}
+      title={label}
+      aria-label={label}
+      aria-pressed={action.pressed}
+      disabled={action.disabled}
+      onClick={action.run}
+    >
+      <span aria-hidden="true">{action.icon}</span>
+      <kbd aria-hidden="true">{action.key}</kbd>
+      <span className="hud-pin-tooltip" aria-hidden="true">
+        {label}
+      </span>
+    </button>
+  );
+}
+
+export function HudMenu({ actions }: { actions: HudAction[] }) {
+  const locale = useLocale();
+  const pins = useHudPins();
+  const [view, setView] = useState<'menu' | 'settings' | null>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!view) return;
+    // Release any held throttle before capturing keyboard input for the dialog.
+    window.dispatchEvent(new Event('blur'));
+    dialog.current?.querySelector<HTMLElement>('button')?.focus();
+    const key = (event: KeyboardEvent) => {
+      event.stopImmediatePropagation();
+      if (event.code === 'Escape') {
+        event.preventDefault();
+        setView(null);
+        opener.current?.focus();
+      } else if (event.code === 'Tab') {
+        event.preventDefault();
+        const controls = Array.from(
+          dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input, select') ??
+            [],
+        );
+        const index = controls.indexOf(document.activeElement as HTMLElement);
+        controls[(index + (event.shiftKey ? -1 : 1) + controls.length) % controls.length]?.focus();
+      }
+    };
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  }, [view]);
+  const close = () => {
+    setView(null);
+    opener.current?.focus();
+  };
+  return (
+    <>
+      <button
+        ref={opener}
+        className="hud-panel poi-button hud-pin hud-menu-toggle"
+        aria-label={t('hud.menu')}
+        title={t('hud.menu')}
+        aria-haspopup="dialog"
+        aria-expanded={view !== null}
+        onClick={() => setView('menu')}
+      >
+        ☰
+      </button>
+      {view && (
+        <div className="poi-backdrop hud-menu-backdrop">
+          <div
+            ref={dialog}
+            className="hud-panel hud-menu-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hud-menu-title"
+          >
+            <header className="poi-heading">
+              <h2 id="hud-menu-title">{t(view === 'menu' ? 'hud.menu' : 'hud.settings')}</h2>
+              <button className="poi-button" onClick={close}>
+                {t('poi.close')}
+              </button>
+            </header>
+            {view === 'menu' ? (
+              <>
+                <div className="hud-menu-actions">
+                  {actions.map((action) => (
+                    <button
+                      key={action.id}
+                      className="poi-button hud-menu-action"
+                      disabled={action.disabled}
+                      aria-pressed={action.pressed}
+                      onClick={() => {
+                        close();
+                        action.run();
+                      }}
+                    >
+                      <span aria-hidden="true">{action.icon}</span>
+                      <span>{t(action.label)}</span>
+                      <kbd>{action.key}</kbd>
+                    </button>
+                  ))}
+                </div>
+                <button
+                  className="poi-button hud-settings-entry"
+                  onClick={() => setView('settings')}
+                >
+                  ⚙ {t('hud.settings')}
+                </button>
+              </>
+            ) : (
+              <>
+                <p>{t('hud.pinHelp')}</p>
+                <div className="hud-settings-pins">
+                  {actions.map((action) => (
+                    <label key={action.id}>
+                      <span aria-hidden="true">{action.icon}</span>
+                      <span>{t(action.label)}</span>
+                      <input
+                        type="checkbox"
+                        checked={pins.includes(action.id)}
+                        onChange={() => togglePin(action.id)}
+                      />
+                    </label>
+                  ))}
+                </div>
+                <button className="poi-button hud-reset" onClick={resetPins}>
+                  {t('hud.resetPins')}
+                </button>
+                <label className="hud-language">
+                  {t('hud.language')}
+                  <select value={locale} onChange={(event) => setLocale(event.target.value)}>
+                    <option value="vi">{t('hud.vietnamese')}</option>
+                    <option value="en">{t('hud.english')}</option>
+                  </select>
+                </label>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

@@ -1,4 +1,13 @@
 export const vi = {
+  'hud.vietnamese': 'Tiếng Việt',
+  'hud.english': 'English',
+  'hud.menu': 'Menu hành trình',
+  'hud.settings': 'Cài đặt',
+  'hud.pinHelp': 'Ghim nút thường dùng lên màn hình',
+  'hud.resetPins': 'Khôi phục mặc định',
+  'hud.language': 'Ngôn ngữ',
+  'hud.photo': 'Chụp ảnh',
+  'hud.autopilotAction': 'Tự lái',
   'music.youtubeSearch': 'Tìm bài hoặc dán link YouTube',
   'music.queueFull': 'Danh sách đã đầy (200 bài).',
   'music.searchLimit': 'Bạn đã dùng hết 10 lượt tìm hôm nay',
