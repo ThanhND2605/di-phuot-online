@@ -1,12 +1,21 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { createLocalProjection, sampleRouteAt } from '@phuot/shared';
 import type { Map as LibreMap, Marker } from 'maplibre-gl';
+import type { SimSession } from '../ride/sim-session';
 import type { FriendRide } from '../net/group-ride-sync';
 import { paletteFor, sampleRemoteRider } from '../world/RemoteRiders';
 import { t } from '../i18n';
 import { MiniMapContext, addMapLayers, mapProtocol, OPEN_FREE_MAP_STYLE_URL } from './map-shared';
 
-export function BigMap({ friends, close }: { friends: readonly FriendRide[]; close: () => void }) {
+export function BigMap({
+  friends,
+  close,
+  session,
+}: {
+  friends: readonly FriendRide[];
+  close: () => void;
+  session: SimSession | undefined;
+}) {
   const context = useContext(MiniMapContext);
   const dialog = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
@@ -19,6 +28,7 @@ export function BigMap({ friends, close }: { friends: readonly FriendRide[]; clo
     paint.current?.();
   }, [friends]);
   useEffect(() => {
+    session?.setHudOverlay('map', true);
     const opener = document.activeElement;
     window.dispatchEvent(new Event('blur'));
     dialog.current?.querySelector('button')?.focus();
@@ -40,10 +50,11 @@ export function BigMap({ friends, close }: { friends: readonly FriendRide[]; clo
     };
     window.addEventListener('keydown', key, true);
     return () => {
+      session?.setHudOverlay('map', false);
       window.removeEventListener('keydown', key, true);
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
     };
-  }, [close]);
+  }, [close, session]);
 
   useEffect(() => {
     const host = container.current;

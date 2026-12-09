@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefAttributes, type ButtonHTMLAttributes } from 'react';
+import type { SimSession } from '../ride/sim-session';
 import { t, type MessageKey } from '../i18n';
 import { setLocale, useLocale } from '../i18n/locale-store';
 import { resetPins, togglePin, useHudPins, type HudActionId } from './hud-prefs';
@@ -46,7 +47,13 @@ export function HudPin({
   );
 }
 
-export function HudMenu({ actions }: { actions: HudAction[] }) {
+export function HudMenu({
+  actions,
+  session,
+}: {
+  actions: HudAction[];
+  session: SimSession | undefined;
+}) {
   const locale = useLocale();
   const pins = useHudPins();
   const unread = actions.find((action) => action.id === 'chat' && !pins.includes('chat'))?.badge;
@@ -55,6 +62,7 @@ export function HudMenu({ actions }: { actions: HudAction[] }) {
   const dialog = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!view) return;
+    session?.setHudOverlay('menu', true);
     // Release any held throttle before capturing keyboard input for the dialog.
     window.dispatchEvent(new Event('blur'));
     dialog.current?.querySelector<HTMLElement>('button')?.focus();
@@ -62,6 +70,7 @@ export function HudMenu({ actions }: { actions: HudAction[] }) {
       event.stopImmediatePropagation();
       if (event.code === 'Escape') {
         event.preventDefault();
+        session?.setHudOverlay('menu', false);
         setView(null);
         opener.current?.focus();
       } else if (event.code === 'Tab') {
@@ -75,12 +84,17 @@ export function HudMenu({ actions }: { actions: HudAction[] }) {
       }
     };
     window.addEventListener('keydown', key, true);
-    return () => window.removeEventListener('keydown', key, true);
-  }, [view]);
-  const close = () => {
+    return () => {
+      window.removeEventListener('keydown', key, true);
+      session?.setHudOverlay('menu', false);
+    };
+  }, [view, session]);
+  function close() {
+    // Release synchronously before an action checks session.paused.
+    session?.setHudOverlay('menu', false);
     setView(null);
     opener.current?.focus();
-  };
+  }
   return (
     <>
       <button

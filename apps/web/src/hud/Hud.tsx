@@ -695,7 +695,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
       key: 'N',
       label: 'hud.bigMap',
       run: () => setBigMap(true),
-      disabled: Boolean(state?.session.paused),
+      disabled: Boolean(state?.session.pausedExceptHudOverlay),
     },
     {
       id: 'backpack',
@@ -703,7 +703,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
       key: 'B',
       label: 'prep.bag',
       run: () => state?.session.toggleBackpack(),
-      disabled: Boolean(state?.session.paused && !state.backpack),
+      disabled: Boolean(state?.session.pausedExceptHudOverlay && !state.backpack),
     },
     {
       id: 'photo',
@@ -711,7 +711,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
       key: 'P',
       label: 'hud.photo',
       run: () => state?.session.enterPhoto(),
-      disabled: Boolean(state?.session.paused),
+      disabled: Boolean(state?.session.pausedExceptHudOverlay),
     },
     {
       id: 'music',
@@ -739,7 +739,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
       label: 'hud.autopilotAction',
       run: () => state?.session.toggleAutopilot(),
       pressed: state?.autopilotOn,
-      disabled: Boolean(state?.session.paused),
+      disabled: Boolean(state?.session.pausedExceptHudOverlay),
     },
   ];
   const group = useGroupHud();
@@ -752,7 +752,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   const finished = useGameStore((s) => Boolean(s?.session.finished));
   const saveFailed = useGameStore((s) => Boolean(s?.session.saveFailed));
   const photo = useGameStore((s) => Boolean(s?.session.photo));
-  const canPhoto = useGameStore((s) => Boolean(s && !s.session.paused));
+  const canPhoto = useGameStore((s) => Boolean(s && !s.session.pausedExceptHudOverlay));
   const preparing = useGameStore((s) => s?.preparing);
   const paused = useGameStore(
     (s) =>
@@ -811,7 +811,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
         {!fly && !paused && <StopMenu />}
         {!fly && !preparing && !photo && !cutscene && (
           <div className="hud-pinbar" ref={setPinHost}>
-            <HudMenu actions={actions} />
+            <HudMenu actions={actions} session={state?.session} />
             <BackpackPanel />
             {actions
               .filter(
@@ -854,7 +854,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
       </div>
       {room && !finished && !cutscene && <GroupChat room={room} pinHost={pinHost} />}
       {room && !finished && !cutscene && <GroupPhotoHud room={room} />}
-      {bigMap && <BigMap friends={group.friends} close={closeBigMap} />}
+      {bigMap && <BigMap friends={group.friends} close={closeBigMap} session={state?.session} />}
       <RescueOverlay />
       {rescuing && stats.failed && (
         <p className="rescue-error" role="status">

@@ -107,7 +107,8 @@ for (const mobile of [false, true]) {
     await menu.click();
     await expect(dialog.getByRole('button', { name: en['hud.photo'] })).toBeVisible();
     await page.keyboard.press('KeyL');
-    await expect(page.locator('.autopilot-entry')).toHaveAttribute('aria-pressed', 'true');
+    // T28 F1: opening the menu stops autopilot; captured L cannot enable it again.
+    await expect(page.locator('.autopilot-entry')).toHaveAttribute('aria-pressed', 'false');
     await page.keyboard.press('Escape');
     await expect(menu).toBeFocused();
     await menu.click();

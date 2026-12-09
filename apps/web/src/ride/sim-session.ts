@@ -535,7 +535,20 @@ export class SimSession {
   get seed() {
     return this.tripSeed;
   }
+  private readonly hudOverlays = new Set<'menu' | 'map'>();
+  setHudOverlay(id: 'menu' | 'map', open: boolean) {
+    if (this.hudOverlays.has(id) === open) return;
+    if (open) this.hudOverlays.add(id);
+    else this.hudOverlays.delete(id);
+    // Match the backpack: stop only this rider, and never restore stale momentum.
+    if (open) this.ride.speedMps = this.rideSource.speedMps = 0;
+    this.publish(this.ride);
+  }
   get paused() {
+    return this.hudOverlays.size > 0 || this.pausedExceptHudOverlay;
+  }
+  // HUD actions must remain available inside the overlay that presents them.
+  get pausedExceptHudOverlay() {
     return (
       this.finished ||
       this.busChoice ||
@@ -558,7 +571,8 @@ export class SimSession {
       cutsceneActivity: this.cutscene?.definition.groupActivity ?? null,
       cutscene: Boolean(this.cutscene),
       photo: Boolean(this.photo),
-      paused: this.paused,
+      // HUD overlays pause only the local rider without changing group broadcasts.
+      paused: this.pausedExceptHudOverlay,
     });
   }
   menu: Poi | RouteStop | undefined;
