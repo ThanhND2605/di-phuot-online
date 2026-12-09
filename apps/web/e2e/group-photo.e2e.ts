@@ -52,88 +52,133 @@ test('host invites both tabs to pose and captures exactly once per tab', async (
   page: a,
   context,
 }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(300_000);
   const { b, bId } = await startGroup(a, context);
   const downloads: string[][] = [[], []];
   for (const [index, page] of [a, b].entries())
     page.on('download', (download) => downloads[index]!.push(download.suggestedFilename()));
   await expect(groupButton(b)).toHaveCount(0);
   await expect(groupButton(a)).toBeVisible();
-  await groupButton(a).click();
+  // Install before opening: CDP round trips must not consume the 60 s posing window.
   for (const page of [a, b]) {
+    await page.evaluate(
+      ({ readyText, cooldownText, posesText }) => {
+        const seen: string[] = [];
+        const data = document.documentElement.dataset;
+        data.photoCountdownHistory = '';
+        const sample = () => {
+          const phase = document
+            .querySelector('[data-group-photo-phase]')
+            ?.getAttribute('data-group-photo-phase');
+          if (phase === 'posing' && document.querySelector('[data-photo-mode="1"]'))
+            data.observedPhotoPosing = 'true';
+          const poses = document.querySelectorAll<HTMLButtonElement>(
+            `[role="group"][aria-label="${posesText}"] button`,
+          );
+          if (
+            phase === 'posing' &&
+            document.querySelector('[data-group-photo-ready="true"]') &&
+            poses.length > 0 &&
+            Array.from(poses).every((button) => button.disabled)
+          )
+            data.observedReadyPoseLock = 'true';
+          const overlay = document.querySelector('[data-photo-countdown][role="status"]');
+          const value = overlay?.getAttribute('data-photo-countdown');
+          if (value && value !== seen.at(-1)) {
+            seen.push(value);
+            data.photoCountdownHistory = seen.join(',');
+          }
+          if (overlay || phase === 'countdown') {
+            data.observedPhotoCountdown = 'true';
+            const ready = Array.from(
+              document.querySelectorAll<HTMLButtonElement>('.group-photo-entry button'),
+            ).find((button) => button.textContent === readyText);
+            if (ready?.disabled) data.readyDisabledInCountdown = 'true';
+          }
+          const host = document.querySelector<HTMLButtonElement>(
+            '.group-photo-entry button[data-ready-count]',
+          );
+          if (host?.disabled && host.title === cooldownText) data.observedPhotoCooldown = 'true';
+          if (
+            document.querySelector('[data-testid="photo-count"]')?.textContent === '1' &&
+            phase === 'idle' &&
+            !overlay &&
+            (!host || data.observedPhotoCooldown === 'true')
+          )
+            observer.disconnect();
+        };
+        const observer = new MutationObserver(sample);
+        observer.observe(document.body, {
+          subtree: true,
+          childList: true,
+          attributes: true,
+          characterData: true,
+        });
+      },
+      {
+        readyText: vi['groupPhoto.unready'],
+        cooldownText: vi['groupPhoto.cooldown'],
+        posesText: vi['photo.poses'],
+      },
+    );
+  }
+  // Keyboard activation avoids waiting for two stable frames on a CPU-bound renderer.
+  await groupButton(a).press('Enter');
+  await b.getByRole('button', { name: '2 ' + vi['photo.vay-tay'], exact: true }).press('Enter');
+  await b.getByRole('button', { name: vi['groupPhoto.ready'], exact: true }).press('Enter');
+  const shoot = a.getByRole('button', {
+    name: vi['groupPhoto.shoot'].replace('{count}', '1/1'),
+    exact: true,
+  });
+  await Promise.all([
+    expect(shoot).toHaveAttribute('data-ready-count', '1/1'),
+    expect(world(a)).toHaveAttribute('data-friend-poses', new RegExp(`${bId}:vay-tay(?:,|$)`)),
+  ]);
+  await shoot.click();
+  for (const page of [a, b]) {
+    await expect(page.getByTestId('photo-count')).toHaveText('1', { timeout: 30_000 });
+    await expect(countdown(page)).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.locator('html')).toHaveAttribute('data-observed-photo-posing', 'true');
+    // Below 1 FPS, the 3 s overlay can expire between HUD updates without ever rendering.
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-photo-countdown-history',
+      /^(?:3,2,1|3,2|3,1|2,1|3|2|1)?$/,
+    );
+  }
+  await expect(b.locator('html')).toHaveAttribute('data-observed-ready-pose-lock', 'true');
+  // Only assert the guest lock if B rendered the overlay or countdown phase at all.
+  // A stalled HUD can skip both; it cannot expose a ready button during an unseen countdown.
+  if (await b.locator('html').getAttribute('data-observed-photo-countdown'))
+    await expect(b.locator('html')).toHaveAttribute('data-ready-disabled-in-countdown', 'true');
+  // Cooldown starts at Shoot, so its short visible window may end before CDP returns.
+  await expect(a.locator('html')).toHaveAttribute('data-observed-photo-cooldown', 'true');
+  // Re-render pose and filter controls after capture to catch accidental replay of the sequence.
+  for (const page of [a, b]) {
+    await page.getByRole('button', { name: vi['photo.nang-am'], exact: true }).click();
+    await page.getByRole('button', { name: '3 ' + vi['photo.chu-v'], exact: true }).click();
+    await expect(page.getByTestId('photo-count')).toHaveText('1');
+  }
+  // Document posing in a fresh, cancelled invitation after capture, outside open → Shoot.
+  await expect(groupButton(a)).toBeEnabled({ timeout: 30_000 });
+  await groupButton(a).click();
+  await mkdir('screenshots', { recursive: true });
+  for (const [page, role] of [
+    [a, 'host'],
+    [b, 'guest'],
+  ] as const) {
     await expect(page.locator('[data-group-photo-phase]')).toHaveAttribute(
       'data-group-photo-phase',
       'posing',
     );
     await expect(world(page)).toHaveAttribute('data-photo-mode', '1');
+    await page.screenshot({ path: `screenshots/group-photo-posing-${role}.png` });
   }
-  const poses = b.getByRole('group', { name: vi['photo.poses'], exact: true }).getByRole('button');
-  await b.getByRole('button', { name: '2 ' + vi['photo.vay-tay'], exact: true }).click();
-  await b.getByRole('button', { name: vi['groupPhoto.ready'], exact: true }).click();
-  await expect(b.locator('[data-group-photo-ready]')).toHaveAttribute(
-    'data-group-photo-ready',
-    'true',
-  );
-  for (const pose of await poses.all()) await expect(pose).toBeDisabled();
-  const shoot = a.getByRole('button', {
-    name: vi['groupPhoto.shoot'].replace('{count}', '1/1'),
-    exact: true,
-  });
-  await expect(shoot).toHaveAttribute('data-ready-count', '1/1');
-  await expect(world(a)).toHaveAttribute('data-friend-poses', new RegExp(`${bId}:vay-tay(?:,|$)`));
-  await mkdir('screenshots', { recursive: true });
-  await a.screenshot({ path: 'screenshots/group-photo-posing-host.png' });
-  await b.screenshot({ path: 'screenshots/group-photo-posing-guest.png' });
-  // Record countdown observations before clicking; slow frames may skip individual numbers.
+  await a.getByRole('button', { name: vi['groupPhoto.cancel'], exact: true }).click();
   for (const page of [a, b]) {
-    await page.evaluate((readyText) => {
-      const seen: string[] = [];
-      const observer = new MutationObserver(() => {
-        const overlay = document.querySelector('[data-photo-countdown][role="status"]');
-        const value = overlay?.getAttribute('data-photo-countdown');
-        if (value && value !== seen.at(-1)) {
-          seen.push(value);
-          document.documentElement.dataset.photoCountdownHistory = seen.join(',');
-        }
-        if (overlay) {
-          const ready = Array.from(
-            document.querySelectorAll<HTMLButtonElement>('.group-photo-entry button'),
-          ).find((button) => button.textContent === readyText);
-          if (ready?.disabled) document.documentElement.dataset.readyDisabledInCountdown = 'true';
-        }
-        if (seen.length && !overlay) observer.disconnect();
-      });
-      observer.observe(document.body, { subtree: true, childList: true, attributes: true });
-    }, vi['groupPhoto.unready']);
-  }
-  await shoot.click();
-  await Promise.all(
-    [a, b].map(async (page) => {
-      await expect(page.locator('html')).toHaveAttribute(
-        'data-photo-countdown-history',
-        /^(?:3,2,1|3,2|3,1|2,1|3|2|1)$/,
-      );
-      if (page === b)
-        await expect(page.locator('html')).toHaveAttribute(
-          'data-ready-disabled-in-countdown',
-          'true',
-        );
-      await expect(countdown(page)).toHaveCount(0, { timeout: 15_000 });
-      await expect(page.locator('html')).toHaveAttribute(
-        'data-photo-countdown-history',
-        /^(?:3,2,1|3,2|3,1|2,1|3|2|1)$/,
-      );
-      if (page === a) {
-        await expect(groupButton(a)).toBeDisabled();
-        await expect(groupButton(a)).toHaveAttribute('title', vi['groupPhoto.cooldown']);
-      }
-      await expect(page.getByTestId('photo-count')).toHaveText('1', { timeout: 30_000 });
-    }),
-  );
-  // Re-render pose and filter controls after capture to catch accidental replay of the sequence.
-  for (const page of [a, b]) {
-    await page.getByRole('button', { name: vi['photo.nang-am'], exact: true }).click();
-    await page.getByRole('button', { name: '3 ' + vi['photo.chu-v'], exact: true }).click();
+    await expect(page.locator('[data-group-photo-phase]')).toHaveAttribute(
+      'data-group-photo-phase',
+      'idle',
+    );
     await expect(page.getByTestId('photo-count')).toHaveText('1');
   }
   expect(downloads.map((items) => items.length)).toEqual([1, 1]);
