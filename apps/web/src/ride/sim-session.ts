@@ -32,6 +32,7 @@ import {
 } from '@phuot/shared';
 import type {
   SeasonId,
+  StopPrices,
   PassportCatalogEntry,
   StampKey,
   Cutscene,
@@ -254,6 +255,9 @@ export class SimSession {
   private selectedSeasonId: SeasonId;
   get seasonId(): SeasonId {
     return this.selectedSeasonId;
+  }
+  get menuPrices(): StopPrices | undefined {
+    throw new Error('not implemented');
   }
   get economy() {
     // Giá thuyền là thuộc tính không enumerable trong content, nên giữ riêng khi tạo bảng mùa.
