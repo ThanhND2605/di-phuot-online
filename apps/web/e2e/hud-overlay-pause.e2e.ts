@@ -102,3 +102,39 @@ test('menu releases its pause before launching driving actions', async ({ page }
     }
   }
 });
+
+test('music shortcut stays behind the menu and big map overlays', async ({ page }) => {
+  await page.route('https://tiles.openfreemap.org/**', (route) =>
+    route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
+  );
+  await page.goto('/?km=0&difficulty=phuot&weather=clear&hour=12&seed=2&skipPrep=1');
+  await expect(page.locator('[data-world-ready]')).toHaveAttribute('data-world-ready', 'true', {
+    timeout: 60_000,
+  });
+  const musicEntry = page.locator('.music-entry');
+  const musicDialog = page.getByRole('dialog', { name: vi['music.title'] });
+  const menu = page.getByRole('dialog', { name: vi['hud.menu'] });
+
+  await page.locator('.hud-menu-toggle').click();
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('KeyM');
+  await expect(musicEntry).toHaveAttribute('aria-expanded', 'false');
+  await expect(musicDialog).toHaveCount(0);
+  expect(await menu.evaluate((dialog) => dialog.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+
+  await page.keyboard.press('KeyN');
+  const bigMap = page.getByTestId('big-map');
+  await expect(bigMap).toBeVisible();
+  await page.keyboard.press('KeyM');
+  await expect(musicEntry).toHaveAttribute('aria-expanded', 'false');
+  await expect(musicDialog).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(bigMap).toHaveCount(0);
+
+  await page.keyboard.press('KeyM');
+  await expect(musicDialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(musicDialog).toBeHidden();
+});

@@ -294,6 +294,10 @@ export function MusicPanel({
         !visible ||
         event.repeat ||
         event.code !== 'KeyM' ||
+        // The capture listener runs before overlay handlers, so leave M to the active modal.
+        document.querySelector(
+          '[role="dialog"][aria-labelledby="hud-menu-title"], [data-testid="big-map"]',
+        ) ||
         (event.target instanceof HTMLElement &&
           (event.target.isContentEditable || event.target.closest('input, textarea, select')))
       )
