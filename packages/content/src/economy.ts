@@ -1,5 +1,5 @@
 import { economySchema, maintenanceVndSchema } from '@phuot/shared';
-import type { FaultId, MaintenancePrices, MealItem } from '@phuot/shared';
+import type { FaultId, MaintenancePrices } from '@phuot/shared';
 
 export { economySchema, maintenanceVndSchema };
 
@@ -10,29 +10,52 @@ export const maintenanceVnd: MaintenancePrices = maintenanceVndSchema.parse({
   oil: 100_000,
 } satisfies MaintenancePrices);
 
+// Tại sao: khoảng ±20% quanh giá cũ, làm tròn hai đầu tới 5.000đ gần nhất,
+// cho phép giá ăn/ngủ dao động mà vẫn giữ mức chi tiêu quen thuộc.
 const values = {
   nhoQueBoatVnd: 150_000,
   // Giá xăng vùng cao nhỉnh hơn đồng bằng do vận chuyển tới các huyện xa.
   fuelPricePerL: 25_000,
   meals: [
     // Quán ăn bình dân trên tuyến thường bán cơm/phở khoảng 50 nghìn.
-    { id: 'com-pho', specialty: false, priceVnd: 50_000, satiety: 35, hydration: 10, stamina: 5 },
+    {
+      id: 'com-pho',
+      specialty: false,
+      priceRangeVnd: [40_000, 60_000],
+      satiety: 35,
+      hydration: 10,
+      stamina: 5,
+    },
     // Thắng cố là món đặc sản, thường có giá cao hơn bữa ăn phổ thông.
-    { id: 'thang-co', specialty: true, priceVnd: 80_000, satiety: 40, hydration: 15, stamina: 10 },
+    {
+      id: 'thang-co',
+      specialty: true,
+      priceRangeVnd: [65_000, 95_000],
+      satiety: 40,
+      hydration: 15,
+      stamina: 10,
+    },
     // Cháo ấu tẩu là đặc sản địa phương, phần ăn có giá khoảng 40 nghìn.
     {
       id: 'chao-au-tau',
       specialty: true,
-      priceVnd: 40_000,
+      priceRangeVnd: [30_000, 50_000],
       satiety: 25,
       hydration: 20,
       stamina: 10,
     },
     // Trà và nước đóng chai ở điểm du lịch thường khoảng 15 nghìn.
-    { id: 'tra', specialty: false, priceVnd: 15_000, satiety: 0, hydration: 35, stamina: 0 },
-  ] satisfies (MealItem & { id: string })[],
+    {
+      id: 'tra',
+      specialty: false,
+      priceRangeVnd: [10_000, 20_000],
+      satiety: 0,
+      hydration: 35,
+      stamina: 0,
+    },
+  ],
   // Homestay cơ bản tại Đồng Văn thường khoảng 250 nghìn một đêm.
-  lodgingPerNightVnd: 250_000,
+  lodgingRangeVnd: [200_000, 300_000],
   wakeMinuteOfDay: 360,
   repairPriceVnd: {
     // Vá săm ở huyện miền núi có công và vật tư khoảng 50 nghìn.

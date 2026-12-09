@@ -80,10 +80,15 @@ test('food menu buys a meal and fits a touch screen', async ({ page }) => {
   await page.keyboard.press('KeyE');
   const menu = page.getByRole('dialog');
   const before = await value(page, 'money');
-  await menu.getByRole('button', { name: new RegExp(vi['poi.com-pho']) }).click();
-  expect(await value(page, 'money')).toBe(
-    before - economy.meals.find((meal) => meal.id === 'com-pho')!.priceVnd,
-  );
+  const mealButton = menu.getByRole('button', { name: new RegExp(vi['poi.com-pho']) });
+  // HUD money uses vi-VN grouping (dots), followed by the currency label.
+  const displayed = (await mealButton.locator('small').innerText()).trim();
+  expect(displayed).toMatch(/^\d{1,3}(?:\.\d{3})*\s+đ$/);
+  const price = Number(displayed.replace(/\D/g, ''));
+  expect(price).toBeGreaterThan(0);
+  expect(price % 5_000).toBe(0);
+  await mealButton.click();
+  expect(await value(page, 'money')).toBe(before - price);
   await expect(menu.getByText(vi['poi.specialty'])).toHaveCount(
     economy.meals.filter((meal) => meal.specialty).length,
   );

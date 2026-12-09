@@ -91,7 +91,7 @@ export function StopMenu() {
   }, []);
   if (!snapshot) return null;
   const { session, nearbyPoi, nearbyStop, speedKmh, sim } = snapshot;
-  const { economy } = session;
+  const { economy, menuPrices } = session;
   const act = (action: () => string, success: MessageKey = 'poi.success') => {
     const result = action();
     setToast({ text: t(result === 'success' ? success : (results[result] ?? 'poi.unavailable')) });
@@ -172,7 +172,7 @@ export function StopMenu() {
                   </>
                 )}
                 {menu.kind === 'food' &&
-                  economy.meals.map((meal) => (
+                  menuPrices?.meals.map((meal) => (
                     <button
                       className="poi-button"
                       key={meal.id}
@@ -185,12 +185,12 @@ export function StopMenu() {
                       <small>{money(meal.priceVnd)}</small>
                     </button>
                   ))}
-                {menu.kind === 'lodging' && (
+                {menu.kind === 'lodging' && menuPrices && (
                   <button
                     className="poi-button"
                     onClick={() => act(() => session.stayOvernight(), 'poi.slept')}
                   >
-                    {t('poi.sleep')} · {money(economy.lodgingPerNightVnd)}
+                    {t('poi.sleep')} · {money(menuPrices.lodgingPerNightVnd)}
                   </button>
                 )}
                 {menu.kind === 'repair' &&

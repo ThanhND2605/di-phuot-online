@@ -11,7 +11,6 @@ async function contentDetails(page: Page) {
       foodKey: content.cutscenes.find((scene) => scene.id === 'ngo-nuong')!.shots[0]!.subtitles[0]!
         .key,
       food: content.haGiangPois.pois.find((poi) => poi.kind === 'food')!,
-      meal: content.economy.meals.find((meal) => meal.id === 'com-pho')!,
     };
   });
 }
@@ -128,8 +127,15 @@ test('buying one meal plays corn grilling after closing the menu and charges onc
   const menu = page.getByRole('dialog');
   await expect(menu).toBeVisible();
   const before = Number(await world.getAttribute('data-sim-money'));
-  await menu.getByRole('button', { name: new RegExp(vi['poi.com-pho']) }).click();
-  const expectedMoney = String(before - details.meal.priceVnd);
+  const mealButton = menu.getByRole('button', { name: new RegExp(vi['poi.com-pho']) });
+  // HUD money uses vi-VN grouping (dots), followed by the currency label.
+  const displayed = (await mealButton.locator('small').innerText()).trim();
+  expect(displayed).toMatch(/^\d{1,3}(?:\.\d{3})*\s+đ$/);
+  const price = Number(displayed.replace(/\D/g, ''));
+  expect(price).toBeGreaterThan(0);
+  expect(price % 5_000).toBe(0);
+  await mealButton.click();
+  const expectedMoney = String(before - price);
   await expect(world).toHaveAttribute('data-sim-money', expectedMoney);
   await expect(page.getByTestId('cutscene-overlay')).toBeHidden();
   await freezeClock(page);

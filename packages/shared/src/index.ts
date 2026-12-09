@@ -430,7 +430,14 @@ export {
 export type { Trip } from './trip/trip.ts';
 export { parseStopNamesEn } from './i18n/stop-names.ts';
 export { economySchema, maintenanceVndSchema } from './economy/schema.ts';
-export { seasonalEconomy } from './economy/season.ts';
+export {
+  PRICE_STEP_VND,
+  LODGING_ITEM_ID,
+  priceRangeVndSchema,
+  rollPriceVnd,
+  stopPrices,
+} from './economy/stop-price.ts';
+export type { PriceRangeVnd, StopPriceKey, StopPrices } from './economy/stop-price.ts';
 export { itemsSchema } from './economy/items.ts';
 export { bikesSchema } from './economy/bikes.ts';
 

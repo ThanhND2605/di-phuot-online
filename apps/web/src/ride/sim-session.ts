@@ -27,11 +27,13 @@ import {
   seededWeather,
   seasonForMonth,
   saveSeasonId,
-  seasonalEconomy,
+  stopPrices,
+  timeOfDay,
   forecastWeather,
 } from '@phuot/shared';
 import type {
   SeasonId,
+  StopPrices,
   PassportCatalogEntry,
   StampKey,
   Cutscene,
@@ -255,12 +257,17 @@ export class SimSession {
   get seasonId(): SeasonId {
     return this.selectedSeasonId;
   }
+  get menuPrices(): StopPrices | undefined {
+    if (!this.menu || !('osmId' in this.menu)) return undefined;
+    return stopPrices(this.content.economy, seasonById(this.seasonId), {
+      seed: this.seed,
+      stopId: this.menu.id,
+      day: timeOfDay(this.state.clockMin).day,
+    });
+  }
   get economy() {
-    // Giá thuyền là thuộc tính không enumerable trong content, nên giữ riêng khi tạo bảng mùa.
-    return {
-      ...seasonalEconomy(this.content.economy, seasonById(this.seasonId)),
-      nhoQueBoatVnd: this.content.economy.nhoQueBoatVnd,
-    };
+    // Tại sao: giá ăn/ngủ thuộc từng điểm/ngày; trả content giữ thuộc tính thuyền không enumerable.
+    return this.content.economy;
   }
   private get currentMonth(): number {
     return new Date(this.now()).getMonth() + 1;
@@ -983,7 +990,7 @@ export class SimSession {
   }
 
   buyMeal(id: string) {
-    const meal = this.economy.meals.find((item) => item.id === id);
+    const meal = this.menuPrices?.meals.find((item) => item.id === id);
     if (!meal || !this.menu || !('osmId' in this.menu) || this.menu.kind !== 'food')
       return 'unavailable';
     const status = this.finish(buyMeal(this.state, meal));
@@ -993,11 +1000,14 @@ export class SimSession {
 
   stayOvernight() {
     if (!this.menu || !('osmId' in this.menu) || this.menu.kind !== 'lodging') return 'unavailable';
+    // Tại sao: chốt giá trước khi ngủ vì hành động có thể chuyển sang ngày mới.
+    const prices = this.menuPrices;
+    if (!prices) return 'unavailable';
     const injured = (this.state.injury ?? 'none') !== 'none';
     const status = this.finish(
       stayOvernight(
         this.state,
-        this.economy.lodgingPerNightVnd,
+        prices.lodgingPerNightVnd,
         this.seasonalDifficulty,
         this.content.economy.wakeMinuteOfDay,
       ),

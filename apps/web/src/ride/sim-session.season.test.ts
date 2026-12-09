@@ -12,7 +12,16 @@ import {
   packLimits,
   seasonById,
 } from '@phuot/content';
-import { finalizePrep, type RideState, type Room, type SeasonId } from '@phuot/shared';
+import {
+  finalizePrep,
+  LODGING_ITEM_ID,
+  priceRangeVndSchema,
+  rollPriceVnd,
+  timeOfDay,
+  type RideState,
+  type Room,
+  type SeasonId,
+} from '@phuot/shared';
 import { useGameStore } from '../state/game-store';
 import { SimSession } from './sim-session';
 
@@ -138,38 +147,68 @@ it('rejects a season mismatch before changing a rejoin and adopts room season fo
   expect(target.toSave().seasonId).toBe('hoa-cai');
 });
 
-it.each([
-  ['hoa-cai', 300_000],
-  ['tam-giac-mach', 350_000],
-  ['nuoc-do', 250_000],
-] satisfies [SeasonId, number][])('charges the displayed homestay price in %s', (season, price) => {
-  const session = setup();
-  start(session, season);
-  visit(session, 'lodging');
-  const before = session.state.moneyVnd;
-  expect(session.economy.lodgingPerNightVnd).toBe(price);
-  expect(session.stayOvernight()).toBe('success');
-  expect(before - session.state.moneyVnd).toBe(session.economy.lodgingPerNightVnd);
-});
+it.each(['hoa-cai', 'tam-giac-mach', 'nuoc-do'] satisfies SeasonId[])(
+  'charges the displayed homestay price in %s',
+  (season) => {
+    const session = setup();
+    start(session, season);
+    visit(session, 'lodging');
+    const poi = session.menu;
+    if (poi === undefined) throw new Error('Thiếu homestay');
+    const prices = session.menuPrices;
+    if (prices === undefined) throw new Error('Thiếu bảng giá');
+    const price = rollPriceVnd(
+      priceRangeVndSchema.parse(Reflect.get(economy, 'lodgingRangeVnd')),
+      {
+        seed: session.seed,
+        stopId: poi.id,
+        day: timeOfDay(session.state.clockMin).day,
+        itemId: LODGING_ITEM_ID,
+      },
+      seasonById(season).lodgingPriceMul,
+    );
+    const before = session.state.moneyVnd;
+    expect(prices.lodgingPerNightVnd).toBe(price);
+    expect(session.stayOvernight()).toBe('success');
+    expect(before - session.state.moneyVnd).toBe(prices.lodgingPerNightVnd);
+  },
+);
 
-it.each([
-  ['hoa-dao', 55_000],
-  ['lua-chin', 50_000],
-] satisfies [SeasonId, number][])('charges the displayed meal price in %s', (season, price) => {
-  const session = setup();
-  start(session, season);
-  visit(session, 'food');
-  const meal = session.economy.meals.find((entry) => entry.id === 'com-pho');
-  if (meal === undefined) throw new Error('Thiếu cơm/phở');
-  const before = session.state.moneyVnd;
-  expect(meal.priceVnd).toBe(price);
-  expect(session.buyMeal(meal.id)).toBe('success');
-  expect(before - session.state.moneyVnd).toBe(meal.priceVnd);
-  expect(session.economy.fuelPricePerL).toBe(economy.fuelPricePerL);
-  expect(session.economy.repairPriceVnd).toEqual(economy.repairPriceVnd);
-  expect(session.economy.nhoQueBoatVnd).toBe(economy.nhoQueBoatVnd);
-  expect(session.economy.rescueFuelVnd).toBe(economy.rescueFuelVnd);
-});
+it.each(['hoa-dao', 'lua-chin'] satisfies SeasonId[])(
+  'charges the displayed meal price in %s',
+  (season) => {
+    const session = setup();
+    start(session, season);
+    visit(session, 'food');
+    const poi = session.menu;
+    if (poi === undefined) throw new Error('Thiếu quán ăn');
+    const prices = session.menuPrices;
+    if (prices === undefined) throw new Error('Thiếu bảng giá');
+    const meal = prices.meals.find((entry) => entry.id === 'com-pho');
+    if (meal === undefined) throw new Error('Thiếu cơm/phở');
+    const contentMeal = economy.meals.find((entry) => entry.id === meal.id);
+    if (contentMeal === undefined) throw new Error('Thiếu khoảng giá cơm/phở');
+    const price = rollPriceVnd(
+      priceRangeVndSchema.parse(Reflect.get(contentMeal, 'priceRangeVnd')),
+      {
+        seed: session.seed,
+        stopId: poi.id,
+        day: timeOfDay(session.state.clockMin).day,
+        itemId: meal.id,
+      },
+      seasonById(season).mealPriceMul,
+    );
+    const before = session.state.moneyVnd;
+    expect(meal.priceVnd).toBe(price);
+    expect(session.buyMeal(meal.id)).toBe('success');
+    expect(before - session.state.moneyVnd).toBe(meal.priceVnd);
+    expect(session.economy.fuelPricePerL).toBe(economy.fuelPricePerL);
+    expect(session.economy.repairPriceVnd).toEqual(economy.repairPriceVnd);
+    expect(session.economy.nhoQueBoatVnd).toBe(economy.nhoQueBoatVnd);
+    expect(session.economy.rescueFuelVnd).toBe(economy.rescueFuelVnd);
+    expect(session.economy.scenicRestMinutes).toBe(economy.scenicRestMinutes);
+  },
+);
 
 it('multiplies driving stamina loss by 1.2 in winter without reaching a clamp', () => {
   const losses = (['hoa-cai', 'lua-chin'] as const).map((season) => {
