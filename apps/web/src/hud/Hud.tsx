@@ -7,9 +7,12 @@ import { TripSummary } from './TripSummary';
 import { PhotoPanel } from './PhotoPanel';
 import { GroupPhotoHud } from './GroupPhotoHud';
 import { EventCard } from './EventCard';
+import { setMusicOpen, useMusicOpen } from './music-open';
 import { MusicPanel } from './MusicPanel';
+import { HudMenu, HudPin, type HudAction } from './HudMenu';
+import { useHudPins } from './hud-prefs';
 import { BackpackPanel } from './BackpackPanel';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { RefObject } from 'react';
 import { isNight, timeOfDay, weekday } from '@phuot/shared';
 import { t } from '../i18n';
@@ -22,9 +25,10 @@ import { useGameStore } from '../state/game-store';
 import type { AutopilotNotice } from '../state/game-store';
 import { FpsMeter } from '../world/FpsMeter';
 import type { WorldStats } from '../world/FpsMeter';
+import { BigMap } from './BigMap';
 import { MiniMap } from './MiniMap';
 import { StopMenu, money } from './StopMenu';
-import { hudAlertKey, resourceBarModel } from './hud-status';
+import { hudAlertKey, resourceBarModel, resourceGaugeLevel } from './hud-status';
 import type { HudResource } from './hud-status';
 import './hud.css';
 
@@ -153,7 +157,7 @@ function Speed({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   );
 }
 
-function ResourceBar({
+function ResourceGauge({
   resource,
   icon,
   label,
@@ -163,43 +167,81 @@ function ResourceBar({
   label: MessageKey;
 }) {
   const value = useGameStore((s) => s?.sim[resource]);
-  const fuel = resource === 'fuelL';
   const injury = useGameStore((s) => s?.sim.injury ?? 'none');
   const { max, fillPercent, capPercent, danger } = resourceBarModel(resource, value, injury);
+  const level = resourceGaugeLevel(resource, value, injury);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [held, setHeld] = useState(false);
+  const [touchInput, setTouchInput] = useState(false);
+  const cancelHold = () => {
+    clearTimeout(timer.current);
+    setHeld(false);
+  };
+  useEffect(() => () => clearTimeout(timer.current), []);
   return (
-    <div className={`hud-resource ${resource}${danger ? ' hud-danger' : ''}`}>
-      <span className="hud-icon" aria-hidden="true">
+    <div
+      className={`hud-gauge ${resource}${danger ? ' hud-danger' : ''}`}
+      role="progressbar"
+      tabIndex={0}
+      aria-label={t(label)}
+      aria-valuemin={0}
+      aria-valuemax={max}
+      aria-valuenow={value}
+      aria-describedby={`gauge-tip-${resource}`}
+      data-level={level}
+      data-fill-percent={fillPercent}
+      data-cap-percent={capPercent ?? undefined}
+      data-held={held}
+      data-touch={touchInput}
+      onPointerEnter={(event) => setTouchInput(event.pointerType === 'touch')}
+      onPointerDown={(event) => {
+        if (event.pointerType !== 'touch') return;
+        setTouchInput(true);
+        // Prevent touch focus from bypassing the deliberate long-press delay.
+        event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        clearTimeout(timer.current);
+        timer.current = setTimeout(() => setHeld(true), 400);
+      }}
+      onPointerUp={cancelHold}
+      onPointerCancel={cancelHold}
+      onLostPointerCapture={cancelHold}
+      onBlur={cancelHold}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      <svg viewBox="0 0 56 56" aria-hidden="true">
+        <circle className="gauge-track" cx="28" cy="28" r="23" />
+        <circle
+          className="gauge-fill"
+          cx="28"
+          cy="28"
+          r="23"
+          pathLength="100"
+          strokeDasharray={`${fillPercent} 100`}
+        />
+        {capPercent !== null && (
+          <circle
+            className="gauge-cap"
+            data-testid="hud-stamina-cap"
+            cx="28"
+            cy="28"
+            r="23"
+            pathLength="100"
+            strokeDasharray={`${100 - capPercent} ${capPercent}`}
+            strokeDashoffset={-capPercent}
+          />
+        )}
+      </svg>
+      <span className="gauge-icon" aria-hidden="true">
         {icon}
       </span>
-      <div className="hud-resource-body">
-        <div className="hud-resource-label">
-          <span>{t(label)}</span>
-          <strong>
-            <span data-testid={`hud-${resource}`}>
-              {value === undefined ? '—' : value.toFixed(fuel ? 2 : 1)}
-            </span>{' '}
-            {t(fuel ? 'hud.liter' : 'hud.percent')}
-          </strong>
-        </div>
-        <div
-          className="hud-track"
-          role="progressbar"
-          aria-label={t(label)}
-          aria-valuemin={0}
-          aria-valuemax={max}
-          aria-valuenow={value}
-        >
-          <span style={{ width: `${fillPercent}%` }} />
-          {capPercent !== null && (
-            <div
-              className="hud-stamina-cap"
-              data-testid="hud-stamina-cap"
-              style={{ left: `${capPercent}%`, width: `${100 - capPercent}%` }}
-              title={t('hud.injury')}
-            />
-          )}
-        </div>
-      </div>
+      <span className="gauge-tooltip" id={`gauge-tip-${resource}`} role="tooltip">
+        {t(label)}{' '}
+        <strong data-testid={`hud-${resource}`}>
+          {value === undefined ? '—' : value.toFixed(resource === 'fuelL' ? 2 : 1)}
+        </strong>{' '}
+        {t(resource === 'fuelL' ? 'hud.liter' : 'hud.percent')}
+      </span>
     </div>
   );
 }
@@ -479,7 +521,13 @@ function Wallet() {
   );
 }
 
-function GroupChat({ room }: { room: NonNullable<ReturnType<typeof getRoomStore>> }) {
+function GroupChat({
+  room,
+  pinHost,
+}: {
+  room: NonNullable<ReturnType<typeof getRoomStore>>;
+  pinHost: HTMLDivElement | null;
+}) {
   const started = useStore(room, (state) => state.status === 'started');
   // Keep the room's existing history across the lobby-to-ride transition.
   const chat = started ? getChatStore() : undefined;
@@ -515,7 +563,7 @@ function GroupChat({ room }: { room: NonNullable<ReturnType<typeof getRoomStore>
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [chat, room]);
-  return chat ? <ChatPanel store={chat} variant="hud" /> : null;
+  return chat ? <ChatPanel store={chat} variant="hud" pinHost={pinHost} /> : null;
 }
 
 function DataCredits() {
@@ -602,6 +650,98 @@ function DataCredits() {
 }
 
 export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
+  useLocale();
+  const pins = useHudPins();
+  const [bigMap, setBigMap] = useState(false);
+  const closeBigMap = useCallback(() => setBigMap(false), []);
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      const current = useGameStore.getState();
+      if (
+        event.code !== 'KeyN' ||
+        event.repeat ||
+        event.defaultPrevented ||
+        !current ||
+        current.preparing ||
+        current.menu ||
+        current.event ||
+        current.session.paused ||
+        document.querySelector('[role="dialog"], dialog[open]') ||
+        (event.target instanceof HTMLElement &&
+          (event.target.isContentEditable || event.target.closest('input, textarea, select')))
+      )
+        return;
+      event.preventDefault();
+      setBigMap(true);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
+  const state = useGameStore();
+  const [pinHost, setPinHost] = useState<HTMLDivElement | null>(null);
+  const musicOpen = useMusicOpen();
+  const chat =
+    state?.session.group && getRoomStore()?.getState().status === 'started'
+      ? getChatStore()
+      : undefined;
+  const unread = useSyncExternalStore(
+    (listener) => chat?.subscribe(listener) ?? (() => {}),
+    () => chat?.getState().unread ?? 0,
+  );
+  const actions: HudAction[] = [
+    {
+      id: 'map',
+      icon: '🗺️',
+      key: 'N',
+      label: 'hud.bigMap',
+      run: () => setBigMap(true),
+      disabled: Boolean(state?.session.pausedExceptHudOverlay),
+    },
+    {
+      id: 'backpack',
+      icon: '🎒',
+      key: 'B',
+      label: 'prep.bag',
+      run: () => state?.session.toggleBackpack(),
+      disabled: Boolean(state?.session.pausedExceptHudOverlay && !state.backpack),
+    },
+    {
+      id: 'photo',
+      icon: '📸',
+      key: 'P',
+      label: 'hud.photo',
+      run: () => state?.session.enterPhoto(),
+      disabled: Boolean(state?.session.pausedExceptHudOverlay),
+    },
+    {
+      id: 'music',
+      icon: '🎵',
+      key: 'M',
+      label: 'hud.music',
+      run: () => setMusicOpen(true),
+    },
+    ...(chat
+      ? [
+          {
+            id: 'chat' as const,
+            icon: '💬',
+            key: 'Enter',
+            label: 'chat.title' as const,
+            run: () => openChat(chat),
+            badge: unread,
+          },
+        ]
+      : []),
+    {
+      id: 'autopilot',
+      icon: '🛵',
+      key: 'L',
+      label: 'hud.autopilotAction',
+      run: () => state?.session.toggleAutopilot(),
+      pressed: state?.autopilotOn,
+      disabled: Boolean(state?.session.pausedExceptHudOverlay),
+    },
+  ];
   const group = useGroupHud();
   const realDifficulty = useGameStore((s) => s?.difficultyId === 'real');
   const cutscene = useGameStore((s) => Boolean(s?.session.cutscene));
@@ -612,7 +752,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   const finished = useGameStore((s) => Boolean(s?.session.finished));
   const saveFailed = useGameStore((s) => Boolean(s?.session.saveFailed));
   const photo = useGameStore((s) => Boolean(s?.session.photo));
-  const canPhoto = useGameStore((s) => Boolean(s && !s.session.paused));
+  const canPhoto = useGameStore((s) => Boolean(s && !s.session.pausedExceptHudOverlay));
   const preparing = useGameStore((s) => s?.preparing);
   const paused = useGameStore(
     (s) =>
@@ -651,28 +791,56 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
             </div>
           </>
         )}
-        <Speed stats={stats} fly={fly} />
-        {!fly && (
-          <section className="hud-resources hud-panel" aria-label={t('hud.resources')}>
-            {!preparing && <Wallet />}
-            <InjuryBadge />
-            <ResourceBar resource="fuelL" icon="⛽" label="hud.fuel" />
-            <ResourceBar resource="stamina" icon="ϟ" label="hud.stamina" />
-            <ResourceBar resource="satiety" icon="🍙" label="hud.satiety" />
-            <ResourceBar resource="hydration" icon="💧" label="hud.hydration" />
-          </section>
-        )}
+        <div className="hud-dashboard">
+          <Speed stats={stats} fly={fly} />
+          {!fly && (
+            <>
+              <section className="hud-resources" aria-label={t('hud.resources')}>
+                <ResourceGauge resource="fuelL" icon="⛽" label="hud.fuel" />
+                <ResourceGauge resource="stamina" icon="⚡" label="hud.stamina" />
+                <ResourceGauge resource="satiety" icon="🍜" label="hud.satiety" />
+                <ResourceGauge resource="hydration" icon="💧" label="hud.hydration" />
+              </section>
+              <div className="hud-dashboard-details">
+                {!preparing && <Wallet />}
+                <InjuryBadge />
+              </div>
+            </>
+          )}
+        </div>
         {!fly && !paused && <StopMenu />}
-        {!fly && !photo && !cutscene && <BackpackPanel />}
-        {!fly && canPhoto && (
-          <button
-            className="hud-panel poi-button photo-entry"
-            onClick={() => useGameStore.getState()?.session.enterPhoto()}
-          >
-            {t('photo.entry')}
-          </button>
+        {!fly && !preparing && !photo && !cutscene && (
+          <div className="hud-pinbar" ref={setPinHost}>
+            <HudMenu actions={actions} session={state?.session} />
+            <BackpackPanel />
+            {actions
+              .filter(
+                (action) =>
+                  action.id !== 'backpack' &&
+                  action.id !== 'chat' &&
+                  pins.includes(action.id) &&
+                  (action.id !== 'photo' || canPhoto),
+              )
+              .map((action) => (
+                <HudPin
+                  key={action.id}
+                  action={action}
+                  className={
+                    action.id === 'photo'
+                      ? 'photo-entry'
+                      : action.id === 'music'
+                        ? 'music-entry'
+                        : action.id === 'map'
+                          ? 'map-entry'
+                          : 'autopilot-entry'
+                  }
+                  aria-expanded={action.id === 'music' ? musicOpen : undefined}
+                  onClick={action.id === 'music' ? () => setMusicOpen(!musicOpen) : action.run}
+                />
+              ))}
+          </div>
         )}
-        {!fly && <MusicPanel visible={!photo && !finished && !cutscene} />}
+        {!fly && <MusicPanel pinHost={pinHost} visible={!photo && !finished && !cutscene} />}
         {!fly && <EventCard />}
         <footer className="hud-footer">
           <span>{t(fly ? 'world.controls' : 'ride.controls')}</span>
@@ -684,8 +852,9 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
           {stats.failed ? t('world.error') : !stats.ready ? t('app.loading') : ''}
         </div>
       </div>
-      {room && !finished && !cutscene && <GroupChat room={room} />}
+      {room && !finished && !cutscene && <GroupChat room={room} pinHost={pinHost} />}
       {room && !finished && !cutscene && <GroupPhotoHud room={room} />}
+      {bigMap && <BigMap friends={group.friends} close={closeBigMap} session={state?.session} />}
       <RescueOverlay />
       {rescuing && stats.failed && (
         <p className="rescue-error" role="status">

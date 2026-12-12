@@ -41,19 +41,14 @@ test('injured stamina uses a scale of 100 and first aid removes its cap marker',
           const track = Array.from(
             document.querySelectorAll<HTMLElement>('[role="progressbar"]'),
           ).find((element) => element.getAttribute('aria-label') === label);
-          const fill = track?.querySelector('span')?.getBoundingClientRect();
-          const cap = track
-            ?.querySelector('[data-testid="hud-stamina-cap"]')
-            ?.getBoundingClientRect();
-          const box = track?.getBoundingClientRect();
           const value = Number(document.querySelector('[data-testid="hud-stamina"]')?.textContent);
-          if (!box || box.width <= 0 || !fill || !cap || !Number.isFinite(value)) return false;
+          if (!track || !Number.isFinite(value)) return false;
           return (
             value > 0 &&
             value <= 70 &&
-            Math.abs(fill.width / box.width - value / 100) <= 0.03 &&
-            Math.abs((cap.left - box.left) / box.width - 0.7) <= 0.03 &&
-            Math.abs(cap.width / box.width - 0.3) <= 0.03
+            Math.abs(Number(track.getAttribute('aria-valuenow')) - value) <= 0.05 &&
+            Math.abs(Number(track.dataset.fillPercent) - value) <= 0.5 &&
+            Math.abs(Number(track.dataset.capPercent) - 70) <= 0.5
           );
         }, vi['hud.stamina']),
       { timeout: 15_000 },

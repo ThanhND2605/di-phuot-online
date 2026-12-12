@@ -1,3 +1,5 @@
+import { useHudPins } from './hud-prefs';
+import { HudPin } from './HudMenu';
 import { useEffect, useRef, useState } from 'react';
 import { items } from '@phuot/content';
 import { t } from '../i18n';
@@ -6,14 +8,27 @@ import { useGameStore } from '../state/game-store';
 import { PackTotals, icons } from '../prep/Pack';
 export function BackpackPanel() {
   const s = useGameStore();
+  const pins = useHudPins();
   const [toast, setToast] = useState<MessageKey>();
   const dialog = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const current = useGameStore.getState();
       if (!current || current.preparing || current.menu || current.event) return;
-      if (current.backpack && e.code === 'Escape') {
+      if (e.code === 'KeyB') {
+        if (
+          e.repeat ||
+          e.defaultPrevented ||
+          (current.session.paused && !current.backpack) ||
+          (e.target instanceof HTMLElement &&
+            (e.target.isContentEditable || e.target.closest('input, textarea, select'))) ||
+          (!current.backpack && document.querySelector('[role="dialog"]'))
+        )
+          return;
+        e.preventDefault();
+        current.session.toggleBackpack();
+      } else if (current.backpack && e.code === 'Escape') {
         e.preventDefault();
         if (!e.repeat) current.session.toggleBackpack();
       } else if (current.backpack && e.code === 'Tab') {
@@ -46,9 +61,10 @@ export function BackpackPanel() {
   }, []);
   useEffect(() => {
     if (s?.backpack) {
+      const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       dialog.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
-      const opener = button.current;
-      return () => opener?.focus();
+      return () =>
+        (document.querySelector<HTMLButtonElement>('.backpack-toggle') ?? opener)?.focus();
     }
   }, [s?.backpack]);
   useEffect(() => {
@@ -60,14 +76,19 @@ export function BackpackPanel() {
   if (!s || s.preparing) return null;
   return (
     <>
-      <button
-        ref={button}
-        className="hud-panel poi-button backpack-toggle"
-        disabled={Boolean(s.menu || s.event)}
-        onClick={() => s.session.toggleBackpack()}
-      >
-        🎒 {t('prep.bag')}
-      </button>
+      {pins.includes('backpack') && (
+        <HudPin
+          className="backpack-toggle"
+          action={{
+            id: 'backpack',
+            icon: '🎒',
+            key: 'B',
+            label: 'prep.bag',
+            disabled: Boolean(s.session.paused && !s.backpack),
+            run: () => s.session.toggleBackpack(),
+          }}
+        />
+      )}
       {s.backpack && (
         <div className="poi-backdrop">
           <div

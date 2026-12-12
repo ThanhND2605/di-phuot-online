@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import { setMusicOpen, toggleMusicOpen, useMusicOpen } from './music-open';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { MusicTrack } from '@phuot/shared';
 import { musicPlayer } from '../audio/music-player';
@@ -277,22 +279,32 @@ function YouTubeFrame() {
   );
 }
 
-export function MusicPanel({ visible }: { visible: boolean }) {
+export function MusicPanel({
+  visible,
+  pinHost,
+}: {
+  visible: boolean;
+  pinHost: HTMLDivElement | null;
+}) {
   useLocale();
-  const [open, setOpen] = useState(false);
+  const open = useMusicOpen();
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (
         !visible ||
         event.repeat ||
         event.code !== 'KeyM' ||
+        // The capture listener runs before overlay handlers, so leave M to the active modal.
+        document.querySelector(
+          '[role="dialog"][aria-labelledby="hud-menu-title"], [data-testid="big-map"]',
+        ) ||
         (event.target instanceof HTMLElement &&
           (event.target.isContentEditable || event.target.closest('input, textarea, select')))
       )
         return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      setOpen((value) => !value);
+      toggleMusicOpen();
     };
     window.addEventListener('keydown', key, true);
     return () => window.removeEventListener('keydown', key, true);
@@ -303,15 +315,9 @@ export function MusicPanel({ visible }: { visible: boolean }) {
       <YouTubeFrame />
       {visible && (
         <>
-          <button
-            className="hud-panel poi-button music-entry"
-            aria-expanded={open}
-            onClick={() => setOpen(!open)}
-          >
-            {t('music.entry')}
-          </button>
-          {!open && <NowPlaying compact />}
-          {open && <Library close={() => setOpen(false)} />}
+          {/* Anchor playback to the wrapping pinbar, including when Music is unpinned. */}
+          {!open && pinHost && createPortal(<NowPlaying compact />, pinHost)}
+          {open && <Library close={() => setMusicOpen(false)} />}
         </>
       )}
     </>

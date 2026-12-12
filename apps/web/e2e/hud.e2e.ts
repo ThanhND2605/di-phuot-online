@@ -4,6 +4,9 @@ import { vi } from '../src/i18n/vi';
 
 async function verifyReadouts(page: Page) {
   for (const id of ['hud-fuelL', 'hud-stamina', 'hud-clock', 'hud-speed']) {
+    if (id === 'hud-fuelL' || id === 'hud-stamina') {
+      await page.locator(id === 'hud-fuelL' ? '.hud-gauge.fuelL' : '.hud-gauge.stamina').focus();
+    }
     await expect(page.getByTestId(id)).toBeVisible();
   }
   // Read both sides in one browser task so a simulation publication cannot split the snapshot.

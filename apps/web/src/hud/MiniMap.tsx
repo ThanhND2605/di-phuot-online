@@ -1,20 +1,18 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { createLocalProjection, sampleRouteAt } from '@phuot/shared';
-import type { NetPos, Poi, RoadNetwork, Route } from '@phuot/shared';
-import type { ReactNode, RefObject } from 'react';
-import type { AddProtocolResponseData, GeoJSONSource, Map as LibreMap, Marker } from 'maplibre-gl';
+import type { NetPos } from '@phuot/shared';
+import type { ReactNode } from 'react';
+import type { GeoJSONSource, Map as LibreMap, Marker } from 'maplibre-gl';
 import { t } from '../i18n';
+import {
+  MiniMapContext,
+  type MiniMapData,
+  mapProtocol,
+  addMapLayers,
+  OPEN_FREE_MAP_STYLE_URL,
+} from './map-shared';
 import type { FriendRide } from '../net/group-ride-sync';
 import { paletteFor, sampleRemoteRider } from '../world/RemoteRiders';
-
-type MiniMapData = {
-  network: RoadNetwork;
-  route: Route;
-  pois: readonly Poi[];
-  position: RefObject<NetPos | null>;
-};
-
-const MiniMapContext = createContext<MiniMapData | null>(null);
 
 export function MiniMapProvider({
   value,
@@ -25,26 +23,6 @@ export function MiniMapProvider({
 }) {
   return <MiniMapContext.Provider value={value}>{children}</MiniMapContext.Provider>;
 }
-
-// Worker fetches keep browser-generated HTTP errors out of the game console as well.
-const MAP_NETWORK_WORKER = `
-self.onmessage = async ({ data: { url }, ports: [port] }) => {
-  const controller = new AbortController();
-  port.onmessage = () => controller.abort();
-  try {
-    const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) throw new Error('Map request failed: ' + response.status);
-    const data = await response.arrayBuffer();
-    port.postMessage({ data }, [data]);
-  } catch {
-    port.postMessage({ error: true });
-  } finally {
-    port.close();
-  }
-};
-`;
-const MAP_PROTOCOL = 'hud-map';
-const OPEN_FREE_MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 
 export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
   const context = useContext(MiniMapContext);
@@ -68,7 +46,6 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
     let map: LibreMap | undefined;
     let marker: Marker | undefined;
     const friendMarkers = new Map<string, Marker>();
-    let network: Worker | undefined;
     let removeProtocol: (() => void) | undefined;
     let timer: ReturnType<typeof setInterval> | undefined;
     let paintedPosition = '';
@@ -115,55 +92,7 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
 
         if (disposed || failed) return;
         libre.setWorkerUrl(worker.default);
-        const networkUrl = URL.createObjectURL(
-          new Blob([MAP_NETWORK_WORKER], { type: 'text/javascript' }),
-        );
-        network = new Worker(networkUrl);
-        URL.revokeObjectURL(networkUrl);
-        network.onerror = fail;
-        libre.addProtocol(
-          MAP_PROTOCOL,
-          (request, controller) =>
-            new Promise((resolve, reject) => {
-              const channel = new MessageChannel();
-              const finish = () => {
-                channel.port1.close();
-                controller.signal.removeEventListener('abort', abort);
-              };
-              const abort = () => {
-                channel.port1.postMessage('abort');
-                finish();
-                reject(new DOMException('Map request aborted', 'AbortError'));
-              };
-              channel.port1.onmessage = (
-                event: MessageEvent<{ data: ArrayBuffer; error?: boolean }>,
-              ) => {
-                finish();
-                if (event.data.error) {
-                  reject(new Error('Map request failed'));
-                  return;
-                }
-                try {
-                  const buffer = event.data.data;
-                  const data: AddProtocolResponseData =
-                    request.type === 'json'
-                      ? JSON.parse(new TextDecoder().decode(buffer))
-                      : request.type === 'string'
-                        ? new TextDecoder().decode(buffer)
-                        : buffer;
-                  resolve({ data });
-                } catch {
-                  reject(new Error('Invalid map response'));
-                }
-              };
-              controller.signal.addEventListener('abort', abort, { once: true });
-              network?.postMessage({ url: request.url.slice(MAP_PROTOCOL.length + 3) }, [
-                channel.port2,
-              ]);
-              if (controller.signal.aborted) abort();
-            }),
-        );
-        removeProtocol = () => libre.removeProtocol(MAP_PROTOCOL);
+        removeProtocol = mapProtocol(libre, 'hud-map', fail);
         map = new libre.Map({
           container: host,
           center: coordinates(),
@@ -172,7 +101,7 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
           attributionControl: { compact: true, customAttribution: t('world.attribution') },
           locale: { 'AttributionControl.ToggleAttribution': t('credits.title') },
           transformRequest: (url) => ({
-            url: /^https?:/.test(url) ? `${MAP_PROTOCOL}://${url}` : url,
+            url: /^https?:/.test(url) ? `hud-map://${url}` : url,
           }),
           // Attach the error listener before starting any style or tile requests.
           style: undefined,
@@ -199,91 +128,7 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
             }
           }
           try {
-            map.addSource('hud-route', {
-              type: 'geojson',
-              data: {
-                type: 'FeatureCollection',
-                features: roadNetwork.segments.map((segment) => ({
-                  type: 'Feature',
-                  properties: { segmentId: segment.id, main: segment.id === haGiangRoute.id },
-                  geometry: {
-                    type: 'LineString',
-                    coordinates: segment.points.map((point) => [point.lon, point.lat]),
-                  },
-                })),
-              },
-            });
-            map.addLayer({
-              id: 'hud-route-border',
-              type: 'line',
-              source: 'hud-route',
-              layout: { 'line-join': 'round', 'line-cap': 'round' },
-              paint: { 'line-color': '#ffffff', 'line-width': 7 },
-            });
-            map.addLayer({
-              id: 'hud-route-line',
-              type: 'line',
-              source: 'hud-route',
-              layout: { 'line-join': 'round', 'line-cap': 'round' },
-              paint: {
-                'line-color': ['case', ['get', 'main'], '#d9855b', '#829581'],
-                'line-width': ['case', ['get', 'main'], 4, 2],
-              },
-            });
-            map.addSource('hud-pois', {
-              type: 'geojson',
-              data: {
-                type: 'FeatureCollection',
-                features: pois.map((poi) => ({
-                  type: 'Feature',
-                  properties: { kind: poi.kind },
-                  geometry: { type: 'Point', coordinates: [poi.lon, poi.lat] },
-                })),
-              },
-            });
-            map.addLayer({
-              id: 'hud-pois',
-              type: 'circle',
-              source: 'hud-pois',
-              paint: {
-                'circle-radius': 3,
-                'circle-color': [
-                  'match',
-                  ['get', 'kind'],
-                  'fuel',
-                  '#dda078',
-                  'food',
-                  '#d6b861',
-                  'lodging',
-                  '#b8a2ce',
-                  '#80b5cf',
-                ],
-                'circle-stroke-color': '#ffffff',
-                'circle-stroke-width': 1,
-              },
-            });
-            map.addSource('hud-stops', {
-              type: 'geojson',
-              data: {
-                type: 'FeatureCollection',
-                features: haGiangRoute.stops.map((stop) => ({
-                  type: 'Feature',
-                  properties: {},
-                  geometry: { type: 'Point', coordinates: [stop.lon, stop.lat] },
-                })),
-              },
-            });
-            map.addLayer({
-              id: 'hud-stops',
-              type: 'circle',
-              source: 'hud-stops',
-              paint: {
-                'circle-radius': 5,
-                'circle-color': '#829581',
-                'circle-stroke-color': '#ffffff',
-                'circle-stroke-width': 2,
-              },
-            });
+            addMapLayers(map, roadNetwork, haGiangRoute, pois);
             const dot = document.createElement('div');
             dot.className = 'hud-map-player';
             marker = new libre.Marker({ element: dot }).setLngLat(coordinates()).addTo(map);
@@ -345,7 +190,6 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
       friendMarkers.clear();
       marker?.remove();
       map?.remove();
-      network?.terminate();
       removeProtocol?.();
     };
   }, [context]);

@@ -40,3 +40,15 @@ export function hudAlertKey(sim: {
   if (sim.faults.length > 0) return 'hud.breakdown';
   return undefined;
 }
+
+// Missing telemetry is neutral; an empty known resource still needs a warning.
+export function resourceGaugeLevel(
+  resource: HudResource,
+  value: number | undefined,
+  injury: InjuryLevel,
+): 'ok' | 'warn' | 'low' {
+  if (value === undefined) return 'ok';
+  const model = resourceBarModel(resource, value, injury);
+  if (model.danger || model.fillPercent < 25) return 'low';
+  return model.fillPercent < 50 ? 'warn' : 'ok';
+}
