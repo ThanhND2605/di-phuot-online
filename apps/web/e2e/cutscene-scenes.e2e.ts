@@ -3,6 +3,11 @@ import { vi } from '../src/i18n/vi';
 import { freezeClock } from './freeze-clock';
 
 const scenes = [
+  { id: 'do-xang', key: 'refueling', duration: 6 },
+  { id: 'an-com-pho', key: 'ricePho', duration: 6 },
+  { id: 'an-thang-co', key: 'thangCo', duration: 6 },
+  { id: 'an-chao-au-tau', key: 'auTau', duration: 6 },
+  { id: 'uong-tra', key: 'tea', duration: 6 },
   { id: 'ngo-nuong', key: 'cornGrill', duration: 6 },
   { id: 'so-cuu', key: 'firstAid', duration: 6 },
   { id: 'keo-xe', key: 'rescue', duration: 5 },
@@ -39,7 +44,14 @@ for (const { id, key, duration } of scenes) {
     await expect(overlay).toBeVisible();
     await expect(overlay.getByText(vi[`cutscene.${key}.line1`], { exact: true })).toBeVisible();
     // Step real frames with the clock paused: slow screenshots cannot consume the next subtitle.
-    if (key === 'homestay' || key === 'homestayCare') {
+    if (['refueling', 'ricePho', 'thangCo', 'auTau', 'tea'].includes(key)) {
+      await page.clock.runFor(700);
+      await page.screenshot({ path: `screenshots/t30-${id}-start.png` });
+      await page.clock.fastForward(3700);
+      await page.clock.runFor(32);
+      await expect(overlay.getByText(vi[`cutscene.${key}.line2`], { exact: true })).toBeVisible();
+      await page.screenshot({ path: `screenshots/t30-${id}-end.png` });
+    } else if (key === 'homestay' || key === 'homestayCare') {
       await page.screenshot({ path: `screenshots/cutscene-${id}.png` });
       await page.clock.runFor(2200);
       await expect(overlay.getByText(vi[`cutscene.${key}.line2`], { exact: true })).toBeVisible();

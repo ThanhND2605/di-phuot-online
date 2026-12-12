@@ -60,6 +60,7 @@ export class CutsceneStage {
   }
 
   private clearActors() {
+    for (const model of this.actors.values()) model.dispose?.();
     for (const rider of this.riders) rider.dispose();
     this.riders.length = 0;
     this.resources.clearHeads();
@@ -75,6 +76,7 @@ export class CutsceneStage {
     if (light === 'night') tint.setRGB(0.16, 0.23, 0.42);
     else tint.setRGB(1, 0.83, 0.68);
     if (this.grade.visible) this.group.add(this.grade);
+    const seated = state.actors.some((actor) => actor.look === 'stool');
     for (const actor of state.actors) {
       let model: StageModel;
       if (actor.kind === 'rider') {
@@ -87,10 +89,10 @@ export class CutsceneStage {
           group,
           pose(action, timeS) {
             // Retain the original mounted silhouette; on foot the bike is a separate prop.
-            rider.group.visible = action === 'sit';
-            walking.group.visible = action !== 'sit';
-            if (action === 'sit') rider.setPose(null, 'mounted');
-            else walking.pose(action, timeS);
+            rider.group.visible = action === 'sit' && !seated;
+            walking.group.visible = action !== 'sit' || seated;
+            if (action === 'sit' && !seated) rider.setPose(null, 'mounted');
+            else walking.pose(action, timeS, seated);
           },
         };
       } else {
@@ -119,7 +121,8 @@ export class CutsceneStage {
       const model = this.actors.get(actor.id)!;
       localToWorld(actor.position, this.frame, model.group.position);
       model.group.rotation.set(0, -worldHeading(actor.headingRad, this.frame.headingRad), 0);
-      model.pose(actor.action, state.shotTimeS);
+      // Pump counters continue across cuts; character gestures remain shot-local.
+      model.pose(actor.action, actor.kind === 'prop' ? tS : state.shotTimeS);
     }
     return state;
   }

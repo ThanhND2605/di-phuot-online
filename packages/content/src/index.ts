@@ -15,7 +15,7 @@ export { photoOptions } from './photo.ts';
 export { quickReactions } from './chat.ts';
 export type { QuickReaction } from './chat.ts';
 export { haGiangNetwork } from './network.ts';
-export { cutscenes } from './cutscenes.ts';
+export { cutscenes, mealCutscenes } from './cutscenes.ts';
 export { haGiangTrip } from './trip.ts';
 export { parseStopNamesEn, stopNamesEn } from './place-names.ts';
 export { seasons, seasonById } from './seasons.ts';

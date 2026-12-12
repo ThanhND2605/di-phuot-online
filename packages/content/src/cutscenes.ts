@@ -104,10 +104,91 @@ function homestay(care: boolean) {
   });
 }
 
+export const mealCutscenes: Readonly<Record<string, string>> = {
+  'com-pho': 'an-com-pho',
+  'thang-co': 'an-thang-co',
+  'chao-au-tau': 'an-chao-au-tau',
+  tra: 'uong-tra',
+};
+
+// A closer view keeps the serving hands, steam and pump digits legible on small screens.
+function closeShot(duration: number, key: string, actors: Actor[]) {
+  const result = shot(duration, key, actors);
+  for (const camera of result.camera.keyframes) {
+    camera.position.right *= 0.68;
+    camera.position.forward *= 0.68;
+    camera.position.up *= 0.72;
+  }
+  return result;
+}
+
+function meal(id: string, key: string, dish: string) {
+  const furniture = () => [
+    prop('house-front', 0, -2.8),
+    prop('cafe-table', 0, 0),
+    prop('stool', 0, -0.95),
+  ];
+  return parseCutscene({
+    id,
+    groupActivity: 'eating',
+    shots: [
+      closeShot(3, `cutscene.${key}.line1`, [
+        ...furniture(),
+        actor('player', 'rider', 'rider', frame(0, 0, -0.95, 'sit')),
+        actor('host', 'villager', 'tay-plain', frame(0, -0.8, 0, 'hand-over', Math.PI / 2)),
+        // The serving hand reaches the tabletop; the dish settles without passing through it.
+        actor(
+          dish,
+          'prop',
+          dish,
+          frame(0, -0.3, 0, 'idle', 0, 0.86),
+          frame(1.2, 0, 0, 'idle', 0, 0.72),
+        ),
+      ]),
+      closeShot(3, `cutscene.${key}.line2`, [
+        ...furniture(),
+        prop(dish, 0, 0, 0.72),
+        actor('player', 'rider', 'rider', frame(0, 0, -0.95, 'eat')),
+        actor('host', 'villager', 'tay-plain', frame(0, -1.2, 0, 'wave', Math.PI / 3)),
+      ]),
+    ],
+  });
+}
+
+function refueling() {
+  const setting = () => [
+    prop('fuel-pump', -2.4, -0.8),
+    prop('bike', 0, 0),
+    actor('player', 'rider', 'rider', frame(0, 1.2, -0.6, 'idle', -Math.PI / 6)),
+  ];
+  const pumpShot = (duration: number, key: string, action: 'hand-over' | 'wave') => {
+    const result = closeShot(duration, key, [
+      ...setting(),
+      // Leave room for the whole standing silhouette, not just its origin, beside the bike.
+      actor('attendant', 'villager', 'tay-plain', frame(0, -1.05, 0.3, action, Math.PI / 2)),
+    ]);
+    // Viewing from the attendant's side exposes both feet and the gap to the bike.
+    result.camera.keyframes = [
+      { atS: 0, position: point(-3.8, 6.8, 3), lookAt: point(-0.5, 0, 0.95) },
+      { atS: duration, position: point(-3.6, 6.5, 2.9), lookAt: point(-0.5, 0, 0.95) },
+    ];
+    return result;
+  };
+  return parseCutscene({
+    id: 'do-xang',
+    groupActivity: 'refueling',
+    shots: [
+      pumpShot(4, 'cutscene.refueling.line1', 'hand-over'),
+      pumpShot(2, 'cutscene.refueling.line2', 'wave'),
+    ],
+  });
+}
+
 // Presentation only: no simulation time, money, or resource effects belong here.
 export const cutscenes = [
   parseCutscene({
     id: 'nghi-chan',
+    groupActivity: 'resting',
     shots: [
       {
         durationS: 3,
@@ -171,7 +252,7 @@ export const cutscenes = [
             ],
           },
         ],
-        subtitles: [],
+        subtitles: [{ key: 'cutscene.restStop.arrival', fromS: 0, toS: 3 }],
       },
       {
         durationS: 3,
@@ -407,6 +488,11 @@ export const cutscenes = [
       ]),
     ],
   }),
+  refueling(),
+  meal('an-com-pho', 'ricePho', 'noodle-bowl'),
+  meal('an-thang-co', 'thangCo', 'thang-co-pot'),
+  meal('an-chao-au-tau', 'auTau', 'porridge-bowl'),
+  meal('uong-tra', 'tea', 'tea-set'),
   homestay(false),
   homestay(true),
 ];

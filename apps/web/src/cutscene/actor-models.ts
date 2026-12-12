@@ -7,12 +7,16 @@ import {
 import { createRiderHead } from '../ride/rider-look';
 import {
   BoxGeometry,
+  InstancedMesh,
+  Matrix4,
+  MeshBasicMaterial,
   CylinderGeometry,
   Group,
   Mesh,
   MeshLambertMaterial,
   SphereGeometry,
   TorusGeometry,
+  Vector3,
 } from 'three';
 import type { BufferGeometry } from 'three';
 
@@ -20,10 +24,20 @@ export type Action = Actor['keyframes'][number]['action'];
 export interface StageModel {
   readonly group: Group;
   pose(action: Action, timeS: number): void;
+  dispose?(): void;
 }
 
 /** Stage-owned resources: removing one NPC must not dispose geometry used by its neighbours. */
 export class ActorResources {
+  readonly steam = new MeshLambertMaterial({
+    color: '#fff7e9',
+    transparent: true,
+    opacity: 0.26,
+    depthWrite: false,
+  });
+  readonly digits = new MeshBasicMaterial({ color: '#b7ff98' });
+  readonly bowl = new CylinderGeometry(0.26, 0.14, 0.22, 16);
+  readonly disc = new CylinderGeometry(1, 1, 1, 16);
   readonly box = new BoxGeometry(1, 1, 1);
   readonly ball = new SphereGeometry(1, 12, 8);
   readonly skirt = new CylinderGeometry(0.29, 0.46, 0.48, 12);
@@ -81,6 +95,10 @@ export class ActorResources {
 
   dispose() {
     this.clearHeads();
+    this.steam.dispose();
+    this.digits.dispose();
+    this.bowl.dispose();
+    this.disc.dispose();
     this.box.dispose();
     this.ball.dispose();
     this.skirt.dispose();
@@ -173,7 +191,7 @@ export class VillagerModel implements StageModel {
     }
   }
 
-  pose(action: Action, timeS: number) {
+  pose(action: Action, timeS: number, seated = false) {
     const swing = Math.sin(timeS * 7);
     this.body.position.set(0, 0, 0);
     this.body.rotation.set(0, 0, 0);
@@ -202,12 +220,12 @@ export class VillagerModel implements StageModel {
         arm.rotation.x = 0.6;
         elbow.rotation.x = 1.9 + Math.sin(timeS * 3) * 0.12;
       }
-      if (action === 'sit' || action === 'kneel' || action === 'fix') {
-        leg.rotation.x = action === 'sit' ? Math.PI / 2 : 0.4;
-        knee.rotation.x = action === 'sit' ? -Math.PI / 2 : -1.8;
+      if (seated || action === 'sit' || action === 'kneel' || action === 'fix') {
+        leg.rotation.x = seated || action === 'sit' ? Math.PI / 2 : 0.4;
+        knee.rotation.x = seated || action === 'sit' ? -Math.PI / 2 : -1.8;
       }
     }
-    if (action === 'sit') this.body.position.y = -0.3;
+    if (seated || action === 'sit') this.body.position.y = -0.3;
     if (action === 'kneel' || action === 'fix') this.body.position.y = -0.38;
     if (action === 'push') this.body.rotation.x = -0.15;
     if (action === 'lie') {
@@ -229,7 +247,175 @@ export function createProp(resources: ActorResources, look = 'toolbox'): StageMo
     sy: number,
     sz: number,
   ) => p(resources.box, color, x, y, z, sx, sy, sz);
-  if (look === 'bike') {
+  let release = () => {};
+  let animate: (timeS: number) => void = () => {};
+  if (look === 'fuel-pump') {
+    box('#d45e45', 0, 0.65, 0, 0.7, 1.3, 0.6);
+    box(cream, 0, 1.5, 0, 0.95, 0.75, 0.65);
+    box(dark, 0, 1.56, -0.335, 0.85, 0.52, 0.025);
+    // Seven-segment instances share one draw call; only matrices change at five Hz.
+    const display = new InstancedMesh(resources.box, resources.digits, 63);
+    display.frustumCulled = false;
+    group.add(display);
+    release = () => display.dispose();
+    const matrix = new Matrix4();
+    const masks = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111];
+    const segments = [
+      [0, 1, 1],
+      [1, 0.5, 0],
+      [1, -0.5, 0],
+      [0, -1, 1],
+      [-1, -0.5, 0],
+      [-1, 0.5, 0],
+      [0, 0, 1],
+    ];
+    let tick = -1;
+    animate = (timeS) => {
+      const next = Math.floor(Math.min(timeS, 4) * 5);
+      if (tick === next) return;
+      tick = next;
+      for (let digit = 0; digit < 9; digit++) {
+        const row = digit < 4 ? 0 : 1;
+        const column = row === 0 ? digit : digit - 4;
+        const value = row === 0 ? Math.round(next * 12.5) : next * 2750;
+        const number = Math.floor(value / 10 ** ((row === 0 ? 3 : 4) - column)) % 10;
+        for (let seg = 0; seg < 7; seg++) {
+          const [x, y, horizontal] = segments[seg]!;
+          const visible = (masks[number]! & (1 << seg)) !== 0;
+          matrix.makeScale(
+            visible ? (horizontal ? 0.065 : 0.012) : 0,
+            horizontal ? 0.012 : 0.065,
+            0.008,
+          );
+          matrix.setPosition(
+            0.3 - column * 0.14 - x! * 0.036,
+            1.69 - row * 0.25 + y! * 0.075,
+            -0.355,
+          );
+          display.setMatrixAt(digit * 7 + seg, matrix);
+        }
+      }
+      display.instanceMatrix.needsUpdate = true;
+    };
+    box('#b7ff98', 0.095, 1.615, -0.355, 0.015, 0.015, 0.01);
+    // L beside the decimal row, and a currency bar beside the integer row.
+    box('#b7ff98', -0.32, 1.69, -0.355, 0.012, 0.11, 0.01);
+    box('#b7ff98', -0.345, 1.64, -0.355, 0.06, 0.012, 0.01);
+    box('#b7ff98', -0.35, 1.44, -0.355, 0.06, 0.012, 0.01);
+    // Route the hose outside the standing attendant, then through the near palm to the tank.
+    // All segments reuse the stage cylinder; vectors are needed only when building a shot.
+    const hoseSegment = (from: number[], to: number[], color: string, radius = 0.035) => {
+      const start = new Vector3(from[0], from[1], from[2]);
+      const end = new Vector3(to[0], to[1], to[2]);
+      const direction = end.sub(start);
+      const length = direction.length();
+      const middle = start.addScaledVector(direction, 0.5);
+      const segment = p(
+        resources.disc,
+        color,
+        middle.x,
+        middle.y,
+        middle.z,
+        radius,
+        length,
+        radius,
+      );
+      segment.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), direction.normalize());
+    };
+    hoseSegment([0.48, 1.05, 0], [0.65, 0.3, -0.7], dark);
+    hoseSegment([0.65, 0.3, -0.7], [1.5, 0.35, -1.5], dark);
+    hoseSegment([1.5, 0.35, -1.5], [1.86, 0.946, -1.44], dark);
+    hoseSegment([1.86, 0.946, -1.44], [2.25, 1.02, -1.05], dark, 0.055);
+    hoseSegment([2.25, 1.02, -1.05], [2.35, 0.9, -0.9], metal, 0.025);
+  } else if (look === 'cafe-table' || look === 'stool') {
+    const table = look === 'cafe-table';
+    const height = table ? 0.72 : 0.34;
+    const width = table ? 1.3 : 0.55;
+    box('#ad815c', 0, height - 0.045, 0, width, 0.09, table ? 0.9 : 0.5);
+    for (const x of [-1, 1])
+      for (const z of [-1, 1])
+        box(
+          '#735144',
+          x * (width / 2 - 0.09),
+          height / 2 - 0.045,
+          z * (table ? 0.32 : 0.16),
+          0.075,
+          height - 0.09,
+          0.075,
+        );
+  } else if (['noodle-bowl', 'thang-co-pot', 'porridge-bowl', 'tea-set'].includes(look)) {
+    const pot = look === 'thang-co-pot';
+    const tea = look === 'tea-set';
+    if (tea) {
+      p(resources.ball, '#79a998', 0, 0.19, 0, 0.23, 0.2, 0.23);
+      p(resources.disc, cream, 0, 0.38, 0, 0.16, 0.025, 0.16);
+      p(resources.ball, '#79a998', 0, 0.42, 0, 0.045, 0.04, 0.045);
+      p(resources.wheel, '#79a998', -0.22, 0.22, 0, 0.48, 0.48, 0.48);
+      p(resources.disc, '#79a998', 0.24, 0.22, 0, 0.06, 0.25, 0.06).rotation.z = -0.8;
+      for (const x of [-0.3, 0.3]) {
+        p(resources.bowl, cream, x, 0.055, -0.28, 0.4, 0.5, 0.4);
+        p(resources.disc, '#9d6436', x, 0.112, -0.28, 0.095, 0.01, 0.095);
+      }
+    } else {
+      p(
+        resources.bowl,
+        pot ? dark : cream,
+        0,
+        pot ? 0.17 : 0.11,
+        0,
+        pot ? 1.65 : 1,
+        pot ? 1.5 : 1,
+        pot ? 1.65 : 1,
+      );
+      p(
+        resources.disc,
+        look === 'porridge-bowl' ? '#b9a086' : '#b77b42',
+        0,
+        pot ? 0.34 : 0.225,
+        0,
+        pot ? 0.41 : 0.25,
+        0.015,
+        pot ? 0.41 : 0.25,
+      );
+      if (pot)
+        for (const x of [-0.48, 0.48]) p(resources.wheel, metal, x, 0.22, 0, 0.35, 0.35, 0.35);
+      for (const x of [-0.12, 0, 0.12]) {
+        p(
+          resources.ball,
+          pot ? '#735144' : '#73a961',
+          x,
+          pot ? 0.36 : 0.24,
+          0.06,
+          0.05,
+          0.025,
+          0.045,
+        );
+        if (look === 'noodle-bowl') box(cream, x, 0.24, -0.04, 0.025, 0.012, 0.18);
+      }
+      if (look === 'noodle-bowl')
+        for (const x of [0.29, 0.34]) box('#735144', x, 0.035, 0, 0.018, 0.018, 0.58);
+      if (look === 'porridge-bowl') box(metal, 0.27, 0.1, -0.06, 0.045, 0.02, 0.38);
+    }
+    const steam = Array.from({ length: 4 }, () => {
+      const puff = new Mesh(resources.ball, resources.steam);
+      group.add(puff);
+      return puff;
+    });
+    // Shared translucent material avoids per-puff updates and owns no textures.
+    animate = (timeS) => {
+      for (let i = 0; i < steam.length; i++) {
+        const phase = (timeS * 0.45 + i / steam.length) % 1;
+        const puff = steam[i]!;
+        puff.position.set(
+          Math.sin(timeS * 1.6 + i * 2) * 0.09,
+          0.3 + phase * 0.65,
+          Math.cos(i * 2) * 0.08,
+        );
+        const size = Math.sin(phase * Math.PI) * 0.1;
+        puff.scale.set(size, size * 1.7, size);
+      }
+    };
+  } else if (look === 'bike') {
     for (const z of [-0.67, 0.67]) p(resources.wheel, dark, 0, 0.35, z).rotation.y = Math.PI / 2;
     box(coral, 0, 0.7, 0, 0.45, 0.4, 1.15);
     box(dark, 0, 0.96, 0.25, 0.46, 0.12, 0.7);
@@ -329,8 +515,9 @@ export function createProp(resources: ActorResources, look = 'toolbox'): StageMo
   }
   return {
     group,
-    pose() {
-      /* Props are rigid; timeline supplies their transform. */
+    dispose: () => release(),
+    pose(_action, timeS) {
+      animate(timeS);
     },
   };
 }
