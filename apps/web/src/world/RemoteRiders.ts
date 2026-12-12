@@ -1,6 +1,6 @@
 import { remoteLabelScale } from './remote-label';
 import { directedSampleAt, sampleRouteAt, RIDE_ROAD_HALF_WIDTH_M } from '@phuot/shared';
-import type { NetPos, RoadNetwork, RideMotion } from '@phuot/shared';
+import type { CharacterLook, NetPos, RoadNetwork, RideMotion } from '@phuot/shared';
 import { CanvasTexture, Group, Sprite, SpriteMaterial, SRGBColorSpace } from 'three';
 import type { Camera } from 'three';
 import type { FriendRide } from '../net/group-ride-sync';
@@ -8,6 +8,16 @@ import { RiderModel, type RiderPalette } from '../ride/RiderModel';
 import { crashPose } from '../ride/crash-animation';
 import { getLocale } from '../i18n/locale-store';
 import { t, type Locale } from '../i18n';
+
+export function friendLook(friend: { userId: string; look?: CharacterLook }): CharacterLook {
+  void friend;
+  throw new Error('not implemented');
+}
+
+export function friendColor(friend: { userId: string; look?: CharacterLook }): string {
+  void friend;
+  throw new Error('not implemented');
+}
 
 const palettes: readonly RiderPalette[] = [
   { coral: '#b9a2ef', teal: '#94d9cc', yellow: '#ffe5a1' },

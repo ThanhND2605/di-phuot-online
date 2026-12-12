@@ -51,6 +51,7 @@ export function isRoomSignal(value: unknown): value is RoomSignal {
   );
 }
 export interface RoomChannel {
+  updateMe?(me: PresenceMember): Promise<void>;
   leave(): Promise<void>;
   sendStart(): Promise<void>;
   // Optional so older lobby and ride channels remain usable.
@@ -351,6 +352,9 @@ export function createLocalRoomTransport(deps?: LocalRoomDeps): RoomTransport {
             notify();
           }, 1000);
           return {
+            updateMe: async () => {
+              throw new Error('not implemented');
+            },
             leave: () => run(leave),
             sendSignal: (kind, data) =>
               run(() => {

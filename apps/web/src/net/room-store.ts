@@ -2,6 +2,7 @@ import { createStore } from 'zustand/vanilla';
 import {
   normalizeNickname,
   normalizeRoomCode,
+  type CharacterLook,
   type DifficultyId,
   type SeasonId,
   type LobbyMember,
@@ -22,6 +23,7 @@ export interface RoomSignalActions {
 }
 // Older ride-only consumers can describe their state without implementing signals.
 export interface RoomStoreState extends Partial<RoomSignalActions> {
+  setLook?(look: CharacterLook): Promise<void>;
   status: 'idle' | 'busy' | 'lobby' | 'started';
   userId: string | undefined;
   room: Room | undefined;
@@ -58,7 +60,9 @@ export function createRoomStore(
   transport: RoomTransport,
   now = Date.now,
   timers: RoomStoreTimers = defaultTimers,
+  options?: { getLook?: () => CharacterLook },
 ) {
+  void options; // Test-first API: getLook is intentionally not wired yet.
   let channel: RoomChannel | undefined;
   let generation = 0;
   // Motion is frequent and does not belong in reactive UI state.
@@ -199,6 +203,9 @@ export function createRoomStore(
 
     return {
       ...idle(),
+      setLook: async () => {
+        throw new Error('not implemented');
+      },
       create: (nickname, difficultyId, seasonId) => enter(nickname, difficultyId, false, seasonId),
       join: (nickname, code) => enter(nickname, { code }),
       rejoin: (nickname, code) => enter(nickname, { code }, true),

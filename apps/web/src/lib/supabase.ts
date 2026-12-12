@@ -321,6 +321,9 @@ export function createSupabaseRoomTransport(injected?: SupabaseRoomClient): Room
         );
         joined = true;
         return {
+          updateMe: async () => {
+            throw new Error('not implemented');
+          },
           leave: protect(leave),
           sendSignal: protect(async (kind, data) => {
             if (closed) throw new RoomTransportError('network');

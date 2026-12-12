@@ -6,6 +6,7 @@ import {
   sampleTrack,
   lagWarnings,
   networkLagWarnings,
+  type CharacterLook,
   type CrashTier,
   type GroupActivity,
   type NetPos,
@@ -18,6 +19,7 @@ import type { StoreApi } from 'zustand/vanilla';
 import type { RoomStoreState } from './room-store';
 
 export interface FriendRide {
+  look?: CharacterLook;
   userId: string;
   nickname: string;
   motion: RideMotion;
