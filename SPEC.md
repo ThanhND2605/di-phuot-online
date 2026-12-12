@@ -254,7 +254,7 @@ Lý do:
   - Claude chốt chi tiết (đổi được nếu người dùng muốn): tóc nam `crew`, `side-part`, `spiky`, `curly`; tóc nữ `bob`, `ponytail`, `long`, `twin-buns`; mũ `half`, `three-quarter`, `adventure`; 8 màu pastel theo id (không nhận mã màu tự do qua mạng). Đổi giới tính thì tóc về kiểu đầu tiên của giới mới. Lựa chọn trên máy là nguồn chính (tiếp tục chuyến cũ cũng dùng lựa chọn hiện tại; save chỉ là bản dự phòng khi máy không còn lựa chọn). Bạn dùng bản cũ không gửi ngoại hình thì hiện ngoại hình suy từ userId; ngoại hình hỏng trong Presence bị bỏ qua nhưng vẫn giữ người đó trong phòng. Xe và balo giữ màu như cũ; chấm bạn trên bản đồ lấy màu áo.
   - [x] K1a (M2): test chấp nhận schema ngoại hình, save, Presence. Test trước.
   - [x] K1b (M2): code shared cho K1a.
-  - [ ] K2 (M3): `RiderModel` nhận ngoại hình (nam/nữ, tóc hai dạng, mũ, màu), tháo mũ khi đứng; xem trước xoay; trang debug lưới nhân vật; ảnh chụp e2e.
+  - [x] K2 (M3): `RiderModel` nhận ngoại hình (nam/nữ, tóc hai dạng, mũ, màu), tháo mũ khi đứng; xem trước xoay; trang debug lưới nhân vật; ảnh chụp e2e.
   - [ ] K3a (M2): mục Nhân vật ở màn chuẩn bị (chọn, xem trước, lưu máy, ghi save), i18n, e2e.
   - [ ] K3b (M2): dùng ngoại hình cho xe mình, hoạt cảnh, chụp ảnh.
   - [ ] K3c (M2): Presence gửi ngoại hình khi vào phòng/đổi; bạn bè thấy đúng nhân vật (3D, ảnh nhóm, bản đồ); e2e nhóm.
