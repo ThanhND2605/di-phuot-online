@@ -250,9 +250,14 @@ Lý do:
   - Ngoại hình là dữ liệu có Zod schema trong `shared`; lưu trên máy và trong save.
   - Chơi nhóm: gửi ngoại hình qua Presence khi vào phòng hoặc khi đổi (không gửi mỗi khung hình); bạn bè thấy đúng nhân vật của nhau. Không thêm bảng DB.
   - Cùng một ngoại hình dùng cho lúc lái, hoạt cảnh, chế độ chụp ảnh và ảnh nhóm.
-  - [ ] K1 (M2): schema ngoại hình + test. Test trước.
-  - [ ] K2 (M3): model chibi nữ, các kiểu tóc, kiểu mũ, đổi màu trang phục (procedural hoặc GLB CC0 ≤ 2MB mỗi file); tóc che bởi mũ khi lái phải trông hợp lý; ảnh chụp e2e.
-  - [ ] K3 (M2): màn chọn nhân vật, lưu, Presence, i18n, e2e.
+  - Người dùng chốt 2026-12-12: dựng **procedural** bằng khối hình như `RiderModel` (không GLB); **tháo mũ khi đứng** (tạo dáng chụp ảnh, hoạt cảnh đứng), lúc lái và lúc ngã vẫn đội mũ, nên mỗi kiểu tóc có hai dạng (dưới mũ, tháo mũ); **chỉ đổi nhân vật ở màn chuẩn bị** (cả phòng chờ nhóm trước khi xuất phát), không đổi lúc đang chơi.
+  - Claude chốt chi tiết (đổi được nếu người dùng muốn): tóc nam `crew`, `side-part`, `spiky`, `curly`; tóc nữ `bob`, `ponytail`, `long`, `twin-buns`; mũ `half`, `three-quarter`, `adventure`; 8 màu pastel theo id (không nhận mã màu tự do qua mạng). Đổi giới tính thì tóc về kiểu đầu tiên của giới mới. Lựa chọn trên máy là nguồn chính (tiếp tục chuyến cũ cũng dùng lựa chọn hiện tại; save chỉ là bản dự phòng khi máy không còn lựa chọn). Bạn dùng bản cũ không gửi ngoại hình thì hiện ngoại hình suy từ userId; ngoại hình hỏng trong Presence bị bỏ qua nhưng vẫn giữ người đó trong phòng. Xe và balo giữ màu như cũ; chấm bạn trên bản đồ lấy màu áo.
+  - [ ] K1a (M2): test chấp nhận schema ngoại hình, save, Presence. Test trước.
+  - [ ] K1b (M2): code shared cho K1a.
+  - [ ] K2 (M3): `RiderModel` nhận ngoại hình (nam/nữ, tóc hai dạng, mũ, màu), tháo mũ khi đứng; xem trước xoay; trang debug lưới nhân vật; ảnh chụp e2e.
+  - [ ] K3a (M2): mục Nhân vật ở màn chuẩn bị (chọn, xem trước, lưu máy, ghi save), i18n, e2e.
+  - [ ] K3b (M2): dùng ngoại hình cho xe mình, hoạt cảnh, chụp ảnh.
+  - [ ] K3c (M2): Presence gửi ngoại hình khi vào phòng/đổi; bạn bè thấy đúng nhân vật (3D, ảnh nhóm, bản đồ); e2e nhóm.
 - [ ] **T30 Hoạt cảnh nghỉ ngơi, đổ xăng, ăn uống.** Dùng bộ phát hoạt cảnh của T23. Hiện có `nghi-chan` trong `packages/content/src/cutscenes.ts` nhưng chưa gắn vào hành động nào; ăn và đổ xăng chưa có hoạt cảnh.
   - Đổ xăng: nhân viên bơm, đồng hồ cột bơm chạy số. Ăn: ngồi bàn quán, bát bốc khói, khác nhau theo món (phở/cơm, thắng cố, cháo ấu tẩu). Nghỉ: gắn `nghi-chan` vào hành động nghỉ chân.
   - Mỗi hoạt cảnh 3–8 giây, bỏ qua được như T23; chỉ là trình diễn, không đổi tiền/thời gian/chỉ số. Chơi nhóm: chỉ người thực hiện xem.
