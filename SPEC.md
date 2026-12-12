@@ -262,11 +262,11 @@ Lý do:
   - Đổ xăng: nhân viên bơm, đồng hồ cột bơm chạy số. Ăn: ngồi bàn quán, bát bốc khói, khác nhau theo món (phở/cơm, thắng cố, cháo ấu tẩu). Nghỉ: gắn `nghi-chan` vào hành động nghỉ chân.
   - Mỗi hoạt cảnh 3–8 giây, bỏ qua được như T23; chỉ là trình diễn, không đổi tiền/thời gian/chỉ số. Chơi nhóm: chỉ người thực hiện xem.
   - Người dùng chốt 2026-12-13: mỗi món có cảnh riêng: `an-com-pho`, `an-thang-co`, `an-chao-au-tau`, và **Trà** có cảnh `uong-tra` (ngồi bàn, ấm chén bốc khói); bản đồ món → cảnh là dữ liệu `mealCutscenes` trong `packages/content`. Cảnh `ngo-nuong` giữ trong dữ liệu nhưng không gắn vào món nào. Đổ xăng phát cảnh `do-xang` **mọi lần đổ** (cả "Đổ đầy" và "+1 lít"). Chơi nhóm: thêm trạng thái riêng `refueling` ("Đang đổ xăng") và `resting` ("Đang nghỉ chân") vào đồng bộ nhóm; ăn/uống trà là `eating`. Hành động thất bại (thiếu tiền, không có hàng) thì không phát cảnh.
-  - [ ] H1 (M3): ba hoạt cảnh + gắn vào hành động; e2e + ảnh chụp.
-    - [ ] H1a-1 (M2): test chấp nhận shared + content (trạng thái nhóm mới, schema, 5 cảnh mới, `mealCutscenes`). Test trước.
-    - [ ] H1a-2 (M2): test chấp nhận sim-session (đổ xăng/ăn/nghỉ gắn đúng cảnh, không đổi kết quả mô phỏng, trạng thái nhóm). Test trước.
-    - [ ] H1b (M3): dựng 5 cảnh + đạo cụ (cột bơm có đồng hồ chạy số, bàn ghế quán, món ăn bốc khói, ấm trà); e2e ảnh chụp.
-    - [ ] H1c (M2): gắn cảnh vào hành động, trạng thái nhóm mới + i18n, e2e kích hoạt.
+  - [x] H1 (M3): ba hoạt cảnh + gắn vào hành động; e2e + ảnh chụp.
+    - [x] H1a-1 (M2): test chấp nhận shared + content (trạng thái nhóm mới, schema, 5 cảnh mới, `mealCutscenes`). Test trước.
+    - [x] H1a-2 (M2): test chấp nhận sim-session (đổ xăng/ăn/nghỉ gắn đúng cảnh, không đổi kết quả mô phỏng, trạng thái nhóm). Test trước.
+    - [x] H1b (M3): dựng 5 cảnh + đạo cụ (cột bơm có đồng hồ chạy số, bàn ghế quán, món ăn bốc khói, ấm trà); e2e ảnh chụp.
+    - [x] H1c (M2): gắn cảnh vào hành động, trạng thái nhóm mới + i18n, e2e kích hoạt.
   - [ ] H2 (M3): **hoạt cảnh tại điểm hộ chiếu** (người dùng chốt 2026-12-08): dừng ở mỗi điểm đóng dấu hộ chiếu (T19) thì có một cảnh quay riêng cho địa điểm đó: camera lướt quanh công trình/cảnh đặc trưng (Cổng trời Quản Bạ, Núi đôi, Dốc Thẩm Mã, Nhà Vương, Phố cổ Đồng Văn, Mã Pí Lèng nhìn xuống sông Nho Quế, Cột cờ Lũng Cú, ...), nhân vật tạo dáng, kết bằng con dấu hộ chiếu. Mỗi điểm một định nghĩa hoạt cảnh trong `packages/content`; chỉ phát lần đầu đóng dấu, xem lại được từ hộ chiếu. Làm sau T32 G3 (cần model công trình của điểm check-in).
 - [ ] **T31 Đi đôi và đổi lái (chơi nhóm).** Người dùng chốt 2026-12-08: người ngồi sau là **một người chơi thật khác trong phòng** (không có bạn đồng hành do máy điều khiển). Chơi một mình thì không có đi đôi. Mọi thứ làm **như ngoài đời thật**.
   - **Chọn từ đầu:** ở lobby/màn chuẩn bị, hai người trong phòng ghép thành một cặp "đi đôi" (một người mời, người kia đồng ý) và chọn ai lái trước. Cặp chỉ thuê/chuẩn bị **một xe**. Từ lúc xuất phát, cặp đó luôn chỉ có một xe; không có xe thứ hai cất sẵn.
