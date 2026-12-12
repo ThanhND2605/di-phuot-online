@@ -13,7 +13,7 @@ import { SimSession } from './sim-session';
 import { useGameStore } from '../state/game-store';
 
 const sceneIds = [
-  'ngo-nuong',
+  'an-com-pho',
   'sua-xe',
   'ngu-homestay',
   'ngu-homestay-cham-soc',
@@ -35,6 +35,7 @@ function setup(kind: Poi['kind'] = 'food', ids = sceneIds, weather = 'clear') {
     offsetM: 0,
   };
   const ride = { distM: poi.distM, lateralM: 0, speedMps: 0, leanRad: 0 };
+  const mealMapping = { mealCutscenes: { 'com-pho': 'an-com-pho' } };
   const session = new SimSession(
     defaultMotorbike,
     difficulties,
@@ -42,6 +43,7 @@ function setup(kind: Poi['kind'] = 'food', ids = sceneIds, weather = 'clear') {
     ride,
     {
       economy,
+      ...mealMapping,
       haGiangPois: { ...haGiangPois, pois: [poi] },
       cutscenes: ids.map((id) =>
         parseCutscene({
@@ -105,7 +107,7 @@ it('queues a successful meal until closing, deduplicates it and plays again on a
   const save = vi.spyOn(session, 'saveNow');
   session.closeMenu();
   expect(save).toHaveBeenCalledTimes(1);
-  expectScene(session, 'ngo-nuong');
+  expectScene(session, 'an-com-pho');
   expect(snapshot(session)).toEqual(beforeClose);
   session.endCutscene();
   expect(session.cutscene).toBeUndefined();
@@ -113,7 +115,7 @@ it('queues a successful meal until closing, deduplicates it and plays again on a
   session.openMenu(poi);
   expect(session.buyMeal(mealId())).toBe('success');
   session.closeMenu();
-  expectScene(session, 'ngo-nuong');
+  expectScene(session, 'an-com-pho');
 });
 
 it.each(['money', 'menu', 'meal'] as const)('does not queue a meal rejected by %s', (reason) => {
@@ -307,7 +309,7 @@ it.each([true, false])(
     expect(session.toSave().pendingEventIds).toEqual([fogEvent.id]);
     session.closeMenu();
     if (hasContent) {
-      expectScene(session, 'ngo-nuong');
+      expectScene(session, 'an-com-pho');
       expect(session.event).toBeUndefined();
       session.endCutscene();
     }
