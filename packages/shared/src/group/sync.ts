@@ -11,6 +11,8 @@ export const GROUP_ACTIVITIES = [
   'first-aid',
   'photo',
   'busy',
+  'refueling',
+  'resting',
   'finished',
 ] as const;
 export type GroupActivity = (typeof GROUP_ACTIVITIES)[number];

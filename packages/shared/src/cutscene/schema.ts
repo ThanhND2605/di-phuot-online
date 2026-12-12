@@ -35,6 +35,13 @@ const propLooks = [
   'sleeping-mat',
   'lantern',
   'house-front',
+  'fuel-pump',
+  'cafe-table',
+  'stool',
+  'noodle-bowl',
+  'thang-co-pot',
+  'porridge-bowl',
+  'tea-set',
 ];
 export const ActorSchema = z
   .object({
@@ -126,6 +133,8 @@ const CutsceneGroupActivitySchema = z.enum([
   'sleeping',
   'first-aid',
   'rescue',
+  'refueling',
+  'resting',
 ]);
 export type CutsceneGroupActivity = z.infer<typeof CutsceneGroupActivitySchema>;
 
