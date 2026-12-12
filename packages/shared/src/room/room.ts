@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CharacterLookSchema } from '../character/look.ts';
 import { SeasonIdSchema } from '../season/season.ts';
 import { DifficultyParamsSchema } from '../sim/types.ts';
 
@@ -26,6 +27,8 @@ export const PresenceMemberSchema = z.object({
   userId: z.uuid(),
   nickname: z.string().refine((value) => normalizeNickname(value) === value),
   joinedAt: z.number().int().nonnegative(),
+  // Invalid appearance from a peer must not hide their presence in the room.
+  look: CharacterLookSchema.optional().catch(undefined),
 });
 
 export type Room = z.infer<typeof RoomSchema>;

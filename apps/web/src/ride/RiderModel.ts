@@ -1,3 +1,5 @@
+import { DEFAULT_CHARACTER_LOOK, characterColorHex, type CharacterLook } from '@phuot/shared';
+import { createRiderHead } from './rider-look';
 import type { CrashPose } from './crash-animation';
 import type { RideState, RouteSample } from '@phuot/shared';
 import {
@@ -34,14 +36,20 @@ export class RiderModel {
   private geometries = new Set<BufferGeometry>();
   private materials = new Set<MeshLambertMaterial>();
 
-  constructor(palette?: RiderPalette) {
+  private appearance!: ReturnType<typeof createRiderHead>;
+  private currentLook = DEFAULT_CHARACTER_LOOK;
+  private personGeometries = new Set<BufferGeometry>();
+  private personMaterials = new Set<MeshLambertMaterial>();
+
+  private palette?: RiderPalette;
+
+  constructor(palette?: RiderPalette, look: CharacterLook = DEFAULT_CHARACTER_LOOK) {
+    this.palette = palette;
     this.group.add(this.lean);
     const coral = this.material(palette?.coral ?? '#ff795e');
-    const teal = this.material(palette?.teal ?? '#36c9bd');
     const yellow = this.material(palette?.yellow ?? '#ffe078');
     const dark = this.material('#303a50');
     const metal = this.material('#b9d4df');
-    const skin = this.material('#ffd4ac');
     const cream = this.material('#fff7df');
     const box = new BoxGeometry(1, 1, 1);
     const ball = new SphereGeometry(1, 16, 12);
@@ -66,23 +74,47 @@ export class RiderModel {
     mount.position.y = -1.3;
     this.tumble.add(mount);
     mount.add(this.body);
+    this.setLook(look);
+  }
+
+  get look(): CharacterLook {
+    return { ...this.currentLook };
+  }
+
+  setLook(look: CharacterLook) {
+    const appearance = createRiderHead(look);
+    // Rebuild only owned person resources: the bike keeps its identity and GPU buffers.
+    this.appearance?.dispose();
+    for (const g of this.personGeometries) {
+      g.dispose();
+      this.geometries.delete(g);
+    }
+    for (const m of this.personMaterials) {
+      m.dispose();
+      this.materials.delete(m);
+    }
+    this.body.clear();
+    this.arms = [new Group(), new Group()];
+    this.legs = [new Group(), new Group()];
+    this.standingArms = [new Group(), new Group()];
+    this.elbows = [new Group(), new Group()];
+    this.fingers = new Group();
+    const bikeGeometries = new Set(this.geometries);
+    const bikeMaterials = new Set(this.materials);
+    const teal = this.material(characterColorHex(look.shirtColor));
+    const pants = this.material(characterColorHex(look.pantsColor));
+    const yellow = this.material(this.palette?.yellow ?? '#ffe078');
+    const skin = this.material('#ffd4ac');
+    const cream = this.material('#fff7df');
+    const box = new BoxGeometry();
+    const ball = new SphereGeometry(1, 16, 12);
     this.parent = this.body;
     // Oversized helmet and a contrasting backpack keep the rider readable from behind.
     this.part(ball, teal, 0, 1.38, 0.14, 0.31, 0.45, 0.25);
     this.part(box, yellow, 0, 1.39, 0.39, 0.4, 0.48, 0.22);
-    this.part(ball, skin, 0, 1.99, 0.04, 0.37, 0.38, 0.35);
-    this.part(
-      new SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.62),
-      coral,
-      0,
-      2.05,
-      0.04,
-      0.42,
-      0.43,
-      0.4,
-    );
-    this.part(box, cream, 0, 2.3, -0.03, 0.1, 0.06, 0.59);
-    this.part(ball, dark, 0, 2.03, -0.29, 0.31, 0.15, 0.12);
+    this.appearance = appearance;
+    this.appearance.group.position.set(0, 1.99, 0.04);
+    this.body.add(this.appearance.group);
     for (const [index, side] of [-1, 1].entries()) {
       const leg = this.legs[index]!;
       const arm = this.arms[index]!;
@@ -90,7 +122,7 @@ export class RiderModel {
       leg.position.set(side * 0.3, 1.12, 0.17);
       arm.position.set(side * 0.32, 1.55, 0.02);
       this.parent = leg;
-      this.part(box, dark, 0, -0.2, 0, 0.19, 0.43, 0.24).rotation.x = -0.25;
+      this.part(box, pants, 0, -0.2, 0, 0.19, 0.43, 0.24).rotation.x = -0.25;
       this.part(box, cream, side * 0.02, -0.42, -0.14, 0.22, 0.14, 0.38);
       this.parent = arm;
       this.part(box, teal, 0, -0.15, -0.29, 0.17, 0.18, 0.72).rotation.x = -0.25;
@@ -117,6 +149,14 @@ export class RiderModel {
       this.part(box, skin, side * 0.065, 0.16, 0, 0.045, 0.23, 0.05).rotation.z = side * -0.25;
     }
     this.fingers.visible = false;
+    this.body.scale.x = look.gender === 'female' ? 0.88 : 1;
+    this.personGeometries = new Set([...this.geometries].filter((g) => !bikeGeometries.has(g)));
+    this.personMaterials = new Set([...this.materials].filter((m) => !bikeMaterials.has(m)));
+    this.currentLook = { ...look };
+    const pose = this.poseId;
+    const stance = this.standing ? 'standing' : 'mounted';
+    this.poseId = '__rebuild';
+    this.setPose(pose, stance);
   }
 
   private material(color: string) {
@@ -146,7 +186,8 @@ export class RiderModel {
   }
 
   setPose(poseId: string | null, stance: 'mounted' | 'standing' = 'mounted') {
-    const standing = poseId !== null && stance === 'standing';
+    const standing = stance === 'standing';
+    this.appearance.setMounted(!standing);
     if (this.poseId === poseId && this.standing === standing) return;
     this.poseId = poseId;
     this.standing = standing;
@@ -192,6 +233,8 @@ export class RiderModel {
   }
 
   applyCrash(pose: CrashPose) {
+    // World also supplies the completed crash frame while posing for photos.
+    if (!pose.done) this.setPose(null, 'mounted');
     this.lean.rotation.z += pose.bikeRollRad;
     this.lean.position.set(pose.bikeSlideM, Math.abs(Math.sin(pose.bikeRollRad)) * 0.3, 0);
     this.riderRoot.position.set(
@@ -203,6 +246,7 @@ export class RiderModel {
   }
 
   dispose() {
+    this.appearance.dispose();
     for (const geometry of this.geometries) geometry.dispose();
     for (const material of this.materials) material.dispose();
     this.geometries.clear();

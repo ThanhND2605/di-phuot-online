@@ -1,0 +1,158 @@
+import { Canvas, useFrame } from '@react-three/fiber';
+import { useEffect, useRef } from 'react';
+import { Group, NoToneMapping } from 'three';
+import {
+  DEFAULT_CHARACTER_LOOK,
+  HAIR_STYLES,
+  HELMET_STYLES,
+  type CharacterLook,
+} from '@phuot/shared';
+import { RiderModel } from '../ride/RiderModel';
+
+type PreviewProps = { look: CharacterLook; mounted?: boolean };
+
+function Figure({
+  look,
+  mounted = true,
+  spin = false,
+  x = 0,
+  y = 0,
+}: PreviewProps & { spin?: boolean; x?: number; y?: number }) {
+  const root = useRef<Group>(null);
+  useEffect(() => {
+    const parent = root.current;
+    if (!parent) return;
+    const rider = new RiderModel(undefined, look);
+    rider.setPose(mounted ? null : 'chu-v', mounted ? 'mounted' : 'standing');
+    rider.group.position.set(mounted ? 0 : -0.45, -1.2, 0);
+    parent.add(rider.group);
+    return () => {
+      parent.remove(rider.group);
+      rider.dispose();
+    };
+  }, [look, mounted]);
+  useFrame((_, dt) => {
+    if (spin && root.current) root.current.rotation.y += Math.min(dt, 0.05) * 0.35;
+  });
+  return (
+    <group
+      ref={root}
+      position={[x, y, 0]}
+      rotation={[
+        0.12,
+        mounted && look.gender === 'female' && look.helmetId === 'adventure' ? 0.65 : 2.5,
+        0,
+      ]}
+    />
+  );
+}
+
+function Light() {
+  return (
+    <>
+      <ambientLight intensity={1.5} />
+      <directionalLight position={[-3, 6, 8]} intensity={2} />
+    </>
+  );
+}
+
+export function CharacterPreview({ look, mounted = true }: PreviewProps) {
+  return (
+    <div style={{ width: '100%', height: 300 }}>
+      <Canvas
+        orthographic
+        camera={{ position: [0, 0, 12], zoom: 85 }}
+        gl={{ toneMapping: NoToneMapping }}
+      >
+        <Light />
+        <Figure look={look} mounted={mounted} spin />
+      </Canvas>
+    </div>
+  );
+}
+
+const entries = [
+  ...(['male', 'female'] as const).flatMap((gender) =>
+    HAIR_STYLES[gender].flatMap((hairId) =>
+      [true, false].map((mounted) => ({
+        id: `${gender}-${hairId}-${mounted ? 'mounted' : 'standing'}`,
+        mounted,
+        look: { ...DEFAULT_CHARACTER_LOOK, gender, hairId, helmetId: 'adventure' as const },
+      })),
+    ),
+  ),
+  ...HELMET_STYLES.map((helmetId) => ({
+    id: `helmet-${helmetId}`,
+    mounted: true,
+    look: { ...DEFAULT_CHARACTER_LOOK, helmetId },
+  })),
+];
+
+function Ready({ mark }: { mark: () => void }) {
+  const frames = useRef(0);
+  useFrame(() => {
+    if (++frames.current === 3) mark();
+  });
+  return null;
+}
+
+export function CharacterGallery() {
+  const root = useRef<HTMLDivElement>(null);
+  // One context for the whole contact sheet avoids browser WebGL context limits.
+  return (
+    <div style={{ height: '100vh', overflow: 'auto', background: '#edf2f5' }}>
+      <div
+        ref={root}
+        data-testid="character-gallery"
+        style={{ width: 1200, height: 1040, position: 'relative' }}
+      >
+        <Canvas
+          orthographic
+          camera={{ position: [0, 0, 30], zoom: 80 }}
+          gl={{ preserveDrawingBuffer: true, toneMapping: NoToneMapping }}
+        >
+          <Light />
+          {entries.map((entry, i) => (
+            <Figure
+              key={entry.id}
+              {...entry}
+              x={((i % 5) - 2) * 3}
+              y={(1.5 - Math.floor(i / 5)) * 3.25}
+            />
+          ))}
+          <Ready
+            mark={() =>
+              root.current
+                ?.querySelectorAll('[data-character]')
+                .forEach((cell) => cell.setAttribute('data-ready', 'true'))
+            }
+          />
+        </Canvas>
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'grid',
+            gridTemplateColumns: 'repeat(5, 240px)',
+            gridAutoRows: 260,
+            pointerEvents: 'none',
+          }}
+        >
+          {entries.map((entry) => (
+            <div
+              key={entry.id}
+              data-testid={entry.id}
+              data-character={entry.look.hairId}
+              data-gender={entry.look.gender}
+              data-mounted={entry.mounted}
+              data-ready="false"
+              style={{ border: '1px solid #cbd5df', padding: 8, font: '12px monospace' }}
+            >
+              {entry.id}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

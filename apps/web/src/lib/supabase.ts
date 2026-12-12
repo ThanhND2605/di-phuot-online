@@ -14,6 +14,7 @@ import { normalizeSearchQuery, SearchReplySchema } from '@phuot/shared';
 import { createClient } from '@supabase/supabase-js';
 import {
   RoomSchema,
+  PresenceMemberSchema,
   SeasonIdSchema,
   parseConfirmedStamp,
   stampKeyId,
@@ -233,6 +234,8 @@ export function createSupabaseRoomTransport(injected?: SupabaseRoomClient): Room
     getRoom: (code) => rpc('get_room', { p_code: code }, true),
     startRoom: async (code) => (await rpc('start_room', { p_code: code }))!,
     joinChannel: async (code, me, handlers, hostId, options) => {
+      if (!PresenceMemberSchema.safeParse(me).success) throw new RoomTransportError('network');
+      const identity = { userId: me.userId, joinedAt: me.joinedAt };
       const c = client();
       const channel = c.channel(`room:${code}`, {
         config: { presence: { key: me.userId }, broadcast: { self: true } },
@@ -321,6 +324,20 @@ export function createSupabaseRoomTransport(injected?: SupabaseRoomClient): Room
         );
         joined = true;
         return {
+          updateMe: protect(async (next) => {
+            const parsed = PresenceMemberSchema.safeParse(next);
+            if (
+              closed ||
+              !parsed.success ||
+              parsed.data.userId !== identity.userId ||
+              parsed.data.joinedAt !== identity.joinedAt
+            )
+              throw new RoomTransportError('network');
+            // track replaces Presence, so always retain identity and the complete member payload.
+            me = parsed.data;
+            const status = await withTimeout(channel.track(me));
+            if (status !== 'ok') throw new RoomTransportError('network');
+          }),
           leave: protect(leave),
           sendSignal: protect(async (kind, data) => {
             if (closed) throw new RoomTransportError('network');

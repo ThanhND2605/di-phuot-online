@@ -1,3 +1,4 @@
+import { useCharacterStore } from '../state/character-store';
 import { evaluateCutscene } from '@phuot/shared';
 import type { Cutscene, CutsceneState } from '@phuot/shared';
 import {
@@ -42,6 +43,8 @@ export class CutsceneStage {
   private readonly frame: PlayerFrame;
   private readonly actors = new Map<string, StageModel>();
   private readonly riders: RiderModel[] = [];
+  // Preparation is the only editor; snapshot once, outside the animation loop.
+  private readonly character = useCharacterStore.getState().look;
   private shotIndex = -1;
   private disposed = false;
   private readonly cutscene: Cutscene;
@@ -59,6 +62,7 @@ export class CutsceneStage {
   private clearActors() {
     for (const rider of this.riders) rider.dispose();
     this.riders.length = 0;
+    this.resources.clearHeads();
     this.group.clear();
     this.actors.clear();
   }
@@ -74,9 +78,9 @@ export class CutsceneStage {
     for (const actor of state.actors) {
       let model: StageModel;
       if (actor.kind === 'rider') {
-        const rider = new RiderModel();
+        const rider = new RiderModel(undefined, this.character);
         this.riders.push(rider);
-        const walking = new VillagerModel(this.resources, 'rider');
+        const walking = new VillagerModel(this.resources, 'rider', this.character);
         const group = new Group();
         group.add(rider.group, walking.group);
         model = {

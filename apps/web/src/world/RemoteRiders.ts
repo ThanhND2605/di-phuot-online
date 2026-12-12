@@ -1,6 +1,12 @@
 import { remoteLabelScale } from './remote-label';
-import { directedSampleAt, sampleRouteAt, RIDE_ROAD_HALF_WIDTH_M } from '@phuot/shared';
-import type { NetPos, RoadNetwork, RideMotion } from '@phuot/shared';
+import {
+  directedSampleAt,
+  sampleRouteAt,
+  RIDE_ROAD_HALF_WIDTH_M,
+  fallbackLook,
+  characterColorHex,
+} from '@phuot/shared';
+import type { CharacterLook, NetPos, RoadNetwork, RideMotion } from '@phuot/shared';
 import { CanvasTexture, Group, Sprite, SpriteMaterial, SRGBColorSpace } from 'three';
 import type { Camera } from 'three';
 import type { FriendRide } from '../net/group-ride-sync';
@@ -8,6 +14,14 @@ import { RiderModel, type RiderPalette } from '../ride/RiderModel';
 import { crashPose } from '../ride/crash-animation';
 import { getLocale } from '../i18n/locale-store';
 import { t, type Locale } from '../i18n';
+
+export function friendLook(friend: { userId: string; look?: CharacterLook }): CharacterLook {
+  return friend.look ?? fallbackLook(friend.userId);
+}
+
+export function friendColor(friend: { userId: string; look?: CharacterLook }): string {
+  return characterColorHex(friendLook(friend).shirtColor);
+}
 
 const palettes: readonly RiderPalette[] = [
   { coral: '#b9a2ef', teal: '#94d9cc', yellow: '#ffe5a1' },
@@ -75,7 +89,7 @@ class FriendModel {
 
   constructor(friend: FriendRide) {
     const palette = paletteFor(friend.userId);
-    this.rider = new RiderModel(palette);
+    this.rider = new RiderModel(palette, friendLook(friend));
     this.labelColor = palette.coral;
     this.canvas.width = 512;
     this.canvas.height = 192;
@@ -204,6 +218,14 @@ export class RemoteRiders {
       }
       if (model.seen) continue;
       model.seen = true;
+      const look = friendLook(friend);
+      // Keep the rider and its photo poses stable; rebuild clothing only when values change.
+      if (
+        (['gender', 'hairId', 'helmetId', 'shirtColor', 'pantsColor', 'helmetColor'] as const).some(
+          (key) => model.rider.look[key] !== look[key],
+        )
+      )
+        model.rider.setLook(look);
       model.km = friend.motion.distM / 1000;
       model.rename(friend.nickname, friend.motion.activity ?? 'riding');
       model.poseId = poses?.get(friend.userId) ?? null;
@@ -262,6 +284,13 @@ export class RemoteRiders {
       const scale = remoteLabelScale(cameraDistance);
       model.label.scale.set(scale, (scale * 192) / 512, 1);
     }
+  }
+
+  get friendLooks() {
+    // Report the applied model look so telemetry also verifies the 3D/photo path.
+    return JSON.stringify(
+      [...this.models].map(([userId, model]) => ({ userId, look: model.rider.look })),
+    );
   }
 
   get friendActivities() {

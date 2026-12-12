@@ -51,6 +51,7 @@ export function isRoomSignal(value: unknown): value is RoomSignal {
   );
 }
 export interface RoomChannel {
+  updateMe?(me: PresenceMember): Promise<void>;
   leave(): Promise<void>;
   sendStart(): Promise<void>;
   // Optional so older lobby and ride channels remain usable.
@@ -270,6 +271,7 @@ export function createLocalRoomTransport(deps?: LocalRoomDeps): RoomTransport {
       run(async () => {
         validCode(code);
         if (!PresenceMemberSchema.safeParse(me).success) throw new RoomTransportError('network');
+        const identity = { userId: me.userId, joinedAt: me.joinedAt };
         const channel = d.createChannel(`phuot-chibi:room:${code}`);
         const peers = new Map<string, { member: PresenceMember; seen: number }>();
         let active = false;
@@ -351,6 +353,22 @@ export function createLocalRoomTransport(deps?: LocalRoomDeps): RoomTransport {
             notify();
           }, 1000);
           return {
+            updateMe: (next) =>
+              run(() => {
+                const parsed = PresenceMemberSchema.safeParse(next);
+                if (
+                  closed ||
+                  !parsed.success ||
+                  parsed.data.userId !== identity.userId ||
+                  parsed.data.joinedAt !== identity.joinedAt
+                )
+                  throw new RoomTransportError('network');
+                // Heartbeats must retain the updated payload, including after peers reconnect.
+                me = parsed.data;
+                peers.set(me.userId, { member: me, seen: d.now() });
+                send('beat');
+                notify();
+              }),
             leave: () => run(leave),
             sendSignal: (kind, data) =>
               run(() => {

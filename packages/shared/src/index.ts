@@ -470,3 +470,4 @@ export * from './music/youtube.ts';
 export * from './music/queue.ts';
 export * from './music/youtube-search.ts';
 export * from './music/youtube-search-handler.ts';
+export * from './character/look.ts';

@@ -6,6 +6,7 @@ import {
   sampleTrack,
   lagWarnings,
   networkLagWarnings,
+  type CharacterLook,
   type CrashTier,
   type GroupActivity,
   type NetPos,
@@ -18,6 +19,7 @@ import type { StoreApi } from 'zustand/vanilla';
 import type { RoomStoreState } from './room-store';
 
 export interface FriendRide {
+  look?: CharacterLook;
   userId: string;
   nickname: string;
   motion: RideMotion;
@@ -171,12 +173,12 @@ export class GroupRideSync {
     if (this.disposed) return [];
     const nowMs = this.now();
     const friends: FriendRide[] = [];
-    for (const { userId, nickname } of this.store.getState().members) {
+    for (const { userId, nickname, look } of this.store.getState().members) {
       if (userId === this.selfUserId) continue;
       const track = this.tracks.get(userId);
       if (!track) continue;
       const motion = sampleTrack(track, nowMs);
-      if (motion) friends.push({ userId, nickname, motion });
+      if (motion) friends.push({ userId, nickname, motion, ...(look ? { look } : {}) });
     }
     return friends;
   }

@@ -2,6 +2,8 @@ import { createStore } from 'zustand/vanilla';
 import {
   normalizeNickname,
   normalizeRoomCode,
+  type CharacterLook,
+  type PresenceMember,
   type DifficultyId,
   type SeasonId,
   type LobbyMember,
@@ -22,6 +24,7 @@ export interface RoomSignalActions {
 }
 // Older ride-only consumers can describe their state without implementing signals.
 export interface RoomStoreState extends Partial<RoomSignalActions> {
+  setLook?(look: CharacterLook): Promise<void>;
   status: 'idle' | 'busy' | 'lobby' | 'started';
   userId: string | undefined;
   room: Room | undefined;
@@ -39,6 +42,12 @@ export interface RoomStoreState extends Partial<RoomSignalActions> {
 
 const errorCode = (error: unknown): RoomError =>
   error instanceof RoomTransportError ? error.code : 'network';
+
+const sameLook = (left: CharacterLook | undefined, right: CharacterLook) =>
+  left !== undefined &&
+  (['gender', 'hairId', 'helmetId', 'shirtColor', 'pantsColor', 'helmetColor'] as const).every(
+    (key) => left[key] === right[key],
+  );
 
 export interface RoomStoreTimers {
   setTimeout(callback: () => void, ms: number): ReturnType<typeof setTimeout>;
@@ -58,7 +67,9 @@ export function createRoomStore(
   transport: RoomTransport,
   now = Date.now,
   timers: RoomStoreTimers = defaultTimers,
+  options?: { getLook?: () => CharacterLook },
 ) {
+  let me: PresenceMember | undefined;
   let channel: RoomChannel | undefined;
   let generation = 0;
   // Motion is frequent and does not belong in reactive UI state.
@@ -76,6 +87,58 @@ export function createRoomStore(
   });
 
   return createStore<RoomStoreState & RoomSignalActions>((set, get) => {
+    type LookUpdate = { look: CharacterLook; attempts: number };
+    let confirmedLook: CharacterLook | undefined;
+    let desiredLook: LookUpdate | undefined;
+    let sendingLook: LookUpdate | undefined;
+    let lookRetry: ReturnType<typeof setTimeout> | undefined;
+    const cancelLookRetry = () => {
+      if (lookRetry !== undefined) timers.clearTimeout(lookRetry);
+      lookRetry = undefined;
+    };
+    const resetLooks = () => {
+      cancelLookRetry();
+      confirmedLook = undefined;
+      desiredLook = undefined;
+      sendingLook = undefined;
+    };
+    const canSendLook = () => get().status === 'lobby' || get().status === 'started';
+    const sendLook = async (): Promise<void> => {
+      if (sendingLook || !desiredLook || !canSendLook() || !channel?.updateMe || !me) return;
+      const update = desiredLook;
+      if (sameLook(confirmedLook, update.look)) {
+        desiredLook = undefined;
+        return;
+      }
+      const token = generation;
+      const currentChannel = channel;
+      sendingLook = update;
+      update.attempts++;
+      let succeeded = false;
+      try {
+        // Identity stays fixed at join; only confirmed look changes after success.
+        await currentChannel.updateMe!({ ...me, look: { ...update.look } });
+        succeeded = true;
+      } catch {
+        // Keep failed choices eligible for a bounded retry or an explicit later call.
+      }
+      if (token !== generation) return;
+      sendingLook = undefined;
+      if (succeeded) confirmedLook = { ...update.look };
+      if (desiredLook !== update) {
+        await sendLook();
+      } else if (succeeded) {
+        desiredLook = undefined;
+      } else {
+        const delay = [2000, 5000][update.attempts - 1];
+        if (delay !== undefined) {
+          lookRetry = timers.setTimeout(() => {
+            lookRetry = undefined;
+            if (token === generation && desiredLook === update) void sendLook();
+          }, delay);
+        }
+      }
+    };
     const enter = async (
       nicknameInput: string,
       target: DifficultyId | { code: string },
@@ -95,6 +158,7 @@ export function createRoomStore(
         return;
       }
       const token = ++generation;
+      resetLooks();
       set({ status: 'busy' });
       let entered = false;
       let pendingStart = false;
@@ -155,9 +219,15 @@ export function createRoomStore(
         if (!room) throw new RoomTransportError('notFound');
         if (rejoin && room.status !== 'riding') throw new RoomTransportError('notStarted');
         if (!rejoin && room.status === 'riding') throw new RoomTransportError('started');
+        me = {
+          userId,
+          nickname,
+          joinedAt: now(),
+          ...(options?.getLook ? { look: { ...options.getLook() } } : {}),
+        };
         channel = await transport.joinChannel(
           room.code,
-          { userId, nickname, joinedAt: now() },
+          me,
           {
             onMembers: (members) => {
               if (token !== generation) return;
@@ -184,6 +254,7 @@ export function createRoomStore(
           room.hostId,
           ...(rejoin ? [{ rejoin: true }] : []),
         );
+        confirmedLook = me.look ? { ...me.look } : undefined;
         set({ status: rejoin ? 'started' : 'lobby', userId, room, error: undefined });
         entered = true;
         // Rejoin already verified a riding room: lobby timers would serve no purpose.
@@ -192,6 +263,7 @@ export function createRoomStore(
       } catch (error) {
         // A failed subscription may still have queued callbacks.
         generation++;
+        resetLooks();
         stopChecks();
         set({ ...idle(), error: errorCode(error) });
       }
@@ -199,6 +271,18 @@ export function createRoomStore(
 
     return {
       ...idle(),
+      setLook: async (look) => {
+        if (!canSendLook() || !channel?.updateMe || !me) return;
+        cancelLookRetry();
+        if (sendingLook && sameLook(sendingLook.look, look)) {
+          desiredLook = sendingLook;
+          return;
+        }
+        if (!sameLook(desiredLook?.look, look) || desiredLook?.attempts === 3) {
+          desiredLook = { look: { ...look }, attempts: 0 };
+        }
+        await sendLook();
+      },
       create: (nickname, difficultyId, seasonId) => enter(nickname, difficultyId, false, seasonId),
       join: (nickname, code) => enter(nickname, { code }),
       rejoin: (nickname, code) => enter(nickname, { code }, true),
@@ -260,8 +344,10 @@ export function createRoomStore(
         if (get().status === 'busy') return;
         const previous = channel;
         channel = undefined;
+        me = undefined;
         // Invalidate before awaiting teardown, including callbacks from an earlier room.
         generation++;
+        resetLooks();
         cancelChecks();
         set({ ...idle(), status: previous ? 'busy' : 'idle' });
         try {

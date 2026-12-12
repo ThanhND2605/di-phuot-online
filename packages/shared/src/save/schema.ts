@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CharacterLookSchema } from '../character/look.ts';
 import { SeasonIdSchema } from '../season/season.ts';
 import { SIM_CONSTANTS } from '../sim/types.ts';
 
@@ -80,6 +81,7 @@ export const SaveGameSchema = z
     realWeather: z.boolean(),
     // tại sao: save cũ thiếu mùa vẫn hợp lệ và không bị thêm giá trị mặc định khi parse.
     seasonId: SeasonIdSchema.optional(),
+    character: CharacterLookSchema.optional(),
     sim: SimStateSchema,
     ride: z
       .object({
