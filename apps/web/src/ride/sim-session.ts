@@ -103,6 +103,7 @@ import type {
   ObstacleKind,
   GroupActivity,
 } from '@phuot/shared';
+import { useCharacterStore } from '../state/character-store';
 import { useGameStore } from '../state/game-store';
 import type { AutopilotNotice, AutopilotOffReason, TimedSimEvent } from '../state/game-store';
 import { writeSave } from '../lib/save-storage';
@@ -803,6 +804,7 @@ export class SimSession {
       seasonId: this.seasonId,
       difficultyId: this.difficulty.id,
       bikeId: this.bikeId,
+      character: useCharacterStore.getState().look,
       realWeather: this.realWeather,
       sim: this.state,
       ride: {
@@ -867,6 +869,9 @@ export class SimSession {
     // Both resume paths restore the same snapshot and derived values without writing a new save.
     this.arrivalBrakeHeld = false;
     const snapshot = structuredClone(save);
+    // The current device choice wins, even when continuing an older trip (solo or group).
+    const character = useCharacterStore.getState();
+    if (!character.hasLocalChoice && snapshot.character) character.setLook(snapshot.character);
     this.selectedSeasonId = saveSeasonId(snapshot, this.currentMonth);
     this.state = snapshot.sim;
     this.inventory = snapshot.inventory;

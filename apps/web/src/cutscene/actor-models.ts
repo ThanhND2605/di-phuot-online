@@ -1,4 +1,10 @@
-import type { Actor } from '@phuot/shared';
+import {
+  characterColorHex,
+  DEFAULT_CHARACTER_LOOK,
+  type Actor,
+  type CharacterLook,
+} from '@phuot/shared';
+import { createRiderHead } from '../ride/rider-look';
 import {
   BoxGeometry,
   CylinderGeometry,
@@ -23,6 +29,21 @@ export class ActorResources {
   readonly skirt = new CylinderGeometry(0.29, 0.46, 0.48, 12);
   readonly wheel = new TorusGeometry(0.27, 0.075, 8, 16);
   readonly tile = new CylinderGeometry(0.12, 0.12, 0.48, 6, 1, true, 0, Math.PI);
+  private readonly heads: ReturnType<typeof createRiderHead>[] = [];
+
+  riderHead(look: CharacterLook) {
+    const head = createRiderHead(look);
+    head.setMounted(false);
+    this.heads.push(head);
+    return head.group;
+  }
+
+  // Heads belong to a shot; shared primitives and materials belong to the whole stage.
+  clearHeads() {
+    for (const head of this.heads) head.dispose();
+    this.heads.length = 0;
+  }
+
   private readonly materials = new Map<string, MeshLambertMaterial>();
 
   part(
@@ -59,6 +80,7 @@ export class ActorResources {
   }
 
   dispose() {
+    this.clearHeads();
     this.box.dispose();
     this.ball.dispose();
     this.skirt.dispose();
@@ -84,30 +106,43 @@ export class VillagerModel implements StageModel {
   private readonly legs = [new Group(), new Group()];
   private readonly knees = [new Group(), new Group()];
 
-  constructor(resources: ActorResources, look = 'hmong-indigo') {
+  constructor(
+    resources: ActorResources,
+    look = 'hmong-indigo',
+    character: CharacterLook = DEFAULT_CHARACTER_LOOK,
+  ) {
     const rider = look === 'rider';
     const red = look === 'dao-red';
     const plain = look === 'tay-plain' || rider;
-    const cloth = rider ? '#36c9bd' : red ? '#92566b' : plain ? '#5b707d' : '#58658d';
+    const cloth = rider
+      ? characterColorHex(character.shirtColor)
+      : red
+        ? '#92566b'
+        : plain
+          ? '#5b707d'
+          : '#58658d';
+    const pants = rider ? characterColorHex(character.pantsColor) : dark;
     const trim = red ? coral : plain ? cream : '#79c7bf';
     const p = resources.part.bind(resources);
     this.group.add(this.body);
     // A 0.74 m head above a short torso echoes RiderModel, without copying specific textiles.
     p(this.body, resources.ball, cloth, 0, 1.05, 0, 0.31, 0.36, 0.23);
-    p(this.body, resources.ball, skin, 0, 1.65, 0, 0.37, 0.38, 0.34);
+
     if (rider) {
-      p(this.body, resources.ball, coral, 0, 1.84, 0.03, 0.42, 0.27, 0.39);
-      p(this.body, resources.box, cream, 0, 2.08, -0.03, 0.1, 0.05, 0.55);
-      p(this.body, resources.ball, dark, 0, 1.69, -0.3, 0.31, 0.15, 0.12);
+      const head = resources.riderHead(character);
+      head.position.y = 1.65;
+      this.body.add(head);
       p(this.body, resources.box, yellow, 0, 1.08, 0.29, 0.4, 0.48, 0.22);
     } else {
+      p(this.body, resources.ball, skin, 0, 1.65, 0, 0.37, 0.38, 0.34);
       p(this.body, resources.ball, red ? coral : cloth, 0, 1.93, 0.03, 0.39, 0.15, 0.36);
       p(this.body, resources.box, trim, 0, 1.94, -0.32, 0.57, 0.06, 0.05);
     }
     if (red) p(this.body, resources.box, coral, 0.32, 1.64, 0.13, 0.15, 0.48, 0.12);
-    for (const side of [-1, 1]) {
-      p(this.body, resources.ball, dark, side * 0.13, 1.67, -0.32, 0.035, 0.045, 0.025);
-    }
+    if (!rider)
+      for (const side of [-1, 1]) {
+        p(this.body, resources.ball, dark, side * 0.13, 1.67, -0.32, 0.035, 0.045, 0.025);
+      }
     p(this.body, resources.box, trim, 0, 0.89, -0.01, 0.62, 0.09, 0.48);
     if (!plain) {
       p(this.body, resources.skirt, cloth, 0, 0.69, 0);
@@ -132,8 +167,8 @@ export class VillagerModel implements StageModel {
       leg.position.set(side * 0.18, 0.72, 0);
       leg.add(knee);
       knee.position.y = -0.3;
-      p(leg, resources.box, dark, 0, -0.15, 0, 0.19, 0.3, 0.2);
-      p(knee, resources.box, dark, 0, -0.15, 0, 0.18, 0.3, 0.19);
+      p(leg, resources.box, pants, 0, -0.15, 0, 0.19, 0.3, 0.2);
+      p(knee, resources.box, pants, 0, -0.15, 0, 0.18, 0.3, 0.19);
       p(knee, resources.box, cream, 0, -0.35, -0.07, 0.23, 0.14, 0.34);
     }
   }

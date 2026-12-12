@@ -1,3 +1,4 @@
+import { useCharacterStore } from '../state/character-store';
 import { seasonById } from '@phuot/content';
 import { FlowerLayer } from './FlowerLayer';
 import { CutsceneStage } from '../cutscene/CutsceneStage';
@@ -111,7 +112,11 @@ class RideSession {
   private readonly crashFrame = crashPose('light', CRASH_RECOVERY_MS.light / 1000);
   headingRad = 0;
   readonly keyboard = new RideKeyboard();
-  readonly model = new RiderModel();
+  readonly model = new RiderModel(undefined, useCharacterStore.getState().look);
+  // Subscribe once: preparation edits update the existing model without per-frame allocations.
+  private readonly unsubscribeCharacter = useCharacterStore.subscribe((state, previous) => {
+    if (state.look !== previous.look) this.model.setLook(state.look);
+  });
   readonly chase: ChaseCamera;
   look: LookInput;
   readonly photoCamera: PhotoCamera;
@@ -603,6 +608,7 @@ class RideSession {
   }
 
   dispose() {
+    this.unsubscribeCharacter();
     window.removeEventListener('pagehide', this.saveOnPageHide);
     document.removeEventListener('visibilitychange', this.saveOnHidden);
     window.removeEventListener('keydown', this.photoKey);
