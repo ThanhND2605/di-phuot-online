@@ -1,3 +1,4 @@
+import { useCharacterStore } from '../state/character-store';
 import { createGroupPhoto, type GroupPhoto, type PhotoSession } from './group-photo';
 import { GroupRideSync } from './group-ride-sync';
 import { createChatStore } from './chat-store';
@@ -17,7 +18,13 @@ export function getRoomStore() {
           ? createSupabaseRoomTransport()
           : undefined;
     if (transport) {
-      store = createRoomStore(transport);
+      store = createRoomStore(transport, Date.now, undefined, {
+        getLook: () => useCharacterStore.getState().look,
+      });
+      // Choices change only in preparation; the room action also enforces the lobby boundary.
+      useCharacterStore.subscribe(({ look }) => {
+        void store?.getState().setLook?.(look);
+      });
       // Dispose even when World is unmounted and no caller polls the accessor.
       store.subscribe((state) => {
         if (state.status === 'idle' || state.room?.code !== syncRoom || state.userId !== syncUser) {

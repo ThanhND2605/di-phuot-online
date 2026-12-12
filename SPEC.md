@@ -257,7 +257,7 @@ Lý do:
   - [x] K2 (M3): `RiderModel` nhận ngoại hình (nam/nữ, tóc hai dạng, mũ, màu), tháo mũ khi đứng; xem trước xoay; trang debug lưới nhân vật; ảnh chụp e2e.
   - [x] K3a (M2): mục Nhân vật ở màn chuẩn bị (chọn, xem trước, lưu máy, ghi save), i18n, e2e.
   - [x] K3b (M2): dùng ngoại hình cho xe mình, hoạt cảnh, chụp ảnh.
-  - [ ] K3c (M2): Presence gửi ngoại hình khi vào phòng/đổi; bạn bè thấy đúng nhân vật (3D, ảnh nhóm, bản đồ); e2e nhóm.
+  - [x] K3c (M2): Presence gửi ngoại hình khi vào phòng/đổi; bạn bè thấy đúng nhân vật (3D, ảnh nhóm, bản đồ); e2e nhóm.
 - [ ] **T30 Hoạt cảnh nghỉ ngơi, đổ xăng, ăn uống.** Dùng bộ phát hoạt cảnh của T23. Hiện có `nghi-chan` trong `packages/content/src/cutscenes.ts` nhưng chưa gắn vào hành động nào; ăn và đổ xăng chưa có hoạt cảnh.
   - Đổ xăng: nhân viên bơm, đồng hồ cột bơm chạy số. Ăn: ngồi bàn quán, bát bốc khói, khác nhau theo món (phở/cơm, thắng cố, cháo ấu tẩu). Nghỉ: gắn `nghi-chan` vào hành động nghỉ chân.
   - Mỗi hoạt cảnh 3–8 giây, bỏ qua được như T23; chỉ là trình diễn, không đổi tiền/thời gian/chỉ số. Chơi nhóm: chỉ người thực hiện xem.

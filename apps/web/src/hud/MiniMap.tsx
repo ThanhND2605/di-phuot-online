@@ -12,7 +12,7 @@ import {
   OPEN_FREE_MAP_STYLE_URL,
 } from './map-shared';
 import type { FriendRide } from '../net/group-ride-sync';
-import { paletteFor, sampleRemoteRider } from '../world/RemoteRiders';
+import { friendColor, sampleRemoteRider } from '../world/RemoteRiders';
 
 export function MiniMapProvider({
   value,
@@ -153,10 +153,10 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
                 if (!dot) {
                   const element = document.createElement('div');
                   element.className = 'hud-map-friend';
-                  element.style.backgroundColor = paletteFor(friend.userId).coral;
                   dot = new libre.Marker({ element }).setLngLat(lngLat).addTo(map);
                   friendMarkers.set(friend.userId, dot);
                 }
+                dot.getElement().style.backgroundColor = friendColor(friend);
                 dot.getElement().title = friend.nickname;
                 dot.setLngLat(lngLat);
               }

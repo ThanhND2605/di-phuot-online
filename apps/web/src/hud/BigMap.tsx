@@ -3,7 +3,7 @@ import { createLocalProjection, sampleRouteAt } from '@phuot/shared';
 import type { Map as LibreMap, Marker } from 'maplibre-gl';
 import type { SimSession } from '../ride/sim-session';
 import type { FriendRide } from '../net/group-ride-sync';
-import { paletteFor, sampleRemoteRider } from '../world/RemoteRiders';
+import { friendColor, sampleRemoteRider } from '../world/RemoteRiders';
 import { t } from '../i18n';
 import { MiniMapContext, addMapLayers, mapProtocol, OPEN_FREE_MAP_STYLE_URL } from './map-shared';
 
@@ -174,13 +174,13 @@ export function BigMap({
                 if (!marker) {
                   const element = document.createElement('div');
                   element.className = 'big-map-friend';
-                  element.style.setProperty('--friend-color', paletteFor(friend.userId).coral);
                   const name = document.createElement('span');
                   name.className = 'big-map-friend-name';
                   element.append(name);
                   marker = new libre.Marker({ element }).setLngLat(point).addTo(map);
                   markers.set(friend.userId, marker);
                 }
+                marker.getElement().style.setProperty('--friend-color', friendColor(friend));
                 // Nicknames come from peers; never parse them as markup.
                 const name = marker.getElement().querySelector('.big-map-friend-name');
                 if (name) name.textContent = friend.nickname;
@@ -252,8 +252,8 @@ export function BigMap({
               {friends.map((friend) => (
                 <li key={friend.userId}>
                   <button className="poi-button" onClick={() => fly.current?.(friend.userId)}>
-                    <span style={{ color: paletteFor(friend.userId).coral }}>●</span>{' '}
-                    {friend.nickname} · {(friend.motion.distM / 1000).toFixed(1)} {t('world.km')}
+                    <span style={{ color: friendColor(friend) }}>●</span> {friend.nickname} ·{' '}
+                    {(friend.motion.distM / 1000).toFixed(1)} {t('world.km')}
                   </button>
                 </li>
               ))}

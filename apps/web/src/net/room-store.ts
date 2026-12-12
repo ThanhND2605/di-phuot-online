@@ -3,6 +3,7 @@ import {
   normalizeNickname,
   normalizeRoomCode,
   type CharacterLook,
+  type PresenceMember,
   type DifficultyId,
   type SeasonId,
   type LobbyMember,
@@ -62,7 +63,7 @@ export function createRoomStore(
   timers: RoomStoreTimers = defaultTimers,
   options?: { getLook?: () => CharacterLook },
 ) {
-  void options; // Test-first API: getLook is intentionally not wired yet.
+  let me: PresenceMember | undefined;
   let channel: RoomChannel | undefined;
   let generation = 0;
   // Motion is frequent and does not belong in reactive UI state.
@@ -159,9 +160,15 @@ export function createRoomStore(
         if (!room) throw new RoomTransportError('notFound');
         if (rejoin && room.status !== 'riding') throw new RoomTransportError('notStarted');
         if (!rejoin && room.status === 'riding') throw new RoomTransportError('started');
+        me = {
+          userId,
+          nickname,
+          joinedAt: now(),
+          ...(options?.getLook ? { look: { ...options.getLook() } } : {}),
+        };
         channel = await transport.joinChannel(
           room.code,
-          { userId, nickname, joinedAt: now() },
+          me,
           {
             onMembers: (members) => {
               if (token !== generation) return;
@@ -203,8 +210,22 @@ export function createRoomStore(
 
     return {
       ...idle(),
-      setLook: async () => {
-        throw new Error('not implemented');
+      setLook: async (look) => {
+        if (get().status !== 'lobby' || !channel?.updateMe || !me) return;
+        if (
+          me.look &&
+          (
+            ['gender', 'hairId', 'helmetId', 'shirtColor', 'pantsColor', 'helmetColor'] as const
+          ).every((key) => me?.look?.[key] === look[key])
+        )
+          return;
+        // Snapshot before awaiting: repeated subscriptions cannot resend an in-flight choice.
+        me = { ...me, look: { ...look } };
+        try {
+          await channel.updateMe(me);
+        } catch {
+          // Best effort: a later different choice still sends without disrupting the lobby.
+        }
       },
       create: (nickname, difficultyId, seasonId) => enter(nickname, difficultyId, false, seasonId),
       join: (nickname, code) => enter(nickname, { code }),
@@ -267,6 +288,7 @@ export function createRoomStore(
         if (get().status === 'busy') return;
         const previous = channel;
         channel = undefined;
+        me = undefined;
         // Invalidate before awaiting teardown, including callbacks from an earlier room.
         generation++;
         cancelChecks();

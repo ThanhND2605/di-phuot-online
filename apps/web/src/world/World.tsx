@@ -1,3 +1,4 @@
+import { getRoomStore } from '../net/room-client';
 import { useCharacterStore } from '../state/character-store';
 import { seasonById } from '@phuot/content';
 import { FlowerLayer } from './FlowerLayer';
@@ -74,6 +75,7 @@ type Stats = WorldStats & {
   friendActivities: string;
   friendSegments: string;
   friendPoses: string;
+  friendLooks: string;
   initialized: boolean;
   speedKmh: number;
   markers: number;
@@ -855,6 +857,7 @@ class WorldRuntime {
         friendActivities: this.remoteRiders?.friendActivities ?? '',
         friendSegments: this.remoteRiders?.friendSegments ?? '',
         friendPoses: this.remoteRiders?.friendPoses ?? '',
+        friendLooks: this.remoteRiders?.friendLooks ?? '[]',
         sceneryInstances: this.scenery.count,
         waterPieces: this.water.visible,
         guardRails: this.guardRails.visible,
@@ -972,6 +975,21 @@ function Scene({
 
 export function World({ passport }: { passport?: PassportSink }) {
   const worldRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const store = getRoomStore();
+    const report = () => {
+      const state = store?.getState();
+      // Presence telemetry is available in the lobby, before motion and 3D models exist.
+      if (worldRef.current)
+        worldRef.current.dataset.memberLooks = JSON.stringify(
+          state?.members
+            .filter((member) => member.userId !== state.userId)
+            .map(({ userId, look }) => ({ userId, look })) ?? [],
+        );
+    };
+    report();
+    return store?.subscribe(report);
+  }, []);
   const fly = new URLSearchParams(window.location.search).get('fly') === '1';
   const [data, setData] = useState<Data>();
   const positionRef = useRef<NetPos | null>(null);
@@ -993,6 +1011,7 @@ export function World({ passport }: { passport?: PassportSink }) {
     friendActivities: '',
     friendSegments: '',
     friendPoses: '',
+    friendLooks: '[]',
     sceneryInstances: 0,
     waterPieces: 0,
     guardRails: 0,
@@ -1044,6 +1063,7 @@ export function World({ passport }: { passport?: PassportSink }) {
       data-friend-activities={stats.friendActivities}
       data-friend-segments={stats.friendSegments}
       data-friend-poses={stats.friendPoses}
+      data-friend-looks={stats.friendLooks}
       data-photo-mode="0"
       data-world-ready={stats.ready && !stats.failed}
       data-poi-markers={stats.markers}
