@@ -24,17 +24,24 @@ export const CHARACTER_COLORS = [
 ] as const;
 export type CharacterColorId = (typeof CHARACTER_COLORS)[number]['id'];
 
-export interface CharacterLook {
-  gender: CharacterGender;
-  hairId: HairStyleId;
-  helmetId: HelmetStyleId;
-  shirtColor: CharacterColorId;
-  pantsColor: CharacterColorId;
-  helmetColor: CharacterColorId;
-}
+const CharacterColorSchema = z.enum(CHARACTER_COLORS.map(({ id }) => id));
 
-// K1a: deliberately rejecting stub; K1b supplies strict validation and the hair/gender refinement.
-export const CharacterLookSchema: z.ZodType<CharacterLook> = z.never();
+export const CharacterLookSchema = z
+  .object({
+    gender: z.enum(CHARACTER_GENDERS),
+    hairId: z.enum([...HAIR_STYLES.male, ...HAIR_STYLES.female]),
+    helmetId: z.enum(HELMET_STYLES),
+    shirtColor: CharacterColorSchema,
+    pantsColor: CharacterColorSchema,
+    helmetColor: CharacterColorSchema,
+  })
+  .strict()
+  .refine((look) => HAIR_STYLES[look.gender].some((hairId) => hairId === look.hairId), {
+    path: ['hairId'],
+    message: 'Hair style must match gender',
+  });
+
+export type CharacterLook = z.infer<typeof CharacterLookSchema>;
 
 export const DEFAULT_CHARACTER_LOOK: CharacterLook = {
   gender: 'male',
@@ -46,22 +53,38 @@ export const DEFAULT_CHARACTER_LOOK: CharacterLook = {
 };
 
 export function parseCharacterLook(input: unknown): CharacterLook | null {
-  void input;
-  throw new Error('not implemented');
+  const result = CharacterLookSchema.safeParse(input);
+  return result.success ? { ...result.data } : null;
 }
 
 export function withGender(look: CharacterLook, gender: CharacterGender): CharacterLook {
-  void look;
-  void gender;
-  throw new Error('not implemented');
+  return {
+    ...look,
+    gender,
+    hairId: look.gender === gender ? look.hairId : HAIR_STYLES[gender][0],
+  };
 }
 
 export function fallbackLook(userId: string): CharacterLook {
-  void userId;
-  throw new Error('not implemented');
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < userId.length; i++) {
+    hash = Math.imul(hash ^ userId.charCodeAt(i), 0x01000193) >>> 0;
+  }
+
+  // Separate bit ranges keep appearance choices from sharing the same index.
+  const gender = CHARACTER_GENDERS[hash & 1]!;
+  return {
+    gender,
+    hairId: HAIR_STYLES[gender][(hash >>> 1) & 3]!,
+    helmetId: HELMET_STYLES[((hash >>> 3) & 3) % HELMET_STYLES.length]!,
+    shirtColor: CHARACTER_COLORS[(hash >>> 5) & 7]!.id,
+    pantsColor: CHARACTER_COLORS[(hash >>> 8) & 7]!.id,
+    helmetColor: CHARACTER_COLORS[(hash >>> 11) & 7]!.id,
+  };
 }
 
 export function characterColorHex(id: CharacterColorId): string {
-  void id;
-  throw new Error('not implemented');
+  const color = CHARACTER_COLORS.find((color) => color.id === id);
+  if (color === undefined) throw new RangeError(`Unknown character color: ${id}`);
+  return color.hex;
 }
