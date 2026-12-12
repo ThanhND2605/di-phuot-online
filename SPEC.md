@@ -246,7 +246,7 @@ Lý do:
   - [x] U1b (M3): menu ☰ + Cài đặt (ghim, ngôn ngữ, lưu trên máy) + nút ghim dạng icon (Balo, Ảnh, Tự lái); e2e + ảnh chụp.
   - [x] U3 (M2): bản đồ lớn (mục Bản đồ trong menu) có tên bạn cùng nhóm; thu nhỏ tên trên đầu nhân vật; e2e.
   - [x] U2 (M2): áp dụng cho các nút/màn còn lại theo mẫu U1; e2e.
-- [ ] **T29 Tuỳ biến nhân vật.** Ở màn chuẩn bị có mục Nhân vật: chọn **nam/nữ**, **kiểu tóc**, **kiểu mũ bảo hiểm**, màu áo, màu quần, màu mũ (bảng màu cố định, khoảng 8 màu pastel), xem trước nhân vật xoay. Người dùng chốt 2026-12-08: có cả kiểu tóc và kiểu mũ. Đề xuất số lượng: 4 kiểu tóc mỗi giới, 3 kiểu mũ (nửa đầu, 3/4, mũ phượt có kính).
+- [x] **T29 Tuỳ biến nhân vật.** Ở màn chuẩn bị có mục Nhân vật: chọn **nam/nữ**, **kiểu tóc**, **kiểu mũ bảo hiểm**, màu áo, màu quần, màu mũ (bảng màu cố định, khoảng 8 màu pastel), xem trước nhân vật xoay. Người dùng chốt 2026-12-08: có cả kiểu tóc và kiểu mũ. Đề xuất số lượng: 4 kiểu tóc mỗi giới, 3 kiểu mũ (nửa đầu, 3/4, mũ phượt có kính).
   - Ngoại hình là dữ liệu có Zod schema trong `shared`; lưu trên máy và trong save.
   - Chơi nhóm: gửi ngoại hình qua Presence khi vào phòng hoặc khi đổi (không gửi mỗi khung hình); bạn bè thấy đúng nhân vật của nhau. Không thêm bảng DB.
   - Cùng một ngoại hình dùng cho lúc lái, hoạt cảnh, chế độ chụp ảnh và ảnh nhóm.
