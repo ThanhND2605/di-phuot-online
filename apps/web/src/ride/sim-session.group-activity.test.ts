@@ -6,6 +6,7 @@ import {
   economy,
   haGiangPois,
   haGiangRoute,
+  mealCutscenes,
 } from '@phuot/content';
 import type { Poi } from '@phuot/shared';
 import { SimSession } from './sim-session';
@@ -29,7 +30,7 @@ function setup(kind: Poi['kind'] = 'food') {
     difficulties,
     new URLSearchParams('seed=1&weather=clear'),
     { distM: poi.distM, lateralM: 0, speedMps: 0, leanRad: 0 },
-    { economy, haGiangPois: { ...haGiangPois, pois: [poi] }, cutscenes },
+    { economy, haGiangPois: { ...haGiangPois, pois: [poi] }, cutscenes, mealCutscenes },
     haGiangRoute,
     { write: () => true },
   );

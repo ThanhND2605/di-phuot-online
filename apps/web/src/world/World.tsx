@@ -104,6 +104,7 @@ type Data = Awaited<ReturnType<typeof loadWorld>> & {
     | 'cliffRules'
     | 'laneAssist'
     | 'cutscenes'
+    | 'mealCutscenes'
     | 'haGiangTrip'
   >;
   params: MotorbikeParams;

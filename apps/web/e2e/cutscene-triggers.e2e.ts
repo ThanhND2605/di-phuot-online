@@ -7,6 +7,22 @@ async function contentDetails(page: Page, action?: 'meal' | 'fuel' | 'rest') {
   return page.evaluate(async (action) => {
     const moduleUrl = '/@id/@phuot/content';
     const content = (await import(/* @vite-ignore */ moduleUrl)) as typeof import('@phuot/content');
+    let fuel = content.haGiangPois.pois.find((poi) => poi.kind === 'fuel')!;
+    if (action === 'fuel') {
+      const sharedUrl = '/@id/@phuot/shared';
+      const { nearestPoi } = (await import(
+        /* @vite-ignore */ sharedUrl
+      )) as typeof import('@phuot/shared');
+      const mainPois = content.haGiangPois.pois.filter(
+        (poi) => (poi.segmentId ?? content.haGiangRoute.id) === content.haGiangRoute.id,
+      );
+      // Tied distances expose only the POI with the smallest offset, as in poi.e2e.ts.
+      const reachable = mainPois.find(
+        (poi) => poi.kind === 'fuel' && nearestPoi(mainPois, poi.distM)?.id === poi.id,
+      );
+      if (!reachable) throw new Error('Missing selectable main-route fuel POI');
+      fuel = reachable;
+    }
     let foodSceneId: string | undefined;
     if (action === 'meal') {
       if (!('mealCutscenes' in content)) throw new Error('Missing content.mealCutscenes');
@@ -25,7 +41,7 @@ async function contentDetails(page: Page, action?: 'meal' | 'fuel' | 'rest') {
           : content.cutscenes.find((scene) => scene.id === foodSceneId)!.shots[0]!.subtitles[0]!
               .key,
       food: content.haGiangPois.pois.find((poi) => poi.kind === 'food')!,
-      fuel: content.haGiangPois.pois.find((poi) => poi.kind === 'fuel')!,
+      fuel,
       stop: content.haGiangRoute.stops.find((stop) => stop.id === 'ma-pi-leng')!,
       fuelPricePerL: content.economy.fuelPricePerL,
       scenicRestMinutes: content.economy.scenicRestMinutes,
