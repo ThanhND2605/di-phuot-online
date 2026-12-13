@@ -313,7 +313,7 @@ Lý do:
     - [x] D4b-2 (M3): HUD đi đôi: nút người ngồi sau (chỉ đường, biểu cảm), mũi tên trên màn người lái, gợi ý đổi lái, Đổi lái/Xuống xe (xác nhận)/Lên xe/Đón, hỏi đồng ý, Gọi xe ôm; i18n; ảnh chụp.
     - [x] D4b-3 (M2, test trước): nút tua nhanh xe ôm: lúc chờ thì bỏ qua thời gian chờ (đồng hồ và cơ thể tiến như đứng chờ), lúc đang chở thì chạy nhanh ×4 (nhiều bước mô phỏng mỗi frame); HUD + i18n.
     - [x] D4c-1 (M3): 3D: người ngồi sau trên xe (mình và người khác), đi bộ, xe ôm chở người, camera người ngồi sau; ảnh chụp.
-    - [ ] D4c-2 (M3): hoạt cảnh đổi chỗ + bảng điểm thuê xe (thuê xe / về xe khách); ảnh chụp.
+    - [x] D4c-2 (M3): hoạt cảnh đổi chỗ + bảng điểm thuê xe (thuê xe / về xe khách); ảnh chụp.
     - [ ] D4d (M2): e2e hai trình duyệt.
   - [ ] D5: checklist chơi thử hai người.
 - [ ] **T32 Công trình ở điểm dừng.** Thay biển POI đơn lẻ bằng công trình 3D chibi theo loại: cây xăng (mái che, cột bơm), quán ăn (quán tạm, bàn ghế nhựa), homestay (nhà trình tường), tiệm sửa xe; các điểm check-in có model riêng như Cột cờ (Cổng trời Quản Bạ, Núi đôi, Dinh thự họ Vương, ...). Giữ biển nhỏ cạnh công trình để đọc tên.
