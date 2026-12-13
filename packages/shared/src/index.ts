@@ -490,3 +490,6 @@ export {
 } from './tandem/tandem.ts';
 export type { TandemRole, BikeShare, StopService } from './tandem/tandem.ts';
 export * from './tandem/stranded.ts';
+
+export * from './tandem/protocol.ts';
+export { TandemSaveSchema, type TandemSave } from './save/schema.ts';

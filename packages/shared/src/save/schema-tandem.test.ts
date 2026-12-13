@@ -116,6 +116,9 @@ describe('T31 D3 tandem persistence', () => {
       ok: false,
       reason: 'invalid',
     });
-    expect(() => shared.serializeGroupSave(groupSave)).toThrow(z.ZodError);
+    // Reflect.apply lets the deliberately invalid payload reach the runtime guard.
+    expect(() => Reflect.apply(shared.serializeGroupSave, undefined, [groupSave])).toThrow(
+      z.ZodError,
+    );
   });
 });
