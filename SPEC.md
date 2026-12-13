@@ -307,8 +307,8 @@ Lý do:
     - [x] D3c-3 (M2): test chấp nhận SimSession theo vai trò (người lái/ngồi sau/đi bộ: mô phỏng, tải, ngã, nhận quyền lái, dịch vụ điểm dừng) + save/vào lại. Test trước.
     - [x] D3c-4 (M2): code cho D3c-3.
   - [ ] D4 (M3): hiển thị hai người trên một xe, camera và nút của người ngồi sau, mũi tên chỉ đường, hoạt cảnh đổi chỗ, đi bộ, xe ôm chở đi, màn thuê xe; i18n; e2e hai trình duyệt + ảnh chụp.
-    - [ ] D4a-1 (M2): test chấp nhận lớp nối `tandem-runtime` (tạo store đi đôi từ lobby tới lúc đi, gắn SimSession/GroupRideSync, effect, ngã của người lái, vị trí người ngồi sau theo xe người lái, chọn xe của cặp, xe ôm/thuê xe, vào lại phòng). Test trước.
-    - [ ] D4a-2 (M2): code `tandem-runtime` + nối vào World.
+    - [x] D4a-1 (M2): test chấp nhận lớp nối `tandem-runtime` (tạo store đi đôi từ lobby tới lúc đi, gắn SimSession/GroupRideSync, effect, ngã của người lái, vị trí người ngồi sau theo xe người lái, chọn xe của cặp, xe ôm/thuê xe, vào lại phòng). Test trước.
+    - [x] D4a-2 (M2): code `tandem-runtime` + nối vào World.
     - [ ] D4b-1 (M3): lobby ghép cặp (mời/đồng ý/chọn người lái) + màn chuẩn bị (người ngồi sau không chọn xe, chia đôi tiền thuê); i18n; ảnh chụp.
     - [ ] D4b-2 (M3): HUD đi đôi: nút người ngồi sau (chỉ đường, biểu cảm), mũi tên trên màn người lái, gợi ý đổi lái, Đổi lái/Xuống xe (xác nhận)/Lên xe/Đón, hỏi đồng ý, Gọi xe ôm; i18n; ảnh chụp.
     - [ ] D4c-1 (M3): 3D: người ngồi sau trên xe (mình và người khác), đi bộ, xe ôm chở người, camera người ngồi sau; ảnh chụp.
