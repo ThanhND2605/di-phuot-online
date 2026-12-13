@@ -221,7 +221,10 @@ async function setup(initial: TandemState = paired('passenger')) {
       userId = partner,
       extra: Partial<RideSnapshot> = {},
     ) => {
-      channel.onRide?.({ ...position, userId, seq, activity, ...extra });
+      // RideSnapshotSchema is strict and carries no odometer.
+      const { segmentId, distM, dir, lateralM, speedMps, leanRad } = position;
+      const motion = { segmentId, distM, dir, lateralM, speedMps, leanRad };
+      channel.onRide?.({ ...motion, userId, seq, activity, ...extra });
     },
   };
 }
