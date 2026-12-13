@@ -111,7 +111,11 @@ test('bus home ends only the stranded player trip', async ({ page: a, context })
     .getByRole('button', { name: vi['rental.bus'] })
     .click();
   await b.getByRole('dialog').getByRole('button', { name: vi['rental.bus'] }).click();
-  await expect(b.getByRole('heading', { name: vi['summary.title'], exact: true })).toBeVisible();
-  await expect(a.getByRole('heading', { name: vi['summary.title'], exact: true })).toBeHidden();
+  await expect(
+    b.getByRole('heading', { name: vi['summary.titleStranded'], exact: true }),
+  ).toBeVisible();
+  await expect(
+    a.getByRole('heading', { name: vi['summary.titleStranded'], exact: true }),
+  ).toBeHidden();
   await expect(a.getByTestId('tandem-rental-panel')).toBeHidden();
 });

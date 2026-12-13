@@ -381,7 +381,8 @@ export const vi = {
   'busChoice.bus': 'Về bằng xe khách (kết thúc chuyến)',
   'busChoice.continue': 'Đi tiếp vòng Du Già về Hà Giang (~{km} km)',
   'busChoice.keys': 'Phím 1 / 2 để chọn · Tab để chuyển · Enter xác nhận · Esc để chờ thêm',
-  'summary.title': 'Chuyến đi đã kết thúc!',
+  'summary.title': 'Về tới Mèo Vạc rồi!',
+  'summary.titleStranded': 'Chuyến đi đã kết thúc!',
   'summary.welcome':
     'Đường xa đã ở phía sau. Giữ lại chút nắng và những khoảnh khắc dễ thương nhé.',
   'summary.distance': 'Quãng đường',

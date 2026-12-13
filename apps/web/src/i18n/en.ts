@@ -387,7 +387,8 @@ export const en: Record<keyof typeof vi, string> = {
   'busChoice.bus': 'Return by bus (finish the trip)',
   'busChoice.continue': 'Continue via Du Gia to Ha Giang (~{km} km)',
   'busChoice.keys': 'Press 1 / 2 to choose · Tab to move · Enter to confirm · Esc to keep waiting',
-  'summary.title': 'Your trip is complete!',
+  'summary.title': 'You made it to Meo Vac!',
+  'summary.titleStranded': 'Your trip is complete!',
   'summary.welcome':
     'The long road is behind you. Keep a little sunshine and these lovely memories.',
   'summary.distance': 'Distance',
