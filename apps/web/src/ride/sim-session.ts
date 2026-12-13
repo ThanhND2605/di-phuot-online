@@ -1,4 +1,22 @@
 import {
+  applyPassengerCrash,
+  atRentalPoint,
+  bikeShareOf,
+  rentBikeAt,
+  stepPassenger,
+  stepWalker,
+  STRANDED_CONSTANTS,
+  tandemLoadKg,
+  tandemMotorbikeParams,
+  tandemToSave,
+  withBikeShare,
+  type TandemEffect,
+  type TandemSave,
+} from '@phuot/shared';
+import { rentalPoints } from '@phuot/content';
+import { SupportRide, type TandemBinding } from './tandem-session';
+export type { TandemBinding } from './tandem-session';
+import {
   autopilotCommand,
   AUTOPILOT_STOP_WINDOW_M,
   AUTOPILOT_ARRIVE_SPEED_MPS,
@@ -148,6 +166,104 @@ const PASSPORT_DEV_PARAMS = [
 ] as const;
 
 export class SimSession {
+  private tandem: TandemBinding | undefined;
+  private support: SupportRide | undefined;
+  private savedTandem: TandemSave | undefined;
+  get restoredTandem(): TandemSave | undefined {
+    return this.savedTandem ? structuredClone(this.savedTandem) : undefined;
+  }
+  get tandemRole() {
+    const state = this.tandem?.state();
+    return state?.kind === 'paired' ? state.role : state?.kind === 'stranded' ? 'walker' : 'solo';
+  }
+  setTandem(binding: TandemBinding | undefined): void {
+    this.tandem = binding;
+    if (!binding) this.support = undefined;
+    this.refreshParams();
+  }
+  private refreshParams() {
+    const state = this.tandem?.state();
+    let base = this.baseParams;
+    if (state?.kind === 'paired' && state.role === 'driver') base = tandemMotorbikeParams(base);
+    if (state?.kind === 'stranded') {
+      base =
+        state.status === 'support-ride'
+          ? (bikes.find((bike) => bike.id === 'wave')?.params ?? base)
+          : {
+              ...base,
+              maxSpeedMps:
+                state.status === 'waiting-support' || this.state.stamina === 0
+                  ? 0
+                  : STRANDED_CONSTANTS.walkSpeedMps,
+            };
+    }
+    this.params = applyRideLimits(base, this.limits);
+  }
+  applyTandemEffect(effect: TandemEffect): void {
+    if (effect.type !== 'become-driver') return;
+    if (effect.share) this.state = withBikeShare(this.state, effect.share);
+    if (effect.pos) this.placeRide(effect.pos);
+    this.limits = rideLimits(this.state);
+    this.refreshParams();
+    this.publish(this.ride);
+  }
+  private placeRide(pos: Pick<NetRideState, 'segmentId' | 'distM' | 'dir' | 'lateralM'>) {
+    const position = { ...this.ride, ...pos, speedMps: 0 };
+    const pose = this.content.network ? initSteerRide(this.content.network, position) : position;
+    Object.assign(this.ride, pose);
+    Object.assign(this.rideSource, pose);
+  }
+  partnerCrashed(tier: CrashTier): void {
+    if (this.tandemRole !== 'passenger') return;
+    this.finish({ ok: true, state: applyPassengerCrash(this.state, tier).state });
+  }
+  get supportReady() {
+    return this.support !== undefined && this.state.clockMin >= this.support.readyAtClockMin;
+  }
+  callSupport():
+    | { status: 'success'; fareVnd: number; waitMin: number; rentalId: string }
+    | { status: 'unavailable' | 'insufficientFunds' } {
+    const state = this.tandem?.state();
+    const network = this.content.network;
+    if (state?.kind !== 'stranded' || state.status !== 'walking' || !network || this.support)
+      return { status: 'unavailable' };
+    const support = new SupportRide(network, this.ride, this.seed, this.state.clockMin);
+    if (!support.plan) return { status: 'unavailable' };
+    const { fareVnd, rental } = support.plan;
+    if (this.state.moneyVnd < fareVnd) return { status: 'insufficientFunds' };
+    this.support = support;
+    this.state = { ...this.state, moneyVnd: this.state.moneyVnd - fareVnd };
+    this.publish(this.ride);
+    return { status: 'success', fareVnd, waitMin: support.waitMin, rentalId: rental.id };
+  }
+  private get canRentHere() {
+    const state = this.tandem?.state();
+    return (
+      state?.kind === 'stranded' &&
+      state.status !== 'waiting-support' &&
+      atRentalPoint(this.ride, rentalPoints) !== undefined
+    );
+  }
+  rentBikeHere(bikeId: string): 'success' | 'unavailable' | 'insufficientFunds' {
+    const bike = bikes.find((bike) => bike.id === bikeId);
+    if (!this.canRentHere || !bike) return 'unavailable';
+    const result = rentBikeAt(this.state, bike, this.seed);
+    if (!result.ok) return 'insufficientFunds';
+    this.baseParams = { ...bike.params };
+    this.bikeId = bike.id;
+    this.difficulty = effectiveDifficulty(this.difficulties[this.difficulty.id], bike);
+    this.support = undefined;
+    this.finish(result);
+    this.saveNow();
+    return 'success';
+  }
+  busHomeHere(): 'success' | 'unavailable' {
+    if (!this.canRentHere) return 'unavailable';
+    this.completeTrip('bus');
+    this.saveNow();
+    this.publish(this.ride);
+    return 'success';
+  }
   autopilotOn = false;
   autopilotNotice: AutopilotNotice = null;
   autopilotOffReason: AutopilotOffReason = null;
@@ -566,6 +682,8 @@ export class SimSession {
   }
   // Share the activity precedence with the sync protocol instead of duplicating it here.
   get groupActivity(): { activity: GroupActivity; crashTier?: CrashTier } {
+    const tandem = this.tandem?.state();
+    if (tandem?.kind === 'stranded') return { activity: tandem.status };
     return rideActivity({
       finished: this.finished,
       crashTier: this.activeCrash?.tier ?? null,
@@ -802,6 +920,7 @@ export class SimSession {
     return structuredClone({
       version: SAVE_VERSION,
       savedAt: now,
+      ...(this.tandem ? { tandem: tandemToSave(this.tandem.state()) } : {}),
       tripId: this.tripId,
       seed: this.seed,
       seasonId: this.seasonId,
@@ -876,6 +995,7 @@ export class SimSession {
     const character = useCharacterStore.getState();
     if (!character.hasLocalChoice && snapshot.character) character.setLook(snapshot.character);
     this.selectedSeasonId = saveSeasonId(snapshot, this.currentMonth);
+    this.savedTandem = snapshot.tandem;
     this.state = snapshot.sim;
     this.inventory = snapshot.inventory;
     this.tripSeed = snapshot.seed;
@@ -887,7 +1007,7 @@ export class SimSession {
     this.difficulty = effectiveDifficulty(this.difficulties[snapshot.difficultyId], bike);
     this.baseParams = { ...bike.params };
     this.limits = rideLimits(this.state);
-    this.params = applyRideLimits(this.baseParams, this.limits);
+    this.refreshParams();
     this.eventState = snapshot.eventState;
     this.pendingEvents = snapshot.pendingEventIds.flatMap((id) => {
       const event = eventDefs.find((entry) => entry.id === id);
@@ -1001,12 +1121,13 @@ export class SimSession {
     this.updateTripPosition();
     this.schedule(prevDistM, prevWeather, simEvents);
     this.limits = rideLimits(this.state);
-    this.params = applyRideLimits(this.baseParams, this.limits);
+    this.refreshParams();
     this.publish(this.ride);
     return 'success';
   }
 
   refuel(liters: number) {
+    if (this.tandemRole === 'passenger' || this.tandemRole === 'walker') return 'unavailable';
     if (!this.menu || !('osmId' in this.menu) || this.menu.kind !== 'fuel') return 'unavailable';
     const status = this.finish(refuel(this.state, liters, this.content.economy.fuelPricePerL));
     if (status === 'success') this.queueCutscene('do-xang');
@@ -1045,6 +1166,7 @@ export class SimSession {
   }
 
   repair(fault: FaultId) {
+    if (this.tandemRole === 'passenger' || this.tandemRole === 'walker') return 'unavailable';
     if (!this.menu || !('osmId' in this.menu) || this.menu.kind !== 'repair') return 'unavailable';
     const status = this.finish(
       repairAtShop(this.state, fault, this.content.economy.repairPriceVnd[fault]),
@@ -1064,6 +1186,7 @@ export class SimSession {
   }
 
   fastTravel() {
+    if (this.tandemRole !== 'solo') return 'unavailable';
     if (this.ride.segmentId !== this.route.id || this.ride.dir !== 1) return 'unavailable';
     if (!this.menu || 'osmId' in this.menu) return 'unavailable';
     const next = nextStop(this.route.stops, this.menu.distM);
@@ -1097,6 +1220,7 @@ export class SimSession {
   }
 
   callRescue() {
+    if (this.tandemRole === 'passenger' || this.tandemRole === 'walker') return 'unavailable';
     if (this.paused || this.state.fuelL > 0) return 'unavailable';
     const result = callRescue(this.state, this.content.economy.rescueFuelVnd);
     if (result.ok) {
@@ -1107,6 +1231,29 @@ export class SimSession {
   }
 
   steering(input: RideInput): RideInput {
+    const tandem = this.tandem?.state();
+    this.refreshParams();
+    if (tandem?.kind === 'stranded' && tandem.status === 'waiting-support') {
+      Object.assign(this.input, { throttle: 0, brake: 1, steer: 0 });
+      this.autopilotStep = true;
+      return this.input;
+    }
+    if (this.tandemRole === 'passenger') {
+      Object.assign(this.input, { throttle: 0, brake: 0, steer: 0 });
+      return this.input;
+    }
+    if (tandem?.kind === 'stranded' && tandem.status === 'support-ride') {
+      const network = this.content.network;
+      if (network && this.support?.plan) {
+        if (!this.support.started) {
+          this.placeRide({ ...this.ride, dir: this.support.plan.dir });
+          this.support.started = true;
+        }
+        Object.assign(this.input, this.support.steering(network, this.ride, this.params));
+      } else Object.assign(this.input, { throttle: 0, brake: 1, steer: 0 });
+      this.autopilotStep = true;
+      return this.input;
+    }
     const wasOn = this.autopilotOn;
     this.checkAutopilot();
     const manualSteer = this.manualKeys?.steer ?? input.steer;
@@ -1227,7 +1374,13 @@ export class SimSession {
     this.checkPassportArrival();
     const prevWeather = this.weather;
     this.weather = this.weatherAt();
-    const result = stepSim(
+    const role = this.tandemRole;
+    const stranded = this.tandem?.state();
+    // Riding pillion on the motorbike taxi costs a passenger's effort, not a walker's.
+    const onTaxi = stranded?.kind === 'stranded' && stranded.status === 'support-ride';
+    const step =
+      role === 'passenger' || onTaxi ? stepPassenger : role === 'walker' ? stepWalker : stepSim;
+    const result = step(
       this.state,
       {
         ...simInputFromRide({
@@ -1240,7 +1393,10 @@ export class SimSession {
           roadRoughness: 0,
           raining: this.weather.raining,
           hasRaincoat: hasItem(this.inventory, 'raincoat'),
-          loadKg: packTotals(this.inventory, items).weightKg,
+          loadKg:
+            role === 'driver'
+              ? tandemLoadKg(packTotals(this.inventory, items).weightKg, 0)
+              : packTotals(this.inventory, items).weightKg,
         }),
         coldStaminaMul: seasonById(this.seasonId).coldStaminaMul,
       },
@@ -1252,13 +1408,22 @@ export class SimSession {
       playDtS: dtS,
     });
     this.state = result.state;
+    if (role === 'driver') this.tandem?.publishBikeState(bikeShareOf(this.state));
+    const tandem = this.tandem?.state();
+    if (
+      tandem?.kind === 'stranded' &&
+      tandem.status === 'support-ride' &&
+      this.support?.arrived(next)
+    ) {
+      next.speedMps = following.speedMps = 0;
+    }
     const tripPaused = this.updateTripPosition();
     this.schedule(prev.odometerM, prevWeather, result.events);
     this.elapsedS += dtS;
     this.sincePublishS += dtS;
     this.limits = rideLimits(this.state);
     // Always derive from the original bike so brake penalties never compound.
-    this.params = applyRideLimits(this.baseParams, this.limits);
+    this.refreshParams();
     if (result.events.length > 0) {
       this.recentEvents = this.recentEvents
         .concat(result.events.map((event) => ({ event, clockMin: this.state.clockMin })))
