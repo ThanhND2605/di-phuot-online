@@ -294,16 +294,18 @@ Lý do:
     - Điểm thuê xe là dữ liệu riêng `packages/content/src/rentals.ts` (schema trong `shared`), gắn với điểm dừng của tuyến (TP Hà Giang, Yên Minh, Phố cổ Đồng Văn, Mèo Vạc). Không thêm loại POI để khỏi phải tạo lại `pois/ha-giang.json` bằng script.
     - Hằng số đề xuất (Codex kiểm lại khi viết test): người ngồi sau mất thể lực 40% so với người lái; chở thêm người = +60 kg tải (qua `loadKg`); đổi lái/xuống xe/lên xe khi tốc độ < 0,5 m/s; lên xe khi cách ≤ 10 m; gợi ý đổi lái khi thể lực người lái < 30; đi bộ 4,5 km/h, tốn thể lực gấp 2 lần lái xe; xe ôm chờ 10–20 phút trong game, giá 8.000đ/km, tối thiểu 30.000đ; người lái mất kết nối > 10 s thì người ngồi sau thành người lái.
   - [ ] D1 (M2, test trước): logic thuần đi đôi trong `shared` (thể lực người ngồi sau, tải hai người, ngã ảnh hưởng cả hai, điều kiện đổi lái/xuống xe/lên xe, gợi ý đổi lái, ai trả tiền gì, chia tiền thuê xe).
-    - [ ] D1a (M2): test chấp nhận. Test trước.
-    - [ ] D1b (M2): code.
+    - [x] D1a (M2): test chấp nhận. Test trước.
+    - [x] D1b (M2): code.
   - [ ] D2 (M2, test trước): logic thuần bị bỏ lại: đi bộ trên mạng đường, gọi xe ôm (thời gian chờ, giá theo quãng đường, lộ trình theo đường tới điểm thuê xe gần nhất), thuê xe/về xe khách; dữ liệu điểm thuê xe.
-    - [ ] D2a (M2): test chấp nhận (logic + schema/dữ liệu điểm thuê xe). Test trước.
-    - [ ] D2b (M2): code + dữ liệu điểm thuê xe.
+    - [x] D2a (M2): test chấp nhận (logic + schema/dữ liệu điểm thuê xe). Test trước.
+    - [x] D2b (M2): code + dữ liệu điểm thuê xe.
   - [ ] D3 (M2, test trước): giao thức Realtime + save: ghép cặp ở lobby, đổi lái, xuống xe, lên xe/đón, chỉ đường, biểu cảm, trạng thái xe, chuyển quyền mô phỏng, mất kết nối/vào lại.
-    - [ ] D3a (M2): test chấp nhận schema tin nhắn, máy trạng thái cặp, save/group-save. Test trước.
-    - [ ] D3b (M2): code shared.
-    - [ ] D3c-1 (M2): test chấp nhận phía client (room-transport/store, group-ride-sync, sim-session vai trò lái/ngồi sau, mất kết nối). Test trước.
-    - [ ] D3c-2 (M2): code client.
+    - [x] D3a (M2): test chấp nhận schema tin nhắn, máy trạng thái cặp, save/group-save. Test trước.
+    - [x] D3b (M2): code shared.
+    - [ ] D3c-1 (M2): test chấp nhận tầng mạng client (kênh tín hiệu 'tandem', store đi đôi, GroupRideSync: snapshot người lái/ngồi sau, người ngồi sau chỉ gửi nhịp tim). Test trước.
+    - [ ] D3c-2 (M2): code cho D3c-1.
+    - [ ] D3c-3 (M2): test chấp nhận SimSession theo vai trò (người lái/ngồi sau/đi bộ: mô phỏng, tải, ngã, nhận quyền lái, dịch vụ điểm dừng) + save/vào lại. Test trước.
+    - [ ] D3c-4 (M2): code cho D3c-3.
   - [ ] D4 (M3): hiển thị hai người trên một xe, camera và nút của người ngồi sau, mũi tên chỉ đường, hoạt cảnh đổi chỗ, đi bộ, xe ôm chở đi, màn thuê xe; i18n; e2e hai trình duyệt + ảnh chụp.
     - [ ] D4a (M3): hai người trên một xe, camera/nút người ngồi sau, mũi tên chỉ đường, gợi ý đổi lái; ảnh chụp.
     - [ ] D4b (M3): hoạt cảnh đổi chỗ, đi bộ, xe ôm, màn thuê xe/về xe khách; ảnh chụp.
