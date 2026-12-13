@@ -105,6 +105,11 @@ export function createTandemStore(deps: TandemStoreDeps): StoreApi<TandemStoreSt
       if (disposed) return;
       const state = get().session.state;
       if (state.kind !== 'paired' || snapshot.userId !== state.partnerId) return;
+      get().dispatch({
+        type: 'partner-state',
+        passengerId: snapshot.passengerId,
+        tandemEpoch: snapshot.tandemEpoch,
+      });
       get().dispatch(
         snapshot.passengerId === deps.me
           ? { type: 'partner-driving', epoch: snapshot.tandemEpoch ?? 0 }
@@ -127,6 +132,7 @@ export function createTandemStore(deps: TandemStoreDeps): StoreApi<TandemStoreSt
         type: 'bike-state',
         epoch: state.epoch,
         share,
+        ...(deps.getCtx().bikeId === undefined ? {} : { bikeId: deps.getCtx().bikeId }),
       });
     },
     onEffect: (listener) => {

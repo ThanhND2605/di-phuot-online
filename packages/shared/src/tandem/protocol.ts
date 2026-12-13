@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { SimStateSchema, type TandemSave } from '../save/schema.ts';
 import { canSwap, canDismount, canBoard, type BikeShare, type TandemRole } from './tandem.ts';
 
+export const TANDEM_HANDOVER_GRACE_MS = 2000;
+
 export const TANDEM_PROTOCOL = {
   requestTtlMs: 30000,
   driverTimeoutMs: 10000,
@@ -44,6 +46,7 @@ export const TandemMessageSchema = z.discriminatedUnion('type', [
       type: z.literal('handover'),
       epoch,
       share: BikeShareSchema,
+      bikeId: slug.optional(),
       pos: TandemPositionSchema,
     })
     .strict(),
@@ -64,7 +67,15 @@ export const TandemMessageSchema = z.discriminatedUnion('type', [
   z.object({ ...directed, type: z.literal('board-reply'), ...reply }).strict(),
   z.object({ ...directed, type: z.literal('direction'), dir: z.enum(TANDEM_DIRECTIONS) }).strict(),
   z.object({ ...common, type: z.literal('emote'), emote: z.enum(TANDEM_EMOTES) }).strict(),
-  z.object({ ...directed, type: z.literal('bike-state'), epoch, share: BikeShareSchema }).strict(),
+  z
+    .object({
+      ...directed,
+      type: z.literal('bike-state'),
+      epoch,
+      share: BikeShareSchema,
+      bikeId: slug.optional(),
+    })
+    .strict(),
 ]);
 export type TandemMessage = z.infer<typeof TandemMessageSchema>;
 export function parseTandemMessage(data: unknown): TandemMessage | null {
@@ -81,6 +92,7 @@ export type TandemState =
       epoch: number;
       partnerConnected: boolean;
       partnerLastSeenMs: number;
+      handoverAtMs?: number;
     };
 export interface TandemPending {
   type: 'invite' | 'swap' | 'board';
@@ -96,6 +108,7 @@ export interface TandemSession {
   incoming: TandemPending | null;
 }
 export interface TandemCtx {
+  bikeId?: string;
   nowMs: number;
   phase: 'lobby' | 'riding';
   speedMps: number;
@@ -110,19 +123,20 @@ export type TandemAction =
   | { type: 'offer-board'; to: string; id: string; distanceM: number; peerBusy: boolean }
   | { type: 'call-support' | 'support-arrived' | 'rent' | 'tick' | 'partner-seen' }
   | { type: 'receive'; message: TandemMessage }
+  | { type: 'partner-state'; passengerId?: string; tandemEpoch?: number }
   | { type: 'partner-driving'; epoch: number }
   | { type: 'direction'; dir: (typeof TANDEM_DIRECTIONS)[number]; id: string }
   | { type: 'emote'; emote: (typeof TANDEM_EMOTES)[number]; id: string };
 export type TandemEffect =
   | { type: 'paired'; partnerId: string; role: TandemRole }
   | { type: 'unpaired' | 'stranded' }
-  | { type: 'become-driver'; share: BikeShare | null; pos: TandemPosition | null }
+  | { type: 'become-driver'; share: BikeShare | null; pos: TandemPosition | null; bikeId?: string }
   | { type: 'become-passenger'; driverId: string }
   | { type: 'request'; kind: TandemPending['type']; from: string }
   | { type: 'declined'; kind: TandemPending['type'] }
   | { type: 'direction'; dir: string; from: string }
   | { type: 'emote'; emote: string; from: string }
-  | { type: 'bike-state'; share: BikeShare };
+  | { type: 'bike-state'; share: BikeShare; bikeId?: string };
 export interface TandemResult {
   session: TandemSession;
   send: TandemMessage[];
@@ -176,7 +190,7 @@ export function reduceTandem(
     // Relinquish before delivery: the receiver alone promotes after the packet arrives.
     // Incrementing epoch makes delayed handovers from previous swaps harmless.
     update({
-      state: { ...state, role: 'passenger', epoch: state.epoch + 1 },
+      state: { ...state, role: 'passenger', epoch: state.epoch + 1, handoverAtMs: ctx.nowMs },
       incoming: null,
       outgoing: null,
     });
@@ -186,6 +200,7 @@ export function reduceTandem(
       epoch: state.epoch + 1,
       share: ctx.share,
       pos: ctx.pos,
+      ...(ctx.bikeId === undefined ? {} : { bikeId: ctx.bikeId }),
     });
     result.effects.push({ type: 'become-passenger', driverId: state.partnerId });
   };
@@ -331,7 +346,7 @@ export function reduceTandem(
     case 'tick':
       if (
         state.kind === 'paired' &&
-        state.partnerConnected &&
+        (state.partnerConnected || state.role === 'passenger') &&
         ctx.nowMs - state.partnerLastSeenMs > TANDEM_PROTOCOL.driverTimeoutMs
       ) {
         update({
@@ -351,6 +366,26 @@ export function reduceTandem(
         result.effects.push({ type: 'declined', kind: session.outgoing.type });
       }
       break;
+    case 'partner-state': {
+      if (state.kind !== 'paired' || state.role !== 'passenger' || state.handoverAtMs === undefined)
+        return result;
+      if (action.passengerId === me) {
+        const next = { ...state };
+        delete next.handoverAtMs;
+        update({ state: next });
+      } else if (
+        action.tandemEpoch !== undefined &&
+        action.tandemEpoch < state.epoch &&
+        ctx.nowMs - state.handoverAtMs > TANDEM_HANDOVER_GRACE_MS
+      ) {
+        // Fresh snapshots prove the handover was lost; reclaim only after delivery grace.
+        const next = { ...state, role: 'driver' as const };
+        delete next.handoverAtMs;
+        update({ state: next });
+        result.effects.push({ type: 'become-driver', share: null, pos: null });
+      }
+      break;
+    }
     case 'partner-driving':
     case 'partner-seen':
       if (state.kind !== 'paired') return result;
@@ -443,7 +478,12 @@ export function reduceTandem(
               incoming: null,
               outgoing: null,
             });
-            result.effects.push({ type: 'become-driver', share: m.share, pos: m.pos });
+            result.effects.push({
+              type: 'become-driver',
+              share: m.share,
+              pos: m.pos,
+              ...(m.bikeId === undefined ? {} : { bikeId: m.bikeId }),
+            });
           }
           break;
         case 'dismount':
@@ -462,7 +502,11 @@ export function reduceTandem(
           break;
         case 'bike-state':
           if (state.role === 'passenger' && m.epoch === state.epoch)
-            result.effects.push({ type: 'bike-state', share: m.share });
+            result.effects.push({
+              type: 'bike-state',
+              share: m.share,
+              ...(m.bikeId === undefined ? {} : { bikeId: m.bikeId }),
+            });
           break;
       }
       break;
@@ -509,7 +553,16 @@ export function resolveRejoin(
   if (saved.kind !== 'paired') return saved;
   if (partner === null || partner.userId !== saved.partnerId)
     return { ...saved, partnerConnected: false };
-  if (partner.passengerId !== me) return { kind: 'stranded', status: 'walking' };
+  if (partner.passengerId !== me) {
+    if (partner.tandemEpoch !== saved.epoch) return { kind: 'stranded', status: 'walking' };
+    // Same-epoch passengers elect identically at both ends; a saved driver keeps the bike.
+    return {
+      ...saved,
+      role: saved.role === 'driver' || me < partner.userId ? 'driver' : 'passenger',
+      partnerConnected: true,
+      partnerLastSeenMs: nowMs,
+    };
+  }
   // A returning client follows the live bike rather than reclaiming its saved authority.
   return {
     ...saved,

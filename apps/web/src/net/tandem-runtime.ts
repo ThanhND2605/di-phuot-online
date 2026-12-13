@@ -32,7 +32,8 @@ type SimLike = Pick<
   | 'rentBikeHere'
   | 'restoredTandem'
 > &
-  ({ readonly ride: NetRideState } | { readonly rideState: NetRideState });
+  ({ readonly ride: NetRideState } | { readonly rideState: NetRideState }) &
+  Partial<Pick<SimSession, 'saveNow'>>;
 
 export function tandemBridge(store: StoreApi<TandemStoreState>): TandemBridge {
   return {
@@ -176,7 +177,11 @@ export class TandemRuntime {
 
   rentHere(bikeId: string): ReturnType<SimSession['rentBikeHere']> {
     const result = this.deps.sim.rentBikeHere(bikeId);
-    if (result === 'success') this.deps.store.getState().dispatch({ type: 'rent' });
+    if (result === 'success') {
+      // Save only after the binding reads 'rented', so reload cannot restore a stranded rider.
+      this.deps.store.getState().dispatch({ type: 'rent' });
+      this.deps.sim.saveNow?.();
+    }
     return result;
   }
 

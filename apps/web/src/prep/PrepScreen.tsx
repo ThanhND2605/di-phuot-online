@@ -100,15 +100,6 @@ function PrepFlow({ session }: { session: SimSession }) {
   const partnerName =
     roomStore?.getState().members.find((m) => m.userId === pair?.partnerId)?.nickname ??
     t('group.you');
-  const shareBike = (id: string) => {
-    const sync = getGroupRideSync();
-    const me = roomStore?.getState().userId;
-    if (tandem && sync && me) {
-      new TandemRuntime({ me, store: tandem, sync, sim: session, now: Date.now }).shareBikeChoice(
-        id,
-      );
-    }
-  };
   useEffect(
     () =>
       roomStore?.getState().onSignal((kind, data) => {
@@ -128,7 +119,8 @@ function PrepFlow({ session }: { session: SimSession }) {
       }),
     [roomStore, tandem],
   );
-  // Repeat the current choice while preparing so a peer entering prep slightly later receives it.
+  // The effect sends each choice once; a slow heartbeat lets a peer entering prep later catch up
+  // without spending Supabase quota every second or duplicating the click handler.
   useEffect(() => {
     if (!partnerId || passenger || !s?.preparing) return;
     const sync = getGroupRideSync();
@@ -136,7 +128,10 @@ function PrepFlow({ session }: { session: SimSession }) {
     if (!tandem || !sync || !me) return;
     const runtime = new TandemRuntime({ me, store: tandem, sync, sim: session, now: Date.now });
     runtime.shareBikeChoice(bikeId);
-    const timer = setInterval(() => runtime.shareBikeChoice(bikeId), 1000);
+    const timer = setInterval(() => {
+      if (session.preparing && roomStore?.getState().members.some((m) => m.userId === partnerId))
+        runtime.shareBikeChoice(bikeId);
+    }, 5000);
     return () => clearInterval(timer);
   }, [partnerId, passenger, bikeId, roomStore, tandem, session, s?.preparing]);
   const [maintain, setMaintain] = useState<PartId[]>([]);
@@ -445,7 +440,6 @@ function PrepFlow({ session }: { session: SimSession }) {
                                 aria-pressed={bikeId === b.id}
                                 onClick={() => {
                                   setBikeId(b.id);
-                                  shareBike(b.id);
                                 }}
                               >
                                 <span aria-hidden="true">🛵</span>

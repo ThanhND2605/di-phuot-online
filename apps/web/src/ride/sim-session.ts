@@ -233,6 +233,12 @@ export class SimSession {
   }
   applyTandemEffect(effect: TandemEffect): void {
     if (effect.type !== 'become-driver') return;
+    const bike = bikes.find((entry) => entry.id === effect.bikeId);
+    if (bike) {
+      this.bikeId = bike.id;
+      this.baseParams = { ...bike.params };
+      this.difficulty = effectiveDifficulty(this.difficulties[this.difficulty.id], bike);
+    }
     if (effect.share) this.state = withBikeShare(this.state, effect.share);
     if (effect.pos) this.placeRide(effect.pos);
     this.limits = rideLimits(this.state);
@@ -322,7 +328,8 @@ export class SimSession {
     this.support = undefined;
     this.supportFastForwardOn = false;
     this.finish(result);
-    this.saveNow();
+    // A bound runtime commits the new tandem status before persisting the rental.
+    if (!this.tandem) this.saveNow();
     return 'success';
   }
   busHomeHere(): 'success' | 'unavailable' {
@@ -435,7 +442,7 @@ export class SimSession {
   private busChoiceAnswered = false;
   endedByCliff = false;
   saveFailed = false;
-  private bikeId = 'wave';
+  bikeId = 'wave';
   private realWeather = false;
   private debugSeasonId: SeasonId | undefined;
   private selectedSeasonId: SeasonId;
@@ -988,10 +995,20 @@ export class SimSession {
 
   toSave(now = this.now()): SaveGame {
     // Copy nested state so a later simulation step cannot mutate an exported snapshot.
+    const tandem = this.tandem ? tandemToSave(this.tandem.state()) : undefined;
+    if (
+      tandem &&
+      (tandem.status === 'waiting-support' || tandem.status === 'support-ride') &&
+      this.support?.plan
+    )
+      tandem.support = {
+        rentalId: this.support.plan.rental.id,
+        readyAtClockMin: this.support.readyAtClockMin,
+      };
     return structuredClone({
       version: SAVE_VERSION,
       savedAt: now,
-      ...(this.tandem ? { tandem: tandemToSave(this.tandem.state()) } : {}),
+      ...(tandem ? { tandem } : {}),
       tripId: this.tripId,
       seed: this.seed,
       seasonId: this.seasonId,
@@ -1097,6 +1114,14 @@ export class SimSession {
     this.ride.distM = snapshot.ride.distM;
     this.ride.lateralM = snapshot.ride.lateralM;
     this.ride.speedMps = 0;
+    const booking = snapshot.tandem?.support;
+    this.support =
+      booking &&
+      this.content.network &&
+      rentalPoints.some((rental) => rental.id === booking.rentalId)
+        ? new SupportRide(this.content.network, this.ride, this.seed, this.state.clockMin, booking)
+        : undefined;
+    this.supportFastForwardOn = false;
     this.preparing = false;
     this.weather = this.weatherAt();
     this.updateTripPosition();

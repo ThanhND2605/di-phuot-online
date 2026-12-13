@@ -168,9 +168,12 @@ export function getTandemStore(): ReturnType<typeof createTandemStore> | undefin
         const room = getRoomStore()?.getState();
         const sim = useGameStore.getState()?.session;
         const phase = room?.status === 'started' ? 'riding' : 'lobby';
-        return sim?.group?.code === room?.room?.code && sim
-          ? tandemCtx(sim, phase)
-          : { phase, speedMps: 0, busy: false, share: null, pos: null };
+        if (sim?.group?.code === room?.room?.code && sim) {
+          const ctx = tandemCtx(sim, phase);
+          // Identity travels only with an owned bike, preserving the legacy context helper.
+          return { ...ctx, ...(ctx.share === null ? {} : { bikeId: sim.bikeId }) };
+        }
+        return { phase, speedMps: 0, busy: false, share: null, pos: null };
       },
     });
   }

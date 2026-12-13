@@ -77,13 +77,21 @@ export const TandemSaveSchema = z
     partnerId: z.uuid().optional(),
     role: z.enum(['driver', 'passenger']).optional(),
     epoch: count.optional(),
+    support: z.object({ rentalId: slug, readyAtClockMin: nonnegative }).strict().optional(),
   })
   .strict()
   .refine((save) => {
     const fields = [save.partnerId, save.role, save.epoch];
     const present = fields.filter((value) => value !== undefined).length;
     return present === 0 || (present === 3 && save.status === 'riding');
-  }, 'Partner, role and epoch must occur together only while riding');
+  }, 'Partner, role and epoch must occur together only while riding')
+  .refine(
+    (save) =>
+      save.support === undefined ||
+      save.status === 'waiting-support' ||
+      save.status === 'support-ride',
+    'Support booking requires support status',
+  );
 export type TandemSave = z.infer<typeof TandemSaveSchema>;
 
 export const SaveGameSchema = z

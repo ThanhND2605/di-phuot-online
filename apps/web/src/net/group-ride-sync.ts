@@ -53,6 +53,7 @@ export class GroupRideSync {
   private readonly tandem?: TandemBridge;
   // Keep frequent position samples outside Zustand so they do not trigger React renders.
   private readonly tracks = new Map<string, Track>();
+  private readonly tandemSeq = new Map<string, number>();
   private previousWarnings = new Set<string>();
   private last: { motion: RideMotion; atMs: number } | undefined;
   private network: RoadNetwork | undefined;
@@ -87,15 +88,20 @@ export class GroupRideSync {
       ) {
         return;
       }
-      this.tandem?.onSnapshot({
-        userId,
-        passengerId: motion.passengerId,
-        tandemEpoch: motion.tandemEpoch,
-      });
       const previous = this.tracks.get(userId) ?? [];
       const sample = { atMs: this.now(), seq, motion };
       const next = pushSample(previous, sample);
       this.tracks.set(userId, next);
+      // Replayed packets must not renew partner liveness or influence bike authority,
+      // even when interpolation resets its track after a long silence.
+      if (next.at(-1) === sample && seq > (this.tandemSeq.get(userId) ?? -1)) {
+        this.tandemSeq.set(userId, seq);
+        this.tandem?.onSnapshot({
+          userId,
+          passengerId: motion.passengerId,
+          tandemEpoch: motion.tandemEpoch,
+        });
+      }
       const before = previous.at(-1);
       // Only accepted latest samples can change activity; late packets and initial presence
       // must not announce a crash or rescue that the rider already experienced.
@@ -123,6 +129,7 @@ export class GroupRideSync {
       for (const userId of this.tracks.keys()) {
         if (!present.has(userId)) {
           this.tracks.delete(userId);
+          this.tandemSeq.delete(userId);
           this.previousWarnings.delete(userId);
           this.previousNetworkWarnings.delete(userId);
         }
@@ -322,6 +329,7 @@ export class GroupRideSync {
     this.unsubscribeRide();
     this.unsubscribeStore();
     this.tracks.clear();
+    this.tandemSeq.clear();
     this.previousWarnings.clear();
     this.previousNetworkWarnings.clear();
     this.friendEvents = [];

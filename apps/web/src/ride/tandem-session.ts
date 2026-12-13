@@ -18,6 +18,7 @@ import {
   type NetRideState,
   type RoadNetwork,
   type TandemState,
+  type TandemSave,
 } from '@phuot/shared';
 
 export interface TandemBinding {
@@ -32,10 +33,20 @@ export class SupportRide {
   started = false;
   private readonly exits = new Map<string, JunctionExit | undefined>();
 
-  constructor(network: RoadNetwork, ride: NetRideState, seed: number, clockMin: number) {
-    this.plan = planSupportRide(network, ride, rentalPoints);
+  constructor(
+    network: RoadNetwork,
+    ride: NetRideState,
+    seed: number,
+    clockMin: number,
+    booking?: NonNullable<TandemSave['support']>,
+  ) {
+    // Restore the paid destination, even if another rental is now closer. No fare is charged here.
+    const rentals = booking
+      ? rentalPoints.filter((rental) => rental.id === booking.rentalId)
+      : rentalPoints;
+    this.plan = planSupportRide(network, ride, rentals);
     this.waitMin = supportWaitMin(seed).waitMin;
-    this.readyAtClockMin = clockMin + this.waitMin;
+    this.readyAtClockMin = booking?.readyAtClockMin ?? clockMin + this.waitMin;
   }
 
   arrived(ride: NetRideState) {
