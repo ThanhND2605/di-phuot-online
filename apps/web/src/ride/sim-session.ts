@@ -465,6 +465,7 @@ export class SimSession {
   cutscene: { definition: Cutscene; startedAtMs: number; subtitleKeys: string[] } | undefined;
   private pendingCutscenes: string[] = [];
   private queueCutscene(id: string) {
+    // Presentation waits for the panel to close; the action has already applied its simulation result.
     // Repeated actions in one panel share a scene, while each new visit can enqueue it again.
     if (!this.pendingCutscenes.includes(id)) this.pendingCutscenes.push(id);
   }
@@ -602,6 +603,7 @@ export class SimSession {
     haGiangPois: typeof haGiangPois;
     photoOptions: typeof photoOptions;
     cutscenes: readonly Cutscene[];
+    mealCutscenes?: Readonly<Record<string, string>>;
     network?: RoadNetwork;
     trip?: Trip;
   };
@@ -626,6 +628,7 @@ export class SimSession {
       haGiangPois: typeof haGiangPois;
       photoOptions?: typeof photoOptions;
       cutscenes?: readonly Cutscene[];
+      mealCutscenes?: Readonly<Record<string, string>>;
       network?: RoadNetwork;
       trip?: Trip;
     },
@@ -1005,7 +1008,9 @@ export class SimSession {
 
   refuel(liters: number) {
     if (!this.menu || !('osmId' in this.menu) || this.menu.kind !== 'fuel') return 'unavailable';
-    return this.finish(refuel(this.state, liters, this.content.economy.fuelPricePerL));
+    const status = this.finish(refuel(this.state, liters, this.content.economy.fuelPricePerL));
+    if (status === 'success') this.queueCutscene('do-xang');
+    return status;
   }
 
   buyMeal(id: string) {
@@ -1013,7 +1018,8 @@ export class SimSession {
     if (!meal || !this.menu || !('osmId' in this.menu) || this.menu.kind !== 'food')
       return 'unavailable';
     const status = this.finish(buyMeal(this.state, meal));
-    if (status === 'success') this.queueCutscene('ngo-nuong');
+    const cutsceneId = this.content.mealCutscenes?.[id];
+    if (status === 'success' && cutsceneId) this.queueCutscene(cutsceneId);
     return status;
   }
 
@@ -1049,10 +1055,12 @@ export class SimSession {
 
   rest() {
     if (!this.menu || 'osmId' in this.menu) return 'unavailable';
-    return this.finish({
+    const status = this.finish({
       ok: true,
       state: restBreak(this.state, this.content.economy.scenicRestMinutes, this.seasonalDifficulty),
     });
+    if (status === 'success') this.queueCutscene('nghi-chan');
+    return status;
   }
 
   fastTravel() {

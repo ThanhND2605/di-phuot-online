@@ -1,18 +1,61 @@
 import { expect, test, type Page } from '@playwright/test';
+import { placeName } from '../src/i18n/place-name';
 import { vi } from '../src/i18n/vi';
 import { freezeClock } from './freeze-clock';
 
-async function contentDetails(page: Page) {
-  return page.evaluate(async () => {
+async function contentDetails(page: Page, action?: 'meal' | 'fuel' | 'rest') {
+  return page.evaluate(async (action) => {
     const moduleUrl = '/@id/@phuot/content';
     const content = (await import(/* @vite-ignore */ moduleUrl)) as typeof import('@phuot/content');
+    let fuel = content.haGiangPois.pois.find((poi) => poi.kind === 'fuel')!;
+    if (action === 'fuel') {
+      const sharedUrl = '/@id/@phuot/shared';
+      const { nearestPoi } = (await import(
+        /* @vite-ignore */ sharedUrl
+      )) as typeof import('@phuot/shared');
+      const mainPois = content.haGiangPois.pois.filter(
+        (poi) => (poi.segmentId ?? content.haGiangRoute.id) === content.haGiangRoute.id,
+      );
+      // Tied distances expose only the POI with the smallest offset, as in poi.e2e.ts.
+      const reachable = mainPois.find(
+        (poi) => poi.kind === 'fuel' && nearestPoi(mainPois, poi.distM)?.id === poi.id,
+      );
+      if (!reachable) throw new Error('Missing selectable main-route fuel POI');
+      fuel = reachable;
+    }
+    let foodSceneId: string | undefined;
+    if (action === 'meal') {
+      if (!('mealCutscenes' in content)) throw new Error('Missing content.mealCutscenes');
+      const mapping = content.mealCutscenes;
+      if (typeof mapping !== 'object' || mapping === null || !('com-pho' in mapping))
+        throw new Error('Missing com-pho cutscene mapping');
+      if (typeof mapping['com-pho'] !== 'string')
+        throw new Error('Invalid com-pho cutscene mapping');
+      foodSceneId = mapping['com-pho'];
+    }
     return {
       towKey: content.cutscenes.find((scene) => scene.id === 'keo-xe')!.shots[0]!.subtitles[0]!.key,
-      foodKey: content.cutscenes.find((scene) => scene.id === 'ngo-nuong')!.shots[0]!.subtitles[0]!
-        .key,
+      foodKey:
+        foodSceneId === undefined
+          ? ''
+          : content.cutscenes.find((scene) => scene.id === foodSceneId)!.shots[0]!.subtitles[0]!
+              .key,
       food: content.haGiangPois.pois.find((poi) => poi.kind === 'food')!,
+      fuel,
+      stop: content.haGiangRoute.stops.find((stop) => stop.id === 'ma-pi-leng')!,
+      fuelPricePerL: content.economy.fuelPricePerL,
+      scenicRestMinutes: content.economy.scenicRestMinutes,
+      fuelKey:
+        action !== 'fuel'
+          ? ''
+          : content.cutscenes.find((scene) => scene.id === 'do-xang')!.shots[0]!.subtitles[0]!.key,
+      restKey:
+        action !== 'rest'
+          ? ''
+          : content.cutscenes.find((scene) => scene.id === 'nghi-chan')!.shots[0]!.subtitles[0]!
+              .key,
     };
-  });
+  }, action);
 }
 
 function subtitle(key: string) {
@@ -111,12 +154,12 @@ test('reloading during rescue resumes on the road without another fall', async (
   }
 });
 
-test('buying one meal plays corn grilling after closing the menu and charges once', async ({
+test('buying com-pho plays its mapped cutscene after closing the menu and charges once', async ({
   page,
 }) => {
   await page.clock.install();
   await page.goto('/');
-  const details = await contentDetails(page);
+  const details = await contentDetails(page, 'meal');
   await page.goto(`/?km=${details.food.distM / 1000}&skipPrep=1&hour=10&weather=clear`);
   const world = page.locator('[data-world-ready]');
   await expect(world).toHaveAttribute('data-world-ready', 'true', { timeout: 60_000 });
@@ -152,4 +195,78 @@ test('buying one meal plays corn grilling after closing the menu and charges onc
   await expect(scene).toBeHidden({ timeout: 1000 });
   await expect(world).toHaveAttribute('data-poi-markers-visible', '1');
   await expect(world).toHaveAttribute('data-sim-money', expectedMoney);
+});
+
+test('refueling at a fuel POI plays a skippable cutscene and charges only for fuel', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await page.clock.install();
+  await page.goto('/');
+  const details = await contentDetails(page, 'fuel');
+  await page.goto(`/?km=${details.fuel.distM / 1000}&fuel=1&skipPrep=1&hour=10&weather=clear`);
+  const world = page.locator('[data-world-ready]');
+  await expect(world).toHaveAttribute('data-world-ready', 'true', { timeout: 60_000 });
+  const prompt = page.getByRole('button', {
+    name: `${vi['poi.prompt']} ${placeName(details.fuel, 'vi')}`,
+    exact: true,
+  });
+  await expect(prompt).toBeVisible({ timeout: 60_000 });
+  await prompt.click();
+  const menu = page.getByRole('dialog');
+  await expect(menu).toBeVisible({ timeout: 60_000 });
+  const before = Number(await world.getAttribute('data-sim-money'));
+  await menu.getByRole('button', { name: vi['poi.oneLiter'], exact: true }).click();
+  const expectedMoney = String(before - details.fuelPricePerL);
+  await expect(world).toHaveAttribute('data-sim-money', expectedMoney, { timeout: 60_000 });
+  await expect(world).toHaveAttribute('data-sim-fuel', '2.00', { timeout: 60_000 });
+  await expect(page.getByTestId('cutscene-overlay')).toBeHidden();
+  await freezeClock(page);
+  await menu.getByRole('button', { name: vi['poi.close'] }).click();
+  await page.clock.runFor(100);
+  const scene = page.getByTestId('cutscene-overlay');
+  await expect(scene).toBeVisible({ timeout: 60_000 });
+  await expect(scene).toContainText(subtitle(details.fuelKey), { timeout: 60_000 });
+  await expect(world).toHaveAttribute('data-poi-markers-visible', '0');
+  await expect(world).toHaveAttribute('data-sim-money', expectedMoney);
+  await page.keyboard.press('Space');
+  await page.clock.resume();
+  await expect(scene).toBeHidden({ timeout: 60_000 });
+  await expect(world).toHaveAttribute('data-poi-markers-visible', '1', { timeout: 60_000 });
+  await expect(world).toHaveAttribute('data-sim-money', expectedMoney);
+});
+
+test('resting at a scenic route stop plays the rest cutscene', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.clock.install();
+  await page.goto('/');
+  const details = await contentDetails(page, 'rest');
+  await page.goto(`/?km=${details.stop.distM / 1000}&skipPrep=1&hour=10&weather=clear`);
+  const world = page.locator('[data-world-ready]');
+  await expect(world).toHaveAttribute('data-world-ready', 'true', { timeout: 60_000 });
+  const prompt = page.getByRole('button', {
+    name: `${vi['poi.prompt']} ${placeName(details.stop, 'vi')}`,
+    exact: true,
+  });
+  await expect(prompt).toBeVisible({ timeout: 60_000 });
+  await prompt.click();
+  const menu = page.getByRole('dialog');
+  await expect(menu).toBeVisible({ timeout: 60_000 });
+  await freezeClock(page);
+  const beforeClock = Number(await world.getAttribute('data-sim-clock'));
+  await menu.getByRole('button', { name: new RegExp(vi['poi.rest']) }).click();
+  await expect(world).toHaveAttribute(
+    'data-sim-clock',
+    String(beforeClock + details.scenicRestMinutes),
+    { timeout: 60_000 },
+  );
+  await expect(page.getByTestId('cutscene-overlay')).toBeHidden();
+  await menu.getByRole('button', { name: vi['poi.close'] }).click();
+  await page.clock.runFor(100);
+  const scene = page.getByTestId('cutscene-overlay');
+  await expect(scene).toBeVisible({ timeout: 60_000 });
+  await expect(scene).toContainText(subtitle(details.restKey), { timeout: 60_000 });
+  await page.keyboard.press('Space');
+  await page.clock.resume();
+  await expect(scene).toBeHidden({ timeout: 60_000 });
 });

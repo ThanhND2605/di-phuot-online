@@ -13,9 +13,11 @@ const ranges = [
 ] as const;
 
 describe('C2 scene catalogue', () => {
-  it('contains exactly the seven unique scene IDs', () => {
-    expect(cutscenes.map(({ id }) => id).sort()).toEqual(ranges.map(([id]) => id).sort());
-    expect(new Set(cutscenes.map(({ id }) => id)).size).toBe(7);
+  // The exact full catalogue is pinned in cutscenes.activity.test.ts since T30 added scenes.
+  it('contains the seven C2 scene IDs and no duplicate IDs', () => {
+    const ids = cutscenes.map(({ id }) => id);
+    expect(ids).toEqual(expect.arrayContaining(ranges.map(([id]) => id)));
+    expect(new Set(ids).size).toBe(ids.length);
   });
   for (const [id, min, max] of ranges) {
     it(`${id} validates, fits its duration budget and includes the rider`, () => {
