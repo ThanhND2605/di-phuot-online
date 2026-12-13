@@ -17,3 +17,8 @@ packages/shared/src/economy/season.test.ts 79429a601548 # T27 (2026-12-09): ngư
 apps/web/src/ride/sim-session.season.test.ts 85dac1e0e84d # T27 (2026-12-09): người dùng cho sửa test khoá giá cố định; chỉ viết lại 2 khối "charges the displayed homestay/meal price" để so với rollPriceVnd theo seed/điểm dừng/ngày/mùa, vẫn assert tiền trừ = giá hiển thị
 packages/content/src/economy.test.ts 412066fc6bd0 # T27 (2026-12-09): người dùng cho thay giá cố định bằng khoảng giá; test đổi sang priceRangeVnd/lodgingRangeVnd, thêm test khoảng bao giá cũ
 apps/web/src/hud/hud-status.test.ts 411ef4377e72 # T28 U1a: only adds resourceGaugeLevel import and new tests; existing tests unchanged
+apps/web/src/ride/sim-session.cutscene-triggers.test.ts 91583c9765a2 # T30 H1 (2026-12-13): người dùng chọn "Trà có cảnh riêng"; món ăn phát cảnh theo mealCutscenes (ngo-nuong → an-com-pho), thêm ca bảng món → cảnh
+apps/web/src/ride/sim-session.group-activity.test.ts 11bb12ab57d9 # T30 H1: chỉ thêm import mealCutscenes và truyền vào content của fixture; assertion giữ nguyên
+packages/content/src/cutscenes.activity.test.ts fac4e5918b0b # T30 H1: bảng groupActivity mở rộng đủ 12 cảnh (thêm 5 cảnh mới, nghi-chan → resting theo lựa chọn "Trạng thái riêng")
+packages/content/src/cutscenes.c2.test.ts 39cd5be8401d # T30 H1: khoá cứng đúng 7 cảnh mâu thuẫn với 5 cảnh mới; đổi thành kiểm 7 cảnh C2 vẫn có mặt + id duy nhất
+packages/shared/src/group/sync-network.test.ts ba4495088436 # T30 H1: danh sách enum GROUP_ACTIVITIES thêm refueling, resting (lựa chọn "Trạng thái riêng")
