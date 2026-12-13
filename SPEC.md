@@ -291,13 +291,13 @@ Lý do:
     - Save và group-save thêm trường `tandem` tuỳ chọn, giữ `version: 1`; thiếu trường = đi một mình.
     - Mỗi người giữ phần thân (thể lực, đói, khát, tiền, chấn thương, đồng hồ). Phần xe (xăng, tình trạng xe, lỗi hỏng, odometer) do người lái giữ và gửi định kỳ cho người ngồi sau để đổi lái/mất kết nối nhận xe với số liệu mới nhất.
     - Tin nhắn Realtime mới có Zod schema: mời/đồng ý ghép, đổi lái, xuống xe, lên xe (đón), chỉ đường, biểu cảm, trạng thái xe. Không thêm bảng DB.
-    - Điểm thuê xe là loại POI mới `rental` trong `packages/content`.
+    - Điểm thuê xe là dữ liệu riêng `packages/content/src/rentals.ts` (schema trong `shared`), gắn với điểm dừng của tuyến (TP Hà Giang, Yên Minh, Phố cổ Đồng Văn, Mèo Vạc). Không thêm loại POI để khỏi phải tạo lại `pois/ha-giang.json` bằng script.
     - Hằng số đề xuất (Codex kiểm lại khi viết test): người ngồi sau mất thể lực 40% so với người lái; chở thêm người = +60 kg tải (qua `loadKg`); đổi lái/xuống xe/lên xe khi tốc độ < 0,5 m/s; lên xe khi cách ≤ 10 m; gợi ý đổi lái khi thể lực người lái < 30; đi bộ 4,5 km/h, tốn thể lực gấp 2 lần lái xe; xe ôm chờ 10–20 phút trong game, giá 8.000đ/km, tối thiểu 30.000đ; người lái mất kết nối > 10 s thì người ngồi sau thành người lái.
   - [ ] D1 (M2, test trước): logic thuần đi đôi trong `shared` (thể lực người ngồi sau, tải hai người, ngã ảnh hưởng cả hai, điều kiện đổi lái/xuống xe/lên xe, gợi ý đổi lái, ai trả tiền gì, chia tiền thuê xe).
     - [ ] D1a (M2): test chấp nhận. Test trước.
     - [ ] D1b (M2): code.
   - [ ] D2 (M2, test trước): logic thuần bị bỏ lại: đi bộ trên mạng đường, gọi xe ôm (thời gian chờ, giá theo quãng đường, lộ trình theo đường tới điểm thuê xe gần nhất), thuê xe/về xe khách; dữ liệu điểm thuê xe.
-    - [ ] D2a (M2): test chấp nhận + schema POI `rental`. Test trước.
+    - [ ] D2a (M2): test chấp nhận (logic + schema/dữ liệu điểm thuê xe). Test trước.
     - [ ] D2b (M2): code + dữ liệu điểm thuê xe.
   - [ ] D3 (M2, test trước): giao thức Realtime + save: ghép cặp ở lobby, đổi lái, xuống xe, lên xe/đón, chỉ đường, biểu cảm, trạng thái xe, chuyển quyền mô phỏng, mất kết nối/vào lại.
     - [ ] D3a (M2): test chấp nhận schema tin nhắn, máy trạng thái cặp, save/group-save. Test trước.
