@@ -1610,6 +1610,7 @@ export class SimSession {
         difficultyId: this.difficulty.id,
         speedKmh: ride.speedMps * 3.6,
         km: ride.distM / 1000,
+        dir: ride.dir,
         limits: this.limits,
         recentEvents: this.recentEvents,
       },

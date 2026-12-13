@@ -503,12 +503,13 @@ function UpcomingPoi() {
   const locale = useLocale();
   const poi = useGameStore((s) => s?.upcomingPoi);
   const km = useGameStore((s) => s?.km ?? 0);
+  const dir = useGameStore((s) => s?.dir ?? 1);
   if (!poi) return null;
+  const distanceM = Math.ceil((poi.distM - km * 1000) * dir);
   const icons = { fuel: '⛽', food: '🍜', lodging: '🛏', repair: '🔧' };
   return (
     <p className="hud-upcoming hud-panel" data-testid="hud-upcoming">
-      {icons[poi.kind]} {placeName(poi, locale)} · {Math.ceil(poi.distM - km * 1000)}{' '}
-      {t('poi.ahead')}
+      {icons[poi.kind]} {placeName(poi, locale)} · {distanceM} {t('poi.ahead')}
     </p>
   );
 }
