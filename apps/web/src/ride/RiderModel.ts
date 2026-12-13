@@ -30,7 +30,16 @@ export const TAXI_LOOK: CharacterLook = {
   helmetColor: 'teal',
 };
 
+let swapStartedAt = -Infinity;
+
+/** Called only for an accepted handover between an existing pair. */
+export function animateTandemSwap() {
+  swapStartedAt = performance.now() / 1000;
+}
+
 export class RiderModel {
+  private swapAt = -Infinity;
+  private seenSwap = swapStartedAt;
   private pillion?: RiderModel;
   travelPose: TravelPose = 'solo';
   private walkPhase = 0;
@@ -238,6 +247,13 @@ export class RiderModel {
 
   /** Reuse the same person meshes across walking, riding and role changes. */
   setTravelPose(mode: TravelPose, self: CharacterLook, partner?: CharacterLook) {
+    if (
+      ((this.travelPose === 'driver' && mode === 'passenger') ||
+        (this.travelPose === 'passenger' && mode === 'driver')) &&
+      swapStartedAt > this.seenSwap
+    )
+      this.swapAt = performance.now() / 1000;
+    this.seenSwap = swapStartedAt;
     this.travelPose = mode;
     const carried = mode === 'passenger' || mode === 'support-ride';
     const walking = mode === 'walking' || mode === 'waiting-support';
@@ -273,6 +289,36 @@ export class RiderModel {
   }
 
   animateTravel(speedMps: number, timeS: number) {
+    const elapsed = timeS - this.swapAt;
+    if (
+      elapsed < 3 &&
+      this.pillion &&
+      (this.travelPose === 'driver' || this.travelPose === 'passenger')
+    ) {
+      // The meshes now carry their destination looks: start each at the opposite seat.
+      const progress = Math.max(0, elapsed / 3);
+      const ground = Math.min(1, progress * 5, (1 - progress) * 5);
+      const crossing = Math.max(0, Math.min(1, (progress - 0.2) / 0.6));
+      this.setPose(null, ground > 0.2 ? 'standing' : 'mounted');
+      this.pillion.setPose(null, ground > 0.2 ? 'standing' : 'mounted');
+      this.body.position.set(-0.95 * ground, -0.15 * ground, 0.7 - 0.92 * crossing);
+      this.pillion.body.position.set(0.95 * ground, -0.23 * ground, -0.92 + 0.92 * crossing);
+      for (const person of [this, this.pillion]) {
+        for (let i = 0; i < 2; i++) {
+          const swing = Math.sin(elapsed * 10 + i * Math.PI) * 0.3 * ground;
+          person.legs[i]!.rotation.x = swing;
+          person.standingArms[i]!.rotation.x = -swing;
+        }
+      }
+      return;
+    }
+    if (Number.isFinite(this.swapAt)) {
+      this.swapAt = -Infinity;
+      this.setPose(null);
+      this.body.position.set(0, 0, -0.22);
+      this.pillion?.setPose(null);
+      this.pillion?.body.position.set(0, 0, 0);
+    }
     if (this.travelPose !== 'walking' && this.travelPose !== 'waiting-support') return;
     const moving = this.travelPose === 'walking' ? Math.min(Math.abs(speedMps), 2) : 0;
     this.walkPhase = timeS * 7;

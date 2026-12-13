@@ -12,6 +12,8 @@ import { TandemRuntime } from '../net/tandem-runtime';
 import { useGameStore } from '../state/game-store';
 import { t } from '../i18n';
 import { useLocale } from '../i18n/locale-store';
+import { RentalPanel } from './RentalPanel';
+import { animateTandemSwap } from '../ride/RiderModel';
 import { money } from './StopMenu';
 
 const arrows: Record<string, string> = { left: '←', straight: '↑', right: '→' };
@@ -32,9 +34,25 @@ export function TandemHud() {
   const snapshot = useGameStore();
   const [now, setNow] = useState(Date.now);
   const [confirm, setConfirm] = useState(false);
+  const [swapUntil, setSwapUntil] = useState(0);
   const [declined, setDeclined] = useState(0);
   const [support, setSupport] = useState<ReturnType<TandemRuntime['callSupport']>>();
   useEffect(() => {
+    const offSwap = store?.subscribe((next, previous) => {
+      const before = previous.session;
+      const after = next.session.state;
+      if (
+        before.state.kind === 'paired' &&
+        after.kind === 'paired' &&
+        before.state.partnerId === after.partnerId &&
+        before.state.role !== after.role &&
+        before.state.partnerConnected &&
+        after.partnerConnected
+      ) {
+        animateTandemSwap();
+        setSwapUntil(Date.now() + 3000);
+      }
+    });
     const timer = setInterval(() => setNow(Date.now()), 250);
     const off = store?.getState().onEffect((effect) => {
       if (effect.type === 'declined') setDeclined(Date.now());
@@ -42,6 +60,7 @@ export function TandemHud() {
     return () => {
       clearInterval(timer);
       off?.();
+      offSwap?.();
     };
   }, [store]);
   if (!data || !snapshot || !store) return null;
@@ -110,6 +129,23 @@ export function TandemHud() {
   );
   return (
     <>
+      <RentalPanel />
+      {now < swapUntil && (
+        <div
+          className="hud-panel"
+          role="status"
+          data-testid="tandem-swap-animation"
+          style={{
+            position: 'absolute',
+            bottom: 100,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            padding: 12,
+          }}
+        >
+          {t('tandem.swap')}
+        </div>
+      )}
       <style>{`
         .hud:has(.tandem-panel) .group-photo-entry:not(.group-photo-in-mode) {
           top: auto;

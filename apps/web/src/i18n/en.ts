@@ -1,5 +1,12 @@
 import type { vi } from './vi';
 export const en: Record<keyof typeof vi, string> = {
+  'rental.title': 'Bike rental · {name}',
+  'rental.speed': 'Top speed: {speed} km/h',
+  'rental.price': 'Full rental: {price} — paid by you, not split',
+  'rental.rent': 'Rent this bike',
+  'rental.bus': 'Take the bus home',
+  'rental.confirm': 'Taking the bus ends your own trip. Do you want to go home?',
+  'rental.unavailable': 'This action is unavailable here.',
   'tandem.passenger': 'Riding behind {name}',
   'tandem.companion': 'your companion',
   'tandem.directions': 'Directions',
@@ -380,7 +387,7 @@ export const en: Record<keyof typeof vi, string> = {
   'busChoice.bus': 'Return by bus (finish the trip)',
   'busChoice.continue': 'Continue via Du Gia to Ha Giang (~{km} km)',
   'busChoice.keys': 'Press 1 / 2 to choose · Tab to move · Enter to confirm · Esc to keep waiting',
-  'summary.title': 'You made it to Meo Vac!',
+  'summary.title': 'Your trip is complete!',
   'summary.welcome':
     'The long road is behind you. Keep a little sunshine and these lovely memories.',
   'summary.distance': 'Distance',

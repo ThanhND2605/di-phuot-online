@@ -1,4 +1,11 @@
 export const vi = {
+  'rental.title': 'Điểm thuê xe {name}',
+  'rental.speed': 'Tốc độ tối đa: {speed} km/h',
+  'rental.price': 'Giá thuê đầy đủ: {price} — bạn tự trả, không chia',
+  'rental.rent': 'Thuê xe này',
+  'rental.bus': 'Về bằng xe khách',
+  'rental.confirm': 'Về bằng xe khách sẽ kết thúc chuyến đi của riêng bạn. Bạn có muốn về không?',
+  'rental.unavailable': 'Chưa thể thực hiện tại đây.',
   'tandem.passenger': 'Ngồi sau {name}',
   'tandem.companion': 'bạn đồng hành',
   'tandem.directions': 'Chỉ đường',
@@ -374,7 +381,7 @@ export const vi = {
   'busChoice.bus': 'Về bằng xe khách (kết thúc chuyến)',
   'busChoice.continue': 'Đi tiếp vòng Du Già về Hà Giang (~{km} km)',
   'busChoice.keys': 'Phím 1 / 2 để chọn · Tab để chuyển · Enter xác nhận · Esc để chờ thêm',
-  'summary.title': 'Về tới Mèo Vạc rồi!',
+  'summary.title': 'Chuyến đi đã kết thúc!',
   'summary.welcome':
     'Đường xa đã ở phía sau. Giữ lại chút nắng và những khoảnh khắc dễ thương nhé.',
   'summary.distance': 'Quãng đường',
