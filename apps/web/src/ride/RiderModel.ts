@@ -19,7 +19,22 @@ export interface RiderPalette {
   yellow: string;
 }
 
+export type TravelPose =
+  'solo' | 'driver' | 'passenger' | 'walking' | 'waiting-support' | 'support-ride';
+
+// Stable NPC identity, shared by local and remote support rides.
+export const TAXI_LOOK: CharacterLook = {
+  ...DEFAULT_CHARACTER_LOOK,
+  helmetId: 'half',
+  shirtColor: 'lemon',
+  helmetColor: 'teal',
+};
+
 export class RiderModel {
+  private pillion?: RiderModel;
+  travelPose: TravelPose = 'solo';
+  private walkPhase = 0;
+
   readonly group = new Group();
   private lean = new Group();
   private body = new Group();
@@ -82,6 +97,13 @@ export class RiderModel {
   }
 
   setLook(look: CharacterLook) {
+    if (
+      this.appearance &&
+      (Object.keys(look) as (keyof CharacterLook)[]).every(
+        (key) => this.currentLook[key] === look[key],
+      )
+    )
+      return;
     const appearance = createRiderHead(look);
     // Rebuild only owned person resources: the bike keeps its identity and GPU buffers.
     this.appearance?.dispose();
@@ -194,6 +216,7 @@ export class RiderModel {
     this.fingers.visible = standing && poseId === 'chu-v';
     this.body.position.set(standing ? 0.9 : 0, standing ? -0.15 : 0, 0);
     for (const [index, side] of [-1, 1].entries()) {
+      this.legs[index]!.rotation.x = 0;
       this.arms[index]!.visible = !standing;
       const arm = this.standingArms[index]!;
       const elbow = this.elbows[index]!;
@@ -211,6 +234,56 @@ export class RiderModel {
         this.fingers.rotation.z = -3.4;
       }
     }
+  }
+
+  /** Reuse the same person meshes across walking, riding and role changes. */
+  setTravelPose(mode: TravelPose, self: CharacterLook, partner?: CharacterLook) {
+    this.travelPose = mode;
+    const carried = mode === 'passenger' || mode === 'support-ride';
+    const walking = mode === 'walking' || mode === 'waiting-support';
+    this.setLook(mode === 'support-ride' ? TAXI_LOOK : carried ? (partner ?? self) : self);
+    this.lean.visible = !walking;
+    if (walking) {
+      this.setPose(mode === 'waiting-support' ? 'vay-tay' : null, 'standing');
+      this.body.position.x = 0;
+    }
+    const rearLook = carried ? self : mode === 'driver' ? partner : undefined;
+    if (rearLook) {
+      if (!this.pillion) {
+        this.pillion = new RiderModel(undefined, rearLook);
+        this.pillion.lean.visible = false;
+        this.riderRoot.add(this.pillion.group);
+      }
+      this.pillion.setLook(rearLook);
+      this.pillion.group.visible = true;
+      // Move the front rider towards the bars and leave a full chibi seat behind.
+      this.body.position.z = -0.22;
+      this.pillion.group.position.set(0, 0.08, 0.62);
+      for (let i = 0; i < 2; i++) {
+        this.pillion.arms[i]!.visible = false;
+        const arm = this.pillion.standingArms[i]!;
+        arm.visible = true;
+        arm.rotation.x = 0.35;
+        this.pillion.elbows[i]!.rotation.x = 1.1;
+      }
+    } else {
+      if (this.pillion) this.pillion.group.visible = false;
+      this.body.position.z = 0;
+    }
+  }
+
+  animateTravel(speedMps: number, timeS: number) {
+    if (this.travelPose !== 'walking' && this.travelPose !== 'waiting-support') return;
+    const moving = this.travelPose === 'walking' ? Math.min(Math.abs(speedMps), 2) : 0;
+    this.walkPhase = timeS * 7;
+    this.body.position.y = -0.15 + Math.abs(Math.sin(this.walkPhase)) * moving * 0.035;
+    for (let i = 0; i < 2; i++) {
+      const swing = Math.sin(this.walkPhase + i * Math.PI) * moving * 0.24;
+      this.legs[i]!.rotation.x = swing;
+      if (this.travelPose === 'walking') this.standingArms[i]!.rotation.x = -swing;
+    }
+    if (this.travelPose === 'waiting-support')
+      this.standingArms[1]!.rotation.z = 2.65 + Math.sin(timeS * 3) * 0.12;
   }
 
   get poseOffset() {
@@ -246,6 +319,7 @@ export class RiderModel {
   }
 
   dispose() {
+    this.pillion?.dispose();
     this.appearance.dispose();
     for (const geometry of this.geometries) geometry.dispose();
     for (const material of this.materials) material.dispose();

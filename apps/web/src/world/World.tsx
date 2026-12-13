@@ -7,7 +7,7 @@ import { CutsceneStage } from '../cutscene/CutsceneStage';
 import type { GroupRideSync } from '../net/group-ride-sync';
 import type { PhotoSession } from '../net/group-photo';
 import { currentGroupPhoto, getGroupPhoto, getGroupRideSync } from '../net/room-client';
-import { RemoteRiders } from './RemoteRiders';
+import { RemoteRiders, friendLook } from './RemoteRiders';
 import { SkyWeather } from './SkyWeather';
 import type { RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
@@ -428,6 +428,15 @@ class RideSession {
     this.context.params = this.sim.params;
     this.context.assist = this.laneAssist[this.sim.difficulty.id];
     this.context.offRoad!.cliff = this.cliffRules[this.sim.difficulty.id].mode;
+    // Waiting for support (or exhausted walking) has a zero speed limit.
+    // Motorbike steering requires a positive limit; still commit an idle step so
+    // the body clock, support arrival and renderer keep advancing.
+    if (this.sim.tandemRole === 'walker' && this.sim.params.maxSpeedMps === 0) {
+      this.keyboard.release();
+      this.impact = null;
+      this.hazard = null;
+      return { ...this.state, speedMps: 0, leanRad: 0 };
+    }
     const result = stepSteerRide(
       this.state,
       this.sim.steering(this.keyboard.update(this.context.dtS)),
@@ -567,6 +576,24 @@ class RideSession {
       this.sim.content.photoOptions.poses.find((entry) => entry.id === this.sim.photo?.poseId) ??
       this.sim.mountedPhotoPose;
     this.model.setPose(this.sim.photo ? pose.id : null, pose.stance);
+    const tandem = getTandemStore()?.getState().session.state;
+    const partner =
+      tandem?.kind === 'paired'
+        ? friendLook(
+            getRoomStore()
+              ?.getState()
+              .members.find((m) => m.userId === tandem.partnerId) ?? { userId: tandem.partnerId },
+          )
+        : undefined;
+    const travel =
+      this.sim.groupActivity.activity === 'support-ride'
+        ? 'support-ride'
+        : this.sim.tandemRole === 'walker'
+          ? this.sim.groupActivity.activity === 'waiting-support'
+            ? 'waiting-support'
+            : 'walking'
+          : this.sim.tandemRole;
+    this.model.setTravelPose(travel, useCharacterStore.getState().look, partner);
     this.model.update(this.state, point, point.grade);
     const crash = this.sim.activeCrash;
     const crashTimeS = crash ? Math.max(0, (performance.now() - crash.startedAtMs) / 1000) : 0;
@@ -576,6 +603,7 @@ class RideSession {
       this.crashFrame,
     );
     this.model.applyCrash(this.crashFrame);
+    this.model.animateTravel(this.state.speedMps, performance.now() / 1000);
     const photo = Boolean(this.sim.photo);
     const target = (this.photoTarget ??= this.canvas.closest<HTMLElement>('[data-world-ready]'));
     if (target) {
@@ -596,6 +624,7 @@ class RideSession {
       this.writePhotoValue(target, 'rideSurface', this.surface);
       this.writePhotoValue(target, 'rideElev', this.model.group.position.y);
       this.writePhotoValue(target, 'rideKm', this.state.distM / 1000);
+      this.writePhotoValue(target, 'travelPose', this.model.travelPose);
       this.writePhotoValue(target, 'photoMode', photo ? '1' : '0');
       this.writePhotoValue(target, 'photoPose', pose.id);
       this.writePhotoValue(target, 'photoRider', this.model.standing ? 'standing' : 'mounted');
@@ -670,6 +699,7 @@ class RideSession {
       this.sim.paused ? this.look.state : this.look.update(dtS, this.state.speedMps),
       this.crashFrame.shakeM + (this.hazard && !this.sim.paused ? 0.03 : 0),
       crash ? crashTimeS : performance.now() / 1000,
+      travel === 'passenger' || travel === 'support-ride',
     );
     if (this.returningCamera) {
       // Decay an offset from the moving chase view so returning cannot trail the bike forever.
@@ -912,6 +942,8 @@ class WorldRuntime {
           camera,
           groupPhoto?.poses(),
           this.ride.groundElevM,
+          getRoomStore()?.getState().members,
+          getTandemStore()?.getState().session.state,
         );
       } else this.clearRemoteRiders();
     } else this.clearRemoteRiders();
