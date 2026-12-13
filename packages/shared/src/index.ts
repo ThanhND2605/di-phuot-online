@@ -471,3 +471,21 @@ export * from './music/queue.ts';
 export * from './music/youtube-search.ts';
 export * from './music/youtube-search-handler.ts';
 export * from './character/look.ts';
+export {
+  TANDEM_CONSTANTS,
+  bikeShareOf,
+  withBikeShare,
+  stepPassenger,
+  tandemLoadKg,
+  tandemMotorbikeParams,
+  applyPassengerCrash,
+  isStopped,
+  canSwap,
+  canDismount,
+  canBoard,
+  suggestSwap,
+  servicePayer,
+  canUseService,
+  splitRental,
+} from './tandem/tandem.ts';
+export type { TandemRole, BikeShare, StopService } from './tandem/tandem.ts';
