@@ -489,3 +489,4 @@ export {
   splitRental,
 } from './tandem/tandem.ts';
 export type { TandemRole, BikeShare, StopService } from './tandem/tandem.ts';
+export * from './tandem/stranded.ts';
