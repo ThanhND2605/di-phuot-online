@@ -60,6 +60,9 @@ describe('E5 snapshot schema', () => {
       'busy',
       'refueling',
       'resting',
+      'walking',
+      'waiting-support',
+      'support-ride',
       'finished',
     ]);
     expect(SYNC_HEADING_ERROR_RAD).toBe(0.15);
