@@ -1,4 +1,18 @@
 export const vi = {
+  'tandem.invite': 'Mời đi đôi',
+  'tandem.chooseDriver': 'Đi đôi với {name}: ai lái trước?',
+  'tandem.meFirst': 'Mình lái trước',
+  'tandem.youFirst': 'Bạn ấy lái trước',
+  'tandem.pending': 'Đang chờ {name} trả lời…',
+  'tandem.incoming': '{name} mời bạn đi đôi · {driver} lái trước',
+  'tandem.accept': 'Đồng ý',
+  'tandem.decline': 'Từ chối',
+  'tandem.paired': 'Đi đôi với {name} · {driver} lái trước',
+  'tandem.unpair': 'Huỷ đi đôi',
+  'tandem.waitBike': 'Chờ {name} chọn xe',
+  'tandem.bike': 'Xe của cặp',
+  'tandem.split': 'Chia đôi: bạn trả {share} / tổng {total}',
+
   'character.title': 'Nhân vật',
   'character.close': 'Trở lại chuẩn bị',
   'character.gender': 'Giới tính',

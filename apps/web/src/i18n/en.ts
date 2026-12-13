@@ -1,6 +1,19 @@
 import type { vi } from './vi';
 
 export const en: Record<keyof typeof vi, string> = {
+  'tandem.invite': 'Invite to ride together',
+  'tandem.chooseDriver': 'Ride with {name}: who drives first?',
+  'tandem.meFirst': 'I drive first',
+  'tandem.youFirst': 'They drive first',
+  'tandem.pending': 'Waiting for {name} to reply…',
+  'tandem.incoming': '{name} invited you to ride together · {driver} drives first',
+  'tandem.accept': 'Accept',
+  'tandem.decline': 'Decline',
+  'tandem.paired': 'Riding with {name} · {driver} drives first',
+  'tandem.unpair': 'Unpair',
+  'tandem.waitBike': 'Waiting for {name} to choose a bike',
+  'tandem.bike': 'Shared bike',
+  'tandem.split': 'Split rental: you pay {share} / total {total}',
   'character.title': 'Character',
   'character.close': 'Back to preparation',
   'character.gender': 'Gender',
