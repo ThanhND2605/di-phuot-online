@@ -299,17 +299,21 @@ Lý do:
   - [ ] D2 (M2, test trước): logic thuần bị bỏ lại: đi bộ trên mạng đường, gọi xe ôm (thời gian chờ, giá theo quãng đường, lộ trình theo đường tới điểm thuê xe gần nhất), thuê xe/về xe khách; dữ liệu điểm thuê xe.
     - [x] D2a (M2): test chấp nhận (logic + schema/dữ liệu điểm thuê xe). Test trước.
     - [x] D2b (M2): code + dữ liệu điểm thuê xe.
-  - [ ] D3 (M2, test trước): giao thức Realtime + save: ghép cặp ở lobby, đổi lái, xuống xe, lên xe/đón, chỉ đường, biểu cảm, trạng thái xe, chuyển quyền mô phỏng, mất kết nối/vào lại.
+  - [x] D3 (M2, test trước): giao thức Realtime + save: ghép cặp ở lobby, đổi lái, xuống xe, lên xe/đón, chỉ đường, biểu cảm, trạng thái xe, chuyển quyền mô phỏng, mất kết nối/vào lại.
     - [x] D3a (M2): test chấp nhận schema tin nhắn, máy trạng thái cặp, save/group-save. Test trước.
     - [x] D3b (M2): code shared.
-    - [ ] D3c-1 (M2): test chấp nhận tầng mạng client (kênh tín hiệu 'tandem', store đi đôi, GroupRideSync: snapshot người lái/ngồi sau, người ngồi sau chỉ gửi nhịp tim). Test trước.
-    - [ ] D3c-2 (M2): code cho D3c-1.
-    - [ ] D3c-3 (M2): test chấp nhận SimSession theo vai trò (người lái/ngồi sau/đi bộ: mô phỏng, tải, ngã, nhận quyền lái, dịch vụ điểm dừng) + save/vào lại. Test trước.
-    - [ ] D3c-4 (M2): code cho D3c-3.
+    - [x] D3c-1 (M2): test chấp nhận tầng mạng client (kênh tín hiệu 'tandem', store đi đôi, GroupRideSync: snapshot người lái/ngồi sau, người ngồi sau chỉ gửi nhịp tim). Test trước.
+    - [x] D3c-2 (M2): code cho D3c-1.
+    - [x] D3c-3 (M2): test chấp nhận SimSession theo vai trò (người lái/ngồi sau/đi bộ: mô phỏng, tải, ngã, nhận quyền lái, dịch vụ điểm dừng) + save/vào lại. Test trước.
+    - [x] D3c-4 (M2): code cho D3c-3.
   - [ ] D4 (M3): hiển thị hai người trên một xe, camera và nút của người ngồi sau, mũi tên chỉ đường, hoạt cảnh đổi chỗ, đi bộ, xe ôm chở đi, màn thuê xe; i18n; e2e hai trình duyệt + ảnh chụp.
-    - [ ] D4a (M3): hai người trên một xe, camera/nút người ngồi sau, mũi tên chỉ đường, gợi ý đổi lái; ảnh chụp.
-    - [ ] D4b (M3): hoạt cảnh đổi chỗ, đi bộ, xe ôm, màn thuê xe/về xe khách; ảnh chụp.
-    - [ ] D4c (M2): e2e hai trình duyệt.
+    - [ ] D4a-1 (M2): test chấp nhận lớp nối `tandem-runtime` (tạo store đi đôi từ lobby tới lúc đi, gắn SimSession/GroupRideSync, effect, ngã của người lái, vị trí người ngồi sau theo xe người lái, chọn xe của cặp, xe ôm/thuê xe, vào lại phòng). Test trước.
+    - [ ] D4a-2 (M2): code `tandem-runtime` + nối vào World.
+    - [ ] D4b-1 (M3): lobby ghép cặp (mời/đồng ý/chọn người lái) + màn chuẩn bị (người ngồi sau không chọn xe, chia đôi tiền thuê); i18n; ảnh chụp.
+    - [ ] D4b-2 (M3): HUD đi đôi: nút người ngồi sau (chỉ đường, biểu cảm), mũi tên trên màn người lái, gợi ý đổi lái, Đổi lái/Xuống xe (xác nhận)/Lên xe/Đón, hỏi đồng ý, Gọi xe ôm; i18n; ảnh chụp.
+    - [ ] D4c-1 (M3): 3D: người ngồi sau trên xe (mình và người khác), đi bộ, xe ôm chở người, camera người ngồi sau; ảnh chụp.
+    - [ ] D4c-2 (M3): hoạt cảnh đổi chỗ + bảng điểm thuê xe (thuê xe / về xe khách); ảnh chụp.
+    - [ ] D4d (M2): e2e hai trình duyệt.
   - [ ] D5: checklist chơi thử hai người.
 - [ ] **T32 Công trình ở điểm dừng.** Thay biển POI đơn lẻ bằng công trình 3D chibi theo loại: cây xăng (mái che, cột bơm), quán ăn (quán tạm, bàn ghế nhựa), homestay (nhà trình tường), tiệm sửa xe; các điểm check-in có model riêng như Cột cờ (Cổng trời Quản Bạ, Núi đôi, Dinh thự họ Vương, ...). Giữ biển nhỏ cạnh công trình để đọc tên.
   - Loại POI → model định nghĩa bằng dữ liệu trong `packages/content`. Công trình không đè lên đường; nền được san phẳng như Cột cờ.
