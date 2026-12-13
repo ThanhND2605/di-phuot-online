@@ -696,6 +696,9 @@ export class SimSession {
     });
   }
   menu: Poi | RouteStop | undefined;
+  get rideState(): NetRideState {
+    return this.ride;
+  }
   private ride: NetRideState;
   private rideSource: RideState;
   private readonly segments: Map<string, NetworkSegment>;

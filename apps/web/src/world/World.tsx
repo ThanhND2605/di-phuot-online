@@ -1,4 +1,5 @@
-import { getRoomStore } from '../net/room-client';
+import { getRoomStore, getTandemStore } from '../net/room-client';
+import { TandemRuntime } from '../net/tandem-runtime';
 import { useCharacterStore } from '../state/character-store';
 import { seasonById } from '@phuot/content';
 import { FlowerLayer } from './FlowerLayer';
@@ -38,6 +39,7 @@ import type {
   SteerRideState,
   Route,
   RoadNetwork,
+  RideMotion,
 } from '@phuot/shared';
 import type { Camera, Scene as ThreeScene } from 'three';
 import { Quaternion, Vector3 } from 'three';
@@ -179,6 +181,41 @@ class RideSession {
   private projectedDir = 0;
   readonly sim: SimSession;
   readonly groupPhotoSession: PhotoSession;
+  private tandemRuntime: TandemRuntime | undefined;
+  private tandemSync: GroupRideSync | undefined;
+  private passengerMotion: RideMotion | null = null;
+  private tandemRestored = false;
+
+  updateTandem() {
+    const room = getRoomStore()?.getState();
+    const sync =
+      this.sim.group && room?.room?.code === this.sim.group.code ? getGroupRideSync() : undefined;
+    if (sync !== this.tandemSync) {
+      this.tandemRuntime?.detach();
+      this.tandemRuntime = undefined;
+      this.tandemSync = sync;
+      const store = sync ? getTandemStore() : undefined;
+      if (sync && store && room?.userId) {
+        this.tandemRuntime = new TandemRuntime({
+          me: room.userId,
+          store,
+          sync,
+          sim: this.sim,
+          now: Date.now,
+        });
+        this.tandemRuntime.attach();
+      }
+    }
+    // resumeGroup loads after World mounts. Restore once after preparation ends,
+    // keeping a fresh lobby pair intact when this trip has no saved tandem state.
+    const saved = this.sim.restoredTandem;
+    if (this.tandemRuntime && !this.sim.preparing && saved && !this.tandemRestored) {
+      this.tandemRuntime.restoreTandem(saved, Date.now());
+      this.tandemRestored = true;
+    }
+    this.passengerMotion = this.tandemRuntime?.frame() ?? null;
+  }
+
   private saveOnPageHide = () => {
     this.sim.saveNow();
   };
@@ -346,6 +383,35 @@ class RideSession {
 
   propose(dtS: number) {
     this.syncPose();
+    if (this.sim.tandemRole === 'passenger') {
+      // Pillion movement comes from the driver's interpolated track, never steering physics.
+      this.context.dtS = dtS;
+      this.keyboard.release();
+      this.impact = null;
+      this.hazard = null;
+      const motion = this.passengerMotion;
+      if (!motion) return this.state;
+      const segmentId = motion.segmentId ?? this.state.segmentId;
+      const dir = motion.dir ?? this.state.dir;
+      const travelled =
+        segmentId === this.state.segmentId ? Math.abs(motion.distM - this.state.distM) : 0;
+      const next = initSteerRide(this.context.network, {
+        ...this.state,
+        segmentId,
+        dir,
+        distM: motion.distM,
+        lateralM: motion.lateralM,
+        speedMps: motion.speedMps,
+        leanRad: motion.leanRad,
+        odometerM: this.state.odometerM + travelled,
+      });
+      if (motion.x !== undefined && motion.y !== undefined) {
+        next.x = motion.x;
+        next.y = motion.y;
+      }
+      if (motion.headingRad !== undefined) next.headingRad = motion.headingRad;
+      return next;
+    }
     if (this.sim.paused) {
       this.impact = null;
       this.keyboard.release();
@@ -375,6 +441,11 @@ class RideSession {
 
   commit(next: SteerRideState) {
     this.sim.commit(this.state, next, this.context.dtS, this.grade, this.keyboard.input.brake);
+    if (this.sim.tandemRole === 'passenger') {
+      // Even a passenger eating at a POI follows the moving bike while locally paused.
+      Object.assign(this.sim.rideState, next);
+      this.drawnElevM = undefined;
+    }
     this.state = next;
     if (this.impact?.kind === 'wall') this.sim.crash(this.impact.speedMps * 3.6, this.impact.hit);
     else if (this.impact?.kind === 'fall') this.cliffFall();
@@ -611,6 +682,7 @@ class RideSession {
   }
 
   dispose() {
+    this.tandemRuntime?.detach();
     this.unsubscribeCharacter();
     window.removeEventListener('pagehide', this.saveOnPageHide);
     document.removeEventListener('visibilitychange', this.saveOnHidden);
@@ -719,6 +791,7 @@ class WorldRuntime {
   }
 
   update(camera: Camera, dt: number, report: (stats: Stats) => void, drawCalls: number) {
+    this.ride?.updateTandem();
     if (this.debugCutscene && this.areaReady && this.ride && !this.ride.sim.paused) {
       this.ride.sim.playCutscene(this.debugCutscene);
       this.debugCutscene = null;

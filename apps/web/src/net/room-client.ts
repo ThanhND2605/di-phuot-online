@@ -1,3 +1,6 @@
+import { useGameStore } from '../state/game-store';
+import { createTandemStore } from './tandem-store';
+import { tandemBridge, tandemCtx } from './tandem-runtime';
 import { useCharacterStore } from '../state/character-store';
 import { createGroupPhoto, type GroupPhoto, type PhotoSession } from './group-photo';
 import { GroupRideSync } from './group-ride-sync';
@@ -32,6 +35,14 @@ export function getRoomStore() {
           (state.status === 'lobby' || state.status === 'started')
         ) {
           void state.setLook?.(useCharacterStore.getState().look);
+        }
+        if (
+          state.status === 'idle' ||
+          state.room?.code !== tandemRoom ||
+          state.userId !== tandemUser
+        ) {
+          tandem?.getState().dispose();
+          tandem = undefined;
         }
         if (state.status === 'idle' || state.room?.code !== syncRoom || state.userId !== syncUser) {
           sync?.dispose();
@@ -80,7 +91,13 @@ export function getGroupRideSync(): GroupRideSync | undefined {
   if (!sync) {
     syncRoom = state.room.code;
     syncUser = state.userId;
-    sync = new GroupRideSync(current, state.userId);
+    const paired = getTandemStore();
+    sync = new GroupRideSync(
+      current,
+      state.userId,
+      undefined,
+      paired ? tandemBridge(paired) : undefined,
+    );
   }
   return sync;
 }
@@ -117,4 +134,45 @@ export function currentGroupPhoto():
   | Pick<GroupPhoto, 'getState' | 'open' | 'shoot' | 'cancel' | 'setReady' | 'poseLocked'>
   | undefined {
   return groupPhoto;
+}
+
+// Room identity owns this singleton; lobby -> started preserves negotiated pairs.
+let tandem: ReturnType<typeof createTandemStore> | undefined;
+let tandemRoom: string | undefined;
+let tandemUser: string | undefined;
+export function getTandemStore(): ReturnType<typeof createTandemStore> | undefined {
+  const state = getRoomStore()?.getState();
+  if (
+    !state ||
+    (state.status !== 'lobby' && state.status !== 'started') ||
+    !state.userId ||
+    !state.room
+  )
+    return;
+  if (!tandem) {
+    tandemRoom = state.room.code;
+    tandemUser = state.userId;
+    tandem = createTandemStore({
+      me: state.userId,
+      room: state,
+      now: Date.now,
+      newId: () => crypto.randomUUID(),
+      setInterval: (cb, ms) => {
+        const timer = setInterval(cb, ms);
+        return () => clearInterval(timer);
+      },
+      clearInterval: (cancel) => {
+        if (typeof cancel === 'function') cancel();
+      },
+      getCtx: () => {
+        const room = getRoomStore()?.getState();
+        const sim = useGameStore.getState()?.session;
+        const phase = room?.status === 'started' ? 'riding' : 'lobby';
+        return sim?.group?.code === room?.room?.code && sim
+          ? tandemCtx(sim, phase)
+          : { phase, speedMps: 0, busy: false, share: null, pos: null };
+      },
+    });
+  }
+  return tandem;
 }
