@@ -26,6 +26,8 @@ export const en: Record<keyof typeof vi, string> = {
   'tandem.status.support-ride': 'Riding to the rental point',
   'tandem.support': 'Call a motorbike taxi',
   'tandem.fare': 'Fare {fare} · Wait {minutes} minutes',
+  'tandem.skipWait': 'Skip wait',
+  'tandem.fastForward': 'Fast forward ×4',
   'tandem.supportFailed': 'Unable to call a ride',
   'tandem.pickup': 'Pick up {name}',
   'tandem.confirm':

@@ -258,6 +258,23 @@ export function TandemHud() {
                 },
                 ctx.busy || !sync,
               )}
+            {state.status === 'waiting-support' &&
+              button(
+                t('tandem.skipWait'),
+                () => sim.skipSupportWait(),
+                ctx.busy || sim.supportReady,
+              )}
+            {state.status === 'support-ride' && (
+              <button
+                className="poi-button"
+                aria-label={t('tandem.fastForward')}
+                aria-pressed={sim.supportFastForward}
+                disabled={ctx.busy}
+                onClick={() => sim.setSupportFastForward(!sim.supportFastForward)}
+              >
+                {t('tandem.fastForward')}
+              </button>
+            )}
             {support && (
               <small role="status">
                 {support.status === 'success'

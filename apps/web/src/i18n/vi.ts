@@ -25,6 +25,8 @@ export const vi = {
   'tandem.status.support-ride': 'Đang đi xe ôm tới điểm thuê xe',
   'tandem.support': 'Gọi xe ôm',
   'tandem.fare': 'Giá {fare} · Chờ {minutes} phút',
+  'tandem.skipWait': 'Tua nhanh',
+  'tandem.fastForward': 'Tua nhanh ×4',
   'tandem.supportFailed': 'Không gọi được',
   'tandem.pickup': 'Đón {name}',
   'tandem.confirm':

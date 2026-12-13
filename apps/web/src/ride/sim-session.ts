@@ -1,4 +1,6 @@
 import {
+  advanceClock,
+  applyBody,
   applyPassengerCrash,
   atRentalPoint,
   bikeShareOf,
@@ -6,6 +8,7 @@ import {
   stepPassenger,
   stepWalker,
   STRANDED_CONSTANTS,
+  TIME_SCALE,
   tandemLoadKg,
   tandemMotorbikeParams,
   tandemToSave,
@@ -130,6 +133,8 @@ import { fetchWeather } from '../lib/weather';
 import { roomSeasonForClock } from '../net/room-transport';
 import { parseStartHour } from './start-hour';
 
+export const SUPPORT_FAST_FORWARD_SCALE = 4;
+
 export const CRASH_RECOVERY_MS: Readonly<Record<CrashTier, number>> = {
   light: 3000,
   scrape: 4000,
@@ -168,6 +173,28 @@ const PASSPORT_DEV_PARAMS = [
 export class SimSession {
   private tandem: TandemBinding | undefined;
   private support: SupportRide | undefined;
+  private supportFastForwardOn = false;
+  get supportFastForward(): boolean {
+    const state = this.tandem?.state();
+    // Read the live binding: leaving the taxi must also clear a previously enabled toggle.
+    if (state?.kind !== 'stranded' || state.status !== 'support-ride')
+      this.supportFastForwardOn = false;
+    return this.supportFastForwardOn;
+  }
+  get timeScale(): number {
+    // Every other role keeps the original one-step simulation cadence.
+    return this.supportFastForward ? SUPPORT_FAST_FORWARD_SCALE : 1;
+  }
+  setSupportFastForward(on: boolean): 'success' | 'unavailable' {
+    const state = this.tandem?.state();
+    if (state?.kind !== 'stranded' || state.status !== 'support-ride') {
+      this.supportFastForwardOn = false;
+      return 'unavailable';
+    }
+    this.supportFastForwardOn = on;
+    this.publish(this.ride);
+    return 'success';
+  }
   private savedTandem: TandemSave | undefined;
   get restoredTandem(): TandemSave | undefined {
     return this.savedTandem ? structuredClone(this.savedTandem) : undefined;
@@ -178,11 +205,16 @@ export class SimSession {
   }
   setTandem(binding: TandemBinding | undefined): void {
     this.tandem = binding;
-    if (!binding) this.support = undefined;
+    if (!binding) {
+      this.support = undefined;
+      this.supportFastForwardOn = false;
+    }
     this.refreshParams();
   }
   private refreshParams() {
     const state = this.tandem?.state();
+    if (state?.kind !== 'stranded' || state.status !== 'support-ride')
+      this.supportFastForwardOn = false;
     let base = this.baseParams;
     if (state?.kind === 'paired' && state.role === 'driver') base = tandemMotorbikeParams(base);
     if (state?.kind === 'stranded') {
@@ -220,6 +252,41 @@ export class SimSession {
   get supportReady() {
     return this.support !== undefined && this.state.clockMin >= this.support.readyAtClockMin;
   }
+  skipSupportWait(): 'success' | 'unavailable' {
+    const state = this.tandem?.state();
+    if (
+      state?.kind !== 'stranded' ||
+      state.status !== 'waiting-support' ||
+      !this.support ||
+      this.supportReady
+    )
+      return 'unavailable';
+    const realDtS = ((this.support.readyAtClockMin - this.state.clockMin) * 60) / TIME_SCALE;
+    // Waiting drains the idle body; restBreak would incorrectly restore stamina.
+    // Apply only body and clock so the absent player's bike, fuel and money stay intact.
+    const body = applyBody(
+      this.state,
+      {
+        realDtS,
+        distanceM: 0,
+        speedKmh: 0,
+        grade: 0,
+        brake: 0,
+        roadRoughness: 0,
+        raining: false,
+        hasRaincoat: false,
+        activity: 'idle',
+        loadKg: 0,
+        coldStaminaMul: seasonById(this.seasonId).coldStaminaMul,
+      },
+      this.difficulty,
+    );
+    this.state = { ...body.state, clockMin: advanceClock(this.state.clockMin, realDtS) };
+    this.limits = rideLimits(this.state);
+    this.refreshParams();
+    this.publish(this.ride);
+    return 'success';
+  }
   callSupport():
     | { status: 'success'; fareVnd: number; waitMin: number; rentalId: string }
     | { status: 'unavailable' | 'insufficientFunds' } {
@@ -253,6 +320,7 @@ export class SimSession {
     this.bikeId = bike.id;
     this.difficulty = effectiveDifficulty(this.difficulties[this.difficulty.id], bike);
     this.support = undefined;
+    this.supportFastForwardOn = false;
     this.finish(result);
     this.saveNow();
     return 'success';

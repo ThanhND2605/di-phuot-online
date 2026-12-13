@@ -833,28 +833,37 @@ class WorldRuntime {
     const wasReady = this.areaReady;
     const hadFailed = this.failed;
     // Even a zero-duration frame must pump streaming and refresh readiness.
-    for (const step of steps.length ? steps : [0]) {
-      const nextRide = this.ride?.propose(step);
-      const distM = this.ride?.state.distM ?? this.fly?.distM ?? 0;
-      const nextDistM = nextRide?.distM ?? this.fly?.nextDistance(step) ?? distM;
-      this.flyPosition.distM = nextDistM;
-      this.flyPosition.odometerM = nextDistM;
-      const required = this.readinessFrontier.requirePosition(nextRide ?? this.flyPosition);
-      const roadReady = this.roads.update(required.segmentId, required.distM, required.dir);
-      const current = this.ride?.state ?? this.flyPosition;
-      const point = sampleRouteAt(this.segments.get(current.segmentId)!.points, distM);
-      // Lookahead follows junctions instead of interpreting another segment's distance locally.
-      const ahead = advance(this.network, required, 400, preferSameSegment(required.segmentId)).pos;
-      const aheadPoint = sampleRouteAt(this.segments.get(ahead.segmentId)!.points, ahead.distM);
-      const terrainReady = this.terrain.update(point, aheadPoint);
-      this.failed = Boolean(this.terrain.error);
-      this.areaReady = roadReady && terrainReady && !this.failed;
-      this.readinessFrontier.resolve(this.areaReady);
-      this.initialized ||= this.areaReady;
-      // Retain speed, but discard the rest of this frame while waiting for chunks.
-      if (!this.areaReady) break;
-      if (this.ride && nextRide) this.ride.commit(nextRide);
-      else if (this.fly) this.fly.distM = nextDistM;
+    // Repeat full proposals, readiness checks and commits with the same dt so taxi
+    // acceleration preserves steering and collision physics. Other roles repeat once.
+    simulation: for (const step of steps.length ? steps : [0]) {
+      for (let repeat = 0; repeat < (this.ride?.sim.timeScale ?? 1); repeat++) {
+        const nextRide = this.ride?.propose(step);
+        const distM = this.ride?.state.distM ?? this.fly?.distM ?? 0;
+        const nextDistM = nextRide?.distM ?? this.fly?.nextDistance(step) ?? distM;
+        this.flyPosition.distM = nextDistM;
+        this.flyPosition.odometerM = nextDistM;
+        const required = this.readinessFrontier.requirePosition(nextRide ?? this.flyPosition);
+        const roadReady = this.roads.update(required.segmentId, required.distM, required.dir);
+        const current = this.ride?.state ?? this.flyPosition;
+        const point = sampleRouteAt(this.segments.get(current.segmentId)!.points, distM);
+        // Lookahead follows junctions instead of interpreting another segment's distance locally.
+        const ahead = advance(
+          this.network,
+          required,
+          400,
+          preferSameSegment(required.segmentId),
+        ).pos;
+        const aheadPoint = sampleRouteAt(this.segments.get(ahead.segmentId)!.points, ahead.distM);
+        const terrainReady = this.terrain.update(point, aheadPoint);
+        this.failed = Boolean(this.terrain.error);
+        this.areaReady = roadReady && terrainReady && !this.failed;
+        this.readinessFrontier.resolve(this.areaReady);
+        this.initialized ||= this.areaReady;
+        // Retain speed, but discard the rest of this frame while waiting for chunks.
+        if (!this.areaReady) break simulation;
+        if (this.ride && nextRide) this.ride.commit(nextRide);
+        else if (this.fly) this.fly.distM = nextDistM;
+      }
     }
     if (this.failed && !this.loggedError) {
       console.error('Terrain streaming failed', this.terrain.error);
