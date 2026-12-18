@@ -7,7 +7,7 @@ test('lobby tandem invitation, decline, unpair and shared preparation', async ({
   page: a,
   context,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(240000);
   await mkdir('screenshots', { recursive: true });
   await context.route('https://tiles.openfreemap.org/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),

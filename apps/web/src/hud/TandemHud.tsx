@@ -1,4 +1,5 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { memo, useEffect, useState, useSyncExternalStore } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import {
   canBoard,
   canDismount,
@@ -19,7 +20,7 @@ import { money } from './StopMenu';
 const arrows: Record<string, string> = { left: '←', straight: '↑', right: '→' };
 const faces: Record<string, string> = { wave: '👋', cheer: '🙌', heart: '💛', laugh: '😄' };
 
-export function TandemHud() {
+export const TandemHud = memo(function TandemHud() {
   useLocale();
   const store = getTandemStore();
   const room = getRoomStore();
@@ -31,7 +32,20 @@ export function TandemHud() {
     (notify) => room?.subscribe(notify) ?? (() => {}),
     () => room?.getState().members,
   );
-  const snapshot = useGameStore();
+  const snapshot = useGameStore(
+    useShallow((value) =>
+      value
+        ? {
+            session: value.session,
+            busy: value.session.paused,
+            speedMps: value.speedKmh / 3.6,
+            tired: value.sim.stamina < TANDEM_CONSTANTS.swapHintStamina,
+            supportReady: value.session.supportReady,
+            supportFastForward: value.session.supportFastForward,
+          }
+        : null,
+    ),
+  );
   const [now, setNow] = useState(Date.now);
   const [confirm, setConfirm] = useState(false);
   const [swapUntil, setSwapUntil] = useState(0);
@@ -53,16 +67,27 @@ export function TandemHud() {
         setSwapUntil(Date.now() + 3000);
       }
     });
-    const timer = setInterval(() => setNow(Date.now()), 250);
     const off = store?.getState().onEffect((effect) => {
       if (effect.type === 'declined') setDeclined(Date.now());
     });
     return () => {
-      clearInterval(timer);
       off?.();
       offSwap?.();
     };
   }, [store]);
+  const transient =
+    now < swapUntil ||
+    now - declined < 3500 ||
+    (data?.directionHint !== null &&
+      data?.directionHint !== undefined &&
+      now - data.directionHint.atMs < 3000) ||
+    Boolean(data?.emotes.some((emote) => now - emote.atMs < 3000));
+  const seekingPassenger = data?.session.state.kind === 'solo';
+  useEffect(() => {
+    if (!transient && !seekingPassenger) return;
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [transient, seekingPassenger]);
   if (!data || !snapshot || !store) return null;
   const { session: pair, dispatch, directionHint, emotes } = data;
   const state = pair.state;
@@ -71,7 +96,7 @@ export function TandemHud() {
     members?.find((member) => member.userId === id)?.nickname ?? t('tandem.companion');
   const paired = state.kind === 'paired';
   const passenger = paired && state.role === 'passenger';
-  const ctx = { speedMps: sim.rideState.speedMps, busy: sim.paused };
+  const ctx = { speedMps: snapshot.speedMps, busy: snapshot.busy };
   const swap = paired && canSwap({ ...ctx, partnerConnected: state.partnerConnected });
   const dismount = canDismount(ctx);
   const pending = Boolean(pair.incoming || pair.outgoing);
@@ -129,7 +154,7 @@ export function TandemHud() {
   );
   return (
     <>
-      <RentalPanel />
+      {state.kind === 'stranded' && <RentalPanel />}
       {now < swapUntil && (
         <div
           className="hud-panel"
@@ -232,9 +257,7 @@ export function TandemHud() {
           </>
         )}
         {/* Passenger stamina is not networked; their 40% drain suggests they are fresher. */}
-        {paired && !passenger && sim.state.stamina < TANDEM_CONSTANTS.swapHintStamina && (
-          <small>{t('tandem.tired')}</small>
-        )}
+        {paired && !passenger && snapshot.tired && <small>{t('tandem.tired')}</small>}
         {paired && (
           <>
             {button(t('tandem.swap'), () => dispatch({ type: 'request-swap' }), !swap || pending)}
@@ -385,4 +408,4 @@ export function TandemHud() {
       )}
     </>
   );
-}
+});

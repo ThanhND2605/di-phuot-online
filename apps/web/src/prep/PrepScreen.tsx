@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from 'react';
+import { memo, useSyncExternalStore } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { usePassport } from '../passport/PassportProvider';
 import { PassportScreen } from '../passport/PassportScreen';
 import { getRoomStore, getTandemStore, getGroupRideSync, groupAvailable } from '../net/room-client';
@@ -31,13 +32,17 @@ import type { SimSession } from '../ride/sim-session';
 import { TandemRuntime, pairRentalShareVnd } from '../net/tandem-runtime';
 const steps = ['prep.step1', 'prep.step2', 'prep.step3', 'prep.step4'] as const;
 const parts: PartId[] = ['tyre', 'brake', 'chain', 'oil'];
-export function PrepScreen() {
+export const PrepScreen = memo(function PrepScreen() {
   const session = useGameStore((state) => state?.session);
   if (!session) return null;
   return <PrepFlow session={session} />;
-}
+});
 function PrepFlow({ session }: { session: SimSession }) {
-  const s = useGameStore();
+  const s = useGameStore(
+    useShallow((value) =>
+      value ? { session: value.session, preparing: value.preparing, seed: value.seed } : null,
+    ),
+  );
   const { passport, account, catalog } = usePassport();
   const [characterOpen, setCharacterOpen] = useState(false);
   const [passportOpen, setPassportOpen] = useState(false);

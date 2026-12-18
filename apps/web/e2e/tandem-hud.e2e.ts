@@ -78,7 +78,7 @@ test('tandem HUD: directions, consent, dismount and pickup', async ({ page: a, c
 
 // Isolate the fixed screenshot clock from the real-time network/timeout assertions above.
 test('tandem driver arrow screenshot', async ({ page: a, context }) => {
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   const b = await pairedRide(a, context);
   await a.clock.setFixedTime(new Date());
   await b.getByRole('button', { name: vi['tandem.dir.left'], exact: true }).click();

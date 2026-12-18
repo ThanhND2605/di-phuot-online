@@ -88,7 +88,10 @@ export function createTandemStore(deps: TandemStoreDeps): StoreApi<TandemStoreSt
           ].slice(-10);
       }
       // Delivery may synchronously dispatch a peer reply. Commit all local state first.
-      set(patch);
+      if (
+        Object.entries(patch).some(([key, value]) => get()[key as keyof TandemStoreState] !== value)
+      )
+        set(patch);
       for (const effect of result.effects) {
         const delivered =
           effect.type === 'become-driver' && effect.share === null

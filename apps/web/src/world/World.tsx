@@ -820,6 +820,10 @@ class WorldRuntime {
     scene.add(this.roads.group, this.terrain.group, this.scenery.group, this.landmarks.group);
   }
 
+  recordRender(): void {
+    this.frames++;
+  }
+
   update(camera: Camera, dt: number, report: (stats: Stats) => void, drawCalls: number) {
     this.ride?.updateTandem();
     if (this.debugCutscene && this.areaReady && this.ride && !this.ride.sim.paused) {
@@ -964,7 +968,6 @@ class WorldRuntime {
     const markersChanged = this.markers.group.visible !== poiMarkersVisible;
     this.markers.group.visible = poiMarkersVisible;
     this.elapsed += dt;
-    this.frames++;
     if (this.elapsed >= 1 || changed || markersChanged) {
       report({
         friends: this.remoteRiders?.count ?? 0,
@@ -1042,7 +1045,17 @@ function Scene({
   report: (stats: Stats) => void;
   target: RefObject<HTMLDivElement | null>;
 }) {
-  const { scene, gl, camera, setFrameloop, invalidate } = useThree();
+  const { scene, gl, camera, setFrameloop, invalidate, setDpr } = useThree();
+  const slowFrames = useRef({ elapsed: 0, slow: 0 });
+  const [yieldRender, setYieldRender] = useState(false);
+  const nextFrame = useRef<number | undefined>(undefined);
+  const lastDraw = useRef({
+    atMs: -Infinity,
+    position: new Vector3(),
+    rotation: new Quaternion(),
+    role: '',
+    animateUntilMs: 0,
+  });
   useEffect(() => registerPhotoRenderer(() => ({ gl, scene, camera })), [gl, scene, camera]);
   const throttleRender = useGameStore((state) =>
     shouldThrottleRender({
@@ -1053,13 +1066,10 @@ function Scene({
     }),
   );
   useEffect(() => {
-    setFrameloop(throttleRender ? 'demand' : 'always');
-    if (!throttleRender) return;
-    // Keep streaming and telemetry alive behind dialogs without drawing continuously.
+    setFrameloop(throttleRender || yieldRender ? 'demand' : 'always');
     invalidate();
-    const timer = window.setInterval(() => invalidate(), 200);
-    return () => window.clearInterval(timer);
-  }, [throttleRender, setFrameloop, invalidate]);
+  }, [throttleRender, yieldRender, setFrameloop, invalidate]);
+  useEffect(() => () => window.clearTimeout(nextFrame.current), []);
   const runtime = useRef<WorldRuntime | null>(null);
   useEffect(() => {
     const current = new WorldRuntime(data, scene, gl.domElement);
@@ -1073,12 +1083,57 @@ function Scene({
     runtime.current?.ride?.sim.setPassport(passport);
   }, [passport, data, scene, gl]);
   useFrame(({ camera, gl }, dt) => {
+    // A slow renderer must leave time for input and network delivery on the main thread.
+    // Demand rendering deliberately waits 200ms, so do not count that wait as overload.
+    const samples = slowFrames.current;
+    samples.elapsed += dt;
+    if (dt > (throttleRender ? 0.5 : 0.1)) samples.slow += dt;
+    if (samples.elapsed >= 3) {
+      if (samples.slow / samples.elapsed > 0.8) {
+        setYieldRender(true);
+        if (gl.getPixelRatio() > 0.5) setDpr(Math.max(0.5, gl.getPixelRatio() * 0.75));
+      }
+      samples.elapsed = samples.slow = 0;
+    }
     // Đọc số liệu frame trước để đo chi phí cảnh mà không tạo thêm lượt render.
     const telemetry = document.querySelector<HTMLElement>('[data-ride-speed]');
     if (telemetry) telemetry.dataset.renderTriangles = String(gl.info.render.triangles);
     runtime.current?.update(camera, dt, report, gl.info.render.calls);
     positionRef.current = runtime.current?.ride?.state ?? null;
   });
+  useFrame(({ gl, scene, camera }) => {
+    const last = lastDraw.current;
+    const nowMs = performance.now();
+    const ride = runtime.current?.ride;
+    const sim = ride?.sim;
+    const role = sim?.tandemRole ?? '';
+    if (last.role !== role) {
+      last.role = role;
+      last.animateUntilMs = nowMs + 3000;
+    }
+    // On an overloaded renderer, coalesce unchanged views while continuing simulation
+    // and network updates. Camera input, moving riders and presentation still draw live.
+    const moving =
+      (ride?.state.speedMps ?? 0) !== 0 ||
+      camera.position.distanceToSquared(last.position) > 0.000001 ||
+      camera.quaternion.angleTo(last.rotation) > 0.00001 ||
+      getGroupRideSync()
+        ?.friends()
+        .some((friend) => friend.motion.speedMps !== 0 || friend.motion.activity === 'crash');
+    const animate = sim?.cutscene || sim?.photo || sim?.activeCrash || nowMs < last.animateUntilMs;
+    if (!yieldRender || moving || animate || nowMs - last.atMs >= 1000) {
+      gl.render(scene, camera);
+      runtime.current?.recordRender();
+      last.atMs = nowMs;
+      last.position.copy(camera.position);
+      last.rotation.copy(camera.quaternion);
+    }
+    window.clearTimeout(nextFrame.current);
+    if (yieldRender || throttleRender)
+      // Schedule after submission completes, rather than keeping another RAF queued
+      // throughout a long software-rendered frame. Input and network tasks get a turn.
+      nextFrame.current = window.setTimeout(() => invalidate(), throttleRender ? 200 : 50);
+  }, 1);
   return (
     <SkyWeather
       source={() => runtime.current?.ride}
