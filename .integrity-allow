@@ -22,3 +22,4 @@ apps/web/src/ride/sim-session.group-activity.test.ts 11bb12ab57d9 # T30 H1: ch�
 packages/content/src/cutscenes.activity.test.ts fac4e5918b0b # T30 H1: bảng groupActivity mở rộng đủ 12 cảnh (thêm 5 cảnh mới, nghi-chan → resting theo lựa chọn "Trạng thái riêng")
 packages/content/src/cutscenes.c2.test.ts 39cd5be8401d # T30 H1: khoá cứng đúng 7 cảnh mâu thuẫn với 5 cảnh mới; đổi thành kiểm 7 cảnh C2 vẫn có mặt + id duy nhất
 packages/shared/src/group/sync-network.test.ts ba4495088436 # T30 H1: danh sách enum GROUP_ACTIVITIES thêm refueling, resting (lựa chọn "Trạng thái riêng")
+packages/shared/src/group/sync-network.test.ts cf4059dda64d # T31 D3: GROUP_ACTIVITIES gains walking, waiting-support, support-ride before finished

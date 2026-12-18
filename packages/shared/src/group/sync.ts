@@ -13,6 +13,9 @@ export const GROUP_ACTIVITIES = [
   'busy',
   'refueling',
   'resting',
+  'walking',
+  'waiting-support',
+  'support-ride',
   'finished',
 ] as const;
 export type GroupActivity = (typeof GROUP_ACTIVITIES)[number];
@@ -31,6 +34,8 @@ export const SYNC_BUFFER_SIZE = 10;
 export const RideSnapshotSchema = z
   .object({
     userId: z.uuid(),
+    passengerId: z.uuid().optional(),
+    tandemEpoch: z.number().int().nonnegative().optional(),
     seq: z.number().int().nonnegative(),
     distM: z.number().finite().nonnegative(),
     lateralM: z.number().finite(),
@@ -52,6 +57,9 @@ export const RideSnapshotSchema = z
   })
   .strict()
   .superRefine((snapshot, ctx) => {
+    if (snapshot.passengerId !== undefined && snapshot.tandemEpoch === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['tandemEpoch'], message: 'Passenger requires epoch' });
+    }
     if ((snapshot.crashTier !== undefined) !== (snapshot.activity === 'crash')) {
       ctx.addIssue({
         code: 'custom',

@@ -70,6 +70,30 @@ export const TripStatsSchema = z
   })
   .strict();
 
+// Kept here so protocol can reuse persistence types without a circular import.
+export const TandemSaveSchema = z
+  .object({
+    status: z.enum(['riding', 'walking', 'waiting-support', 'support-ride', 'rented']),
+    partnerId: z.uuid().optional(),
+    role: z.enum(['driver', 'passenger']).optional(),
+    epoch: count.optional(),
+    support: z.object({ rentalId: slug, readyAtClockMin: nonnegative }).strict().optional(),
+  })
+  .strict()
+  .refine((save) => {
+    const fields = [save.partnerId, save.role, save.epoch];
+    const present = fields.filter((value) => value !== undefined).length;
+    return present === 0 || (present === 3 && save.status === 'riding');
+  }, 'Partner, role and epoch must occur together only while riding')
+  .refine(
+    (save) =>
+      save.support === undefined ||
+      save.status === 'waiting-support' ||
+      save.status === 'support-ride',
+    'Support booking requires support status',
+  );
+export type TandemSave = z.infer<typeof TandemSaveSchema>;
+
 export const SaveGameSchema = z
   .object({
     version: z.literal(SAVE_VERSION),
@@ -82,6 +106,7 @@ export const SaveGameSchema = z
     // tại sao: save cũ thiếu mùa vẫn hợp lệ và không bị thêm giá trị mặc định khi parse.
     seasonId: SeasonIdSchema.optional(),
     character: CharacterLookSchema.optional(),
+    tandem: TandemSaveSchema.optional(),
     sim: SimStateSchema,
     ride: z
       .object({

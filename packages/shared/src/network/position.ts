@@ -76,9 +76,14 @@ function validateDistance(distanceM: number): void {
   }
 }
 
-function nextAttachment(entry: SegmentIndex, pos: NetPos): Attachment | undefined {
+function nextAttachment(
+  entry: SegmentIndex,
+  pos: NetPos,
+  strictlyAhead = false,
+): Attachment | undefined {
   const { attachments, segment } = entry;
-  const outward = pos.dir === 1 ? pos.distM === segment.lengthM : pos.distM === 0;
+  const outward =
+    !strictlyAhead && (pos.dir === 1 ? pos.distM === segment.lengthM : pos.distM === 0);
   let low = 0;
   let high = attachments.length;
   // Choose the open start interval except when an outward endpoint must transfer segments.
@@ -90,6 +95,13 @@ function nextAttachment(entry: SegmentIndex, pos: NetPos): Attachment | undefine
     else high = mid;
   }
   return attachments[pos.dir === 1 ? low : low - 1];
+}
+
+// Routing must leave the current junction before it can turn again, even at an endpoint.
+export function nextAttachmentAhead(network: RoadNetwork, pos: NetPos): Attachment | undefined {
+  const entry = validatePosition(indexFor(network), pos);
+  const next = nextAttachment(entry, pos, true);
+  return next ? { ...next } : undefined;
 }
 
 function heading(segment: NetworkSegment, fromM: number, toM: number): number {

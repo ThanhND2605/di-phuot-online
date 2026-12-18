@@ -1,4 +1,5 @@
-import { getRoomStore } from '../net/room-client';
+import { getRoomStore, getTandemStore } from '../net/room-client';
+import { TandemRuntime } from '../net/tandem-runtime';
 import { useCharacterStore } from '../state/character-store';
 import { seasonById } from '@phuot/content';
 import { FlowerLayer } from './FlowerLayer';
@@ -6,7 +7,7 @@ import { CutsceneStage } from '../cutscene/CutsceneStage';
 import type { GroupRideSync } from '../net/group-ride-sync';
 import type { PhotoSession } from '../net/group-photo';
 import { currentGroupPhoto, getGroupPhoto, getGroupRideSync } from '../net/room-client';
-import { RemoteRiders } from './RemoteRiders';
+import { RemoteRiders, friendLook } from './RemoteRiders';
 import { SkyWeather } from './SkyWeather';
 import type { RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
@@ -38,6 +39,7 @@ import type {
   SteerRideState,
   Route,
   RoadNetwork,
+  RideMotion,
 } from '@phuot/shared';
 import type { Camera, Scene as ThreeScene } from 'three';
 import { Quaternion, Vector3 } from 'three';
@@ -179,6 +181,41 @@ class RideSession {
   private projectedDir = 0;
   readonly sim: SimSession;
   readonly groupPhotoSession: PhotoSession;
+  private tandemRuntime: TandemRuntime | undefined;
+  private tandemSync: GroupRideSync | undefined;
+  private passengerMotion: RideMotion | null = null;
+  private tandemRestored = false;
+
+  updateTandem() {
+    const room = getRoomStore()?.getState();
+    const sync =
+      this.sim.group && room?.room?.code === this.sim.group.code ? getGroupRideSync() : undefined;
+    if (sync !== this.tandemSync) {
+      this.tandemRuntime?.detach();
+      this.tandemRuntime = undefined;
+      this.tandemSync = sync;
+      const store = sync ? getTandemStore() : undefined;
+      if (sync && store && room?.userId) {
+        this.tandemRuntime = new TandemRuntime({
+          me: room.userId,
+          store,
+          sync,
+          sim: this.sim,
+          now: Date.now,
+        });
+        this.tandemRuntime.attach();
+      }
+    }
+    // resumeGroup loads after World mounts. Restore once after preparation ends,
+    // keeping a fresh lobby pair intact when this trip has no saved tandem state.
+    const saved = this.sim.restoredTandem;
+    if (this.tandemRuntime && !this.sim.preparing && saved && !this.tandemRestored) {
+      this.tandemRuntime.restoreTandem(saved, Date.now());
+      this.tandemRestored = true;
+    }
+    this.passengerMotion = this.tandemRuntime?.frame() ?? null;
+  }
+
   private saveOnPageHide = () => {
     this.sim.saveNow();
   };
@@ -346,6 +383,35 @@ class RideSession {
 
   propose(dtS: number) {
     this.syncPose();
+    if (this.sim.tandemRole === 'passenger') {
+      // Pillion movement comes from the driver's interpolated track, never steering physics.
+      this.context.dtS = dtS;
+      this.keyboard.release();
+      this.impact = null;
+      this.hazard = null;
+      const motion = this.passengerMotion;
+      if (!motion) return this.state;
+      const segmentId = motion.segmentId ?? this.state.segmentId;
+      const dir = motion.dir ?? this.state.dir;
+      const travelled =
+        segmentId === this.state.segmentId ? Math.abs(motion.distM - this.state.distM) : 0;
+      const next = initSteerRide(this.context.network, {
+        ...this.state,
+        segmentId,
+        dir,
+        distM: motion.distM,
+        lateralM: motion.lateralM,
+        speedMps: motion.speedMps,
+        leanRad: motion.leanRad,
+        odometerM: this.state.odometerM + travelled,
+      });
+      if (motion.x !== undefined && motion.y !== undefined) {
+        next.x = motion.x;
+        next.y = motion.y;
+      }
+      if (motion.headingRad !== undefined) next.headingRad = motion.headingRad;
+      return next;
+    }
     if (this.sim.paused) {
       this.impact = null;
       this.keyboard.release();
@@ -362,6 +428,15 @@ class RideSession {
     this.context.params = this.sim.params;
     this.context.assist = this.laneAssist[this.sim.difficulty.id];
     this.context.offRoad!.cliff = this.cliffRules[this.sim.difficulty.id].mode;
+    // Waiting for support (or exhausted walking) has a zero speed limit.
+    // Motorbike steering requires a positive limit; still commit an idle step so
+    // the body clock, support arrival and renderer keep advancing.
+    if (this.sim.tandemRole === 'walker' && this.sim.params.maxSpeedMps === 0) {
+      this.keyboard.release();
+      this.impact = null;
+      this.hazard = null;
+      return { ...this.state, speedMps: 0, leanRad: 0 };
+    }
     const result = stepSteerRide(
       this.state,
       this.sim.steering(this.keyboard.update(this.context.dtS)),
@@ -375,6 +450,11 @@ class RideSession {
 
   commit(next: SteerRideState) {
     this.sim.commit(this.state, next, this.context.dtS, this.grade, this.keyboard.input.brake);
+    if (this.sim.tandemRole === 'passenger') {
+      // Even a passenger eating at a POI follows the moving bike while locally paused.
+      Object.assign(this.sim.rideState, next);
+      this.drawnElevM = undefined;
+    }
     this.state = next;
     if (this.impact?.kind === 'wall') this.sim.crash(this.impact.speedMps * 3.6, this.impact.hit);
     else if (this.impact?.kind === 'fall') this.cliffFall();
@@ -496,6 +576,24 @@ class RideSession {
       this.sim.content.photoOptions.poses.find((entry) => entry.id === this.sim.photo?.poseId) ??
       this.sim.mountedPhotoPose;
     this.model.setPose(this.sim.photo ? pose.id : null, pose.stance);
+    const tandem = getTandemStore()?.getState().session.state;
+    const partner =
+      tandem?.kind === 'paired'
+        ? friendLook(
+            getRoomStore()
+              ?.getState()
+              .members.find((m) => m.userId === tandem.partnerId) ?? { userId: tandem.partnerId },
+          )
+        : undefined;
+    const travel =
+      this.sim.groupActivity.activity === 'support-ride'
+        ? 'support-ride'
+        : this.sim.tandemRole === 'walker'
+          ? this.sim.groupActivity.activity === 'waiting-support'
+            ? 'waiting-support'
+            : 'walking'
+          : this.sim.tandemRole;
+    this.model.setTravelPose(travel, useCharacterStore.getState().look, partner);
     this.model.update(this.state, point, point.grade);
     const crash = this.sim.activeCrash;
     const crashTimeS = crash ? Math.max(0, (performance.now() - crash.startedAtMs) / 1000) : 0;
@@ -505,6 +603,7 @@ class RideSession {
       this.crashFrame,
     );
     this.model.applyCrash(this.crashFrame);
+    this.model.animateTravel(this.state.speedMps, performance.now() / 1000);
     const photo = Boolean(this.sim.photo);
     const target = (this.photoTarget ??= this.canvas.closest<HTMLElement>('[data-world-ready]'));
     if (target) {
@@ -525,6 +624,7 @@ class RideSession {
       this.writePhotoValue(target, 'rideSurface', this.surface);
       this.writePhotoValue(target, 'rideElev', this.model.group.position.y);
       this.writePhotoValue(target, 'rideKm', this.state.distM / 1000);
+      this.writePhotoValue(target, 'travelPose', this.model.travelPose);
       this.writePhotoValue(target, 'photoMode', photo ? '1' : '0');
       this.writePhotoValue(target, 'photoPose', pose.id);
       this.writePhotoValue(target, 'photoRider', this.model.standing ? 'standing' : 'mounted');
@@ -599,6 +699,7 @@ class RideSession {
       this.sim.paused ? this.look.state : this.look.update(dtS, this.state.speedMps),
       this.crashFrame.shakeM + (this.hazard && !this.sim.paused ? 0.03 : 0),
       crash ? crashTimeS : performance.now() / 1000,
+      travel === 'passenger' || travel === 'support-ride',
     );
     if (this.returningCamera) {
       // Decay an offset from the moving chase view so returning cannot trail the bike forever.
@@ -611,6 +712,7 @@ class RideSession {
   }
 
   dispose() {
+    this.tandemRuntime?.detach();
     this.unsubscribeCharacter();
     window.removeEventListener('pagehide', this.saveOnPageHide);
     document.removeEventListener('visibilitychange', this.saveOnHidden);
@@ -718,7 +820,12 @@ class WorldRuntime {
     scene.add(this.roads.group, this.terrain.group, this.scenery.group, this.landmarks.group);
   }
 
+  recordRender(): void {
+    this.frames++;
+  }
+
   update(camera: Camera, dt: number, report: (stats: Stats) => void, drawCalls: number) {
+    this.ride?.updateTandem();
     if (this.debugCutscene && this.areaReady && this.ride && !this.ride.sim.paused) {
       this.ride.sim.playCutscene(this.debugCutscene);
       this.debugCutscene = null;
@@ -760,28 +867,37 @@ class WorldRuntime {
     const wasReady = this.areaReady;
     const hadFailed = this.failed;
     // Even a zero-duration frame must pump streaming and refresh readiness.
-    for (const step of steps.length ? steps : [0]) {
-      const nextRide = this.ride?.propose(step);
-      const distM = this.ride?.state.distM ?? this.fly?.distM ?? 0;
-      const nextDistM = nextRide?.distM ?? this.fly?.nextDistance(step) ?? distM;
-      this.flyPosition.distM = nextDistM;
-      this.flyPosition.odometerM = nextDistM;
-      const required = this.readinessFrontier.requirePosition(nextRide ?? this.flyPosition);
-      const roadReady = this.roads.update(required.segmentId, required.distM, required.dir);
-      const current = this.ride?.state ?? this.flyPosition;
-      const point = sampleRouteAt(this.segments.get(current.segmentId)!.points, distM);
-      // Lookahead follows junctions instead of interpreting another segment's distance locally.
-      const ahead = advance(this.network, required, 400, preferSameSegment(required.segmentId)).pos;
-      const aheadPoint = sampleRouteAt(this.segments.get(ahead.segmentId)!.points, ahead.distM);
-      const terrainReady = this.terrain.update(point, aheadPoint);
-      this.failed = Boolean(this.terrain.error);
-      this.areaReady = roadReady && terrainReady && !this.failed;
-      this.readinessFrontier.resolve(this.areaReady);
-      this.initialized ||= this.areaReady;
-      // Retain speed, but discard the rest of this frame while waiting for chunks.
-      if (!this.areaReady) break;
-      if (this.ride && nextRide) this.ride.commit(nextRide);
-      else if (this.fly) this.fly.distM = nextDistM;
+    // Repeat full proposals, readiness checks and commits with the same dt so taxi
+    // acceleration preserves steering and collision physics. Other roles repeat once.
+    simulation: for (const step of steps.length ? steps : [0]) {
+      for (let repeat = 0; repeat < (this.ride?.sim.timeScale ?? 1); repeat++) {
+        const nextRide = this.ride?.propose(step);
+        const distM = this.ride?.state.distM ?? this.fly?.distM ?? 0;
+        const nextDistM = nextRide?.distM ?? this.fly?.nextDistance(step) ?? distM;
+        this.flyPosition.distM = nextDistM;
+        this.flyPosition.odometerM = nextDistM;
+        const required = this.readinessFrontier.requirePosition(nextRide ?? this.flyPosition);
+        const roadReady = this.roads.update(required.segmentId, required.distM, required.dir);
+        const current = this.ride?.state ?? this.flyPosition;
+        const point = sampleRouteAt(this.segments.get(current.segmentId)!.points, distM);
+        // Lookahead follows junctions instead of interpreting another segment's distance locally.
+        const ahead = advance(
+          this.network,
+          required,
+          400,
+          preferSameSegment(required.segmentId),
+        ).pos;
+        const aheadPoint = sampleRouteAt(this.segments.get(ahead.segmentId)!.points, ahead.distM);
+        const terrainReady = this.terrain.update(point, aheadPoint);
+        this.failed = Boolean(this.terrain.error);
+        this.areaReady = roadReady && terrainReady && !this.failed;
+        this.readinessFrontier.resolve(this.areaReady);
+        this.initialized ||= this.areaReady;
+        // Retain speed, but discard the rest of this frame while waiting for chunks.
+        if (!this.areaReady) break simulation;
+        if (this.ride && nextRide) this.ride.commit(nextRide);
+        else if (this.fly) this.fly.distM = nextDistM;
+      }
     }
     if (this.failed && !this.loggedError) {
       console.error('Terrain streaming failed', this.terrain.error);
@@ -830,6 +946,8 @@ class WorldRuntime {
           camera,
           groupPhoto?.poses(),
           this.ride.groundElevM,
+          getRoomStore()?.getState().members,
+          getTandemStore()?.getState().session.state,
         );
       } else this.clearRemoteRiders();
     } else this.clearRemoteRiders();
@@ -850,7 +968,6 @@ class WorldRuntime {
     const markersChanged = this.markers.group.visible !== poiMarkersVisible;
     this.markers.group.visible = poiMarkersVisible;
     this.elapsed += dt;
-    this.frames++;
     if (this.elapsed >= 1 || changed || markersChanged) {
       report({
         friends: this.remoteRiders?.count ?? 0,
@@ -928,7 +1045,17 @@ function Scene({
   report: (stats: Stats) => void;
   target: RefObject<HTMLDivElement | null>;
 }) {
-  const { scene, gl, camera, setFrameloop, invalidate } = useThree();
+  const { scene, gl, camera, setFrameloop, invalidate, setDpr } = useThree();
+  const slowFrames = useRef({ elapsed: 0, slow: 0 });
+  const [yieldRender, setYieldRender] = useState(false);
+  const nextFrame = useRef<number | undefined>(undefined);
+  const lastDraw = useRef({
+    atMs: -Infinity,
+    position: new Vector3(),
+    rotation: new Quaternion(),
+    role: '',
+    animateUntilMs: 0,
+  });
   useEffect(() => registerPhotoRenderer(() => ({ gl, scene, camera })), [gl, scene, camera]);
   const throttleRender = useGameStore((state) =>
     shouldThrottleRender({
@@ -939,13 +1066,10 @@ function Scene({
     }),
   );
   useEffect(() => {
-    setFrameloop(throttleRender ? 'demand' : 'always');
-    if (!throttleRender) return;
-    // Keep streaming and telemetry alive behind dialogs without drawing continuously.
+    setFrameloop(throttleRender || yieldRender ? 'demand' : 'always');
     invalidate();
-    const timer = window.setInterval(() => invalidate(), 200);
-    return () => window.clearInterval(timer);
-  }, [throttleRender, setFrameloop, invalidate]);
+  }, [throttleRender, yieldRender, setFrameloop, invalidate]);
+  useEffect(() => () => window.clearTimeout(nextFrame.current), []);
   const runtime = useRef<WorldRuntime | null>(null);
   useEffect(() => {
     const current = new WorldRuntime(data, scene, gl.domElement);
@@ -959,12 +1083,57 @@ function Scene({
     runtime.current?.ride?.sim.setPassport(passport);
   }, [passport, data, scene, gl]);
   useFrame(({ camera, gl }, dt) => {
+    // A slow renderer must leave time for input and network delivery on the main thread.
+    // Demand rendering deliberately waits 200ms, so do not count that wait as overload.
+    const samples = slowFrames.current;
+    samples.elapsed += dt;
+    if (dt > (throttleRender ? 0.5 : 0.1)) samples.slow += dt;
+    if (samples.elapsed >= 3) {
+      if (samples.slow / samples.elapsed > 0.8) {
+        setYieldRender(true);
+        if (gl.getPixelRatio() > 0.5) setDpr(Math.max(0.5, gl.getPixelRatio() * 0.75));
+      }
+      samples.elapsed = samples.slow = 0;
+    }
     // Đọc số liệu frame trước để đo chi phí cảnh mà không tạo thêm lượt render.
     const telemetry = document.querySelector<HTMLElement>('[data-ride-speed]');
     if (telemetry) telemetry.dataset.renderTriangles = String(gl.info.render.triangles);
     runtime.current?.update(camera, dt, report, gl.info.render.calls);
     positionRef.current = runtime.current?.ride?.state ?? null;
   });
+  useFrame(({ gl, scene, camera }) => {
+    const last = lastDraw.current;
+    const nowMs = performance.now();
+    const ride = runtime.current?.ride;
+    const sim = ride?.sim;
+    const role = sim?.tandemRole ?? '';
+    if (last.role !== role) {
+      last.role = role;
+      last.animateUntilMs = nowMs + 3000;
+    }
+    // On an overloaded renderer, coalesce unchanged views while continuing simulation
+    // and network updates. Camera input, moving riders and presentation still draw live.
+    const moving =
+      (ride?.state.speedMps ?? 0) !== 0 ||
+      camera.position.distanceToSquared(last.position) > 0.000001 ||
+      camera.quaternion.angleTo(last.rotation) > 0.00001 ||
+      getGroupRideSync()
+        ?.friends()
+        .some((friend) => friend.motion.speedMps !== 0 || friend.motion.activity === 'crash');
+    const animate = sim?.cutscene || sim?.photo || sim?.activeCrash || nowMs < last.animateUntilMs;
+    if (!yieldRender || moving || animate || nowMs - last.atMs >= 1000) {
+      gl.render(scene, camera);
+      runtime.current?.recordRender();
+      last.atMs = nowMs;
+      last.position.copy(camera.position);
+      last.rotation.copy(camera.quaternion);
+    }
+    window.clearTimeout(nextFrame.current);
+    if (yieldRender || throttleRender)
+      // Schedule after submission completes, rather than keeping another RAF queued
+      // throughout a long software-rendered frame. Input and network tasks get a turn.
+      nextFrame.current = window.setTimeout(() => invalidate(), throttleRender ? 200 : 50);
+  }, 1);
   return (
     <SkyWeather
       source={() => runtime.current?.ride}

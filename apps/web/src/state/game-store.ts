@@ -41,6 +41,7 @@ export interface GameSnapshot {
   difficultyId: DifficultyId;
   speedKmh: number;
   km: number;
+  dir: 1 | -1;
   limits: RideLimits;
   recentEvents: readonly TimedSimEvent[];
 }

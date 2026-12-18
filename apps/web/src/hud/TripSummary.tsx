@@ -102,7 +102,10 @@ export function TripSummary() {
                 ? 'summary.cliffTitle'
                 : session.stats.finishKind === 'loop'
                   ? 'summary.titleLoop'
-                  : 'summary.title',
+                  : // A stranded rider taking the bus home ends wherever the rental point is.
+                    session.tandemRole === 'walker'
+                    ? 'summary.titleStranded'
+                    : 'summary.title',
             )}
           </h2>
           <p id="summary-welcome">
