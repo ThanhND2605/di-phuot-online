@@ -104,6 +104,7 @@ type Data = Awaited<ReturnType<typeof loadWorld>> & {
     | 'poiBuildingCatalog'
     | 'landmarks'
     | 'branchLandmarks'
+    | 'stopLandmarks'
     | 'haGiangWater'
     | 'haGiangGuardRails'
     | 'photoOptions'
@@ -776,6 +777,7 @@ class WorldRuntime {
     this.flyPosition.segmentId = data.route.id;
     this.scene = scene;
     const projection = createLocalProjection(this.network.origin);
+    const stops = placeLandmarks(this.network, data.content.stopLandmarks);
     this.buildings = new PoiBuildingLayer(
       placePoiBuildings({
         network: this.network,
@@ -783,10 +785,13 @@ class WorldRuntime {
         pois: data.content.haGiangPois.pois,
         catalog: data.content.poiBuildingCatalog,
         guardRails: data.content.haGiangGuardRails,
-        keepOut: [...data.content.landmarks, ...data.content.branchLandmarks].map((l) => ({
-          ...projection.toLocal(l),
-          radiusM: l.exclusionM,
-        })),
+        keepOut: [
+          ...[...data.content.landmarks, ...data.content.branchLandmarks].map((l) => ({
+            ...projection.toLocal(l),
+            radiusM: l.exclusionM,
+          })),
+          ...stops.map((l) => ({ x: l.x, y: l.y, radiusM: l.exclusionM })),
+        ],
       }).placed,
     );
     scene.add(this.buildings.group);
@@ -832,6 +837,7 @@ class WorldRuntime {
       ...data.content.landmarks,
       ...data.content.branchLandmarks,
     ]);
+    landmarks.push(...stops);
     this.landmarks = new LandmarkLayer(landmarks);
     this.scenery = new SceneryLayer(
       data.content.haGiangNetwork,

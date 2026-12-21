@@ -1,3 +1,4 @@
+import { stopModelFactories } from './landmarks/stop-models';
 import {
   BoxGeometry,
   BufferGeometry,
@@ -14,6 +15,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // courtyard photograph (qdnd.vn, 11 July 2017). No photographs are shipped.
 // +Z is the entrance. Everything is merged into one vertex-colour draw call.
 export function createLandmarkModel(id: string): Mesh<BufferGeometry, MeshLambertMaterial> {
+  const factory = stopModelFactories[id];
+  if (factory) return factory();
   const parts: BufferGeometry[] = [];
   const add = (source: BufferGeometry, color: string, x = 0, y = 0, z = 0) => {
     const g = source.index ? source.toNonIndexed() : source.clone();

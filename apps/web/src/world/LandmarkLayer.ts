@@ -9,8 +9,12 @@ import { createLandmarkModel } from './landmark-models';
 // caps how far it may sink — viewpoints sit on cliff edges where the ring dips into the void.
 export const FOOTPRINT: Record<
   string,
-  { frontM: number; ringM: number; plinthM: number; roadLevel?: boolean }
+  { frontM: number; ringM: number; plinthM: number; roadLevel?: boolean; stopFoundation?: boolean }
 > = {
+  'tp-ha-giang': { frontM: 9, ringM: 9, plinthM: 1, stopFoundation: true },
+  'pho-co-dong-van': { frontM: 15, ringM: 15, plinthM: 1, stopFoundation: true },
+  'meo-vac': { frontM: 15, ringM: 15, plinthM: 1, stopFoundation: true },
+  'du-gia': { frontM: 15, ringM: 15, plinthM: 1, stopFoundation: true },
   'cot-co-lung-cu': { frontM: 36, ringM: 26, plinthM: 5 },
   'cong-troi-quan-ba': { frontM: 7, ringM: 8, plinthM: 4 },
   'nui-doi-co-tien': { frontM: 130, ringM: 110, plinthM: Infinity },
@@ -55,7 +59,30 @@ export function placeLandmarks(
     const headingRad = (def.headingDeg * Math.PI) / 180;
     // Stops on the asphalt have no meaningful radial direction. Use their authored
     // entrance heading instead of amplifying sub-metre coordinate rounding noise.
-    if (best < 1) {
+    if (best < 1 || FOOTPRINT[def.id]?.stopFoundation) {
+      // Stops can be several metres off the surveyed centreline. Project onto
+      // the actual edges before moving along the explicitly authored side.
+      if (FOOTPRINT[def.id]?.stopFoundation) {
+        let distance = Infinity;
+        for (const line of polylines)
+          for (let i = 1; i < line.length; i++) {
+            const a = line[i - 1]!,
+              b = line[i]!;
+            const dx = b.x - a.x,
+              dy = b.y - a.y;
+            const t = Math.max(
+              0,
+              Math.min(1, ((local.x - a.x) * dx + (local.y - a.y) * dy) / (dx * dx + dy * dy || 1)),
+            );
+            const px = a.x + t * dx,
+              py = a.y + t * dy;
+            const d = Math.hypot(local.x - px, local.y - py);
+            if (d < distance) {
+              distance = d;
+              nearest = { ...a, x: px, y: py, elevM: a.elevM + t * (b.elevM - a.elevM) };
+            }
+          }
+      }
       x = nearest.x - Math.sin(headingRad) * need;
       y = nearest.y + Math.cos(headingRad) * need;
       // Check edges too: a sparse bend can be closer than either of its vertices.
@@ -144,10 +171,29 @@ export class LandmarkLayer {
         continue;
       }
       let ground = center;
+      let high = center;
+      let samples = 1;
       for (let i = 0; i < 8; i++) {
         const angle = (i * Math.PI) / 4;
         const h = this.ground(p.x + Math.cos(angle) * ring, -p.y + Math.sin(angle) * ring, terrain);
-        if (h !== undefined) ground = Math.min(ground, h);
+        if (h !== undefined) {
+          ground = Math.min(ground, h);
+          high = Math.max(high, h);
+          samples++;
+        }
+      }
+      if (FOOTPRINT[p.id]?.stopFoundation) {
+        entry.mesh.visible = entry.placed = samples === 9;
+        if (samples !== 9) continue;
+        // Only the buried plinth has negative Y. Stretch its bottom below the
+        // lowest sample; keep the floor above the high edge on sloping ground.
+        const positions = entry.mesh.geometry.getAttribute('position');
+        for (let i = 0; i < positions.count; i++)
+          if (positions.getY(i) < 0) positions.setY(i, ground - high - 0.4);
+        positions.needsUpdate = true;
+        entry.mesh.geometry.computeBoundingSphere();
+        entry.mesh.position.set(p.x, high + 0.1, -p.y);
+        continue;
       }
       const base = roadLevel ? p.roadElevM + 0.5 : Math.max(ground, center - plinthM);
       entry.mesh.position.set(p.x, base, -p.y);
