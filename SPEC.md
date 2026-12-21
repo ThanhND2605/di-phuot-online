@@ -325,5 +325,7 @@ Lý do:
     - [x] G1a (M2, test trước): schema + dữ liệu loại điểm → công trình (content), hàm thuần đặt công trình (shared): cách đường, không chồng nhau, biển cạnh công trình, vật cản, vùng không mọc cây; đo trên dữ liệu thật.
     - [x] G1b (M3): dựng mẫu phong cách, cây xăng, quán ăn (instancing, dùng lại đạo cụ hoạt cảnh T30), vật cản và vùng không mọc cây nối vào World; ảnh chụp e2e; so e2e toàn bộ với main.
   - [x] G2 (M2): homestay, tiệm sửa xe theo mẫu G1.
-  - [ ] G3 (M3): công trình cho các điểm check-in.
+  - [ ] G3 (M3): công trình cho các điểm check-in. 11 điểm hộ chiếu; đã có model: Cổng trời Quản Bạ, Dinh thự họ Vương, Mã Pí Lèng, Cột cờ Lũng Cú (+ Núi đôi không phải điểm dấu). Thêm 7 điểm, định nghĩa trong danh sách riêng `stopLandmarks` (content), dùng chung LandmarkLayer; model là hàm dựng độc lập để T30 H2 dùng lại.
+    - [ ] G3a (M3): TP Hà Giang (cột mốc Km 0 + sân nhỏ), Phố cổ Đồng Văn (dãy nhà cổ hai tầng mái ngói âm dương, đèn lồng), Mèo Vạc (lán chợ phiên + nhà đá), Du Già (cụm nhà đất mái cọ + ruộng bậc thang nhỏ); ảnh chụp e2e.
+    - [ ] G3b (M3): Dốc Bắc Sum, Dốc Thẩm Mã (đài ngắm cảnh gỗ, lan can, ụ đá, gùi hoa), Yên Minh (rừng thông + lán nghỉ); ảnh chụp e2e.
 - [ ] **T33 Làm đẹp thế giới 3D và giao diện.** Người dùng chốt 2026-12-21: giao diện hiện còn thô; làm đẹp cả thế giới 3D lẫn giao diện (HUD, menu, các màn), **ưu tiên thế giới 3D**; tham khảo cảm giác thế giới mở của GTA (ánh sáng, không khí, độ dày chi tiết), không sao chép tài sản hay nhận diện của game đó. Làm sau T32. Kế hoạch chi tiết, chia task và câu hỏi (giữ phong cách chibi tới đâu, hiệu ứng hậu kỳ có cần thư viện mới không) sẽ lập khi bắt đầu; vẫn giữ mục tiêu 60fps laptop tầm trung, 30fps điện thoại.
