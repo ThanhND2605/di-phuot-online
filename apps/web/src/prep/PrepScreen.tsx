@@ -1,7 +1,8 @@
-import { useSyncExternalStore } from 'react';
+import { memo, useSyncExternalStore } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { usePassport } from '../passport/PassportProvider';
 import { PassportScreen } from '../passport/PassportScreen';
-import { getRoomStore, groupAvailable } from '../net/room-client';
+import { getRoomStore, getTandemStore, getGroupRideSync, groupAvailable } from '../net/room-client';
 import { GroupLobby, GroupBanner, SeasonPicker } from './GroupLobby';
 import { CharacterPicker } from './CharacterPicker';
 import { GroupRejoinCard } from './GroupRejoinCard';
@@ -9,6 +10,7 @@ import { fetchWeather } from '../lib/weather';
 import { useEffect, useRef, useState } from 'react';
 import { bikes, difficulties, items, packLimits, maintenanceVnd } from '@phuot/content';
 import {
+  parseTandemMessage,
   addItem,
   removeItem,
   packTotals,
@@ -27,15 +29,20 @@ import { money } from '../hud/StopMenu';
 import { icons, PackTotals } from './Pack';
 import { clearSave, loadSave } from '../lib/save-storage';
 import type { SimSession } from '../ride/sim-session';
+import { TandemRuntime, pairRentalShareVnd } from '../net/tandem-runtime';
 const steps = ['prep.step1', 'prep.step2', 'prep.step3', 'prep.step4'] as const;
 const parts: PartId[] = ['tyre', 'brake', 'chain', 'oil'];
-export function PrepScreen() {
+export const PrepScreen = memo(function PrepScreen() {
   const session = useGameStore((state) => state?.session);
   if (!session) return null;
   return <PrepFlow session={session} />;
-}
+});
 function PrepFlow({ session }: { session: SimSession }) {
-  const s = useGameStore();
+  const s = useGameStore(
+    useShallow((value) =>
+      value ? { session: value.session, preparing: value.preparing, seed: value.seed } : null,
+    ),
+  );
   const { passport, account, catalog } = usePassport();
   const [characterOpen, setCharacterOpen] = useState(false);
   const [passportOpen, setPassportOpen] = useState(false);
@@ -71,6 +78,67 @@ function PrepFlow({ session }: { session: SimSession }) {
   const seasonId = session.group ? session.seasonId : selectedSeasonId;
   const weatherAvailable = seasonId === currentSeasonId;
   const [bikeId, setBikeId] = useState('wave');
+  const tandem = getTandemStore();
+  const pairSession = useSyncExternalStore(
+    (notify) => tandem?.subscribe(notify) ?? (() => {}),
+    () => tandem?.getState().session,
+  );
+  const pair =
+    session.group && pairSession?.state.kind === 'paired' ? pairSession.state : undefined;
+  useEffect(() => {
+    if (!tandem || !s?.preparing) return;
+    const timer = setInterval(() => {
+      const current = tandem.getState().session.state;
+      if (
+        current.kind === 'paired' &&
+        roomStore?.getState().members.some((m) => m.userId === current.partnerId)
+      )
+        tandem.getState().dispatch({ type: 'partner-seen' });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [tandem, roomStore, s?.preparing]);
+  const partnerId = pair?.partnerId;
+  const passenger = pair?.role === 'passenger';
+  const [pairChoice, setPairChoice] = useState<{ partnerId: string; bikeId: string }>();
+  const pairBikeId = pairChoice?.partnerId === pair?.partnerId ? pairChoice?.bikeId : undefined;
+  const selectedBikeId = passenger ? pairBikeId : bikeId;
+  const partnerName =
+    roomStore?.getState().members.find((m) => m.userId === pair?.partnerId)?.nickname ??
+    t('group.you');
+  useEffect(
+    () =>
+      roomStore?.getState().onSignal((kind, data) => {
+        if (kind !== 'tandem') return;
+        const message = parseTandemMessage(data);
+        const state = tandem?.getState().session.state;
+        if (
+          message?.type === 'bike-choice' &&
+          state?.kind === 'paired' &&
+          state.role === 'passenger' &&
+          message.from === state.partnerId &&
+          message.to === roomStore.getState().userId &&
+          bikes.some((b) => b.id === message.bikeId)
+        ) {
+          setPairChoice({ partnerId: message.from, bikeId: message.bikeId });
+        }
+      }),
+    [roomStore, tandem],
+  );
+  // The effect sends each choice once; a slow heartbeat lets a peer entering prep later catch up
+  // without spending Supabase quota every second or duplicating the click handler.
+  useEffect(() => {
+    if (!partnerId || passenger || !s?.preparing) return;
+    const sync = getGroupRideSync();
+    const me = roomStore?.getState().userId;
+    if (!tandem || !sync || !me) return;
+    const runtime = new TandemRuntime({ me, store: tandem, sync, sim: session, now: Date.now });
+    runtime.shareBikeChoice(bikeId);
+    const timer = setInterval(() => {
+      if (session.preparing && roomStore?.getState().members.some((m) => m.userId === partnerId))
+        runtime.shareBikeChoice(bikeId);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [partnerId, passenger, bikeId, roomStore, tandem, session, s?.preparing]);
   const [maintain, setMaintain] = useState<PartId[]>([]);
   const [inventory, setInventory] = useState<Inventory>({});
   const [realWeather, setRealWeather] = useState(false);
@@ -107,22 +175,23 @@ function PrepFlow({ session }: { session: SimSession }) {
     [roomStore, session],
   );
   if (!s?.preparing) return null;
-  const bike = bikes.find((b) => b.id === bikeId)!;
+  const bike = bikes.find((b) => b.id === selectedBikeId) ?? bikes[0]!;
   const condition = rentalCondition(s.seed);
   const costs = {
-    rental: bike.rentalVnd,
-    maintenance: maintenanceCost(maintain, maintenanceVnd),
+    rental: pair ? pairRentalShareVnd(bike.rentalVnd, pair.role) : bike.rentalVnd,
+    maintenance: maintenanceCost(passenger ? [] : maintain, maintenanceVnd),
     goods: packTotals(inventory, items).priceVnd,
   };
   const remaining =
     difficulties[difficulty].startMoneyVnd - costs.rental - costs.maintenance - costs.goods;
   const start = async () => {
+    if (passenger && !pairBikeId) return;
     const result = finalizePrep({
       difficulty: difficulties[difficulty],
       seed: s.seed,
       startWeekday: 6,
-      bike,
-      maintain,
+      bike: { ...bike, rentalVnd: costs.rental },
+      maintain: passenger ? [] : maintain,
       inventory,
       catalog: items,
       limits: packLimits,
@@ -136,7 +205,7 @@ function PrepFlow({ session }: { session: SimSession }) {
         s.session.setForecast(forecast, forecast ? 'used' : 'fallback');
         setLoading(false);
       }
-      s.session.startPrepared(result, { bikeId, realWeather: useRealWeather, seasonId });
+      s.session.startPrepared(result, { bikeId: bike.id, realWeather: useRealWeather, seasonId });
       // Arrival is queued first; auth must never delay the ride or lose its first stamp.
       void account.getState().ensureGuest();
     } else setReason(`prep.${result.reason}`);
@@ -349,7 +418,24 @@ function PrepFlow({ session }: { session: SimSession }) {
                           )}
                         </>
                       )}
-                      {step === 1 && (
+                      {pair && (step === 1 || step === 3) && (
+                        <article className="prep-card" role="status" data-testid="tandem-bike">
+                          <strong>🛵 {t('tandem.bike')}</strong>
+                          {passenger && !pairBikeId ? (
+                            <p>{t('tandem.waitBike').replace('{name}', partnerName)}</p>
+                          ) : (
+                            <>
+                              <p>{t(`prep.${bike.id}`)}</p>
+                              <p>
+                                {t('tandem.split')
+                                  .replace('{share}', money(costs.rental))
+                                  .replace('{total}', money(bike.rentalVnd))}
+                              </p>
+                            </>
+                          )}
+                        </article>
+                      )}
+                      {step === 1 && !passenger && (
                         <>
                           <div className="prep-grid">
                             {bikes.map((b) => (
@@ -357,7 +443,9 @@ function PrepFlow({ session }: { session: SimSession }) {
                                 className="poi-button prep-card"
                                 key={b.id}
                                 aria-pressed={bikeId === b.id}
-                                onClick={() => setBikeId(b.id)}
+                                onClick={() => {
+                                  setBikeId(b.id);
+                                }}
                               >
                                 <span aria-hidden="true">🛵</span>
                                 <strong>{t(`prep.${b.id}`)}</strong>
@@ -467,12 +555,14 @@ function PrepFlow({ session }: { session: SimSession }) {
                           )}
                           {loading && <p role="status">{t('weather.loading')}</p>}
                           <div className="prep-receipt">
-                            {(Object.keys(costs) as (keyof typeof costs)[]).map((key) => (
-                              <p key={key}>
-                                <span>{t(`prep.${key}`)}</span>
-                                <strong>{money(costs[key])}</strong>
-                              </p>
-                            ))}
+                            {(Object.keys(costs) as (keyof typeof costs)[])
+                              .filter((key) => !passenger || key !== 'maintenance')
+                              .map((key) => (
+                                <p key={key}>
+                                  <span>{t(`prep.${key}`)}</span>
+                                  <strong>{money(costs[key])}</strong>
+                                </p>
+                              ))}
                             <p className={remaining < 0 ? 'prep-error' : ''}>
                               <span>{t('prep.remaining')}</span>
                               <strong data-testid="prep-remaining">{money(remaining)}</strong>
@@ -508,7 +598,11 @@ function PrepFlow({ session }: { session: SimSession }) {
                       </button>
                       <button
                         className="poi-button prep-primary"
-                        disabled={loading || (step === 3 && remaining < 0)}
+                        disabled={
+                          loading ||
+                          (passenger && !pairBikeId && step >= 1) ||
+                          (step === 3 && remaining < 0)
+                        }
                         onClick={() => {
                           if (step === 3) void start();
                           else {

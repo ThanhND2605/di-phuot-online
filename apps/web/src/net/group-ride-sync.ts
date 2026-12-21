@@ -2,6 +2,7 @@ import {
   RideSnapshotSchema,
   shouldSend,
   SYNC_MIN_INTERVAL_MS,
+  SYNC_HEARTBEAT_MS,
   pushSample,
   sampleTrack,
   lagWarnings,
@@ -39,12 +40,20 @@ interface FriendEvent {
   crashTier?: CrashTier;
 }
 
+export interface TandemBridge {
+  snapshotFields(): { passengerId?: string; tandemEpoch?: number };
+  isPassenger(): boolean;
+  onSnapshot(s: { userId: string; passengerId?: string; tandemEpoch?: number }): void;
+}
+
 export class GroupRideSync {
   private readonly store: Pick<StoreApi<RoomStoreState>, 'getState' | 'subscribe'>;
   private readonly selfUserId: string;
   private readonly now: () => number;
+  private readonly tandem?: TandemBridge;
   // Keep frequent position samples outside Zustand so they do not trigger React renders.
   private readonly tracks = new Map<string, Track>();
+  private readonly tandemSeq = new Map<string, number>();
   private previousWarnings = new Set<string>();
   private last: { motion: RideMotion; atMs: number } | undefined;
   private network: RoadNetwork | undefined;
@@ -62,10 +71,12 @@ export class GroupRideSync {
     store: Pick<StoreApi<RoomStoreState>, 'getState' | 'subscribe'>,
     selfUserId: string,
     now: () => number = () => performance.now(),
+    tandem?: TandemBridge,
   ) {
     this.store = store;
     this.selfUserId = selfUserId;
     this.now = now;
+    this.tandem = tandem;
     this.unsubscribeRide = store.getState().onRide((payload) => {
       if (this.disposed) return;
       const parsed = RideSnapshotSchema.safeParse(payload);
@@ -81,6 +92,16 @@ export class GroupRideSync {
       const sample = { atMs: this.now(), seq, motion };
       const next = pushSample(previous, sample);
       this.tracks.set(userId, next);
+      // Replayed packets must not renew partner liveness or influence bike authority,
+      // even when interpolation resets its track after a long silence.
+      if (next.at(-1) === sample && seq > (this.tandemSeq.get(userId) ?? -1)) {
+        this.tandemSeq.set(userId, seq);
+        this.tandem?.onSnapshot({
+          userId,
+          passengerId: motion.passengerId,
+          tandemEpoch: motion.tandemEpoch,
+        });
+      }
       const before = previous.at(-1);
       // Only accepted latest samples can change activity; late packets and initial presence
       // must not announce a crash or rescue that the rider already experienced.
@@ -108,6 +129,7 @@ export class GroupRideSync {
       for (const userId of this.tracks.keys()) {
         if (!present.has(userId)) {
           this.tracks.delete(userId);
+          this.tandemSeq.delete(userId);
           this.previousWarnings.delete(userId);
           this.previousNetworkWarnings.delete(userId);
         }
@@ -157,11 +179,15 @@ export class GroupRideSync {
       this.last !== undefined &&
       atMs - this.last.atMs >= SYNC_MIN_INTERVAL_MS &&
       motion.loopVisited !== this.last.motion.loopVisited;
-    if (!loopChanged && !shouldSend(this.last, motion, atMs)) return;
+    // A passenger follows the driver's track; extra movement packets only spend quota.
+    if (this.tandem?.isPassenger()) {
+      if (this.last && atMs - this.last.atMs < SYNC_HEARTBEAT_MS) return;
+    } else if (!loopChanged && !shouldSend(this.last, motion, atMs)) return;
     const snapshot = RideSnapshotSchema.parse({
       userId: this.selfUserId,
       seq: this.seq,
       ...motion,
+      ...this.tandem?.snapshotFields(),
     });
     // Commit before sending: the next frame must be limited even while the send is pending.
     this.last = { motion, atMs };
@@ -169,12 +195,31 @@ export class GroupRideSync {
     void this.store.getState().sendRide(snapshot);
   }
 
+  motionOf(userId: string): RideMotion | null {
+    if (this.disposed) return null;
+    const track = this.tracks.get(userId);
+    return track ? sampleTrack(track, this.now()) : null;
+  }
+
+  private carriedMembers(): Set<string> {
+    const carried = new Set<string>();
+    // Use accepted latest samples, not interpolated or late packets, for bike ownership.
+    for (const [userId, track] of this.tracks) {
+      const passengerId = track.at(-1)?.motion.passengerId;
+      if (passengerId !== undefined && passengerId !== userId) carried.add(passengerId);
+    }
+    const passengerId = this.tandem?.snapshotFields().passengerId;
+    if (passengerId !== undefined && passengerId !== this.selfUserId) carried.add(passengerId);
+    return carried;
+  }
+
   friends(): FriendRide[] {
     if (this.disposed) return [];
     const nowMs = this.now();
     const friends: FriendRide[] = [];
+    const carried = this.carriedMembers();
     for (const { userId, nickname, look } of this.store.getState().members) {
-      if (userId === this.selfUserId) continue;
+      if (userId === this.selfUserId || carried.has(userId)) continue;
       const track = this.tracks.get(userId);
       if (!track) continue;
       const motion = sampleTrack(track, nowMs);
@@ -191,7 +236,7 @@ export class GroupRideSync {
     this.previousWarnings = lagWarnings(me, peers, this.previousWarnings);
     const leader = Math.max(selfDistM, ...peers.map(({ distM }) => distM));
     const warnings: RideWarning[] = [];
-    if (this.previousWarnings.has(this.selfUserId)) {
+    if (this.previousWarnings.has(this.selfUserId) && !this.carriedMembers().has(this.selfUserId)) {
       const nickname =
         this.store.getState().members.find((member) => member.userId === this.selfUserId)
           ?.nickname ?? '';
@@ -259,7 +304,7 @@ export class GroupRideSync {
     }
     const warnings: RideWarning[] = [];
     const selfGap = this.previousNetworkWarnings.get(this.selfUserId);
-    if (selfGap !== undefined) {
+    if (selfGap !== undefined && !this.carriedMembers().has(this.selfUserId)) {
       const nickname =
         this.store.getState().members.find((member) => member.userId === this.selfUserId)
           ?.nickname ?? '';
@@ -284,6 +329,7 @@ export class GroupRideSync {
     this.unsubscribeRide();
     this.unsubscribeStore();
     this.tracks.clear();
+    this.tandemSeq.clear();
     this.previousWarnings.clear();
     this.previousNetworkWarnings.clear();
     this.friendEvents = [];

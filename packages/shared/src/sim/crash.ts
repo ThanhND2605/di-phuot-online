@@ -32,6 +32,32 @@ const CRASH_EFFECTS = {
 // tại sao: chỉ ba lỗi do va chạm; thứ tự cố định để chọn lỗi tất định theo seed.
 const CRASH_FAULTS: readonly FaultId[] = ['flatTyre', 'brakeFade', 'brokenChain'];
 
+// tại sao: hai người chịu cùng chấn thương nhưng chỉ người lái mô phỏng hỏng xe và RNG.
+export function applyCrashBody(
+  state: SimState,
+  tier: CrashTier,
+): { state: SimState; recoverMin: number } {
+  if (tier !== 'light' && tier !== 'scrape' && tier !== 'heavy') {
+    throw new RangeError('Invalid crash tier');
+  }
+  requireRange('stamina', state.stamina, 0, 100);
+  requireRange('clockMin', state.clockMin);
+  const effect = CRASH_EFFECTS[tier];
+  const previousInjury = state.injury ?? 'none';
+  const injury =
+    tier === 'heavy' ? (previousInjury === 'none' ? 'injured' : 'severe') : previousInjury;
+  return {
+    state: {
+      ...state,
+      // tại sao: save cũ thiếu injury phải giữ nguyên hình dạng nếu mức không đổi.
+      ...(injury !== previousInjury ? { injury } : {}),
+      stamina: clamp(state.stamina - effect.stamina, 0, INJURY_MAX_STAMINA[injury]),
+      clockMin: state.clockMin + effect.recoverMin,
+    },
+    recoverMin: effect.recoverMin,
+  };
+}
+
 export function applyCrash(
   state: SimState,
   impactKmh: number,
@@ -49,9 +75,7 @@ export function applyCrash(
     bike[part] = clamp(bike[part] - effect.wear * difficulty.wearMul, 0, 100);
   }
 
-  const previousInjury = state.injury ?? 'none';
-  const injury =
-    tier === 'heavy' ? (previousInjury === 'none' ? 'injured' : 'severe') : previousInjury;
+  const body = applyCrashBody(state, tier);
   let rngSeed = state.rngSeed;
   let newFault: FaultId | null = null;
   const candidates = CRASH_FAULTS.filter((fault) => !state.faults.includes(fault));
@@ -72,18 +96,14 @@ export function applyCrash(
 
   return {
     state: {
-      ...state,
-      // tại sao: save cũ thiếu injury phải giữ nguyên hình dạng nếu mức không đổi.
-      ...(injury !== previousInjury ? { injury } : {}),
+      ...body.state,
       bike,
-      stamina: clamp(state.stamina - effect.stamina, 0, INJURY_MAX_STAMINA[injury]),
-      clockMin: state.clockMin + effect.recoverMin,
       faults: newFault === null ? state.faults : [...state.faults, newFault],
       rngSeed,
     },
     tier,
     newFault,
-    recoverMin: effect.recoverMin,
+    recoverMin: body.recoverMin,
   };
 }
 

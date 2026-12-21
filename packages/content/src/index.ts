@@ -19,3 +19,4 @@ export { cutscenes, mealCutscenes } from './cutscenes.ts';
 export { haGiangTrip } from './trip.ts';
 export { parseStopNamesEn, stopNamesEn } from './place-names.ts';
 export { seasons, seasonById } from './seasons.ts';
+export { rentalPoints } from './rentals.ts';

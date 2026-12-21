@@ -1,3 +1,4 @@
+import { TandemHud } from './TandemHud';
 import { useStore } from 'zustand';
 import { CutsceneOverlay } from './CutsceneOverlay';
 import { ChatPanel } from './ChatPanel';
@@ -502,12 +503,13 @@ function UpcomingPoi() {
   const locale = useLocale();
   const poi = useGameStore((s) => s?.upcomingPoi);
   const km = useGameStore((s) => s?.km ?? 0);
+  const dir = useGameStore((s) => s?.dir ?? 1);
   if (!poi) return null;
+  const distanceM = Math.ceil((poi.distM - km * 1000) * dir);
   const icons = { fuel: '⛽', food: '🍜', lodging: '🛏', repair: '🔧' };
   return (
     <p className="hud-upcoming hud-panel" data-testid="hud-upcoming">
-      {icons[poi.kind]} {placeName(poi, locale)} · {Math.ceil(poi.distM - km * 1000)}{' '}
-      {t('poi.ahead')}
+      {icons[poi.kind]} {placeName(poi, locale)} · {distanceM} {t('poi.ahead')}
     </p>
   );
 }
@@ -688,6 +690,8 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
     (listener) => chat?.subscribe(listener) ?? (() => {}),
     () => chat?.getState().unread ?? 0,
   );
+  const canDrive =
+    state?.session.tandemRole !== 'passenger' && state?.session.tandemRole !== 'walker';
   const actions: HudAction[] = [
     {
       id: 'map',
@@ -809,13 +813,18 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
           )}
         </div>
         {!fly && !paused && <StopMenu />}
+        {room && !preparing && !paused && <TandemHud />}
         {!fly && !preparing && !photo && !cutscene && (
           <div className="hud-pinbar" ref={setPinHost}>
-            <HudMenu actions={actions} session={state?.session} />
+            <HudMenu
+              actions={actions.filter((action) => canDrive || action.id !== 'autopilot')}
+              session={state?.session}
+            />
             <BackpackPanel />
             {actions
               .filter(
                 (action) =>
+                  (canDrive || action.id !== 'autopilot') &&
                   action.id !== 'backpack' &&
                   action.id !== 'chat' &&
                   pins.includes(action.id) &&
@@ -843,8 +852,8 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
         {!fly && <MusicPanel pinHost={pinHost} visible={!photo && !finished && !cutscene} />}
         {!fly && <EventCard />}
         <footer className="hud-footer">
-          <span>{t(fly ? 'world.controls' : 'ride.controls')}</span>
-          {!fly && !realDifficulty && <span>{t('hud.autopilot.controls')}</span>}
+          {(fly || canDrive) && <span>{t(fly ? 'world.controls' : 'ride.controls')}</span>}
+          {!fly && canDrive && !realDifficulty && <span>{t('hud.autopilot.controls')}</span>}
           <FpsMeter stats={stats} />
           <DataCredits />
         </footer>

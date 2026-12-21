@@ -5,6 +5,9 @@ import type { Intersection } from 'three';
 import type { LookState } from './look-around';
 import { LOOK_PITCH_MAX_RAD } from './look-around';
 
+// Extra clearance lets the rear passenger see over the driver's helmet.
+const PASSENGER_HEIGHT_M = 0.65;
+const PASSENGER_DISTANCE_M = 0.8;
 const UP = new Vector3(0, 1, 0);
 
 export class ChaseCamera {
@@ -36,15 +39,19 @@ export class ChaseCamera {
     look: Pick<LookState, 'yawRad' | 'pitchRad'> = { yawRad: 0, pitchRad: 0 },
     shakeM = 0,
     shakeTimeS = 0,
+    passenger = false,
   ) {
     const headingRad = point.headingRad;
     const ahead = sampleAlongDirection(points, state.distM, state.dir, 9);
-    const distance = 6.5 + Math.min(state.speedMps / this.maxSpeedMps, 1) * 1.5;
+    const distance =
+      (passenger ? PASSENGER_DISTANCE_M : 0) +
+      6.5 +
+      Math.min(state.speedMps / this.maxSpeedMps, 1) * 1.5;
     const behind = sampleAlongDirection(points, state.distM, state.dir, -distance);
     const alpha = this.initialized ? -Math.expm1(-7 * dtS) : 1;
     this.desired.set(
       -Math.sin(headingRad) * distance,
-      3.2 + Math.max(0, behind.elevM - point.elevM),
+      3.2 + (passenger ? PASSENGER_HEIGHT_M : 0) + Math.max(0, behind.elevM - point.elevM),
       Math.cos(headingRad) * distance,
     );
     // Smooth the boom relative to the bike so SPEED_SCALE cannot leave the camera behind.

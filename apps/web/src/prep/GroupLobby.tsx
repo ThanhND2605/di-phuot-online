@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 import { difficulties } from '@phuot/content';
 import { SEASON_IDS } from '@phuot/shared';
@@ -7,7 +7,7 @@ import type { createRoomStore } from '../net/room-store';
 import { t } from '../i18n';
 import { ChatPanel } from '../hud/ChatPanel';
 import { roomSeasonForClock } from '../net/room-transport';
-import { getChatStore } from '../net/room-client';
+import { getChatStore, getTandemStore } from '../net/room-client';
 
 type Store = ReturnType<typeof createRoomStore>;
 // Radio gốc giữ thao tác bàn phím và chỉ cho phép chọn một mùa.
@@ -77,6 +77,29 @@ export function GroupLobby({
   onBack: () => void;
 }) {
   const state = useStore(store);
+  const tandem = getTandemStore();
+  const pairSession = useSyncExternalStore(
+    (notify) => tandem?.subscribe(notify) ?? (() => {}),
+    () => tandem?.getState().session,
+  );
+  const [inviteTo, setInviteTo] = useState<string>();
+  const nameOf = (id: string | undefined) =>
+    state.members.find((member) => member.userId === id)?.nickname ?? t('group.you');
+  const pair = pairSession?.state.kind === 'paired' ? pairSession.state : undefined;
+  useEffect(() => {
+    if (!tandem) return;
+    const timer = setInterval(() => {
+      const current = tandem.getState().session.state;
+      if (
+        current.kind === 'paired' &&
+        store?.getState().members.some((m) => m.userId === current.partnerId)
+      )
+        tandem.getState().dispatch({ type: 'partner-seen' });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [tandem, store]);
+  const incoming = pairSession?.incoming;
+  const canInvite = !!tandem && !pair && !pairSession?.outgoing && !incoming && !state.hostLeft;
   const [nickname, setNickname] = useState(() => {
     try {
       return localStorage.getItem('phuot-chibi:nickname') ?? '';
@@ -167,9 +190,80 @@ export function GroupLobby({
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
+                {member.userId !== state.userId && canInvite && (
+                  <button className="poi-button" onClick={() => setInviteTo(member.userId)}>
+                    {t('tandem.invite')}
+                  </button>
+                )}
               </li>
             ))}
           </ol>
+          {canInvite && inviteTo && state.members.some((m) => m.userId === inviteTo) && (
+            <fieldset className="prep-card">
+              <legend>{t('tandem.chooseDriver').replace('{name}', nameOf(inviteTo))}</legend>
+              {[state.userId, inviteTo].map((driverId) => (
+                <button
+                  key={driverId}
+                  className="poi-button"
+                  onClick={() => {
+                    if (driverId)
+                      tandem?.getState().dispatch({ type: 'invite', to: inviteTo, driverId });
+                    setInviteTo(undefined);
+                  }}
+                >
+                  {t(driverId === state.userId ? 'tandem.meFirst' : 'tandem.youFirst')}
+                </button>
+              ))}
+              <button className="poi-button" onClick={() => setInviteTo(undefined)}>
+                {t('prep.cancelNew')}
+              </button>
+            </fieldset>
+          )}
+          {pairSession?.outgoing && (
+            <p role="status">
+              {t('tandem.pending').replace('{name}', nameOf(pairSession.outgoing.peerId))}
+            </p>
+          )}
+          {incoming && (
+            <article className="prep-card" data-testid="tandem-invitation">
+              <p role="status">
+                {t('tandem.incoming')
+                  .replace('{name}', nameOf(incoming.peerId))
+                  .replace('{driver}', nameOf(incoming.driverId))}
+              </p>
+              <button
+                className="poi-button prep-primary"
+                onClick={() => tandem?.getState().dispatch({ type: 'reply', accept: true })}
+              >
+                {t('tandem.accept')}
+              </button>
+              <button
+                className="poi-button"
+                onClick={() => tandem?.getState().dispatch({ type: 'reply', accept: false })}
+              >
+                {t('tandem.decline')}
+              </button>
+            </article>
+          )}
+          {pair && (
+            <article className="prep-card" data-testid="tandem-paired">
+              <p role="status">
+                🛵{' '}
+                {t('tandem.paired')
+                  .replace('{name}', nameOf(pair.partnerId))
+                  .replace(
+                    '{driver}',
+                    nameOf(pair.role === 'driver' ? state.userId : pair.partnerId),
+                  )}
+              </p>
+              <button
+                className="poi-button"
+                onClick={() => tandem?.getState().dispatch({ type: 'unpair' })}
+              >
+                {t('tandem.unpair')}
+              </button>
+            </article>
+          )}
           {chat && <ChatPanel store={chat} variant="lobby" />}
           {state.hostLeft ? (
             <p role="alert">{t('group.hostLeft')}</p>

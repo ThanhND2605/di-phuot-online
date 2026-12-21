@@ -6,7 +6,7 @@ import {
   fallbackLook,
   characterColorHex,
 } from '@phuot/shared';
-import type { CharacterLook, NetPos, RoadNetwork, RideMotion } from '@phuot/shared';
+import type { CharacterLook, NetPos, RoadNetwork, RideMotion, TandemState } from '@phuot/shared';
 import { CanvasTexture, Group, Sprite, SpriteMaterial, SRGBColorSpace } from 'three';
 import type { Camera } from 'three';
 import type { FriendRide } from '../net/group-ride-sync';
@@ -192,6 +192,8 @@ export class RemoteRiders {
     camera: Camera,
     poses?: ReadonlyMap<string, string>,
     groundElevM?: (x: number, y: number) => number,
+    members: readonly { userId: string; look?: CharacterLook }[] = [],
+    tandem?: TandemState,
   ) {
     this.friends = friends;
     const selfSegment = network.segments.find((s) => s.id === position.segmentId);
@@ -219,19 +221,31 @@ export class RemoteRiders {
       if (model.seen) continue;
       model.seen = true;
       const look = friendLook(friend);
-      // Keep the rider and its photo poses stable; rebuild clothing only when values change.
-      if (
-        (['gender', 'hairId', 'helmetId', 'shirtColor', 'pantsColor', 'helmetColor'] as const).some(
-          (key) => model.rider.look[key] !== look[key],
-        )
-      )
-        model.rider.setLook(look);
       model.km = friend.motion.distM / 1000;
       model.rename(friend.nickname, friend.motion.activity ?? 'riding');
       model.poseId = poses?.get(friend.userId) ?? null;
       model.rider.setPose(model.poseId, this.poseStances.get(model.poseId ?? ''));
+      const activity = friend.motion.activity;
+      const passengerId = friend.motion.passengerId;
+      const partner = passengerId
+        ? friendLook(members.find((m) => m.userId === passengerId) ?? { userId: passengerId })
+        : undefined;
+      model.rider.setTravelPose(
+        activity === 'walking' || activity === 'waiting-support' || activity === 'support-ride'
+          ? activity
+          : partner
+            ? 'driver'
+            : 'solo',
+        look,
+        partner,
+      );
       const rider = sampleRemoteRider(network, mainSegmentId, friend.motion);
       model.rider.group.visible = Boolean(
+        !(
+          tandem?.kind === 'paired' &&
+          tandem.role === 'passenger' &&
+          tandem.partnerId === friend.userId
+        ) &&
         rider &&
         selfPoint &&
         isRemoteRiderActive(
@@ -277,6 +291,7 @@ export class RemoteRiders {
         model.crashFrame,
       );
       model.rider.applyCrash(model.crashFrame);
+      model.rider.animateTravel(motion.speedMps, performance.now() / 1000);
       const cameraDistance = camera.position.distanceTo(model.rider.group.position);
       // Nearby overlays stay readable through fog/terrain without revealing distant riders.
       model.label.visible = cameraDistance <= 200;

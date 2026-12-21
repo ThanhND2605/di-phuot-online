@@ -92,6 +92,7 @@ export function StopMenu() {
   if (!snapshot) return null;
   const { session, nearbyPoi, nearbyStop, speedKmh, sim } = snapshot;
   const { economy, menuPrices } = session;
+  const ownsBike = session.tandemRole !== 'passenger' && session.tandemRole !== 'walker';
   const act = (action: () => string, success: MessageKey = 'poi.success') => {
     const result = action();
     setToast({ text: t(result === 'success' ? success : (results[result] ?? 'poi.unavailable')) });
@@ -111,7 +112,10 @@ export function StopMenu() {
           {speedKmh < 15 &&
             [nearbyPoi, nearbyStop].map(
               (place) =>
-                place && (
+                place &&
+                (ownsBike ||
+                  !('osmId' in place) ||
+                  (place.kind !== 'fuel' && place.kind !== 'repair')) && (
                   <button
                     className="hud-panel poi-button"
                     key={place.id}
@@ -121,7 +125,7 @@ export function StopMenu() {
                   </button>
                 ),
             )}
-          {sim.fuelL === 0 && (
+          {ownsBike && sim.fuelL === 0 && (
             <button
               className="hud-panel poi-button"
               onClick={() => act(() => session.callRescue(), 'poi.refueled')}
@@ -152,7 +156,7 @@ export function StopMenu() {
             </p>
             {'osmId' in menu ? (
               <>
-                {menu.kind === 'fuel' && (
+                {ownsBike && menu.kind === 'fuel' && (
                   <>
                     <p>
                       {money(economy.fuelPricePerL)} / {t('hud.liter')}
@@ -193,7 +197,8 @@ export function StopMenu() {
                     {t('poi.sleep')} · {money(menuPrices.lodgingPerNightVnd)}
                   </button>
                 )}
-                {menu.kind === 'repair' &&
+                {ownsBike &&
+                  menu.kind === 'repair' &&
                   (sim.faults.length ? (
                     sim.faults.map((fault) => (
                       <button
@@ -228,7 +233,7 @@ export function StopMenu() {
                     )}
                   </button>
                 )}
-                {next && (
+                {ownsBike && next && (
                   <>
                     <button
                       className="poi-button"

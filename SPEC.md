@@ -283,11 +283,40 @@ Lý do:
   - **Mô phỏng:** mỗi người có thể lực, đói, khát, tiền riêng. Người ngồi sau mất thể lực chậm hơn người lái; thể lực **người đang lái** quyết định rung tay lái, mờ tầm nhìn. Chở hai người tăng tải: tốn xăng hơn, lên dốc chậm hơn. Mỗi người tự trả tiền ăn, ngủ; người đang lái trả tiền xăng, sửa xe. Ngã xe thì cả hai cùng bị ảnh hưởng chấn thương.
   - **Save:** lưu chế độ đi đôi, id bạn đồng hành, vai trò và trạng thái (trên xe / đi bộ / chờ hỗ trợ / đã thuê xe riêng). Save cũ = đi một mình.
   - Chế độ Thật vẫn cho đi đôi. Không thêm bảng DB (dùng Realtime Broadcast/Presence + save hiện có).
-  - [ ] D1 (M2, test trước): logic thuần đi đôi trong `shared` (thể lực người ngồi sau, tải hai người, ngã ảnh hưởng cả hai, điều kiện đổi lái/xuống xe/ghép lại, gợi ý đổi lái, ai trả tiền gì).
-  - [ ] D2 (M2, test trước): logic thuần bị bỏ lại: đi bộ trên mạng đường, gọi hỗ trợ (thời gian chờ, giá theo quãng đường), tìm điểm thuê xe gần nhất theo đường, thuê xe/về xe khách; dữ liệu điểm thuê xe.
-  - [ ] D3 (M2, test trước): giao thức Realtime + save: ghép cặp ở lobby, đổi lái, xuống xe, ghép lại, chỉ đường, biểu cảm, chuyển quyền mô phỏng, mất kết nối/vào lại.
-  - [ ] D4 (M3): hiển thị hai người trên một xe, camera và nút của người ngồi sau, mũi tên chỉ đường, hoạt cảnh đổi chỗ, đi bộ, người hỗ trợ chở đi, màn thuê xe; i18n; e2e hai trình duyệt + ảnh chụp.
-  - [ ] D5: checklist chơi thử hai người.
+  - **Người dùng chốt thêm 2026-12-13:**
+    - **Tiền thuê xe chia đôi:** mỗi người trả một nửa tiền thuê xe (làm tròn: người lái trước trả phần lẻ); đồ trong balo ai mua người nấy trả.
+    - **Ăn, ngủ mỗi người tự làm:** đồng hồ hai người chạy riêng như chơi nhóm hiện nay. Người lái đang ăn/ngủ/nghỉ thì xe đứng yên; người ngồi sau tự quyết ăn/ngủ của mình (mở menu điểm dừng khi xe dừng ở POI, chỉ các mục ăn/ngủ/nghỉ, không đổ xăng/sửa xe).
+    - **Đón người bị bỏ lại, hai cách:** (a) **xe ôm do máy lái** chở thật dọc mạng đường tới điểm thuê xe gần nhất (theo đường), có nút tua nhanh; trả tiền theo quãng đường; (b) **bất kỳ người chơi nào trong nhóm đang đi xe một mình** (không chở ai) dừng gần người đi bộ (≤ 10 m) thì mời "Lên xe"; người đi bộ đồng ý thì hai người thành một cặp mới, người đón là người lái. "Ghép lại" với bạn đồng hành cũ là trường hợp riêng của (b).
+  - **Thiết kế kỹ thuật (Claude đề xuất, người dùng duyệt 2026-12-13):**
+    - Save và group-save thêm trường `tandem` tuỳ chọn, giữ `version: 1`; thiếu trường = đi một mình.
+    - Mỗi người giữ phần thân (thể lực, đói, khát, tiền, chấn thương, đồng hồ). Phần xe (xăng, tình trạng xe, lỗi hỏng, odometer) do người lái giữ và gửi định kỳ cho người ngồi sau để đổi lái/mất kết nối nhận xe với số liệu mới nhất.
+    - Tin nhắn Realtime mới có Zod schema: mời/đồng ý ghép, đổi lái, xuống xe, lên xe (đón), chỉ đường, biểu cảm, trạng thái xe. Không thêm bảng DB.
+    - Điểm thuê xe là dữ liệu riêng `packages/content/src/rentals.ts` (schema trong `shared`), gắn với điểm dừng của tuyến (TP Hà Giang, Yên Minh, Phố cổ Đồng Văn, Mèo Vạc). Không thêm loại POI để khỏi phải tạo lại `pois/ha-giang.json` bằng script.
+    - Hằng số đề xuất (Codex kiểm lại khi viết test): người ngồi sau mất thể lực 40% so với người lái; chở thêm người = +60 kg tải (qua `loadKg`); đổi lái/xuống xe/lên xe khi tốc độ < 0,5 m/s; lên xe khi cách ≤ 10 m; gợi ý đổi lái khi thể lực người lái < 30; đi bộ 4,5 km/h, tốn thể lực gấp 2 lần lái xe; xe ôm chờ 10–20 phút trong game, giá 8.000đ/km, tối thiểu 30.000đ; người lái mất kết nối > 10 s thì người ngồi sau thành người lái.
+  - [ ] D1 (M2, test trước): logic thuần đi đôi trong `shared` (thể lực người ngồi sau, tải hai người, ngã ảnh hưởng cả hai, điều kiện đổi lái/xuống xe/lên xe, gợi ý đổi lái, ai trả tiền gì, chia tiền thuê xe).
+    - [x] D1a (M2): test chấp nhận. Test trước.
+    - [x] D1b (M2): code.
+  - [ ] D2 (M2, test trước): logic thuần bị bỏ lại: đi bộ trên mạng đường, gọi xe ôm (thời gian chờ, giá theo quãng đường, lộ trình theo đường tới điểm thuê xe gần nhất), thuê xe/về xe khách; dữ liệu điểm thuê xe.
+    - [x] D2a (M2): test chấp nhận (logic + schema/dữ liệu điểm thuê xe). Test trước.
+    - [x] D2b (M2): code + dữ liệu điểm thuê xe.
+  - [x] D3 (M2, test trước): giao thức Realtime + save: ghép cặp ở lobby, đổi lái, xuống xe, lên xe/đón, chỉ đường, biểu cảm, trạng thái xe, chuyển quyền mô phỏng, mất kết nối/vào lại.
+    - [x] D3a (M2): test chấp nhận schema tin nhắn, máy trạng thái cặp, save/group-save. Test trước.
+    - [x] D3b (M2): code shared.
+    - [x] D3c-1 (M2): test chấp nhận tầng mạng client (kênh tín hiệu 'tandem', store đi đôi, GroupRideSync: snapshot người lái/ngồi sau, người ngồi sau chỉ gửi nhịp tim). Test trước.
+    - [x] D3c-2 (M2): code cho D3c-1.
+    - [x] D3c-3 (M2): test chấp nhận SimSession theo vai trò (người lái/ngồi sau/đi bộ: mô phỏng, tải, ngã, nhận quyền lái, dịch vụ điểm dừng) + save/vào lại. Test trước.
+    - [x] D3c-4 (M2): code cho D3c-3.
+  - [x] D4 (M3): hiển thị hai người trên một xe, camera và nút của người ngồi sau, mũi tên chỉ đường, hoạt cảnh đổi chỗ, đi bộ, xe ôm chở đi, màn thuê xe; i18n; e2e hai trình duyệt + ảnh chụp.
+    - [x] D4a-1 (M2): test chấp nhận lớp nối `tandem-runtime` (tạo store đi đôi từ lobby tới lúc đi, gắn SimSession/GroupRideSync, effect, ngã của người lái, vị trí người ngồi sau theo xe người lái, chọn xe của cặp, xe ôm/thuê xe, vào lại phòng). Test trước.
+    - [x] D4a-2 (M2): code `tandem-runtime` + nối vào World.
+    - [x] D4b-1 (M3): lobby ghép cặp (mời/đồng ý/chọn người lái) + màn chuẩn bị (người ngồi sau không chọn xe, chia đôi tiền thuê); i18n; ảnh chụp.
+    - [x] D4b-2 (M3): HUD đi đôi: nút người ngồi sau (chỉ đường, biểu cảm), mũi tên trên màn người lái, gợi ý đổi lái, Đổi lái/Xuống xe (xác nhận)/Lên xe/Đón, hỏi đồng ý, Gọi xe ôm; i18n; ảnh chụp.
+    - [x] D4b-3 (M2, test trước): nút tua nhanh xe ôm: lúc chờ thì bỏ qua thời gian chờ (đồng hồ và cơ thể tiến như đứng chờ), lúc đang chở thì chạy nhanh ×4 (nhiều bước mô phỏng mỗi frame); HUD + i18n.
+    - [x] D4c-1 (M3): 3D: người ngồi sau trên xe (mình và người khác), đi bộ, xe ôm chở người, camera người ngồi sau; ảnh chụp.
+    - [x] D4c-2 (M3): hoạt cảnh đổi chỗ + bảng điểm thuê xe (thuê xe / về xe khách); ảnh chụp.
+    - [x] D4d (M2): e2e hai trình duyệt.
+  - [x] D5: checklist chơi thử hai người (gửi người dùng 2026-12-14). Còn để sau: kiểm lại điều kiện đón (tốc độ/khoảng cách) lúc người đi bộ đồng ý.
+  - [x] R (sau review đối kháng): lấy lại quyền lái khi mất gói handover, người lái vào lại trước 10 s giữ xe, người ngồi sau khôi phục khi bạn offline tự lái sau 10 s, snapshot cũ không gia hạn, mang bikeId khi đổi lái, giữ booking xe ôm qua tải lại, lưu sau khi đổi trạng thái thuê xe, giảm tin chọn xe ở màn chuẩn bị.
 - [ ] **T32 Công trình ở điểm dừng.** Thay biển POI đơn lẻ bằng công trình 3D chibi theo loại: cây xăng (mái che, cột bơm), quán ăn (quán tạm, bàn ghế nhựa), homestay (nhà trình tường), tiệm sửa xe; các điểm check-in có model riêng như Cột cờ (Cổng trời Quản Bạ, Núi đôi, Dinh thự họ Vương, ...). Giữ biển nhỏ cạnh công trình để đọc tên.
   - Loại POI → model định nghĩa bằng dữ liệu trong `packages/content`. Công trình không đè lên đường; nền được san phẳng như Cột cờ.
   - Procedural hoặc GLB CC0 (≤ 2MB, ghi `CREDITS.md`); dùng instancing khi lặp lại; giữ 60fps.
