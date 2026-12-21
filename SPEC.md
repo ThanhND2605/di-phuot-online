@@ -326,3 +326,4 @@ Lý do:
     - [ ] G1b (M3): dựng mẫu phong cách, cây xăng, quán ăn (instancing, dùng lại đạo cụ hoạt cảnh T30), vật cản và vùng không mọc cây nối vào World; ảnh chụp e2e; so e2e toàn bộ với main.
   - [ ] G2 (M2): homestay, tiệm sửa xe theo mẫu G1.
   - [ ] G3 (M3): công trình cho các điểm check-in.
+- [ ] **T33 Làm đẹp thế giới 3D và giao diện.** Người dùng chốt 2026-12-21: giao diện hiện còn thô; làm đẹp cả thế giới 3D lẫn giao diện (HUD, menu, các màn), **ưu tiên thế giới 3D**; tham khảo cảm giác thế giới mở của GTA (ánh sáng, không khí, độ dày chi tiết), không sao chép tài sản hay nhận diện của game đó. Làm sau T32. Kế hoạch chi tiết, chia task và câu hỏi (giữ phong cách chibi tới đâu, hiệu ứng hậu kỳ có cần thư viện mới không) sẽ lập khi bắt đầu; vẫn giữ mục tiêu 60fps laptop tầm trung, 30fps điện thoại.
