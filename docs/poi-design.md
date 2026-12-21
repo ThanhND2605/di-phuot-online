@@ -92,3 +92,5 @@ Bộ bàn ghế phụ, trà và gân mái ẩn khi SceneryDetail ≤ 0,5; luôn 
 Để thêm model: bổ sung factory và khóa vào `buildingModels`, dùng kích thước catalog,
 kiểm tra footprint và hướng mặt tiền; cùng danh sách hỗ trợ điều khiển biển, vật cản và exclusion.
 Không dùng random để các thành viên nhìn cùng bố cục.
+
+Homestay dùng tường đất vàng nâu, mái ngói xám có gờ và hiên gỗ; tiệm sửa xe dùng mái tôn pastel, lốp và hộp đồ nghề T30. Đèn lồng, chậu hoa, rào đá và gân mái tôn thuộc phần chi tiết (ẩn khi SceneryDetail ≤ 0,5).

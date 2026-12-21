@@ -46,11 +46,43 @@ const fuel: PoiBuildingPlacement = {
     headingRad: 0,
   },
 };
-const unsupported = { ...fuel, poiId: 'home', model: 'homestay' as const };
-it('only models that exist produce buildings, exclusions and colliders', () => {
-  expect(supportedBuildings([fuel, unsupported])).toEqual([fuel]);
-  expect(buildingExclusions([fuel, unsupported])).toEqual([{ x: 100, z: 200, radiusM: 9 }]);
-  const query = buildingObstacles([fuel, unsupported]);
+it('all four models produce buildings, exclusions and colliders', () => {
+  const placements: PoiBuildingPlacement[] = [
+    fuel,
+    {
+      ...fuel,
+      poiId: 'food',
+      kind: 'food',
+      model: 'food-stall',
+      x: 200,
+      obstacle: { ...fuel.obstacle, x: 200 },
+      exclusion: { x: 200, y: 200, radiusM: 9 },
+    },
+    {
+      ...fuel,
+      poiId: 'home',
+      kind: 'lodging',
+      model: 'homestay',
+      x: 300,
+      obstacle: { ...fuel.obstacle, x: 300 },
+      exclusion: { x: 300, y: 200, radiusM: 9 },
+    },
+    {
+      ...fuel,
+      poiId: 'repair',
+      kind: 'repair',
+      model: 'repair-shop',
+      x: 400,
+      obstacle: { ...fuel.obstacle, x: 400 },
+      exclusion: { x: 400, y: 200, radiusM: 9 },
+    },
+  ];
+  expect(supportedBuildings(placements)).toEqual(placements);
+  expect(buildingExclusions(placements)).toEqual(
+    placements.map((p) => ({ x: p.exclusion.x, z: p.exclusion.y, radiusM: p.exclusion.radiusM })),
+  );
+  const query = buildingObstacles(placements);
+  for (const p of placements) expect(query(p.x, p.y, 0)).toEqual([p.obstacle]);
   const tree = { shape: 'circle' as const, kind: 'tree' as const, x: 105, y: 200, radiusM: 1 };
   expect(query(100, 200, 10, [tree])).toEqual([tree, fuel.obstacle]);
   expect(query(10000, 200, 10)).toEqual([]);
@@ -68,6 +100,8 @@ it('sign uses placement coordinates, converts northing and shrinks to 65%', () =
 it.each([
   ['fuel-station', 5, 4],
   ['food-stall', 4, 3],
+  ['homestay', 5, 4.5],
+  ['repair-shop', 3.5, 3],
 ] as const)('%s geometry fits its footprint', (model, w, d) => {
   const result = createBuildingModel(model);
   for (const geometry of [result.core, result.detail]) {

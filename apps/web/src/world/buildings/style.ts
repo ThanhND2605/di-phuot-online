@@ -19,6 +19,10 @@ export const buildingPalette = {
   blue: '#99c8db',
   stone: '#a59f91',
   dark: '#526366',
+  earth: '#cfac73',
+  wood: '#906b55',
+  tile: '#777b7c',
+  lantern: '#d95c50',
 };
 export const buildingProportions = { wallM: 2.2, roofM: 0.42, floorM: 0.18 };
 
