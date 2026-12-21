@@ -1,5 +1,5 @@
-import { createLocalProjection, type Route, type RoadNetwork } from '@phuot/shared';
-import type { LandmarkDef } from '@phuot/content';
+import { createLocalProjection, sampleRouteAt, type Route, type RoadNetwork } from '@phuot/shared';
+import { stopLandmarkSites, type LandmarkDef } from '@phuot/content';
 import { Group, Raycaster, Vector3, type BufferGeometry, type Mesh } from 'three';
 import type { MeshLambertMaterial } from 'three';
 import { createLandmarkModel } from './landmark-models';
@@ -15,6 +15,9 @@ export const FOOTPRINT: Record<
   'pho-co-dong-van': { frontM: 15, ringM: 15, plinthM: 1, stopFoundation: true },
   'meo-vac': { frontM: 15, ringM: 15, plinthM: 1, stopFoundation: true },
   'du-gia': { frontM: 15, ringM: 15, plinthM: 1, stopFoundation: true },
+  'doc-bac-sum': { frontM: 8, ringM: 5, plinthM: 1, stopFoundation: true },
+  'doc-tham-ma': { frontM: 6, ringM: 3, plinthM: 1, stopFoundation: true },
+  'yen-minh': { frontM: 15, ringM: 15, plinthM: 1, stopFoundation: true },
   'cot-co-lung-cu': { frontM: 36, ringM: 26, plinthM: 5 },
   'cong-troi-quan-ba': { frontM: 7, ringM: 8, plinthM: 4 },
   'nui-doi-co-tien': { frontM: 130, ringM: 110, plinthM: Infinity },
@@ -82,6 +85,16 @@ export function placeLandmarks(
               nearest = { ...a, x: px, y: py, elevM: a.elevM + t * (b.elevM - a.elevM) };
             }
           }
+      }
+      const site = stopLandmarkSites[def.id];
+      if (site !== undefined && 'segments' in route) {
+        const segment = route.segments.find((s) => s.stops.some((stop) => stop.id === def.stopId));
+        const stop = segment?.stops.find((stop) => stop.id === def.stopId);
+        if (segment === undefined || stop === undefined) throw new Error(`Missing site ${def.id}`);
+        // The surveyed terrace is within 40 m along the stop's own road. Preserve
+        // the authored side and run the same all-branch clearance check below.
+        const sample = sampleRouteAt(segment.points, stop.distM + site.alongM);
+        nearest = { ...nearest, x: sample.x, y: sample.y, elevM: sample.elevM };
       }
       x = nearest.x - Math.sin(headingRad) * need;
       y = nearest.y + Math.cos(headingRad) * need;

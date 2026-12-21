@@ -1,12 +1,15 @@
 import { expect, it } from 'vitest';
 import { haGiangNetwork, LandmarkSchema, stopLandmarks } from './index';
 
-it('defines exactly the four G3a stops with original coordinates and network provenance', () => {
+it('defines exactly the seven G3a/G3b stops with original coordinates and network provenance', () => {
   expect(stopLandmarks.map((s) => s.id)).toEqual([
     'tp-ha-giang',
     'pho-co-dong-van',
     'meo-vac',
     'du-gia',
+    'doc-bac-sum',
+    'doc-tham-ma',
+    'yen-minh',
   ]);
   for (const def of stopLandmarks) {
     const segment = haGiangNetwork.segments.find((s) => s.stops.some((stop) => stop.id === def.id));

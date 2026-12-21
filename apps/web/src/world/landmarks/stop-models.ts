@@ -2,6 +2,7 @@ import {
   BoxGeometry,
   BufferGeometry,
   Color,
+  ConeGeometry,
   CylinderGeometry,
   Float32BufferAttribute,
   Mesh,
@@ -172,6 +173,113 @@ export function createDuGiaModel() {
   }
   return b.finish('du-gia');
 }
+// Shared carpentry keeps the two viewpoints in the same family; their silhouettes
+// differ deliberately: an open timber deck versus an asymmetric roof and cairn.
+function railing(b: Builder, width: number, z: number) {
+  for (const y of [1.15, 2]) b.box(width, 0.16, 0.2, 0, y, z, c.wood);
+  for (let x = -width / 2; x <= width / 2; x += 1.5) b.box(0.22, 1.8, 0.22, x, 1.35, z, c.wood);
+}
+function flowerBasket(b: Builder, x: number, z: number, color: string) {
+  b.add(new CylinderGeometry(0.65, 0.42, 0.9, 8), c.earth, x, 0.9, z);
+  for (const y of [0.65, 0.95, 1.25])
+    b.add(new CylinderGeometry(0.66, 0.66, 0.07, 8), c.wood, x, y, z);
+  for (let i = 0; i < 5; i++) {
+    const a = (i * Math.PI * 2) / 5;
+    const dx = Math.cos(a) * 0.4,
+      dz = Math.sin(a) * 0.4;
+    b.box(0.07, 0.9, 0.07, x + dx, 1.65, z + dz, '#779864');
+    b.ball(0.27, x + dx, 2.05 + (i % 2) * 0.18, z + dz, color);
+  }
+}
+function bench(b: Builder, x: number, z: number) {
+  b.box(3.2, 0.22, 0.85, x, 1.1, z, c.wood);
+  b.box(3.2, 0.6, 0.16, x, 1.65, z - 0.4, c.wood);
+  for (const dx of [-1.2, 1.2]) b.box(0.22, 0.65, 0.7, x + dx, 0.77, z, c.dark);
+}
+export function createBacSumModel() {
+  const b = new Builder();
+  b.base(13, 11);
+  // Broad wooden boards make this an open lookout, not another roadside house.
+  for (let x = -6; x <= 6; x += 0.6) b.box(0.56, 0.16, 10.5, x, 0.53, 0, c.wood);
+  railing(b, 12, -4.9);
+  for (const x of [-6, 6]) {
+    for (const z of [-3, -1, 1, 3]) b.box(0.22, 1.8, 0.22, x, 1.35, z, c.wood);
+    for (const y of [1.15, 2]) b.box(0.2, 0.16, 8, x, y, -0.9, c.wood);
+  }
+  b.box(2.6, 0.55, 2.2, -3.3, 0.9, -2, c.stone);
+  b.add(new CylinderGeometry(0.65, 1, 3.3, 5), c.stone, -3.3, 2.8, -2);
+  b.box(1, 1.9, 0.12, -3.3, 2.8, -1.18, c.cream);
+  bench(b, 2.8, -3);
+  flowerBasket(b, -4.7, 3.6, c.coral);
+  flowerBasket(b, 4.7, 3.6, '#f3d78a');
+  const mesh = b.finish('doc-bac-sum');
+  // A small lookout fits the surveyed shelf without a tall retaining wall.
+  mesh.geometry.scale(0.55, 1, 0.55);
+  mesh.geometry.computeBoundingSphere();
+  return mesh;
+}
+export function createThamMaModel() {
+  const b = new Builder();
+  b.base(16, 11);
+  railing(b, 15, -4.8);
+  for (const x of [-6.5, -1])
+    for (const z of [-3.8, 0.5]) b.box(0.28, 3.2, 0.28, x, 2.05, z, c.wood);
+  b.roof(-3.75, 3.7, -1.65, 7, 6, c.tile);
+  bench(b, -3.75, -2.8);
+  // Offset, irregular courses give the cairn a stacked limestone silhouette.
+  for (let row = 0; row < 4; row++)
+    for (let col = 0; col < 3; col++) {
+      const rock = new CylinderGeometry(0.65, 0.8, 0.65, 5);
+      rock.rotateY(row * 0.4 + col * 0.3);
+      b.add(
+        rock,
+        row % 2 ? '#bcb5a5' : c.stone,
+        2.7 + col * (1 - row * 0.16),
+        0.8 + row * 0.58,
+        -2 + (col % 2) * 0.3,
+      );
+    }
+  for (const [x, z] of [
+    [-6, 3.5],
+    [1.5, 2.8],
+    [4, 3.5],
+    [6.3, 2.5],
+  ])
+    flowerBasket(b, x!, z!, x! < 2 ? '#f3d78a' : '#e9b8c8');
+  const mesh = b.finish('doc-tham-ma');
+  // Preserve the floor datum while giving the compact shelter a low chibi roof.
+  mesh.geometry.translate(0, -0.45, 0);
+  mesh.geometry.scale(0.3, 0.6, 0.3);
+  mesh.geometry.translate(0, 0.45, 0);
+  mesh.geometry.computeBoundingSphere();
+  return mesh;
+}
+export function createYenMinhModel() {
+  const b = new Builder();
+  b.base(23, 18);
+  b.house(0, 0, 7, 5, false);
+  bench(b, -5.8, 5.5);
+  bench(b, 4.8, 5.5);
+  // Taller layered crowns distinguish this authored grove from scenery saplings.
+  for (const [x, z, h] of [
+    [-8, -5, 12],
+    [0, -6, 14],
+    [8, -5, 13],
+    [-9, 2, 11],
+    [9, 2, 12],
+  ]) {
+    b.add(new CylinderGeometry(0.35, 0.6, h!, 7), c.wood, x!, 0.45 + h! / 2, z!);
+    for (let tier = 0; tier < 3; tier++)
+      b.add(
+        new ConeGeometry(2.4 - tier * 0.5, 5, 8),
+        tier % 2 ? '#719777' : '#507b67',
+        x!,
+        h! - 4 + tier * 2,
+        z!,
+      );
+  }
+  return b.finish('yen-minh');
+}
 export const stopModelFactories: Record<
   string,
   (() => Mesh<BufferGeometry, MeshLambertMaterial>) | undefined
@@ -180,4 +288,7 @@ export const stopModelFactories: Record<
   'pho-co-dong-van': createDongVanModel,
   'meo-vac': createMeoVacModel,
   'du-gia': createDuGiaModel,
+  'doc-bac-sum': createBacSumModel,
+  'doc-tham-ma': createThamMaModel,
+  'yen-minh': createYenMinhModel,
 };
