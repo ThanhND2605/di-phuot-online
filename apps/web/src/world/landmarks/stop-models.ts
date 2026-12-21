@@ -278,7 +278,14 @@ export function createYenMinhModel() {
         z!,
       );
   }
-  return b.finish('yen-minh');
+  const mesh = b.finish('yen-minh');
+  // A compact grove fits the surveyed shelf; retain tall pine silhouettes and
+  // the floor datum while reducing the terrace's downhill retaining face.
+  mesh.geometry.translate(0, -0.45, 0);
+  mesh.geometry.scale(0.4, 0.65, 0.4);
+  mesh.geometry.translate(0, 0.45, 0);
+  mesh.geometry.computeBoundingSphere();
+  return mesh;
 }
 export const stopModelFactories: Record<
   string,

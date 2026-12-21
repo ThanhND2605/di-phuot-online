@@ -52,7 +52,7 @@ it('keeps revised solid foundations below 3 m on every edge and clears the aspha
   for (const [id, width, depth] of [
     ['doc-bac-sum', 13 * 0.55, 11 * 0.55],
     ['doc-tham-ma', 16 * 0.3, 11 * 0.3],
-    ['yen-minh', 23, 18],
+    ['yen-minh', 23 * 0.4, 18 * 0.4],
   ] as const) {
     const def = stopLandmarks.find((d) => d.id === id);
     if (def === undefined) throw new Error(`Missing ${id}`);
@@ -110,15 +110,10 @@ it('keeps revised solid foundations below 3 m on every edge and clears the aspha
         }
       }
     const asphaltGap = nearest - FOOTPRINT[id]!.ringM - haGiangGuardRails.roadHalfWidthM;
-    if (id !== 'yen-minh') {
-      expect(exposed).toBeLessThanOrEqual(3);
-      expect(asphaltGap).toBeGreaterThanOrEqual(ROAD_CLEAR_M);
-      expect(wall).toBe(false);
-    }
+    expect(exposed).toBeLessThanOrEqual(3);
+    expect(asphaltGap).toBeGreaterThanOrEqual(ROAD_CLEAR_M);
+    expect(wall).toBe(false);
     if (id === 'doc-tham-ma') expect(model.position.y).toBeGreaterThan(roadElev);
-    process.stdout.write(
-      `${id}: exposed=${exposed.toFixed(3)}m, centre=${nearest.toFixed(3)}m, asphalt-gap>=${asphaltGap.toFixed(3)}m, side=${side}, wall=${wall}, floor-road=${(model.position.y + 0.45 - roadElev).toFixed(3)}m\n`,
-    );
     layer.dispose();
     for (const child of terrain.children)
       if (child instanceof Mesh) {

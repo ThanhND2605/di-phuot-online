@@ -17,7 +17,7 @@ export const FOOTPRINT: Record<
   'du-gia': { frontM: 15, ringM: 15, plinthM: 1, stopFoundation: true },
   'doc-bac-sum': { frontM: 8, ringM: 5, plinthM: 1, stopFoundation: true },
   'doc-tham-ma': { frontM: 6, ringM: 3, plinthM: 1, stopFoundation: true },
-  'yen-minh': { frontM: 15, ringM: 15, plinthM: 1, stopFoundation: true },
+  'yen-minh': { frontM: 10, ringM: 6, plinthM: 1, stopFoundation: true },
   'cot-co-lung-cu': { frontM: 36, ringM: 26, plinthM: 5 },
   'cong-troi-quan-ba': { frontM: 7, ringM: 8, plinthM: 4 },
   'nui-doi-co-tien': { frontM: 130, ringM: 110, plinthM: Infinity },

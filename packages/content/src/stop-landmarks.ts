@@ -8,6 +8,8 @@ export const stopLandmarkSites: Readonly<
 > = {
   'doc-bac-sum': { alongM: -15, side: -1, turnDeg: 30 },
   'doc-tham-ma': { alongM: -35, side: 1, turnDeg: 45 },
+  // The gentler shelf before Yen Minh keeps the compact grove's downhill base low.
+  'yen-minh': { alongM: -30, side: 1, turnDeg: 0 },
 };
 
 // Road-relative sides are authored explicitly: east of Km 0, south of the old
