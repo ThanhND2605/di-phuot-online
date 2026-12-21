@@ -4,6 +4,10 @@ import { createObstacleIndex } from './scenery-obstacles';
 import { buildingModels, createBuildingModel, type BuildingModel } from './buildings/models';
 import { buildingMaterial, foundationGeometry, buildingPalette } from './buildings/style';
 
+// Match stop landmarks' terrain standard: taller exposed retaining walls look
+// artificial on steep hillsides. Keep the POI sign when its building cannot fit.
+export const MAX_EXPOSED_FOUNDATION_M = 3;
+
 export function supportedBuildings(placements: readonly PoiBuildingPlacement[]) {
   return placements.filter((p) => buildingModels.some((model) => model === p.model));
 }
@@ -52,10 +56,15 @@ export class PoiBuildingLayer {
   private readonly ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
   private readonly transform = new Object3D();
   private signature = '';
+  private readonly rejected = new Set<Obstacle>();
   count = 0;
   constructor(placements: readonly PoiBuildingPlacement[]) {
     this.placements = supportedBuildings(placements);
-    this.obstaclesNear = buildingObstacles(this.placements);
+    const query = buildingObstacles(this.placements);
+    this.obstaclesNear = (x, y, radiusM, scenery = []) => [
+      ...scenery,
+      ...query(x, y, radiusM).filter((obstacle) => !this.rejected.has(obstacle)),
+    ];
     const material = buildingMaterial();
     for (const model of buildingModels) {
       const geometry = createBuildingModel(model);
@@ -97,8 +106,10 @@ export class PoiBuildingLayer {
       const heights: number[] = [];
       const rotation = Math.PI - p.headingRad;
       // Sample the centre and footprint edges; require all samples before drawing.
-      for (const x of [-p.halfWidthM, 0, p.halfWidthM])
-        for (const z of [-p.halfDepthM, 0, p.halfDepthM]) {
+      for (const u of [-1, -0.5, 0, 0.5, 1])
+        for (const v of [-1, -0.5, 0, 0.5, 1]) {
+          const x = u * p.halfWidthM,
+            z = v * p.halfDepthM;
           this.ray.ray.origin.set(
             p.x + Math.cos(rotation) * x + Math.sin(rotation) * z,
             5000,
@@ -107,13 +118,20 @@ export class PoiBuildingLayer {
           const hit = this.ray.intersectObjects(terrain.children, false)[0];
           if (hit) heights.push(hit.point.y);
         }
-      if (heights.length !== 9) continue;
+      // Unknown ground retains the previous collision decision (initially solid),
+      // preventing terrain streaming from briefly letting riders enter buildings.
+      if (heights.length !== 25) continue;
       const low = Math.min(...heights),
         high = Math.max(...heights);
       // Anchor the plinth below the lowest ground and lift the floor above the highest
       // edge, so slopes cannot swallow the furniture or leave a floating foundation.
       const floor = high + 0.08,
         depth = floor - low + 0.3;
+      if (floor - low > MAX_EXPOSED_FOUNDATION_M) {
+        this.rejected.add(p.obstacle);
+        continue;
+      }
+      this.rejected.delete(p.obstacle);
       const obj = this.transform;
       obj.position.set(p.x, floor - depth / 2, -p.y);
       obj.rotation.set(0, rotation, 0);

@@ -151,3 +151,158 @@ it('waits for terrain and seats a continuous foundation below all sampled ground
   geometry.dispose();
   material.dispose();
 });
+
+it.each([2.5, 4])('exposed foundation %s m controls every instance and its obstacle', (exposed) => {
+  const layer = new PoiBuildingLayer([fuel]);
+  const terrain = new Group();
+  layer.update(fuel, terrain, 1);
+  // Preserve the pre-existing conservative collider until all terrain samples arrive.
+  expect(layer.obstaclesNear(fuel.x, fuel.y, 0)).toEqual([fuel.obstacle]);
+  const slope = (exposed - 0.08) / (2 * fuel.halfWidthM);
+  const geometry = new PlaneGeometry(100, 100).rotateX(-Math.PI / 2);
+  const positions = geometry.getAttribute('position');
+  for (let i = 0; i < positions.count; i++) positions.setY(i, positions.getX(i) * slope);
+  const material = new MeshBasicMaterial();
+  const mesh = new Mesh(geometry, material);
+  mesh.position.set(fuel.x, 10, -fuel.y);
+  terrain.add(mesh);
+  layer.update(fuel, terrain, 1);
+  const accepted = exposed <= 3;
+  expect(layer.count).toBe(accepted ? 1 : 0);
+  expect(layer.obstaclesNear(fuel.x, fuel.y, 0)).toEqual(accepted ? [fuel.obstacle] : []);
+  for (const child of layer.group.children) {
+    if (!(child instanceof InstancedMesh)) throw new Error('Unexpected non-instance building');
+    if (!accepted) expect(child.count).toBe(0);
+  }
+  const foundation = layer.group.children.at(-1);
+  if (!(foundation instanceof InstancedMesh)) throw new Error('Missing foundation');
+  expect(foundation.count).toBe(accepted ? 1 : 0);
+  terrain.remove(mesh);
+  layer.update(fuel, terrain, 1);
+  expect(layer.count).toBe(0);
+  expect(layer.obstaclesNear(fuel.x, fuel.y, 0)).toEqual(accepted ? [fuel.obstacle] : []);
+  // A fresh complete terrain sample must also restore instances/collision coherently.
+  const flat = new Mesh(new PlaneGeometry(100, 100).rotateX(-Math.PI / 2), material);
+  flat.position.copy(mesh.position);
+  terrain.add(flat);
+  layer.update(fuel, terrain, 1);
+  expect(layer.count).toBe(1);
+  expect(layer.obstaclesNear(fuel.x, fuel.y, 0)).toEqual([fuel.obstacle]);
+  layer.dispose();
+  geometry.dispose();
+  flat.geometry.dispose();
+  material.dispose();
+});
+
+import { readFileSync } from 'node:fs';
+import { BufferAttribute, BufferGeometry, Raycaster } from 'three';
+import {
+  haGiangGuardRails,
+  poiBuildingCatalog,
+  landmarks,
+  branchLandmarks,
+  stopLandmarks,
+} from '@phuot/content';
+import {
+  createLocalProjection,
+  placePoiBuildings,
+  decodeTerrainPack,
+  buildRefinedTerrainTileMesh,
+  blockCoordOf,
+  blockKey,
+  tilesWithinRadius,
+  tileKey,
+  TERRAIN_CARVE,
+} from '@phuot/shared';
+import { placeLandmarks } from './LandmarkLayer';
+
+it('measures rejected buildings on the complete real carved terrain footprints', () => {
+  const projection = createLocalProjection(haGiangNetwork.origin);
+  const placements = placePoiBuildings({
+    network: haGiangNetwork,
+    mainSegmentId: 'ha-giang',
+    pois: haGiangPois.pois,
+    catalog: poiBuildingCatalog,
+    guardRails: haGiangGuardRails,
+    keepOut: [
+      ...[...landmarks, ...branchLandmarks].map((p) => ({
+        ...projection.toLocal(p),
+        radiusM: p.exclusionM,
+      })),
+      ...placeLandmarks(haGiangNetwork, stopLandmarks).map((p) => ({
+        x: p.x,
+        y: p.y,
+        radiusM: p.exclusionM,
+      })),
+    ],
+  }).placed;
+  const packs = new Map<string, ReturnType<typeof decodeTerrainPack>>();
+  const meshes = new Map<string, Mesh<BufferGeometry, MeshBasicMaterial>>();
+  const material = new MeshBasicMaterial();
+  const rejected: string[] = [];
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+  for (const p of placements) {
+    const terrain = new Group();
+    for (const coord of tilesWithinRadius(p, 40)) {
+      const key = tileKey(coord);
+      let mesh = meshes.get(key);
+      if (mesh === undefined) {
+        const block = blockKey(blockCoordOf(coord));
+        let pack = packs.get(block);
+        if (pack === undefined) {
+          pack = decodeTerrainPack(
+            readFileSync(
+              new URL(
+                `../../../../packages/content/terrain/ha-giang/${block}.bin`,
+                import.meta.url,
+              ),
+            ),
+          );
+          packs.set(block, pack);
+        }
+        const tile = pack.find((t) => tileKey(t.coord) === key);
+        if (tile === undefined) throw new Error(`Missing terrain tile ${key}`);
+        const data = buildRefinedTerrainTileMesh(
+          tile,
+          { polylines: haGiangNetwork.segments.map((s) => s.points), ...TERRAIN_CARVE },
+          { refineRadiusM: 64, maxDepth: 2 },
+        );
+        const geometry = new BufferGeometry();
+        geometry.setAttribute('position', new BufferAttribute(data.positions, 3));
+        geometry.setIndex(new BufferAttribute(data.indices, 1));
+        mesh = new Mesh(geometry, material);
+        mesh.position.set(data.anchor.x, data.anchor.y, data.anchor.z);
+        meshes.set(key, mesh);
+      }
+      terrain.add(mesh);
+    }
+    terrain.updateMatrixWorld(true);
+    const heights: number[] = [];
+    const r = Math.PI - p.headingRad;
+    for (const u of [-1, -0.5, 0, 0.5, 1])
+      for (const v of [-1, -0.5, 0, 0.5, 1]) {
+        const x = u * p.halfWidthM,
+          z = v * p.halfDepthM;
+        ray.ray.origin.set(
+          p.x + Math.cos(r) * x + Math.sin(r) * z,
+          5000,
+          -p.y - Math.sin(r) * x + Math.cos(r) * z,
+        );
+        const hit = ray.intersectObjects(terrain.children, false)[0];
+        if (hit === undefined) throw new Error(`Missing terrain beneath ${p.poiId}`);
+        heights.push(hit.point.y);
+      }
+    const exposed = Math.max(...heights) + 0.08 - Math.min(...heights);
+    const layer = new PoiBuildingLayer([p]);
+    layer.update(p, terrain, 1);
+    expect(layer.count, `${p.poiId}: exposed=${exposed}`).toBe(exposed > 3 ? 0 : 1);
+    expect(layer.obstaclesNear(p.x, p.y, 0)).toEqual(exposed > 3 ? [] : [p.obstacle]);
+    if (layer.count === 0) rejected.push(p.poiId);
+    layer.dispose();
+    terrain.clear();
+  }
+  for (const mesh of meshes.values()) mesh.geometry.dispose();
+  material.dispose();
+  expect(placements).toHaveLength(264);
+  expect(rejected, `Rejected: ${rejected.join(', ')}`).toHaveLength(18);
+}, 120000);

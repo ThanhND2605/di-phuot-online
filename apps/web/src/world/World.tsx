@@ -827,7 +827,12 @@ class WorldRuntime {
         this.terrain,
         // Scenery is constructed below using the ride seed; resolve the same layer lazily.
         (x, y, radiusM) =>
-          this.buildings.obstaclesNear(x, y, radiusM, this.scenery.obstaclesNear(x, y, radiusM)),
+          this.landmarks.obstaclesNear(
+            x,
+            y,
+            radiusM,
+            this.buildings.obstaclesNear(x, y, radiusM, this.scenery.obstaclesNear(x, y, radiusM)),
+          ),
       );
       scene.add(this.ride.model.group);
     }

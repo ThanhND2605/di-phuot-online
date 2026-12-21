@@ -1,8 +1,25 @@
 import { createLocalProjection, sampleRouteAt, type Route, type RoadNetwork } from '@phuot/shared';
-import { stopLandmarkSites, type LandmarkDef } from '@phuot/content';
-import { Group, Raycaster, Vector3, type BufferGeometry, type Mesh } from 'three';
+import { stopLandmarks, stopLandmarkSites, type LandmarkDef } from '@phuot/content';
+import type { Obstacle } from '@phuot/shared';
+import { Box3, Group, Raycaster, Vector3, type BufferGeometry, type Mesh } from 'three';
 import type { MeshLambertMaterial } from 'three';
 import { createLandmarkModel } from './landmark-models';
+import { createObstacleIndex } from './scenery-obstacles';
+
+const stopIds = new Set(stopLandmarks.map((p) => p.id));
+const stopBounds = new Map<string, Box3>();
+
+function modelBounds(id: string): Box3 {
+  let bounds = stopBounds.get(id);
+  if (bounds === undefined) {
+    const mesh = createLandmarkModel(id);
+    bounds = new Box3().setFromObject(mesh);
+    stopBounds.set(id, bounds);
+    mesh.geometry.dispose();
+    mesh.material.dispose();
+  }
+  return bounds;
+}
 
 // frontM: reach from the origin toward the road (+Z). ringM: radius sampled for the lowest
 // ground so no edge hangs on a slope. plinthM: depth of the model's buried stone base, which
@@ -138,9 +155,43 @@ export class LandmarkLayer {
   private terrainVersion = '';
 
   private readonly placements: readonly LandmarkPlacement[];
+  private readonly obstacleIndex = createObstacleIndex();
 
   constructor(placements: readonly LandmarkPlacement[]) {
     this.placements = placements;
+    this.obstacleIndex.add(
+      'stop-landmarks',
+      placements
+        .filter((p) => stopIds.has(p.id))
+        .map((p, ordinal) => {
+          // Each stop has one continuous solid plinth, including beneath Yen Minh's
+          // grove. Its full model envelope is a single box, with no detached trees.
+          const bounds = modelBounds(p.id);
+          const cx = (bounds.min.x + bounds.max.x) / 2;
+          const cz = (bounds.min.z + bounds.max.z) / 2;
+          const c = Math.cos(p.headingRad),
+            s = Math.sin(p.headingRad);
+          return {
+            model: 'house',
+            ordinal,
+            obstacle: {
+              shape: 'box',
+              kind: 'house',
+              x: p.x + c * cx + s * cz,
+              y: p.y + s * cx - c * cz,
+              halfWidthM: (bounds.max.x - bounds.min.x) / 2,
+              halfLengthM: (bounds.max.z - bounds.min.z) / 2,
+              // Three +Z maps to (sin r, -cos r) in route coordinates.
+              headingRad: Math.PI - p.headingRad,
+            },
+          };
+        }),
+    );
+  }
+
+  obstaclesNear(x: number, y: number, radiusM: number, into: readonly Obstacle[] = []): Obstacle[] {
+    // Like buildings, collisions do not depend on camera culling or cutscene visibility.
+    return [...into, ...this.obstacleIndex.query(x, y, radiusM)];
   }
 
   /** Ids currently drawn on the ground, for telemetry. */
@@ -221,6 +272,7 @@ export class LandmarkLayer {
   }
 
   dispose() {
+    this.obstacleIndex.remove('stop-landmarks');
     for (const { mesh } of this.active.values()) {
       mesh.geometry.dispose();
       mesh.material.dispose();
