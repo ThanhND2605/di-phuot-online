@@ -14,6 +14,8 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   frameSteps,
+  createLocalProjection,
+  placePoiBuildings,
   createGuardRailLookup,
   ReadinessFrontier,
   routeFrameAt,
@@ -62,6 +64,7 @@ import { SceneryLayer } from './SceneryLayer';
 import { GuardRailLayer } from './GuardRailLayer';
 import { WaterLayer } from './WaterLayer';
 import { LandmarkLayer, placeLandmarks } from './LandmarkLayer';
+import { PoiBuildingLayer, buildingExclusions } from './PoiBuildingLayer';
 import { PoiMarkers } from './PoiMarkers';
 import { FlyCamera } from './FlyCamera';
 import type { WorldStats } from './FpsMeter';
@@ -81,6 +84,7 @@ type Stats = WorldStats & {
   initialized: boolean;
   speedKmh: number;
   markers: number;
+  poiBuildings: number;
   poiMarkersVisible: boolean;
   drawCalls: number;
   sceneryInstances: number;
@@ -97,6 +101,7 @@ type Data = Awaited<ReturnType<typeof loadWorld>> & {
     typeof import('@phuot/content'),
     | 'economy'
     | 'haGiangPois'
+    | 'poiBuildingCatalog'
     | 'landmarks'
     | 'branchLandmarks'
     | 'haGiangWater'
@@ -733,6 +738,7 @@ class WorldRuntime {
   readonly guardRails: GuardRailLayer;
   readonly landmarks: LandmarkLayer;
   readonly markers: PoiMarkers;
+  readonly buildings: PoiBuildingLayer;
   readonly roads: RoadStreamer;
   readonly terrain: TerrainStreamer;
   readonly fly: FlyCamera | undefined;
@@ -769,11 +775,27 @@ class WorldRuntime {
     this.segments = new Map(this.network.segments.map((segment) => [segment.id, segment]));
     this.flyPosition.segmentId = data.route.id;
     this.scene = scene;
+    const projection = createLocalProjection(this.network.origin);
+    this.buildings = new PoiBuildingLayer(
+      placePoiBuildings({
+        network: this.network,
+        mainSegmentId: data.route.id,
+        pois: data.content.haGiangPois.pois,
+        catalog: data.content.poiBuildingCatalog,
+        guardRails: data.content.haGiangGuardRails,
+        keepOut: [...data.content.landmarks, ...data.content.branchLandmarks].map((l) => ({
+          ...projection.toLocal(l),
+          radiusM: l.exclusionM,
+        })),
+      }).placed,
+    );
+    scene.add(this.buildings.group);
     this.markers = new PoiMarkers(
       data.content.haGiangNetwork,
       data.route.id,
       data.content.haGiangPois.pois,
       canvas.closest<HTMLElement>('[data-world-ready]'),
+      this.buildings.placements,
     );
     scene.add(this.markers.group);
     this.roads = new RoadStreamer(data.content.haGiangNetwork);
@@ -799,7 +821,8 @@ class WorldRuntime {
         scene,
         this.terrain,
         // Scenery is constructed below using the ride seed; resolve the same layer lazily.
-        (x, y, radiusM) => this.scenery.obstaclesNear(x, y, radiusM),
+        (x, y, radiusM) =>
+          this.buildings.obstaclesNear(x, y, radiusM, this.scenery.obstaclesNear(x, y, radiusM)),
       );
       scene.add(this.ride.model.group);
     }
@@ -813,7 +836,10 @@ class WorldRuntime {
     this.scenery = new SceneryLayer(
       data.content.haGiangNetwork,
       Number.isSafeInteger(seed) ? seed : 1,
-      landmarks.map((l) => ({ x: l.x, z: l.y, radiusM: l.exclusionM })),
+      [
+        ...landmarks.map((l) => ({ x: l.x, z: l.y, radiusM: l.exclusionM })),
+        ...buildingExclusions(this.buildings.placements),
+      ],
       data.route.id,
     );
     scene.add(this.flowers.group);
@@ -962,6 +988,12 @@ class WorldRuntime {
     if (this.flowers.group.visible)
       this.flowers.update(this.terrain, this.scenery, season, this.ride?.sim.seed ?? 1, camera);
     this.landmarks.update(camera, this.terrain.group);
+    this.buildings.update(
+      this.ride?.state ?? { x: camera.position.x, y: -camera.position.z },
+      this.terrain.group,
+      this.scenery.detail.level,
+    );
+    this.buildings.group.visible = !this.ride?.sim.cutscene;
     this.markers.update(this.ride?.state ?? this.flyPosition, camera, this.terrain.group);
     // POI signs belong to navigation and can obscure actors at the scene origin.
     const poiMarkersVisible = !this.ride?.sim.cutscene;
@@ -985,6 +1017,7 @@ class WorldRuntime {
         lookYawDeg: Math.round(((this.ride?.look.state.yawRad ?? 0) * 180) / Math.PI),
         rideHeadingDeg: ((this.ride?.headingRad ?? 0) * 180) / Math.PI,
         markers: this.markers.count,
+        poiBuildings: this.buildings.count,
         poiMarkersVisible,
         drawCalls,
         fps: Math.round(this.frames / this.elapsed),
@@ -1027,6 +1060,8 @@ class WorldRuntime {
     this.landmarks.dispose();
     scene.remove(this.markers.group);
     this.markers.dispose();
+    scene.remove(this.buildings.group);
+    this.buildings.dispose();
     this.roads.dispose();
     this.terrain.dispose();
   }
@@ -1191,6 +1226,7 @@ export function World({ passport }: { passport?: PassportSink }) {
     lookYawDeg: 0,
     rideHeadingDeg: 0,
     markers: 0,
+    poiBuildings: 0,
     poiMarkersVisible: true,
     drawCalls: 0,
     initialized: false,
@@ -1236,6 +1272,7 @@ export function World({ passport }: { passport?: PassportSink }) {
       data-friend-looks={stats.friendLooks}
       data-photo-mode="0"
       data-world-ready={stats.ready && !stats.failed}
+      data-poi-buildings={stats.poiBuildings}
       data-poi-markers={stats.markers}
       data-poi-markers-visible={stats.poiMarkersVisible ? '1' : '0'}
       data-draw-calls={stats.drawCalls}
