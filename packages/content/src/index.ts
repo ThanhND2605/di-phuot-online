@@ -20,3 +20,5 @@ export { haGiangTrip } from './trip.ts';
 export { parseStopNamesEn, stopNamesEn } from './place-names.ts';
 export { seasons, seasonById } from './seasons.ts';
 export { rentalPoints } from './rentals.ts';
+
+export { poiBuildingCatalog } from './poi-buildings.ts';

@@ -493,3 +493,15 @@ export * from './tandem/stranded.ts';
 
 export * from './tandem/protocol.ts';
 export { TandemSaveSchema, type TandemSave } from './save/schema.ts';
+
+export {
+  POI_BUILDING_MODELS,
+  PoiBuildingDefSchema,
+  PoiBuildingCatalogSchema,
+  BUILDING_ROAD_CLEAR_M,
+  BUILDING_GAP_M,
+  BUILDING_MAX_SHIFT_M,
+  BUILDING_SHIFT_STEP_M,
+  placePoiBuildings,
+} from './poi/buildings.ts';
+export type { PoiBuildingDef, PoiBuildingPlacement } from './poi/buildings.ts';
