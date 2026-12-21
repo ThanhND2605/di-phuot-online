@@ -320,6 +320,9 @@ Lý do:
 - [ ] **T32 Công trình ở điểm dừng.** Thay biển POI đơn lẻ bằng công trình 3D chibi theo loại: cây xăng (mái che, cột bơm), quán ăn (quán tạm, bàn ghế nhựa), homestay (nhà trình tường), tiệm sửa xe; các điểm check-in có model riêng như Cột cờ (Cổng trời Quản Bạ, Núi đôi, Dinh thự họ Vương, ...). Giữ biển nhỏ cạnh công trình để đọc tên.
   - Loại POI → model định nghĩa bằng dữ liệu trong `packages/content`. Công trình không đè lên đường; nền được san phẳng như Cột cờ.
   - Procedural hoặc GLB CC0 (≤ 2MB, ghi `CREDITS.md`); dùng instancing khi lặp lại; giữ 60fps.
+  - Người dùng chốt 2026-12-21: dựng bằng code (procedural, không thêm GLB) như các model địa danh hiện có; công trình là vật cản (xe đâm được, như nhà); mỗi điểm dừng một công trình, các điểm sát nhau được đẩy dọc theo đường để không chồng lên nhau. Đặt ở đúng phía thật của điểm; phía đó có tường chắn vực thì sang phía kia; không còn chỗ hợp lệ thì chỉ giữ biển. Điểm thị trấn/hộ chiếu (stop) để G3.
   - [ ] G1 (M3): mẫu phong cách + cây xăng và quán ăn; ảnh chụp e2e.
+    - [ ] G1a (M2, test trước): schema + dữ liệu loại điểm → công trình (content), hàm thuần đặt công trình (shared): cách đường, không chồng nhau, biển cạnh công trình, vật cản, vùng không mọc cây; đo trên dữ liệu thật.
+    - [ ] G1b (M3): dựng mẫu phong cách, cây xăng, quán ăn (instancing, dùng lại đạo cụ hoạt cảnh T30), vật cản và vùng không mọc cây nối vào World; ảnh chụp e2e; so e2e toàn bộ với main.
   - [ ] G2 (M2): homestay, tiệm sửa xe theo mẫu G1.
   - [ ] G3 (M3): công trình cho các điểm check-in.
