@@ -10,7 +10,7 @@
 
 | Task | Nội dung | Trạng thái |
 |---|---|---|
-| **T34** | Nhiệm vụ giúp người dân (mục 7) | Đang làm: N1–N4 xong (luật, 12 nhiệm vụ, lời thoại, lưu tiến độ, nối vào phiên chơi), tiếp theo N5 (giao diện) |
+| **T34** | Nhiệm vụ giúp người dân (mục 7) | Đang làm: N1–N5 xong (luật, 12 nhiệm vụ, lời thoại, lưu tiến độ, nối vào phiên chơi, giao diện), tiếp theo N6 (kỷ vật hiện ra) |
 | **T35** | Âm thanh thế giới và còi xe (mục 8.1) | Duyệt ý tưởng 2026-12-22 |
 | **T36** | Đường có sự sống: người, vật nuôi, xe ngược chiều (mục 8.2) | Duyệt 2026-12-22, đã chốt luật va chạm |
 | **T37** | Khoảnh khắc hiếm: biển mây, cầu vồng... (mục 8.3) | Duyệt ý tưởng 2026-12-22 |
@@ -160,7 +160,7 @@ Logic làm test trước; người viết code không sửa test. T34 không s�
 - [x] **N4:** lưu và nối vào game.
   - [x] N4a (M2, test trước): tiến độ lưu trong save (trường tuỳ chọn, save cũ vẫn đọc được); kỷ vật lưu riêng trên máy, không mất khi đi chuyến mới.
   - [x] N4b (M2, test trước): nối vào phiên chơi: cân nặng hàng, tiền thưởng, điều kiện ảnh, hành động ở điểm dừng.
-- [ ] **N5 (M2):** giao diện đơn giản: mục nhiệm vụ trong menu điểm dừng, sổ nhiệm vụ, dấu trên bản đồ, thông báo xong việc; i18n; e2e chơi trọn một nhiệm vụ.
+- [x] **N5 (M2):** giao diện đơn giản: mục nhiệm vụ trong menu điểm dừng, sổ nhiệm vụ, dấu trên bản đồ, thông báo xong việc; i18n; e2e chơi trọn một nhiệm vụ.
 - [ ] **N6 (M3):** kỷ vật trên nhân vật, xe, balo; tủ kỷ vật; bạn trong nhóm thấy; ảnh chụp e2e. Làm sau phần 3D của T33 nếu đụng file.
 - [ ] **N7:** review đối kháng, checklist chơi thử.
 
