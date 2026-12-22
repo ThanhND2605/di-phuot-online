@@ -1,3 +1,5 @@
+import { createQuestLog, type QuestLog, type Quest } from '@phuot/shared';
+import { quests } from '@phuot/content';
 import {
   advanceClock,
   applyBody,
@@ -794,7 +796,10 @@ export class SimSession {
     const segment = this.segments.get(ride.segmentId);
     return Boolean(segment && ride.distM >= 0 && ride.distM <= segment.lengthM);
   }
+  questLog: QuestLog = createQuestLog();
+
   readonly content: {
+    quests: readonly Quest[];
     economy: typeof economy;
     haGiangPois: typeof haGiangPois;
     photoOptions: typeof photoOptions;
@@ -820,6 +825,7 @@ export class SimSession {
     query: URLSearchParams,
     ride: RideState | NetRideState,
     content: {
+      quests?: readonly Quest[];
       economy: typeof economy;
       haGiangPois: typeof haGiangPois;
       photoOptions?: typeof photoOptions;
@@ -861,6 +867,7 @@ export class SimSession {
     this.persistentUrl = this.groupPersistentUrl && !query.has('net');
     this.content = {
       ...content,
+      quests: content.quests ?? quests,
       photoOptions: content.photoOptions ?? photoOptions,
       cutscenes: content.cutscenes ?? [],
     };
