@@ -183,7 +183,7 @@ Không cần thư viện hay bảng dữ liệu mới. Đồng bộ kỷ vật t
 - Đang chở nhiều rồi mới ghép đôi thì không mất hàng, chỉ không nhận thêm hàng cồng kềnh tới khi đủ chỗ.
 - Giảm nửa tiền thì làm tròn lên nghìn đồng.
 
-**Theo đề xuất (người dùng cho làm tiếp 2026-12-22, không phản đối):** về đích khi còn nhiệm vụ dở thì nhiệm vụ kết thúc theo chuyến, chuyến sau nhận lại được.
+**Người dùng chốt 2026-12-22:** về đích khi còn nhiệm vụ dở thì nhiệm vụ kết thúc theo chuyến, chuyến sau nhận lại được.
 
 ## 8. Thế giới sống động (T35, T36, T37)
 
