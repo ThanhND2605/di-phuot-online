@@ -11,7 +11,12 @@ function fixture(): Quest {
     rewardVnd: 100_000,
     keepsakeIds: ['scarf'],
     steps: [
-      { id: 'send', type: 'deliver', to: at, cargo: { id: 'box', volumeL: 2, weightKg: 3 } },
+      {
+        id: 'send',
+        type: 'deliver',
+        to: at,
+        cargo: [{ id: 'box', size: 'small', volumeL: 2, weightKg: 3 }],
+      },
       { id: 'picture', type: 'photo', at, poseId: 'wave', window: { fromMin: 1200, toMin: 120 } },
       { id: 'hello', type: 'visit', at },
       { id: 'meal', type: 'do', at, action: 'eat', mealId: 'soup' },
@@ -20,10 +25,13 @@ function fixture(): Quest {
     ],
   };
 }
-it.each([50_000, 200_000])('đọc đủ bốn loại bước, biên thưởng %i và giờ qua đêm', (rewardVnd) => {
-  const quest = { ...fixture(), rewardVnd };
-  expect(parseQuests([quest])).toEqual([quest]);
-});
+it.each([50_000, 51_000, 55_000, 200_000])(
+  'đọc đủ bốn loại bước, biên thưởng %i và giờ qua đêm',
+  (rewardVnd) => {
+    const quest = { ...fixture(), rewardVnd };
+    expect(parseQuests([quest])).toEqual([quest]);
+  },
+);
 it('cho phép danh sách rỗng và các trường tùy chọn vắng', () => {
   expect(parseQuests([])).toEqual([]);
   const q = fixture();
@@ -47,8 +55,8 @@ const bad: BadCase[] = [
   ['0.steps.0.to.segmentId', 'Bad'],
   ['0.steps.0.to.kind', 'city'],
   ['0.steps.0.to.extra', true],
-  ['0.steps.0.cargo.id', 'Bad'],
-  ['0.steps.0.cargo.extra', true],
+  ['0.steps.0.cargo.0.id', 'Bad'],
+  ['0.steps.0.cargo.0.extra', true],
   ['0.steps.0.extra', true],
   ['0.steps.1.extra', true],
   ['0.steps.2.extra', true],
@@ -73,9 +81,9 @@ const bad: BadCase[] = [
   ['0.seasonIds', ['winter']],
   ['0.keepsakeIds', ['Bad']],
   ['0.keepsakeIds', ['scarf', 'scarf']],
-  ...[40_000, 210_000, 55_000, 100_000.5].map((v): BadCase => ['0.rewardVnd', v]),
+  ...[49_000, 201_000, 100_500, 100_000.5].map((v): BadCase => ['0.rewardVnd', v]),
   ...['volumeL', 'weightKg'].flatMap((key) =>
-    [0, -1, Infinity, NaN].map((v): BadCase => [`0.steps.0.cargo.${key}`, v]),
+    [0, -1, Infinity, NaN].map((v): BadCase => [`0.steps.0.cargo.0.${key}`, v]),
   ),
 ];
 function replace(raw: unknown, path: string, value: unknown): void {
@@ -109,16 +117,6 @@ it('không trùng id bước', () => {
   replace(q, 'steps.1.id', 'send');
   rejects([q], '0.steps.1.id');
 });
-it('chỉ chở một kiện cho mỗi nhiệm vụ', () => {
-  const q = fixture();
-  q.steps.push({
-    id: 'other',
-    type: 'deliver',
-    to: { kind: 'stop', segmentId: 'road', id: 'next' },
-    cargo: { id: 'other', volumeL: 1, weightKg: 1 },
-  });
-  rejects([q], '0.steps');
-});
 it('chỉ hành động ăn mới được chỉ định món', () => {
   const q = fixture();
   replace(q, 'steps.3.action', 'boat');
@@ -134,4 +132,63 @@ it.each(['kind', 'segmentId'] as const)('nơi giao được cùng id nhưng khá
   const q = fixture();
   replace(q, 'steps.0.to', { ...q.giver, [key]: key === 'kind' ? 'poi' : 'other' });
   expect(parseQuests([q])).toEqual([q]);
+});
+
+function multi(): Quest {
+  const q = fixture();
+  q.steps.push({
+    id: 'second',
+    type: 'deliver',
+    to: { kind: 'poi', segmentId: 'road', id: 'next' },
+    cargo: [
+      { id: 'crate', size: 'bulky', slots: 1, weightKg: 15 },
+      { id: 'basket', size: 'bulky', slots: 2, weightKg: 25 },
+    ],
+  });
+  return q;
+}
+it('nhiều deliver, nhiều món đúng biên tổng 3 chỗ 40 kg', () => {
+  const q = multi();
+  expect(parseQuests([q])).toEqual([q]);
+});
+const cargoBad: BadCase[] = [
+  ['0.steps.0.cargo', []],
+  ['0.steps.0.cargo.0.size', 'large'],
+  ['0.steps.0.cargo.0.slots', 1],
+  ['0.steps.6.cargo.0.volumeL', 1],
+  ...[0, 4, 1.5].map((v): BadCase => ['0.steps.6.cargo.0.slots', v]),
+  ...[0, -1, Infinity, NaN].map((v): BadCase => ['0.steps.6.cargo.0.weightKg', v]),
+  ['0.steps.6.cargo.0.id', 'Bad'],
+  ['0.steps.6.cargo.0.extra', true],
+  ['0.steps.6.cargo.1.id', 'crate'],
+  ['0.steps.6.cargo.0.id', 'box'],
+  ['0.steps.6.to', fixture().giver],
+];
+it.each(cargoBad)('union strict và id toàn nhiệm vụ: %s (%s)', (path, value) => {
+  const raw = [multi()];
+  replace(raw, path, value);
+  rejects(raw, path);
+});
+it.each(['slots', 'weightKg'] as const)('tổng bulky vượt %s báo ở steps', (key) => {
+  const raw = [multi()];
+  replace(raw, `0.steps.6.cargo.0.${key}`, key === 'slots' ? 2 : 16);
+  rejects(raw, '0.steps');
+});
+it.each(['size', 'id', 'weightKg', 'volumeL'])('small bắt buộc %s', (key) => {
+  const raw = [fixture()];
+  const step = raw[0]?.steps[0];
+  if (!step || step.type !== 'deliver' || !step.cargo[0]) throw new Error('thiếu hàng');
+  const cargo: Record<string, unknown> = { ...step.cargo[0] };
+  delete cargo[key];
+  replace(raw, '0.steps.0.cargo.0', cargo);
+  rejects(raw, `0.steps.0.cargo.0.${key}`);
+});
+it.each(['size', 'id', 'weightKg', 'slots'])('bulky bắt buộc %s', (key) => {
+  const raw = [multi()];
+  const step = raw[0]?.steps[6];
+  if (!step || step.type !== 'deliver' || !step.cargo[0]) throw new Error('thiếu hàng');
+  const cargo: Record<string, unknown> = { ...step.cargo[0] };
+  delete cargo[key];
+  replace(raw, '0.steps.6.cargo.0', cargo);
+  rejects(raw, `0.steps.6.cargo.0.${key}`);
 });

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
   MAX_ACTIVE_QUESTS,
+  questRackLimits,
   createQuestLog,
   isWithinWindow,
   questOffersAt,
@@ -28,7 +29,7 @@ const delivery: QuestStep = {
   id: 'deliver',
   type: 'deliver',
   to: end,
-  cargo: { id: 'box', volumeL: 2, weightKg: 3 },
+  cargo: [{ id: 'box', size: 'small', volumeL: 2, weightKg: 3 }],
 };
 const talk: QuestEvent = { type: 'talk', place: end };
 function quest(id = 'help', steps: QuestStep[] = [visit]): Quest {
@@ -40,6 +41,7 @@ function log(...ids: string[]): QuestLog {
 function context(quests: readonly Quest[]): QuestAcceptContext {
   return {
     quests,
+    riders: 1,
     place: start,
     seasonId: 'hoa-dao',
     pack: { volumeL: 1, weightKg: 1 },
@@ -104,9 +106,11 @@ const reasons: QuestAcceptReason[] = [
   'tooMany',
   'overVolume',
   'overWeight',
+  'overRackSlots',
+  'overRackWeight',
 ];
 function rejection(indices: readonly number[]) {
-  const q = { ...quest('help', [delivery]), seasonIds: ['hoa-dao' as const] };
+  const q = { ...quest('help', [delivery, bulky(1, 1)]), seasonIds: ['hoa-dao' as const] };
   const old = log();
   const ctx = context([q]);
   for (const i of indices) {
@@ -117,6 +121,14 @@ function rejection(indices: readonly number[]) {
     if (i === 4) old.active.push(...log('a', 'b', 'c').active);
     if (i === 5) ctx.pack.volumeL = 10;
     if (i === 6) ctx.pack.weightKg = 10;
+  }
+  // Dựng cả hai lỗi cùng lúc, tránh fixture sau ghi đè lỗi trước.
+  if (indices.includes(7) || indices.includes(8)) {
+    ctx.quests = [
+      q,
+      quest('rack', [bulky(indices.includes(7) ? 3 : 1, indices.includes(8) ? 40 : 1)]),
+    ];
+    old.active.push(...log('rack').active);
   }
   return acceptQuest(freeze(old), freeze(q), freeze(ctx));
 }
@@ -158,13 +170,25 @@ it('cộng hàng từ khi nhận dù deliver ở bước hai, giải phóng sau 
   const q = quest('help', [visit, delivery]);
   const ctx = { ...context([q]), pack: { volumeL: 8, weightKg: 7 } };
   const old = accepted(log(), q, ctx);
-  expect(questCargoTotals(old, [q])).toEqual({ volumeL: 2, weightKg: 3 });
+  expect(questCargoTotals(old, [q])).toEqual({
+    pack: { volumeL: 2, weightKg: 3 },
+    rack: { slots: 0, weightKg: 0 },
+    weightKg: 3,
+  });
   expect(hasQuestCargo(old, [q])).toBe(true);
   const next = event(old, [q]).log;
-  expect(questCargoTotals(next, [q])).toEqual({ volumeL: 2, weightKg: 3 });
+  expect(questCargoTotals(next, [q])).toEqual({
+    pack: { volumeL: 2, weightKg: 3 },
+    rack: { slots: 0, weightKg: 0 },
+    weightKg: 3,
+  });
   const done = event(next, [q]).log;
   for (const empty of [done, abandonQuest(old, q.id)]) {
-    expect(questCargoTotals(empty, [q])).toEqual({ volumeL: 0, weightKg: 0 });
+    expect(questCargoTotals(empty, [q])).toEqual({
+      pack: { volumeL: 0, weightKg: 0 },
+      rack: { slots: 0, weightKg: 0 },
+      weightKg: 0,
+    });
     expect(hasQuestCargo(empty, [q])).toBe(false);
   }
 });
@@ -381,7 +405,11 @@ it('save cũ: id lạ và bước vượt vẫn giữ nhưng không tính hàng,
     ],
     doneIds: [],
   });
-  expect(questCargoTotals(old, freeze([q]))).toEqual({ volumeL: 0, weightKg: 0 });
+  expect(questCargoTotals(old, freeze([q]))).toEqual({
+    pack: { volumeL: 0, weightKg: 0 },
+    rack: { slots: 0, weightKg: 0 },
+    weightKg: 0,
+  });
   expect(hasQuestCargo(old, [q])).toBe(false);
   expect(event(old, [q])).toEqual({ log: old, completed: [], rewards: [] });
   expect(recordQuestCrash(old, [q], 'heavy')).toEqual(old);
@@ -400,17 +428,27 @@ const fleet = [
   quest('c', [{ id: 'p', type: 'photo', at: end }]),
   quest('d', [{ id: 'd', type: 'do', at: end, action: 'rest' }]),
   quest('e', [visit, { ...visit, id: 'again' }]),
+  { ...quest('f', [bulky(1, 10)]), rewardVnd: 75_000 },
+  quest('g', [
+    delivery,
+    bulky(1, 5),
+    { ...delivery, id: 'last', cargo: [{ id: 'last', size: 'small', volumeL: 1, weightKg: 1 }] },
+  ]),
 ];
 const operation = fc.record({
   kind: fc.constantFrom('accept', 'talk', 'photo', 'do', 'crash', 'abandon'),
-  index: fc.integer({ min: 0, max: 4 }),
+  index: fc.integer({ min: 0, max: 6 }),
 });
-function simulate(ops: { kind: string; index: number }[]): number {
+function simulate(
+  ops: { kind: string; index: number }[],
+  riders: 1 | 2,
+): { count: number; bulkyCount: number } {
   let old = createQuestLog();
   const owned = new Set<string>(),
     paid = new Set<string>();
-  let count = 0;
-  const ctx = { ...context(fleet), limits: { volumeL: 5, weightKg: 5 } };
+  let count = 0,
+    bulkyCount = 0;
+  const ctx = { ...context(fleet), riders, limits: { volumeL: 5, weightKg: 5 } };
   for (const op of ops) {
     const q = fleet[op.index];
     if (q === undefined) throw new Error('thiếu nhiệm vụ');
@@ -433,7 +471,15 @@ function simulate(ops: { kind: string; index: number }[]): number {
         expect(paid.has(reward.questId)).toBe(false);
         paid.add(reward.questId);
         count++;
-        expect([100_000, 50_000]).toContain(reward.moneyVnd);
+        const source = fleet.find((q) => q.id === reward.questId);
+        if (!source) throw new Error('thiếu nguồn thưởng');
+        expect([source.rewardVnd, Math.ceil(source.rewardVnd / 2 / 1000) * 1000]).toContain(
+          reward.moneyVnd,
+        );
+        if (
+          source.steps.some((s) => s.type === 'deliver' && s.cargo.some((c) => c.size === 'bulky'))
+        )
+          bulkyCount++;
         for (const id of reward.keepsakeIds) {
           expect(owned.has(id)).toBe(false);
           owned.add(id);
@@ -445,29 +491,44 @@ function simulate(ops: { kind: string; index: number }[]): number {
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(old.doneIds).not.toContain(id);
     const totals = questCargoTotals(freeze(old), freeze(fleet));
-    expect(totals.volumeL + ctx.pack.volumeL).toBeLessThanOrEqual(5);
-    expect(totals.weightKg + ctx.pack.weightKg).toBeLessThanOrEqual(5);
+    expect(totals.pack.volumeL + ctx.pack.volumeL).toBeLessThanOrEqual(5);
+    expect(totals.pack.weightKg + ctx.pack.weightKg).toBeLessThanOrEqual(5);
+    expect(totals.rack.slots).toBeLessThanOrEqual(questRackLimits(riders).slots);
+    expect(totals.rack.weightKg).toBeLessThanOrEqual(questRackLimits(riders).weightKg);
+    expect(totals.weightKg).toBe(totals.pack.weightKg + totals.rack.weightKg);
     expect(hasQuestCargo(old, fleet)).toBe(totals.weightKg > 0);
   }
-  return count;
+  return { count, bulkyCount };
 }
 it('property: chuỗi thao tác giữ sức chứa, tiến độ và thưởng duy nhất', () => {
   fc.assert(
-    fc.property(fc.array(operation, { minLength: 80, maxLength: 200 }), (ops) => {
-      simulate(ops);
-    }),
+    fc.property(
+      fc.array(operation, { minLength: 80, maxLength: 200 }),
+      fc.constantFrom<1 | 2>(1, 2),
+      (ops, riders) => {
+        simulate(ops, riders);
+      },
+    ),
     { numRuns: 100 },
   );
 });
 it('seed cố định thực sự sinh ra nhiệm vụ hoàn thành', () => {
-  let completed = 0;
+  let completed = 0,
+    bulkyCompleted = 0;
   fc.assert(
-    fc.property(fc.array(operation, { minLength: 100, maxLength: 150 }), (ops) => {
-      completed += simulate(ops);
-    }),
+    fc.property(
+      fc.array(operation, { minLength: 100, maxLength: 150 }),
+      fc.constantFrom<1 | 2>(1, 2),
+      (ops, riders) => {
+        const result = simulate(ops, riders);
+        completed += result.count;
+        bulkyCompleted += result.bulkyCount;
+      },
+    ),
     { seed: 3401, numRuns: 30 },
   );
   expect(completed).toBeGreaterThan(0);
+  expect(bulkyCompleted).toBeGreaterThan(0);
 });
 
 // Địa chỉ có ba thành phần; không được so riêng id khi lọc hay tiến bước.
@@ -488,4 +549,146 @@ it.each([
   { ...start, segmentId: 'other' },
 ])('gợi ý so đủ địa chỉ %s', (place) => {
   expect(questOffersAt(freeze([quest()]), freeze(log()), freeze(place), 'hoa-dao')).toEqual([]);
+});
+
+function bulky(slots: number, weightKg: number): QuestStep {
+  return {
+    id: 'bulky',
+    type: 'deliver',
+    to: end,
+    cargo: [{ id: 'crate', size: 'bulky', slots, weightKg }],
+  };
+}
+it.each([1, 2] as const)('giá chở cho %i người', (riders) => {
+  expect(questRackLimits(riders)).toEqual(
+    riders === 1 ? { slots: 3, weightKg: 40 } : { slots: 1, weightKg: 15 },
+  );
+});
+// Tách từng chiều để lỗi cân không che lỗi chỗ và ngược lại.
+it.each([1, 2] as const)('biên chỗ và cân cho %i người', (riders) => {
+  const limits = riders === 1 ? { slots: 3, weightKg: 40 } : { slots: 1, weightKg: 15 };
+  for (const key of ['slots', 'weightKg'] as const) {
+    for (const excess of [0, 1]) {
+      const cargo = { slots: 1, weightKg: 1, [key]: limits[key] + excess };
+      // Vượt ba chỗ phải cộng từ nhiệm vụ khác để mỗi fixture vẫn hợp schema.
+      const split = cargo.slots > 3 || cargo.weightKg > 40;
+      const a = quest('a', [bulky(1, 1)]);
+      const b = quest('b', [
+        bulky(
+          cargo.slots - (cargo.slots > 3 ? 1 : 0),
+          cargo.weightKg - (cargo.weightKg > 40 ? 1 : 0),
+        ),
+      ]);
+      const ctx = { ...context([a, b]), riders };
+      const old = split ? log('a') : log();
+      const result = acceptQuest(old, b, ctx);
+      if (excess)
+        expect(result).toEqual({
+          ok: false,
+          reason: key === 'slots' ? 'overRackSlots' : 'overRackWeight',
+        });
+      else {
+        if (!result.ok) throw new Error(result.reason);
+        expect(result.log.active).toHaveLength(split ? 2 : 1);
+      }
+    }
+  }
+});
+it('hai chỗ chỉ nhận khi đi một mình; balo đầy không cản bulky', () => {
+  const q = quest('rack', [bulky(2, 10)]);
+  const ctx = { ...context([q]), pack: { volumeL: 10, weightKg: 10 } };
+  expect(accepted(log(), q, ctx)).toEqual(log(q.id));
+  expect(acceptQuest(log(), q, { ...ctx, riders: 2 })).toEqual({
+    ok: false,
+    reason: 'overRackSlots',
+  });
+});
+it.each([1, 2] as const)(
+  'giá đầy/vượt sau ghép đôi vẫn nhận small và không hàng (%i)',
+  (riders) => {
+    const a = quest('a', [bulky(3, 40)]),
+      b = quest('b', [delivery]),
+      c = quest('c'),
+      d = quest('d', [bulky(1, 1)]);
+    const qs = [a, b, c, d],
+      ctx = { ...context(qs), riders };
+    const old = freeze(accepted(log(), a, context(qs)));
+    expect(accepted(old, b, ctx)).toEqual(log('a', 'b'));
+    expect(accepted(old, c, ctx)).toEqual(log('a', 'c'));
+    expect(acceptQuest(old, d, ctx)).toEqual({ ok: false, reason: 'overRackSlots' });
+    expect(old).toEqual(log('a'));
+    expect(questCargoTotals(old, qs)).toEqual({
+      pack: { volumeL: 0, weightKg: 0 },
+      rack: { slots: 3, weightKg: 40 },
+      weightKg: 40,
+    });
+  },
+);
+it('bulky ở bước sau vẫn xét lúc nhận và hỏng khi ngã sớm', () => {
+  const q = quest('later', [visit, bulky(2, 10)]);
+  expect(acceptQuest(log(), q, { ...context([q]), riders: 2 })).toEqual({
+    ok: false,
+    reason: 'overRackSlots',
+  });
+  expect(recordQuestCrash(log(q.id), [q], 'heavy').active[0]?.damaged).toBe(true);
+});
+it('nhiều deliver trộn hàng: nhận, giao một phần, ngã, giao hết và bỏ', () => {
+  const q = {
+    ...quest('mixed', [
+      {
+        id: 'first',
+        type: 'deliver',
+        to: end,
+        cargo: [
+          { id: 's1', size: 'small', volumeL: 2, weightKg: 3 },
+          { id: 'b1', size: 'bulky', slots: 1, weightKg: 10 },
+        ],
+      },
+      {
+        id: 'second',
+        type: 'deliver',
+        to: end,
+        cargo: [
+          { id: 's2', size: 'small', volumeL: 1, weightKg: 2 },
+          { id: 'b2', size: 'bulky', slots: 2, weightKg: 15 },
+        ],
+      },
+      visit,
+    ]),
+    rewardVnd: 75_000,
+  };
+  const qs = [q],
+    initial = accepted(log(), q);
+  expect(questCargoTotals(initial, qs)).toEqual({
+    pack: { volumeL: 3, weightKg: 5 },
+    rack: { slots: 3, weightKg: 25 },
+    weightKg: 30,
+  });
+  expect(hasQuestCargo(initial, qs)).toBe(true);
+  const partial = event(initial, qs).log;
+  expect(questCargoTotals(partial, qs)).toEqual({
+    pack: { volumeL: 1, weightKg: 2 },
+    rack: { slots: 2, weightKg: 15 },
+    weightKg: 17,
+  });
+  expect(hasQuestCargo(partial, qs)).toBe(true);
+  const hit = recordQuestCrash(recordQuestCrash(partial, qs, 'heavy'), qs, 'heavy');
+  expect(hit.active[0]?.damaged).toBe(true);
+  const empty = event(partial, qs).log;
+  for (const state of [empty, abandonQuest(initial, q.id)]) {
+    expect(questCargoTotals(state, qs)).toEqual({
+      pack: { volumeL: 0, weightKg: 0 },
+      rack: { slots: 0, weightKg: 0 },
+      weightKg: 0,
+    });
+    expect(hasQuestCargo(state, qs)).toBe(false);
+  }
+  expect(recordQuestCrash(empty, qs, 'heavy')).toEqual(empty);
+  expect(event(event(hit, qs).log, qs).rewards[0]?.moneyVnd).toBe(38_000);
+});
+it('chỉ chở bulky cũng hỏng và làm tròn 75 nghìn lên 38 nghìn', () => {
+  const q = { ...quest('bulky', [bulky(1, 10)]), rewardVnd: 75_000 };
+  const hit = recordQuestCrash(log(q.id), [q], 'heavy');
+  expect(hit.active[0]?.damaged).toBe(true);
+  expect(event(hit, [q]).rewards[0]?.moneyVnd).toBe(38_000);
 });

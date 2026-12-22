@@ -2,6 +2,9 @@ import type { SeasonId } from '../season/season.ts';
 import type { CrashTier } from '../sim/crash.ts';
 import type {
   Quest,
+  QuestRiders,
+  QuestRackLimits,
+  QuestCargoTotals,
   QuestLog,
   QuestWindow,
   QuestPlace,
@@ -36,7 +39,7 @@ export const acceptQuest: (
 export const questCargoTotals: (
   _log: QuestLog,
   _quests: readonly Quest[],
-) => { volumeL: number; weightKg: number } = () => {
+) => QuestCargoTotals = () => {
   throw new Error('not implemented');
 };
 export const hasQuestCargo: (_log: QuestLog, _quests: readonly Quest[]) => boolean = () => {
@@ -57,5 +60,9 @@ export const recordQuestCrash: (
   throw new Error('not implemented');
 };
 export const abandonQuest: (_log: QuestLog, _questId: string) => QuestLog = () => {
+  throw new Error('not implemented');
+};
+
+export const questRackLimits: (_riders: QuestRiders) => QuestRackLimits = () => {
   throw new Error('not implemented');
 };

@@ -2,10 +2,19 @@ import type { PackLimits } from '../prep/types.ts';
 import type { SeasonId } from '../season/season.ts';
 export type QuestPlace = { kind: 'stop' | 'poi'; segmentId: string; id: string };
 export type QuestWindow = { fromMin: number; toMin: number };
-export type QuestCargo = { id: string; volumeL: number; weightKg: number };
+export type QuestCargo =
+  | { id: string; size: 'small'; volumeL: number; weightKg: number }
+  | { id: string; size: 'bulky'; slots: number; weightKg: number };
+export type QuestRiders = 1 | 2;
+export type QuestRackLimits = { slots: number; weightKg: number };
+export type QuestCargoTotals = {
+  pack: { volumeL: number; weightKg: number };
+  rack: QuestRackLimits;
+  weightKg: number;
+};
 export type QuestAction = 'eat' | 'boat' | 'rest' | 'sleep';
 export type QuestStep =
-  | { id: string; type: 'deliver'; to: QuestPlace; cargo: QuestCargo }
+  | { id: string; type: 'deliver'; to: QuestPlace; cargo: QuestCargo[] }
   | { id: string; type: 'photo'; at: QuestPlace; poseId?: string; window?: QuestWindow }
   | { id: string; type: 'visit'; at: QuestPlace; window?: QuestWindow }
   | {
@@ -32,6 +41,7 @@ export type QuestAcceptContext = {
   seasonId: SeasonId;
   pack: { volumeL: number; weightKg: number };
   limits: PackLimits;
+  riders: QuestRiders;
 };
 export type QuestAcceptReason =
   | 'alreadyActive'
@@ -40,7 +50,9 @@ export type QuestAcceptReason =
   | 'wrongSeason'
   | 'tooMany'
   | 'overVolume'
-  | 'overWeight';
+  | 'overWeight'
+  | 'overRackSlots'
+  | 'overRackWeight';
 export type QuestAcceptResult =
   { ok: true; log: QuestLog } | { ok: false; reason: QuestAcceptReason };
 export type QuestEvent =

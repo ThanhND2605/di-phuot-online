@@ -120,14 +120,14 @@ Mục 7.1–7.5 là **đề xuất của Claude**, sửa được trước khi b
 
 | Loại | Xong khi | Dùng hệ thống có sẵn |
 |---|---|---|
-| `deliver` | Mang món hàng tới đúng nơi. Hàng chiếm chỗ, thêm cân trong balo; balo đầy thì không nhận được | Balo, tải trọng, xăng |
+| `deliver` | Mang món hàng tới đúng nơi. Một nhiệm vụ có thể có nhiều món, nhiều nơi giao; hết chỗ thì không nhận được (luật chở ở 7.6) | Balo, tải trọng, xăng |
 | `photo` | Chụp ở đúng nơi, đúng dáng/giờ/mùa. Kiểm tra dữ liệu lúc chụp, **không** nhận dạng hình | Chế độ chụp ảnh |
 | `visit` | Tới nơi và nói chuyện | Điểm dừng |
 | `do` | Làm một việc: ăn món, đi thuyền, nghỉ, ngủ | Menu điểm dừng |
 
 ### 7.3 Phần thưởng
 
-- **Tiền trong chuyến:** 50–200 nghìn mỗi nhiệm vụ. Đủ thấy vui nhưng không xoá nỗi lo tiền (ngân sách đầu chuyến 1,5–3 triệu).
+- **Tiền trong chuyến:** 50–200 nghìn mỗi nhiệm vụ, số tròn nghìn. Đủ thấy vui nhưng không xoá nỗi lo tiền (ngân sách đầu chuyến 1,5–3 triệu).
 - **Kỷ vật giữ mãi:** khăn thổ cẩm, vòng bạc, sticker dán xe, móc khoá treo balo... Đeo hoặc gắn được, bạn cùng nhóm thấy. Mỗi kỷ vật nhận một lần; làm lại nhiệm vụ ở chuyến sau chỉ nhận tiền.
 - Lựa chọn nhân vật đang miễn phí **không bị khoá lại**.
 
@@ -173,6 +173,15 @@ Không cần thư viện hay bảng dữ liệu mới. Đồng bộ kỷ vật t
 **Người dùng chốt 2026-12-22:**
 - Đang chở hàng nhiệm vụ thì **không "đi nhanh"** được. Bỏ nhiệm vụ thì đi nhanh lại được.
 - **Ngã nặng khi chở hàng:** giảm nửa tiền thưởng, vẫn được kỷ vật.
+
+- **Được chở nhiều hàng**, miễn là hợp sức chở: đi một mình chở được nhiều, xe hai người chở ít hơn, có phân loại hàng cồng kềnh.
+- Hàng lên xe ngay khi nhận. Mùa chỉ xét lúc nhận. Việc đã xong không nhận lại trong cùng chuyến. Bỏ rồi nhận lại thì hàng như mới.
+
+**Con số cụ thể (Claude đề xuất):**
+- Hàng **nhỏ** nằm trong balo, theo giới hạn 40 lít, 15 kg.
+- Hàng **cồng kềnh** chằng lên xe, mỗi món chiếm 1–3 chỗ. Một mình: 3 chỗ, 40 kg. Xe hai người: mỗi người 1 chỗ, 15 kg.
+- Đang chở nhiều rồi mới ghép đôi thì không mất hàng, chỉ không nhận thêm hàng cồng kềnh tới khi đủ chỗ.
+- Giảm nửa tiền thì làm tròn lên nghìn đồng.
 
 **Đề xuất, chưa hỏi:** về đích khi còn nhiệm vụ dở thì nhiệm vụ kết thúc theo chuyến, chuyến sau nhận lại được.
 
