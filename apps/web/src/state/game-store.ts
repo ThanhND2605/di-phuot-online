@@ -24,9 +24,8 @@ export type AutopilotOffReason =
   | 'finished';
 
 export interface GameSnapshot {
-  // Optional until N4b publishes these fields with the rest of the snapshot.
-  questLog?: QuestLog;
-  questNotice?: QuestNotice | null;
+  questLog: QuestLog;
+  questNotice: QuestNotice | null;
   autopilotOn: boolean;
   autopilotNotice: AutopilotNotice;
   autopilotOffReason: AutopilotOffReason;

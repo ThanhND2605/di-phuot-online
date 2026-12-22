@@ -1,4 +1,17 @@
 import { reconcileQuestLog, createQuestLog, type QuestLog, type Quest } from '@phuot/shared';
+import {
+  acceptQuest as acceptQuestLog,
+  abandonQuest as abandonQuestLog,
+  applyQuestEvent,
+  questOffersAt,
+  questCargoTotals,
+  hasQuestCargo,
+  recordQuestCrash,
+  type QuestEvent,
+  type QuestAction,
+  type ApplyChoiceResult,
+} from '@phuot/shared';
+import { loadKeepsakes, addKeepsakes } from '../lib/keepsake-storage';
 import { quests } from '@phuot/content';
 import type { QuestAcceptReason, QuestPlace, QuestReward } from '@phuot/shared';
 import type { StorageResult } from '../lib/passport-storage';
@@ -264,6 +277,7 @@ export class SimSession {
   }
   partnerCrashed(tier: CrashTier): void {
     if (this.tandemRole !== 'passenger') return;
+    this.questLog = recordQuestCrash(this.questLog, this.content.quests, tier);
     this.finish({ ok: true, state: applyPassengerCrash(this.state, tier).state });
   }
   get supportReady() {
@@ -550,14 +564,11 @@ export class SimSession {
   choose(id: string) {
     const choice = this.event?.choices.find((entry) => entry.id === id);
     if (!choice) return 'unavailable';
-    const result = applyChoice(
-      this.state,
-      this.inventory,
-      choice,
-      this.seasonalDifficulty,
-      items,
-      packLimits,
-    );
+    const cargo = questCargoTotals(this.questLog, this.content.quests).pack;
+    const result = applyChoice(this.state, this.inventory, choice, this.seasonalDifficulty, items, {
+      volumeL: Math.max(0, packLimits.volumeL - cargo.volumeL),
+      weightKg: Math.max(0, packLimits.weightKg - cargo.weightKg),
+    });
     if (!result.ok) return result.reason;
     this.event = undefined;
     this.inventory = result.inventory;
@@ -575,18 +586,20 @@ export class SimSession {
         { type: 'hydration', delta: -10 },
       ],
     };
-    const result = applyChoice(
-      this.state,
-      this.inventory,
-      choice,
-      this.seasonalDifficulty,
-      items,
-      packLimits,
-    );
-    if (!result.ok) return result.reason;
-    this.inventory = result.inventory;
-    return this.finish(result);
+    return this.finishQuestAction(() => {
+      const result = applyChoice(
+        this.state,
+        this.inventory,
+        choice,
+        this.seasonalDifficulty,
+        items,
+        packLimits,
+      );
+      if (result.ok) this.inventory = result.inventory;
+      return result;
+    }, 'boat');
   }
+
   get mountedPhotoPose() {
     return this.content.photoOptions.poses.find((pose) => pose.stance === 'mounted')!;
   }
@@ -601,6 +614,7 @@ export class SimSession {
   crash(impactKmh: number, hit?: ObstacleKind): boolean {
     if (this.paused || !Number.isFinite(impactKmh) || impactKmh < 0) return false;
     const result = applyCrash(this.state, impactKmh, this.difficulty);
+    this.questLog = recordQuestCrash(this.questLog, this.content.quests, result.tier);
     this.activeCrash = {
       tier: result.tier,
       newFault: result.newFault,
@@ -639,6 +653,7 @@ export class SimSession {
   } | null {
     if (this.paused) return null;
     const result = applyCliffRescue(this.state, this.difficulty, rules);
+    this.questLog = recordQuestCrash(this.questLog, this.content.quests, 'heavy');
     this.activeRescue = {
       paidVnd: result.paidVnd,
       minutes: rules.minutes,
@@ -810,30 +825,129 @@ export class SimSession {
   questLog: QuestLog = createQuestLog();
   questNotice: QuestNotice | null = null;
 
+  private questPlace(target: Poi | RouteStop | undefined): QuestPlace | undefined {
+    if (!target) return undefined;
+    return {
+      kind: 'osmId' in target ? 'poi' : 'stop',
+      segmentId: 'osmId' in target ? poiSegmentId(target, this.route.id) : this.ride.segmentId,
+      id: target.id,
+    };
+  }
+
   get questOffers(): Quest[] {
-    return [];
+    const place = this.questPlace(this.menu);
+    return place ? questOffersAt(this.content.quests, this.questLog, place, this.seasonId) : [];
   }
-  acceptQuest(_id: string): 'success' | 'unavailable' | QuestAcceptReason {
-    void _id;
-    throw new Error('T34 N4b not implemented');
+  acceptQuest(id: string): 'success' | 'unavailable' | QuestAcceptReason {
+    const place = this.questPlace(this.menu);
+    const quest = this.content.quests.find((entry) => entry.id === id);
+    if (!place || !quest || this.preparing || this.finished) return 'unavailable';
+    const result = acceptQuestLog(this.questLog, quest, {
+      quests: this.content.quests,
+      place,
+      seasonId: this.seasonId,
+      pack: packTotals(this.inventory, items),
+      limits: packLimits,
+      riders: this.tandemRole === 'driver' || this.tandemRole === 'passenger' ? 2 : 1,
+    });
+    if (!result.ok) return result.reason;
+    this.questLog = result.log;
+    this.saveNow();
+    this.publish(this.ride);
+    return 'success';
   }
-  abandonQuest(_id: string): 'success' | 'unavailable' {
-    void _id;
-    throw new Error('T34 N4b not implemented');
+  abandonQuest(id: string): 'success' | 'unavailable' {
+    if (
+      this.preparing ||
+      this.finished ||
+      !this.questLog.active.some((entry) => entry.questId === id)
+    )
+      return 'unavailable';
+    this.questLog = abandonQuestLog(this.questLog, id);
+    this.saveNow();
+    this.publish(this.ride);
+    return 'success';
   }
   talkQuest(): 'success' | 'unavailable' {
-    throw new Error('T34 N4b not implemented');
+    const place = this.questPlace(this.menu);
+    if (!place || !this.applyQuestProgress({ type: 'talk', place }, this.state.clockMin))
+      return 'unavailable';
+    this.saveNow();
+    this.publish(this.ride);
+    return 'success';
   }
-  questShot(_poseId: string): QuestShot | undefined {
-    void _poseId;
-    throw new Error('T34 N4b not implemented');
+  questShot(poseId: string): QuestShot | undefined {
+    const stop = stopAt(this.currentStops, this.ride.distM);
+    const poi = nearestPoiOn(
+      this.poisBySegment.get(this.ride.segmentId) ?? [],
+      this.ride,
+      this.route.id,
+      120,
+    );
+    const places = [stop, poi].flatMap((target) => {
+      const place = this.questPlace(target);
+      return place ? [place] : [];
+    });
+    return places.length ? { places, poseId, clockMin: this.state.clockMin } : undefined;
   }
-  recordQuestShot(_shot: QuestShot): void {
-    void _shot;
-    throw new Error('T34 N4b not implemented');
+  recordQuestShot(shot: QuestShot): void {
+    for (const place of shot.places) {
+      if (this.applyQuestProgress({ type: 'photo', place, poseId: shot.poseId }, shot.clockMin)) {
+        this.saveNow();
+        this.publish(this.ride);
+        break;
+      }
+    }
   }
   dismissQuestNotice(): void {
-    throw new Error('T34 N4b not implemented');
+    this.questNotice = null;
+    this.publish(this.ride);
+  }
+
+  private applyQuestProgress(event: QuestEvent, clockMin: number): boolean {
+    if (this.preparing || this.finished) return false;
+    const owned = this.groupPersistent
+      ? (this.storage.loadKeepsakes ?? loadKeepsakes)()
+      : undefined;
+    const result = applyQuestEvent(this.questLog, event, {
+      quests: this.content.quests,
+      clockMin,
+      ownedKeepsakeIds: owned?.ok ? owned.value : [],
+    });
+    if (!result.completed.length) return false;
+    this.questLog = result.log;
+    this.state = {
+      ...this.state,
+      moneyVnd:
+        this.state.moneyVnd + result.rewards.reduce((sum, reward) => sum + reward.moneyVnd, 0),
+    };
+    const ids = result.rewards.flatMap((reward) => reward.keepsakeIds);
+    const saved =
+      ids.length === 0 ||
+      (this.groupPersistent && (this.storage.addKeepsakes ?? addKeepsakes)(ids).ok);
+    this.questNotice = {
+      completed: [...(this.questNotice?.completed ?? []), ...result.completed],
+      rewards: [...(this.questNotice?.rewards ?? []), ...result.rewards],
+      keepsakesSaved: (this.questNotice?.keepsakesSaved ?? true) && saved,
+    };
+    return true;
+  }
+
+  private finishQuestAction(
+    run: () => SimResult | ApplyChoiceResult,
+    action: QuestAction,
+    mealId?: string,
+    saveAlways = false,
+  ): string {
+    const place = this.questPlace(this.menu);
+    const clockMin = this.state.clockMin;
+    const result = run();
+    if (!result.ok) return result.reason;
+    return this.finish(result, this.ride.odometerM, this.weather, [], {
+      event: place ? { type: 'do', place, action, ...(mealId ? { mealId } : {}) } : undefined,
+      clockMin,
+      saveAlways,
+    });
   }
 
   readonly content: {
@@ -1024,6 +1138,7 @@ export class SimSession {
         options.seasonId ?? this.debugSeasonId ?? seasonForMonth(this.currentMonth);
     this.arrivalBrakeHeld = false;
     this.questLog = createQuestLog();
+    this.questNotice = null;
     this.state = result.state;
     if (this.startHour !== undefined) this.state.clockMin = this.startHour * 60;
     this.inventory = result.inventory;
@@ -1130,6 +1245,7 @@ export class SimSession {
     // Both resume paths restore the same snapshot and derived values without writing a new save.
     this.arrivalBrakeHeld = false;
     const snapshot = structuredClone(save);
+    this.questNotice = null;
     this.questLog = reconcileQuestLog(snapshot.quests ?? createQuestLog(), this.content.quests);
     // The current device choice wins, even when continuing an older trip (solo or group).
     const character = useCharacterStore.getState();
@@ -1258,6 +1374,7 @@ export class SimSession {
     prevDistM = this.ride.odometerM,
     prevWeather = this.weather,
     simEvents: SimEvent[] = [],
+    questAction?: { event: QuestEvent | undefined; clockMin: number; saveAlways: boolean },
   ): string {
     if (!result.ok) return result.reason;
     this.stats = recordStep(this.stats, {
@@ -1266,10 +1383,14 @@ export class SimSession {
       playDtS: 0,
     });
     this.state = result.state;
+    const questCompleted = questAction?.event
+      ? this.applyQuestProgress(questAction.event, questAction.clockMin)
+      : false;
     this.updateTripPosition();
     this.schedule(prevDistM, prevWeather, simEvents);
     this.limits = rideLimits(this.state);
     this.refreshParams();
+    if (questCompleted || questAction?.saveAlways) this.saveNow();
     this.publish(this.ride);
     return 'success';
   }
@@ -1286,7 +1407,7 @@ export class SimSession {
     const meal = this.menuPrices?.meals.find((item) => item.id === id);
     if (!meal || !this.menu || !('osmId' in this.menu) || this.menu.kind !== 'food')
       return 'unavailable';
-    const status = this.finish(buyMeal(this.state, meal));
+    const status = this.finishQuestAction(() => buyMeal(this.state, meal), 'eat', id);
     const cutsceneId = this.content.mealCutscenes?.[id];
     if (status === 'success' && cutsceneId) this.queueCutscene(cutsceneId);
     return status;
@@ -1298,17 +1419,20 @@ export class SimSession {
     const prices = this.menuPrices;
     if (!prices) return 'unavailable';
     const injured = (this.state.injury ?? 'none') !== 'none';
-    const status = this.finish(
-      stayOvernight(
-        this.state,
-        prices.lodgingPerNightVnd,
-        this.seasonalDifficulty,
-        this.content.economy.wakeMinuteOfDay,
-      ),
+    const status = this.finishQuestAction(
+      () =>
+        stayOvernight(
+          this.state,
+          prices.lodgingPerNightVnd,
+          this.seasonalDifficulty,
+          this.content.economy.wakeMinuteOfDay,
+        ),
+      'sleep',
+      undefined,
+      true,
     );
     if (status === 'success') {
       this.queueCutscene(injured ? 'ngu-homestay-cham-soc' : 'ngu-homestay');
-      this.saveNow();
     }
     return status;
   }
@@ -1325,10 +1449,17 @@ export class SimSession {
 
   rest() {
     if (!this.menu || 'osmId' in this.menu) return 'unavailable';
-    const status = this.finish({
-      ok: true,
-      state: restBreak(this.state, this.content.economy.scenicRestMinutes, this.seasonalDifficulty),
-    });
+    const status = this.finishQuestAction(
+      () => ({
+        ok: true,
+        state: restBreak(
+          this.state,
+          this.content.economy.scenicRestMinutes,
+          this.seasonalDifficulty,
+        ),
+      }),
+      'rest',
+    );
     if (status === 'success') this.queueCutscene('nghi-chan');
     return status;
   }
@@ -1339,6 +1470,7 @@ export class SimSession {
     if (!this.menu || 'osmId' in this.menu) return 'unavailable';
     const next = nextStop(this.route.stops, this.menu.distM);
     if (!next) return 'unavailable';
+    if (hasQuestCargo(this.questLog, this.content.quests)) return 'questCargo';
     const prevDistM = this.ride.odometerM;
     const startDistM = this.ride.distM;
     const prevWeather = this.weatherAt();
@@ -1528,6 +1660,9 @@ export class SimSession {
     const onTaxi = stranded?.kind === 'stranded' && stranded.status === 'support-ride';
     const step =
       role === 'passenger' || onTaxi ? stepPassenger : role === 'walker' ? stepWalker : stepSim;
+    const loadKg =
+      packTotals(this.inventory, items).weightKg +
+      questCargoTotals(this.questLog, this.content.quests).weightKg;
     const result = step(
       this.state,
       {
@@ -1541,10 +1676,7 @@ export class SimSession {
           roadRoughness: 0,
           raining: this.weather.raining,
           hasRaincoat: hasItem(this.inventory, 'raincoat'),
-          loadKg:
-            role === 'driver'
-              ? tandemLoadKg(packTotals(this.inventory, items).weightKg, 0)
-              : packTotals(this.inventory, items).weightKg,
+          loadKg: role === 'driver' ? tandemLoadKg(loadKg, 0) : loadKg,
         }),
         coldStaminaMul: seasonById(this.seasonId).coldStaminaMul,
       },
@@ -1660,6 +1792,8 @@ export class SimSession {
     useGameStore.setState(
       {
         session: this,
+        questLog: this.questLog,
+        questNotice: this.questNotice,
         autopilotOn: this.autopilotOn,
         autopilotNotice: this.autopilotNotice,
         autopilotOffReason: this.autopilotOffReason,
