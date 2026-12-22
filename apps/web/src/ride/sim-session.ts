@@ -1,5 +1,14 @@
 import { reconcileQuestLog, createQuestLog, type QuestLog, type Quest } from '@phuot/shared';
 import { quests } from '@phuot/content';
+import type { QuestAcceptReason, QuestPlace, QuestReward } from '@phuot/shared';
+import type { StorageResult } from '../lib/passport-storage';
+
+export type QuestShot = { places: QuestPlace[]; poseId: string; clockMin: number };
+export type QuestNotice = {
+  completed: { questId: string; stepId: string }[];
+  rewards: QuestReward[];
+  keepsakesSaved: boolean;
+};
 import {
   advanceClock,
   applyBody,
@@ -478,6 +487,8 @@ export class SimSession {
   private readonly storage: {
     write(save: SaveGame): boolean;
     writeGroup?(roomCode: string, save: SaveGame): boolean;
+    loadKeepsakes?(): StorageResult<string[]>;
+    addKeepsakes?(ids: readonly string[]): StorageResult<string[]>;
   };
   private readonly difficulties: Record<DifficultyId, DifficultyParams>;
   preparing: boolean;
@@ -797,6 +808,33 @@ export class SimSession {
     return Boolean(segment && ride.distM >= 0 && ride.distM <= segment.lengthM);
   }
   questLog: QuestLog = createQuestLog();
+  questNotice: QuestNotice | null = null;
+
+  get questOffers(): Quest[] {
+    return [];
+  }
+  acceptQuest(_id: string): 'success' | 'unavailable' | QuestAcceptReason {
+    void _id;
+    throw new Error('T34 N4b not implemented');
+  }
+  abandonQuest(_id: string): 'success' | 'unavailable' {
+    void _id;
+    throw new Error('T34 N4b not implemented');
+  }
+  talkQuest(): 'success' | 'unavailable' {
+    throw new Error('T34 N4b not implemented');
+  }
+  questShot(_poseId: string): QuestShot | undefined {
+    void _poseId;
+    throw new Error('T34 N4b not implemented');
+  }
+  recordQuestShot(_shot: QuestShot): void {
+    void _shot;
+    throw new Error('T34 N4b not implemented');
+  }
+  dismissQuestNotice(): void {
+    throw new Error('T34 N4b not implemented');
+  }
 
   readonly content: {
     quests: readonly Quest[];
@@ -838,6 +876,8 @@ export class SimSession {
     storage: {
       write(save: SaveGame): boolean;
       writeGroup?(roomCode: string, save: SaveGame): boolean;
+      loadKeepsakes?(): StorageResult<string[]>;
+      addKeepsakes?(ids: readonly string[]): StorageResult<string[]>;
     } = {
       write: writeSave,
       writeGroup: (code, save) => writeGroupSave({ version: 1, roomCode: code, save }),

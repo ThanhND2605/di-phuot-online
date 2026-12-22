@@ -1,3 +1,5 @@
+import type { QuestLog } from '@phuot/shared';
+import type { QuestNotice } from '../ride/sim-session';
 import type { SimSession } from '../ride/sim-session';
 import type { Inventory, Poi, RouteStop, EventDef, Weather } from '@phuot/shared';
 import { create } from 'zustand';
@@ -22,6 +24,9 @@ export type AutopilotOffReason =
   | 'finished';
 
 export interface GameSnapshot {
+  // Optional until N4b publishes these fields with the rest of the snapshot.
+  questLog?: QuestLog;
+  questNotice?: QuestNotice | null;
   autopilotOn: boolean;
   autopilotNotice: AutopilotNotice;
   autopilotOffReason: AutopilotOffReason;
