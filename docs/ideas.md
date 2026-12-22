@@ -42,6 +42,7 @@ Hợp nhất với hướng "giúp người dân" đã chọn.
 | Mã | Ý tưởng | Công |
 |---|---|---|
 | **D1** ⭐ | **Chuyến đi theo chủ đề.** Chọn lúc chuẩn bị: "Chỉ 500 nghìn", "Săn hoa", "Ăn sập Hà Giang", "Chở hàng cho bản". Mỗi chủ đề có mục tiêu và kỷ vật riêng | M |
+| D7 | **Săn ảnh nhanh** (mini game). Chim ưng bay qua Mã Pí Lèng, có vài giây đưa vào khung và chụp | M |
 | D3 | **Chợ phiên thật sự.** Chủ nhật trong game ở Đồng Văn, Mèo Vạc: gian hàng, mặc cả, món chỉ có hôm đó | M |
 | D4 | **Lễ hội theo mùa.** Tết, hội hoa tam giác mạch, mùa gặt: cảnh trang trí và nhiệm vụ riêng | M |
 | D5 | **Chuyến đi của tuần.** Cùng thời tiết, mùa, sự kiện cho mọi người trong tuần để bạn bè so nhật ký. Lấy seed theo ngày, không cần server; không phạt khi bỏ lỡ | S |
@@ -56,6 +57,7 @@ Hợp nhất với hướng "giúp người dân" đã chọn.
 | E3 | **Giúp nhau.** Sang xăng, cho mượn đồ vá, chia đồ ăn, kéo xe bạn | M |
 | E4 | **Bình chọn ảnh cuối chuyến.** Mỗi người góp một ảnh, cả phòng bầu "ảnh của chuyến" | M |
 | E5 | **Lửa trại nhóm.** Cả đoàn ngủ cùng nơi thì có cảnh ngồi quanh bếp, chat và biểu cảm | M |
+| E6 | **Kéo co đoàn** (mini game). Hai đội trong nhóm bấm đều nhịp ở điểm dừng | M |
 
 ## F. Mang chuyến đi ra ngoài game
 

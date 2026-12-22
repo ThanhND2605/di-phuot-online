@@ -10,11 +10,11 @@
 
 | Task | Nội dung | Trạng thái |
 |---|---|---|
-| **T34** | Nhiệm vụ giúp người dân (mục 7) | Duyệt hướng 2026-12-22, còn câu hỏi ở mục 7.6 |
+| **T34** | Nhiệm vụ giúp người dân (mục 7) | Đã duyệt 2026-12-22, sẵn sàng làm N1 |
 | **T35** | Âm thanh thế giới và còi xe (mục 8.1) | Duyệt ý tưởng 2026-12-22 |
-| **T36** | Đường có sự sống: người, vật nuôi, xe ngược chiều (mục 8.2) | Duyệt ý tưởng 2026-12-22, còn câu hỏi |
+| **T36** | Đường có sự sống: người, vật nuôi, xe ngược chiều (mục 8.2) | Duyệt 2026-12-22, đã chốt luật va chạm |
 | **T37** | Khoảnh khắc hiếm: biển mây, cầu vồng... (mục 8.3) | Duyệt ý tưởng 2026-12-22 |
-| **T38** | Mini game (mục 9) | Duyệt ý tưởng 2026-12-22, chờ chọn trò |
+| **T38** | 10 mini game MG1–MG10 (mục 9) | Duyệt 2026-12-22 |
 | **T33** | Làm đẹp thế giới 3D rồi tới giao diện (mục 10) | Đã duyệt, chưa lập kế hoạch chi tiết |
 | **T30 H2** | Hoạt cảnh tại điểm hộ chiếu (mục 10) | Làm được rồi (T32 đã xong) |
 | **T25** | Nhạc nhóm (mục 10) | Dở dang trên nhánh `feat/group-music` |
@@ -27,8 +27,8 @@
 |---|---|---|
 | 1 | T34 nhiệm vụ (N1–N5) | T33 phần ánh sáng, không khí |
 | 2 | T35 âm thanh và còi | T37 khoảnh khắc hiếm (dùng ánh sáng mới của T33) |
-| 3 | T38 mini game | T36 đường có sự sống |
-| 4 | T34 N6 kỷ vật; T33 phần giao diện | T30 H2 hoạt cảnh điểm hộ chiếu |
+| 3 | T38 khung chung, MG1, đợt A và B | T36 đường có sự sống |
+| 4 | T34 N6 kỷ vật; T33 phần giao diện | T38 đợt C; T30 H2 hoạt cảnh điểm hộ chiếu |
 
 **Đã có trong game:** cung Hà Giang → Mèo Vạc, nhánh Lũng Cú, vòng Du Già · mô phỏng xăng/thể lực/đói/khát/hỏng xe, 3 độ khó · ngã xe, vực, cứu hộ · 6 mùa, 16 sự kiện · 11 điểm hộ chiếu, tài khoản · nhân vật tuỳ biến, hoạt cảnh, công trình ở điểm dừng · chụp ảnh, album · chơi nhóm ≤ 10 người, chat, ảnh nhóm, đi đôi · tự lái, radio và YouTube · tiếng Việt/Anh.
 
@@ -168,11 +168,13 @@ Logic làm test trước; người viết code không sửa test. T34 không s�
 
 Không cần thư viện hay bảng dữ liệu mới. Đồng bộ kỷ vật theo tài khoản cần migration, phải hỏi trước.
 
-### 7.6 Câu hỏi chờ người dùng
+### 7.6 Luật giao hàng
 
-1. **Đang chở hàng có được "đi nhanh" không?** Đề xuất: không, vì đi nhanh thì mất ý nghĩa giao hàng; bỏ nhiệm vụ thì đi nhanh lại được.
-2. **Ngã nặng khi chở hàng thì sao?** Đề xuất: hàng xước, giảm nửa tiền thưởng, vẫn được kỷ vật.
-3. **Về đích khi còn nhiệm vụ dở?** Đề xuất: nhiệm vụ dở kết thúc theo chuyến, chuyến sau nhận lại được.
+**Người dùng chốt 2026-12-22:**
+- Đang chở hàng nhiệm vụ thì **không "đi nhanh"** được. Bỏ nhiệm vụ thì đi nhanh lại được.
+- **Ngã nặng khi chở hàng:** giảm nửa tiền thưởng, vẫn được kỷ vật.
+
+**Đề xuất, chưa hỏi:** về đích khi còn nhiệm vụ dở thì nhiệm vụ kết thúc theo chuyến, chuyến sau nhận lại được.
 
 ## 8. Thế giới sống động (T35, T36, T37)
 
@@ -211,7 +213,7 @@ Không cần thư viện hay bảng dữ liệu mới. Đồng bộ kỷ vật t
 - [ ] **L3 (M3):** xe ngược chiều.
 - [ ] **L4 (M2, test trước):** va chạm và tự lái.
 
-**Câu hỏi:** va chạm thì sao? Đề xuất: người và vật nuôi **luôn kịp tránh**, không ai bị thương, xe mình chỉ khựng lại; đâm xe ngược chiều thì ngã theo 3 mức đang có; độ khó *Thư giãn* thì xe kia luôn tự tránh.
+**Luật va chạm (người dùng chốt 2026-12-22):** người và vật nuôi **luôn kịp tránh**, không ai bị thương; đâm xe ngược chiều thì ngã theo 3 mức đang có.
 
 ### 8.3 T37: Khoảnh khắc hiếm
 
@@ -236,7 +238,7 @@ Không cần thư viện hay bảng dữ liệu mới. Đồng bộ kỷ vật t
 
 ## 9. T38: Mini game
 
-**Người dùng chốt 2026-12-22:** muốn có những mini game nhỏ. Danh sách và luật dưới đây là **đề xuất của Claude, chờ người dùng chọn**.
+**Người dùng chốt 2026-12-22:** làm **MG1 đến MG10**. Luật chung và chi tiết từng trò là đề xuất của Claude, sửa được trước khi code.
 
 ### 9.1 Luật chung
 
@@ -251,27 +253,38 @@ Không cần thư viện hay bảng dữ liệu mới. Đồng bộ kỷ vật t
 
 | Mã | Trò | Cách chơi | Ở đâu | Chơi tốt được | Công |
 |---|---|---|---|---|---|
-| **MG1** ⭐ | **Nướng ngô** | Trở bắp đúng lúc, để vàng đều, đừng cháy | Gánh ngô ven đường | No hơn, thêm thể lực | S |
-| **MG2** ⭐ | **Vá săm** | Nhúng săm vào chậu, tìm chỗ sủi bọt, dán và bơm vừa hơi | Khi thủng săm | Sửa nhanh hơn | M |
-| **MG3** ⭐ | **Chằng hàng lên xe** | Xoay và xếp thùng, bao, gùi cho vừa và cân | Khi nhận nhiệm vụ giao hàng | Thêm tiền công | M |
-| **MG4** ⭐ | **Thổi khèn** | Bấm theo nốt nhạc rơi, 4 phím | Homestay, Đồng Văn | Thể lực, kỷ vật khèn nhỏ | M |
+| MG1 | **Nướng ngô** | Trở bắp đúng lúc, để vàng đều, đừng cháy | Gánh ngô ven đường | No hơn, thêm thể lực | S |
+| MG2 | **Vá săm** | Nhúng săm vào chậu, tìm chỗ sủi bọt, dán và bơm vừa hơi | Khi thủng săm | Sửa nhanh hơn | M |
+| MG3 | **Chằng hàng lên xe** | Xoay và xếp thùng, bao, gùi cho vừa và cân | Khi nhận nhiệm vụ giao hàng | Thêm tiền công | M |
+| MG4 | **Thổi khèn** | Bấm theo nốt nhạc rơi, 4 phím | Homestay, Đồng Văn | Thể lực, kỷ vật khèn nhỏ | M |
 | MG5 | **Giã bánh dày** | Giã theo nhịp; đi nhóm thì hai người thay phiên | Mèo Vạc, bản | Bánh mang theo ăn dọc đường | S |
 | MG6 | **Lùa dê** | Dùng còi và vị trí xe đưa đàn dê qua đường | Dọc đường (cần T36) | Người chăn dê tặng quà | M |
 | MG7 | **Ném còn** | Canh góc và lực, ném quả còn qua vòng tròn | Du Già, mùa `hoa-dao` | Kỷ vật quả còn | S |
 | MG8 | **Dệt thổ cẩm** | Nhớ và lặp lại hoa văn, dài dần | Quản Bạ | Màu khăn mới | S |
 | MG9 | **Chèo thuyền Nho Quế** | Lái thuyền nhẹ nhàng qua hẻm vực, tránh đá, ngắm cảnh | Mã Pí Lèng, khi đi thuyền | Ảnh đặc biệt | L |
 | MG10 | **Đánh yến** | Đỡ quả cầu lông gà càng lâu càng tốt; chơi đôi được | Bản, mùa `hoa-dao` | Danh hiệu vui | S |
-| MG11 | **Săn ảnh nhanh** | Chim ưng bay qua, có vài giây đưa vào khung và chụp | Mã Pí Lèng, Lũng Cú | Ảnh có nhãn hiếm | M |
-| MG12 | **Kéo co đoàn** | Hai đội trong nhóm bấm đều nhịp | Điểm dừng, chơi nhóm | Biểu cảm ăn mừng | M |
-
-**Đề xuất đợt đầu: MG1, MG2, MG3, MG4.** Mỗi trò một kiểu chơi khác nhau (canh giờ, tìm, xếp hình, nhịp điệu) và đều gắn vào việc đã có trong chuyến đi, nên không thành trò lạc lõng. MG3 cần T34; MG4 cần T35.
 
 ### 9.3 Chia việc
 
+Làm theo thứ tự này để trò nào cũng có sẵn thứ nó cần. Mỗi trò một task, luật chơi có test trước.
+
 - [ ] **P1 (M2, test trước):** khung chung: trạng thái, chấm điểm, thưởng một lần mỗi ngày, bỏ qua, lưu.
-- [ ] **P2 (M3):** giao diện mẫu cùng MG1; bàn phím và cảm ứng; ảnh chụp e2e.
-- [ ] **P3–P5 (M2):** MG2, MG3, MG4, mỗi trò một task, luật chơi có test trước.
-- [ ] **P6:** chơi thử: trò nào không vui thì bỏ, trước khi làm thêm trò mới.
+- [ ] **P2 (M3):** giao diện mẫu cùng **MG1 Nướng ngô**; bàn phím và cảm ứng; ảnh chụp e2e.
+- [ ] **P3:** chơi thử MG1, chỉnh khung trước khi nhân ra các trò sau.
+- [ ] **Đợt A, gắn với việc có sẵn:**
+  - [ ] MG2 Vá săm (M2)
+  - [ ] MG8 Dệt thổ cẩm (M2)
+  - [ ] MG7 Ném còn (M2)
+  - [ ] MG3 Chằng hàng lên xe (M2), cần T34
+- [ ] **Đợt B, trò nhịp điệu và chơi đôi:**
+  - [ ] MG4 Thổi khèn (M2), cần T35
+  - [ ] MG5 Giã bánh dày (M2), bản một người
+  - [ ] MG10 Đánh yến (M2), bản một người
+  - [ ] Chơi đôi cho MG5 và MG10 qua phòng nhóm (M2, test trước)
+- [ ] **Đợt C, cần cảnh 3D:**
+  - [ ] MG6 Lùa dê (M3), cần T36
+  - [ ] MG9 Chèo thuyền Nho Quế (M3), trò lớn nhất, chia nhỏ khi bắt đầu
+- [ ] **P4:** sau mỗi đợt: review đối kháng, chơi thử; trò nào chưa vui thì chỉnh trước khi sang đợt sau.
 
 ## 10. Việc đang mở khác
 
