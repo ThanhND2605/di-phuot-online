@@ -1,6 +1,6 @@
 # Thiết kế chế độ chụp ảnh (T12)
 
-Phạm vi: chơi một người (SPEC mục 6). Chụp nhóm để T16.
+Phạm vi: chơi một người (SPEC mục 5). Chụp nhóm để T16.
 
 Luồng: bấm `P` (hoặc nút trên HUD) → game dừng (sim, xe, sự kiện) → nhân vật xuống xe tạo dáng → camera bay tự do quanh xe → chọn dáng, khung, filter, nhãn → bấm chụp → tải PNG về **và** lưu vào album (IndexedDB) → `P`/`Esc` để quay lại lái xe. Không vào được khi đang mở màn chuẩn bị, balo, menu điểm dừng hay thẻ sự kiện.
 
