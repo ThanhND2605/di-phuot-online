@@ -11,11 +11,24 @@
 | Task | Nội dung | Trạng thái |
 |---|---|---|
 | **T34** | Nhiệm vụ giúp người dân (mục 7) | Duyệt hướng 2026-12-22, còn câu hỏi ở mục 7.6 |
-| **T33** | Làm đẹp thế giới 3D rồi tới giao diện (mục 8) | Đã duyệt, chưa lập kế hoạch chi tiết |
-| **T30 H2** | Hoạt cảnh tại điểm hộ chiếu (mục 8) | Làm được rồi (T32 đã xong) |
-| **T25** | Nhạc nhóm (mục 8) | Dở dang trên nhánh `feat/group-music` |
+| **T35** | Âm thanh thế giới và còi xe (mục 8.1) | Duyệt ý tưởng 2026-12-22 |
+| **T36** | Đường có sự sống: người, vật nuôi, xe ngược chiều (mục 8.2) | Duyệt ý tưởng 2026-12-22, còn câu hỏi |
+| **T37** | Khoảnh khắc hiếm: biển mây, cầu vồng... (mục 8.3) | Duyệt ý tưởng 2026-12-22 |
+| **T38** | Mini game (mục 9) | Duyệt ý tưởng 2026-12-22, chờ chọn trò |
+| **T33** | Làm đẹp thế giới 3D rồi tới giao diện (mục 10) | Đã duyệt, chưa lập kế hoạch chi tiết |
+| **T30 H2** | Hoạt cảnh tại điểm hộ chiếu (mục 10) | Làm được rồi (T32 đã xong) |
+| **T25** | Nhạc nhóm (mục 10) | Dở dang trên nhánh `feat/group-music` |
 
 **Thứ tự (người dùng chốt 2026-12-22):** T34 làm **song song** với phần thế giới 3D của T33. Giao diện nhiệm vụ ban đầu đơn giản, sau đó được làm đẹp cùng phần giao diện của T33.
+
+**Thứ tự đề xuất cho T35–T38** (chưa chốt), chia hai luồng để không sửa cùng file:
+
+| Đợt | Luồng luật chơi, giao diện | Luồng thế giới 3D |
+|---|---|---|
+| 1 | T34 nhiệm vụ (N1–N5) | T33 phần ánh sáng, không khí |
+| 2 | T35 âm thanh và còi | T37 khoảnh khắc hiếm (dùng ánh sáng mới của T33) |
+| 3 | T38 mini game | T36 đường có sự sống |
+| 4 | T34 N6 kỷ vật; T33 phần giao diện | T30 H2 hoạt cảnh điểm hộ chiếu |
 
 **Đã có trong game:** cung Hà Giang → Mèo Vạc, nhánh Lũng Cú, vòng Du Già · mô phỏng xăng/thể lực/đói/khát/hỏng xe, 3 độ khó · ngã xe, vực, cứu hộ · 6 mùa, 16 sự kiện · 11 điểm hộ chiếu, tài khoản · nhân vật tuỳ biến, hoạt cảnh, công trình ở điểm dừng · chụp ảnh, album · chơi nhóm ≤ 10 người, chat, ảnh nhóm, đi đôi · tự lái, radio và YouTube · tiếng Việt/Anh.
 
@@ -82,7 +95,7 @@ Luật chi tiết (góc dốc, mức ngã, đi đôi, giá, mùa...) xem file l�
 
 - 3D chibi low-poly, màu pastel ấm. Model dựng bằng code hoặc CC0/CC-BY; ghi nguồn trong `CREDITS.md`.
 - Thế giới chia chunk khoảng 500 m, chỉ giữ quanh người chơi; cảnh vật instancing với seed cố định.
-- **Còn thiếu so với thiết kế ban đầu:** tiếng xe máy, gió, mưa. Game hiện chỉ có radio/YouTube (đề xuất A1 trong `docs/ideas.md`).
+- **Còn thiếu so với thiết kế ban đầu:** tiếng xe máy, gió, mưa. Game hiện chỉ có radio/YouTube. T35 sẽ bổ sung.
 - Mục tiêu: 60fps laptop tầm trung, 30fps điện thoại; hạ tầng 0 đồng.
 
 ## 7. T34: Nhiệm vụ giúp người dân
@@ -161,7 +174,106 @@ Không cần thư viện hay bảng dữ liệu mới. Đồng bộ kỷ vật t
 2. **Ngã nặng khi chở hàng thì sao?** Đề xuất: hàng xước, giảm nửa tiền thưởng, vẫn được kỷ vật.
 3. **Về đích khi còn nhiệm vụ dở?** Đề xuất: nhiệm vụ dở kết thúc theo chuyến, chuyến sau nhận lại được.
 
-## 8. Việc đang mở khác
+## 8. Thế giới sống động (T35, T36, T37)
+
+**Người dùng chốt 2026-12-22:** làm cả âm thanh thế giới, còi chào, đường có sự sống và khoảnh khắc hiếm. Chi tiết dưới đây là **đề xuất của Claude**.
+
+### 8.1 T35: Âm thanh thế giới và còi xe
+
+| Nhóm | Âm thanh |
+|---|---|
+| Xe | Tiếng máy theo ga và tốc độ, phanh, đi trên sỏi, ngã xe |
+| Thời tiết | Mưa, gió (to hơn khi đổ đèo và ở Mã Pí Lèng) |
+| Nơi chốn | Ve ở rừng thông, nước chảy gần sông, gà gáy sáng sớm, dế ban đêm, tiếng khèn gần bản |
+| Hành động | Đổ xăng, đóng dấu hộ chiếu, xong nhiệm vụ, chụp ảnh |
+
+- **Còi: phím `H`** (đang trống) và một nút trên màn hình. Bạn cùng nhóm ở gần cũng nghe thấy; giới hạn số lần bấm để khỏi làm phiền.
+- Cài đặt có hai thanh âm lượng: *Xe và thiên nhiên*, *Hiệu ứng*. Radio/YouTube giữ âm lượng riêng.
+- Tiếng máy và gió tạo bằng Web Audio; tiếng còn lại dùng file CC0, ghi `CREDITS.md`. Không cần thư viện mới.
+- Trình duyệt chỉ cho phát tiếng sau khi người chơi bấm lần đầu, nên bật tiếng từ nút xuất phát.
+
+- [ ] **S1 (M2, test trước):** luật âm thanh thuần: tốc độ, ga, thời tiết, giờ, địa điểm → loại tiếng và âm lượng.
+- [ ] **S2 (M2):** bộ phát, tiếng máy, gió, mưa; thanh âm lượng; tắt tiếng khi ẩn tab.
+- [ ] **S3 (M2):** tiếng nơi chốn, tiếng hành động, còi, gửi còi cho nhóm; e2e.
+
+### 8.2 T36: Đường có sự sống
+
+- **Người:** đi bộ đeo gùi, trẻ em ven đường, người làm nương, người ngồi trước quán. **Bấm còi hoặc vẫy tay thì họ vẫy lại**; mỗi lần đầu gặp có thể có một câu chào.
+- **Vật nuôi:** trâu, dê, gà, chó, lợn đen. Có lúc đàn dê băng qua đường, phải chờ hoặc bấm còi.
+- **Xe:** xe máy và xe tải đi ngược chiều, thỉnh thoảng xe khách. Thưa, chạy chậm, nháy đèn ở khúc cua khuất.
+- Đông hơn ở thị trấn, buổi sáng, ngày chợ; vắng về đêm và khi mưa.
+- Dựng bằng code theo phong cách nhân vật hiện có, instancing, chỉ hiện quanh người chơi; máy yếu thì giảm số lượng.
+- Chơi nhóm: người và vật nuôi đứng yên giống nhau nhờ seed. Xe và vật đang chạy do từng máy tự tính nên có thể khác nhau; không gửi qua mạng để giữ hạn mức miễn phí.
+- Tự lái (`L`) phải biết giảm tốc và chờ.
+
+- [ ] **L1 (M2, test trước):** luật xuất hiện và di chuyển: mật độ theo nơi/giờ/mùa, đi đúng làn, không chồng lên nhau hay công trình.
+- [ ] **L2 (M3):** model và hoạt ảnh người, vật nuôi; vẫy lại khi có còi; ảnh chụp e2e, đo fps.
+- [ ] **L3 (M3):** xe ngược chiều.
+- [ ] **L4 (M2, test trước):** va chạm và tự lái.
+
+**Câu hỏi:** va chạm thì sao? Đề xuất: người và vật nuôi **luôn kịp tránh**, không ai bị thương, xe mình chỉ khựng lại; đâm xe ngược chiều thì ngã theo 3 mức đang có; độ khó *Thư giãn* thì xe kia luôn tự tránh.
+
+### 8.3 T37: Khoảnh khắc hiếm
+
+| Khoảnh khắc | Điều kiện |
+|---|---|
+| **Biển mây** | 5–7 giờ sáng, đêm trước mưa hoặc có sương, ở nơi cao (Cổng trời, Mã Pí Lèng, Lũng Cú) |
+| **Cầu vồng** | Vừa tạnh mưa, ban ngày, mặt trời thấp |
+| **Dải Ngân Hà** | Đêm quang, xa thị trấn (trời hiện đã có sao thường) |
+| **Tia nắng xuyên mây** | Chiều muộn, sau mưa hoặc nhiều mây |
+| **Hoàng hôn đỏ rực** | Một số chiều quang |
+| **Đom đóm** | Đêm mùa hè gần ruộng, sông |
+| **Mưa cánh hoa** | Mùa `hoa-dao`, có gió |
+
+- Hiếm nhưng không may rủi hoàn toàn: người dân hoặc chủ homestay **mách trước** ("mai chắc có mây đấy, dậy sớm nhé"). Ngủ homestay sẽ có thêm lựa chọn dậy sớm.
+- Lần đầu gặp thì nhạc hiệu nhẹ, gợi ý bấm `P`. Ảnh chụp lúc đó có nhãn riêng và dùng được cho nhiệm vụ chụp ảnh.
+- Chỉ là cảnh đẹp, không đổi độ bám đường hay chỉ số.
+- Chơi nhóm: đồng hồ mỗi người chạy riêng nên có thể không cùng thấy. Khi một người gặp, cả nhóm nhận thông báo.
+
+- [ ] **K1 (M2, test trước):** luật điều kiện và lời mách trước; nhãn ảnh; dậy sớm.
+- [ ] **K2 (M3):** biển mây, cầu vồng, Ngân Hà; ảnh chụp e2e, đo fps.
+- [ ] **K3 (M3):** các khoảnh khắc còn lại.
+
+## 9. T38: Mini game
+
+**Người dùng chốt 2026-12-22:** muốn có những mini game nhỏ. Danh sách và luật dưới đây là **đề xuất của Claude, chờ người dùng chọn**.
+
+### 9.1 Luật chung
+
+- Mỗi trò **20–60 giây**, chỉ dùng 1–4 phím hoặc chạm màn hình, hiểu ngay trong một câu hướng dẫn.
+- **Luôn bỏ qua được**, bỏ qua thì nhận kết quả bình thường như hiện nay. Chơi tốt được thưởng thêm; chơi dở **không bao giờ bị thiệt**.
+- Thưởng mỗi nơi một lần mỗi ngày trong game, để không thành chỗ cày tiền. Chơi lại cho vui thì thoải mái.
+- Ba mức kết quả bằng lời ("Khéo quá!", "Được đấy", "Lần sau nhé"), không có chữ "Thua".
+- Có chế độ dễ: chậm hơn, không cần phản xạ nhanh, không chỉ dựa vào màu hay âm thanh.
+- Các trò dùng chung một khung (bắt đầu, hướng dẫn, kết quả, thưởng); thêm trò mới không phải làm lại từ đầu.
+
+### 9.2 Danh sách trò
+
+| Mã | Trò | Cách chơi | Ở đâu | Chơi tốt được | Công |
+|---|---|---|---|---|---|
+| **MG1** ⭐ | **Nướng ngô** | Trở bắp đúng lúc, để vàng đều, đừng cháy | Gánh ngô ven đường | No hơn, thêm thể lực | S |
+| **MG2** ⭐ | **Vá săm** | Nhúng săm vào chậu, tìm chỗ sủi bọt, dán và bơm vừa hơi | Khi thủng săm | Sửa nhanh hơn | M |
+| **MG3** ⭐ | **Chằng hàng lên xe** | Xoay và xếp thùng, bao, gùi cho vừa và cân | Khi nhận nhiệm vụ giao hàng | Thêm tiền công | M |
+| **MG4** ⭐ | **Thổi khèn** | Bấm theo nốt nhạc rơi, 4 phím | Homestay, Đồng Văn | Thể lực, kỷ vật khèn nhỏ | M |
+| MG5 | **Giã bánh dày** | Giã theo nhịp; đi nhóm thì hai người thay phiên | Mèo Vạc, bản | Bánh mang theo ăn dọc đường | S |
+| MG6 | **Lùa dê** | Dùng còi và vị trí xe đưa đàn dê qua đường | Dọc đường (cần T36) | Người chăn dê tặng quà | M |
+| MG7 | **Ném còn** | Canh góc và lực, ném quả còn qua vòng tròn | Du Già, mùa `hoa-dao` | Kỷ vật quả còn | S |
+| MG8 | **Dệt thổ cẩm** | Nhớ và lặp lại hoa văn, dài dần | Quản Bạ | Màu khăn mới | S |
+| MG9 | **Chèo thuyền Nho Quế** | Lái thuyền nhẹ nhàng qua hẻm vực, tránh đá, ngắm cảnh | Mã Pí Lèng, khi đi thuyền | Ảnh đặc biệt | L |
+| MG10 | **Đánh yến** | Đỡ quả cầu lông gà càng lâu càng tốt; chơi đôi được | Bản, mùa `hoa-dao` | Danh hiệu vui | S |
+| MG11 | **Săn ảnh nhanh** | Chim ưng bay qua, có vài giây đưa vào khung và chụp | Mã Pí Lèng, Lũng Cú | Ảnh có nhãn hiếm | M |
+| MG12 | **Kéo co đoàn** | Hai đội trong nhóm bấm đều nhịp | Điểm dừng, chơi nhóm | Biểu cảm ăn mừng | M |
+
+**Đề xuất đợt đầu: MG1, MG2, MG3, MG4.** Mỗi trò một kiểu chơi khác nhau (canh giờ, tìm, xếp hình, nhịp điệu) và đều gắn vào việc đã có trong chuyến đi, nên không thành trò lạc lõng. MG3 cần T34; MG4 cần T35.
+
+### 9.3 Chia việc
+
+- [ ] **P1 (M2, test trước):** khung chung: trạng thái, chấm điểm, thưởng một lần mỗi ngày, bỏ qua, lưu.
+- [ ] **P2 (M3):** giao diện mẫu cùng MG1; bàn phím và cảm ứng; ảnh chụp e2e.
+- [ ] **P3–P5 (M2):** MG2, MG3, MG4, mỗi trò một task, luật chơi có test trước.
+- [ ] **P6:** chơi thử: trò nào không vui thì bỏ, trước khi làm thêm trò mới.
+
+## 10. Việc đang mở khác
 
 - [ ] **T33 Làm đẹp thế giới 3D và giao diện.** Người dùng chốt 2026-12-21: giao diện hiện còn thô; làm đẹp cả thế giới 3D lẫn giao diện (HUD, menu, các màn), **ưu tiên thế giới 3D**; tham khảo cảm giác thế giới mở của GTA (ánh sáng, không khí, độ dày chi tiết), không sao chép tài sản hay nhận diện của game đó. Kế hoạch chi tiết, chia task và câu hỏi (giữ phong cách chibi tới đâu, hiệu ứng hậu kỳ có cần thư viện mới không) sẽ lập khi bắt đầu; vẫn giữ mục tiêu 60fps laptop tầm trung, 30fps điện thoại.
 - [ ] **T30 H2 (M3) Hoạt cảnh tại điểm hộ chiếu.** Người dùng chốt 2026-12-08: dừng ở mỗi điểm đóng dấu thì có một cảnh quay riêng cho địa điểm đó: camera lướt quanh công trình/cảnh đặc trưng, nhân vật tạo dáng, kết bằng con dấu hộ chiếu. Mỗi điểm một định nghĩa trong `packages/content`; chỉ phát lần đầu đóng dấu, xem lại được từ hộ chiếu. Bỏ qua được, không đổi kết quả mô phỏng.
