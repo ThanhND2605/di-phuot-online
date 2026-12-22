@@ -1,5 +1,7 @@
+import { questsEn } from './quests.en';
 import type { vi } from './vi';
 export const en: Record<keyof typeof vi, string> = {
+  ...questsEn,
   'rental.title': 'Bike rental · {name}',
   'rental.speed': 'Top speed: {speed} km/h',
   'rental.price': 'Full rental: {price} — paid by you, not split',

@@ -540,3 +540,5 @@ export type {
   QuestReward,
   QuestEventResult,
 } from './quest/types.ts';
+
+export { parseKeepsakes, KEEPSAKE_KINDS, type Keepsake } from './quest/keepsake.ts';

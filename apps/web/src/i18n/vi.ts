@@ -1,4 +1,6 @@
+import { questsVi } from './quests.vi';
 export const vi = {
+  ...questsVi,
   'rental.title': 'Điểm thuê xe {name}',
   'rental.speed': 'Tốc độ tối đa: {speed} km/h',
   'rental.price': 'Giá thuê đầy đủ: {price} — bạn tự trả, không chia',
