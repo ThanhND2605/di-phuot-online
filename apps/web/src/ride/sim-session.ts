@@ -4,6 +4,9 @@ import {
   abandonQuest as abandonQuestLog,
   applyQuestEvent,
   questOffersAt,
+  questMapMarks,
+  questTalksAt,
+  samePlace,
   questCargoTotals,
   hasQuestCargo,
   recordQuestCrash,
@@ -829,9 +832,29 @@ export class SimSession {
     if (!target) return undefined;
     return {
       kind: 'osmId' in target ? 'poi' : 'stop',
-      segmentId: 'osmId' in target ? poiSegmentId(target, this.route.id) : this.ride.segmentId,
+      segmentId:
+        'osmId' in target
+          ? poiSegmentId(target, this.route.id)
+          : ([...this.segments.values()].find((segment) => segment.stops.includes(target))?.id ??
+            this.ride.segmentId),
       id: target.id,
     };
+  }
+
+  get questTalks(): { questId: string; stepId: string }[] {
+    const place = this.questPlace(this.menu);
+    return place && !this.preparing && !this.finished
+      ? questTalksAt(this.content.quests, this.questLog, place, this.state.clockMin)
+      : [];
+  }
+
+  questMark(target: Poi | RouteStop): 'target' | 'offer' | null {
+    const place = this.questPlace(target);
+    return place
+      ? (questMapMarks(this.content.quests, this.questLog, this.seasonId).find((mark) =>
+          samePlace(mark.place, place),
+        )?.kind ?? null)
+      : null;
   }
 
   get questOffers(): Quest[] {

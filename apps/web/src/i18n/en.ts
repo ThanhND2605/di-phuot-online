@@ -2,6 +2,33 @@ import { questsEn } from './quests.en';
 import type { vi } from './vi';
 export const en: Record<keyof typeof vi, string> = {
   ...questsEn,
+  'questUi.talk': 'Talk',
+  'questUi.reward': 'Reward',
+  'questUi.accept': 'Accept',
+  'questUi.later': 'Later',
+  'questUi.accepted': 'You accepted the quest.',
+  'questUi.next': 'Next step',
+  'questUi.received': 'You received',
+  'questUi.damaged':
+    'The cargo was damaged in a crash, so the reward is halved (rounded up to 1,000 VND).',
+  'questUi.saveFailed': 'This device could not save your keepsakes.',
+  'questUi.close': 'Close',
+  'questUi.liters': 'L',
+  'questUi.slots': 'slots',
+  'questUi.kg': 'kg',
+  'questUi.questCargo':
+    'You are carrying quest cargo. Deliver it or abandon the quest to fast travel.',
+  'questUi.alreadyActive': 'You already accepted this quest. Complete the current step.',
+  'questUi.alreadyDone': 'You completed this quest. Find another request.',
+  'questUi.wrongPlace': 'Visit the giver to accept this quest.',
+  'questUi.wrongSeason': 'This quest is for another season. Find another request.',
+  'questUi.tooMany': 'You have 3 active quests. Complete or abandon one first.',
+  'questUi.overVolume': 'Your backpack is full. Remove some items.',
+  'questUi.overWeight': 'Your backpack is too heavy. Remove some items.',
+  'questUi.overRackSlots': 'Your rack has no room. Deliver some cargo or ride solo.',
+  'questUi.overRackWeight': 'Your rack is too heavy. Deliver some cargo first.',
+  'questUi.unavailable': 'The quest is unavailable. Reopen the menu at the giver’s location.',
+
   'rental.title': 'Bike rental · {name}',
   'rental.speed': 'Top speed: {speed} km/h',
   'rental.price': 'Full rental: {price} — paid by you, not split',

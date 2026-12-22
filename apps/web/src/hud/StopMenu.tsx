@@ -1,5 +1,7 @@
+import { StopQuests } from './StopQuests';
+import { QuestNotice } from './QuestNotice';
 import { useEffect, useRef, useState } from 'react';
-import { nextStop, SIM_CONSTANTS } from '@phuot/shared';
+import { hasQuestCargo, nextStop, SIM_CONSTANTS } from '@phuot/shared';
 import { t } from '../i18n';
 import type { MessageKey } from '../i18n';
 import { useLocale } from '../i18n/locale-store';
@@ -15,6 +17,7 @@ const mealKeys: Record<string, MessageKey> = {
   tra: 'poi.tra',
 };
 const results: Record<string, MessageKey> = {
+  questCargo: 'questUi.questCargo',
   success: 'poi.success',
   insufficientFunds: 'poi.insufficientFunds',
   tankFull: 'poi.tankFull',
@@ -52,6 +55,7 @@ export function StopMenu() {
       if (!s || event.repeat) return;
       if (event.code === 'Escape' && s.menu) {
         event.preventDefault();
+        s.session.dismissQuestNotice();
         s.session.closeMenu();
       }
       if (
@@ -104,7 +108,9 @@ export function StopMenu() {
       ? 'poi.bikeFaulted'
       : sim.stamina <= 0
         ? 'poi.exhausted'
-        : undefined;
+        : hasQuestCargo(session.questLog, session.content.quests)
+          ? 'questUi.questCargo'
+          : undefined;
   return (
     <>
       {!menu && (
@@ -121,6 +127,11 @@ export function StopMenu() {
                     key={place.id}
                     onClick={() => session.openMenu(place)}
                   >
+                    {session.questMark(place) && (
+                      <span aria-hidden="true">
+                        {session.questMark(place) === 'target' ? '★' : '❗'}
+                      </span>
+                    )}
                     {t('poi.prompt')} {placeName(place, locale)}
                   </button>
                 ),
@@ -145,15 +156,23 @@ export function StopMenu() {
             tabIndex={-1}
             ref={dialog}
           >
+            <QuestNotice inMenu focusMenu={() => dialog.current?.focus()} />
             <div className="poi-heading">
               <h2 id="poi-title">{placeName(menu, locale)}</h2>
-              <button className="poi-button" onClick={() => session.closeMenu()}>
+              <button
+                className="poi-button"
+                onClick={() => {
+                  session.dismissQuestNotice();
+                  session.closeMenu();
+                }}
+              >
                 {t('poi.close')}
               </button>
             </div>
             <p>
               {t('poi.wallet')}: {money(sim.moneyVnd)}
             </p>
+            <StopQuests focusMenu={() => dialog.current?.focus()} />
             {'osmId' in menu ? (
               <>
                 {ownsBike && menu.kind === 'fuel' && (

@@ -1,3 +1,4 @@
+import { QuestNotice } from './QuestNotice';
 import { TandemHud } from './TandemHud';
 import { useStore } from 'zustand';
 import { CutsceneOverlay } from './CutsceneOverlay';
@@ -876,6 +877,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
         </p>
       )}
       {!fly && busChoice && <BusChoice />}
+      {!fly && <QuestNotice />}
       <CutsceneOverlay />
       {finished && !rescuing && (
         <>

@@ -544,3 +544,7 @@ export type {
 export { parseKeepsakes, KEEPSAKE_KINDS, type Keepsake } from './quest/keepsake.ts';
 
 export { QuestLogSchema, reconcileQuestLog, parseKeepsakeCollection } from './quest/log.ts';
+
+export { questMapMarks, questTalksAt } from './quest/marks.ts';
+export { samePlace } from './quest/logic.ts';
+export type { QuestMapMark } from './quest/types.ts';

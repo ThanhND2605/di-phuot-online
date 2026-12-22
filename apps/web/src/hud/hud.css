@@ -2980,3 +2980,37 @@
     margin: 5px 0;
   }
 }
+
+.stop-quests:empty {
+  display: none;
+}
+.stop-quests,
+.quest-offer,
+.quest-notice {
+  display: grid;
+  gap: 12px;
+}
+.stop-quests .poi-button,
+.quest-notice .poi-button {
+  min-height: 44px;
+}
+.quest-talk {
+  border: 2px solid #87623b;
+  font-weight: 700;
+}
+.quest-notice-floating {
+  position: absolute;
+  top: calc(45% + 190px);
+  left: 24px;
+  width: min(360px, calc(100vw - 48px));
+  max-height: calc(55dvh - 270px);
+  overflow-y: auto;
+  padding: 16px;
+  pointer-events: auto;
+}
+@media (max-width: 600px) {
+  .quest-notice-floating {
+    left: 12px;
+    width: calc(100vw - 24px);
+  }
+}

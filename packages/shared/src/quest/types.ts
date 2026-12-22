@@ -70,3 +70,5 @@ export type QuestEventResult = {
   completed: { questId: string; stepId: string }[];
   rewards: QuestReward[];
 };
+
+export type QuestMapMark = { place: QuestPlace; kind: 'target' | 'offer'; questIds: string[] };

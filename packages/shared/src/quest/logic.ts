@@ -32,7 +32,7 @@ export function createQuestLog(): QuestLog {
   return { active: [], doneIds: [] };
 }
 
-function samePlace(left: QuestPlace, right: QuestPlace): boolean {
+export function samePlace(left: QuestPlace, right: QuestPlace): boolean {
   return left.kind === right.kind && left.segmentId === right.segmentId && left.id === right.id;
 }
 
@@ -146,7 +146,7 @@ export function acceptQuest(
   return { ok: true, log: newLog };
 }
 
-function matchesStep(step: QuestStep, event: QuestEvent, clockMin: number): boolean {
+export function matchesStep(step: QuestStep, event: QuestEvent, clockMin: number): boolean {
   if ('window' in step && step.window && !isWithinWindow(clockMin, step.window)) return false;
   switch (step.type) {
     case 'deliver':
