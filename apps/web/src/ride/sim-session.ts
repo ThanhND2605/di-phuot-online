@@ -1,4 +1,4 @@
-import { createQuestLog, type QuestLog, type Quest } from '@phuot/shared';
+import { reconcileQuestLog, createQuestLog, type QuestLog, type Quest } from '@phuot/shared';
 import { quests } from '@phuot/content';
 import {
   advanceClock,
@@ -983,6 +983,7 @@ export class SimSession {
       this.selectedSeasonId =
         options.seasonId ?? this.debugSeasonId ?? seasonForMonth(this.currentMonth);
     this.arrivalBrakeHeld = false;
+    this.questLog = createQuestLog();
     this.state = result.state;
     if (this.startHour !== undefined) this.state.clockMin = this.startHour * 60;
     this.inventory = result.inventory;
@@ -1015,6 +1016,9 @@ export class SimSession {
     return structuredClone({
       version: SAVE_VERSION,
       savedAt: now,
+      ...(this.questLog.active.length || this.questLog.doneIds.length
+        ? { quests: this.questLog }
+        : {}),
       ...(tandem ? { tandem } : {}),
       tripId: this.tripId,
       seed: this.seed,
@@ -1086,6 +1090,7 @@ export class SimSession {
     // Both resume paths restore the same snapshot and derived values without writing a new save.
     this.arrivalBrakeHeld = false;
     const snapshot = structuredClone(save);
+    this.questLog = reconcileQuestLog(snapshot.quests ?? createQuestLog(), this.content.quests);
     // The current device choice wins, even when continuing an older trip (solo or group).
     const character = useCharacterStore.getState();
     if (!character.hasLocalChoice && snapshot.character) character.setLook(snapshot.character);
