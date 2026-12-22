@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { questMapMarks, samePlace, poiSegmentId, type QuestAcceptReason } from '@phuot/shared';
+import { type QuestAcceptReason } from '@phuot/shared';
 import { t, type MessageKey } from '../i18n';
 import { useLocale } from '../i18n/locale-store';
 import { useGameStore } from '../state/game-store';
@@ -29,22 +29,9 @@ export function StopQuests({ focusMenu }: { focusMenu: () => void }) {
     return () => window.clearTimeout(timer);
   }, [message]);
   if (!snapshot?.menu) return null;
-  const { session, menu } = snapshot;
+  const { session } = snapshot;
   const talks = session.questTalks;
-  const place = {
-    kind: 'osmId' in menu ? ('poi' as const) : ('stop' as const),
-    segmentId:
-      'osmId' in menu
-        ? poiSegmentId(menu, session.route.id)
-        : (session.content.network?.segments.find((segment) =>
-            segment.stops.some((stop) => stop === menu),
-          )?.id ?? session.route.id),
-    id: menu.id,
-  };
-  const targetIds =
-    questMapMarks(session.content.quests, snapshot.questLog, session.seasonId).find(
-      (mark) => mark.kind === 'target' && samePlace(mark.place, place),
-    )?.questIds ?? [];
+  const targetIds = session.questTargetIds;
   return (
     <div className="stop-quests">
       {talks.length > 0 && (
@@ -88,7 +75,9 @@ export function StopQuests({ focusMenu }: { focusMenu: () => void }) {
                 {t('questUi.reward')}: {money(quest.rewardVnd)}
               </p>
               {quest.keepsakeIds.map((id) => (
-                <p key={id}>{t(`keepsake.${id}` as MessageKey)}</p>
+                <p key={id}>
+                  {t('questUi.keepsake').replace('{name}', t(`keepsake.${id}` as MessageKey))}
+                </p>
               ))}
               <ul>
                 {quest.steps

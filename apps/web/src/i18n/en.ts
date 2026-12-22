@@ -1,6 +1,21 @@
 import { questsEn } from './quests.en';
 import type { vi } from './vi';
 export const en: Record<keyof typeof vi, string> = {
+  'questUi.keepsake': 'Keepsake: {name}',
+  'questUi.log': 'Quest log',
+  'questUi.empty': 'Find ❗ at a stop to hear a request.',
+  'questUi.abandon': 'Abandon',
+  'questUi.confirm': 'Abandon this quest?',
+  'questUi.yes': 'Confirm abandon',
+  'questUi.cancel': 'Keep quest',
+  'questUi.doneCount': 'Completed this trip: {count}',
+  'questUi.count': '{count}/{max} quests',
+  'questUi.carrying': 'Cargo on board',
+  'questUi.completed': 'Completed',
+  'questUi.current': 'In progress',
+  'questUi.target': 'Quest destination',
+  'questUi.offerMark': 'Request available',
+
   ...questsEn,
   'questUi.talk': 'Talk',
   'questUi.reward': 'Reward',

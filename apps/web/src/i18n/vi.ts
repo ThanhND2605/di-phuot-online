@@ -1,5 +1,20 @@
 import { questsVi } from './quests.vi';
 export const vi = {
+  'questUi.keepsake': 'Kỷ vật: {name}',
+  'questUi.log': 'Sổ nhiệm vụ',
+  'questUi.empty': 'Tìm dấu ❗ tại điểm dừng để nghe lời nhờ.',
+  'questUi.abandon': 'Bỏ việc',
+  'questUi.confirm': 'Bạn muốn bỏ việc này?',
+  'questUi.yes': 'Đồng ý bỏ',
+  'questUi.cancel': 'Giữ lại',
+  'questUi.doneCount': 'Đã xong trong chuyến: {count}',
+  'questUi.count': '{count}/{max} việc',
+  'questUi.carrying': 'Hàng đang chở',
+  'questUi.completed': 'Đã xong',
+  'questUi.current': 'Đang làm',
+  'questUi.target': 'Nơi làm nhiệm vụ',
+  'questUi.offerMark': 'Có người nhờ việc',
+
   'questUi.talk': 'Nói chuyện',
   'questUi.reward': 'Tiền thưởng',
   'questUi.accept': 'Nhận',

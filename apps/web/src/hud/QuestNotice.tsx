@@ -53,7 +53,9 @@ export function QuestNotice({
             (session.content.quests.find((quest) => quest.id === reward.questId)?.rewardVnd ??
               0) && <p>{t('questUi.damaged')}</p>}
           {reward.keepsakeIds.map((id) => (
-            <p key={id}>{t(`keepsake.${id}` as MessageKey)}</p>
+            <p key={id}>
+              {t('questUi.keepsake').replace('{name}', t(`keepsake.${id}` as MessageKey))}
+            </p>
           ))}
         </div>
       ))}

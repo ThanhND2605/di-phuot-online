@@ -1,3 +1,4 @@
+import { attachQuestMarks } from './quest-map-marks';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { createLocalProjection, sampleRouteAt } from '@phuot/shared';
 import type { NetPos } from '@phuot/shared';
@@ -44,6 +45,7 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
     let failed = false;
     let loaded = false;
     let map: LibreMap | undefined;
+    let clearQuestMarks: (() => void) | undefined;
     let marker: Marker | undefined;
     const friendMarkers = new Map<string, Marker>();
     let removeProtocol: (() => void) | undefined;
@@ -129,6 +131,7 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
           }
           try {
             addMapLayers(map, roadNetwork, haGiangRoute, pois);
+            clearQuestMarks = attachQuestMarks(map, libre, context, slot.current ?? host);
             const dot = document.createElement('div');
             dot.className = 'hud-map-player';
             marker = new libre.Marker({ element: dot }).setLngLat(coordinates()).addTo(map);
@@ -189,6 +192,7 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
       for (const dot of friendMarkers.values()) dot.remove();
       friendMarkers.clear();
       marker?.remove();
+      clearQuestMarks?.();
       map?.remove();
       removeProtocol?.();
     };

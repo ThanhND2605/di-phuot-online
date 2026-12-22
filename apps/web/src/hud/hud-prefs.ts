@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 // Keep this historical catalogue unchanged when introducing future actions.
 const V1_IDS = ['backpack', 'photo', 'music', 'chat', 'autopilot', 'map'] as const;
-export const HUD_IDS = [...V1_IDS] as const;
+export const HUD_IDS = [...V1_IDS, 'quests'] as const;
 export type HudActionId = (typeof HUD_IDS)[number];
 export const DEFAULT_PINS: readonly HudActionId[] = ['backpack', 'photo', 'music', 'chat'];
 export const HUD_PINS_KEY = 'phuot.hudPins';

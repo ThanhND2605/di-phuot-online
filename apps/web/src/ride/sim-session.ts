@@ -759,8 +759,8 @@ export class SimSession {
   get seed() {
     return this.tripSeed;
   }
-  private readonly hudOverlays = new Set<'menu' | 'map'>();
-  setHudOverlay(id: 'menu' | 'map', open: boolean) {
+  private readonly hudOverlays = new Set<'menu' | 'map' | 'quests'>();
+  setHudOverlay(id: 'menu' | 'map' | 'quests', open: boolean) {
     if (this.hudOverlays.has(id) === open) return;
     if (open) this.hudOverlays.add(id);
     else this.hudOverlays.delete(id);
@@ -839,6 +839,15 @@ export class SimSession {
             this.ride.segmentId),
       id: target.id,
     };
+  }
+
+  get questTargetIds(): string[] {
+    const place = this.questPlace(this.menu);
+    return place
+      ? (questMapMarks(this.content.quests, this.questLog, this.seasonId).find(
+          (mark) => mark.kind === 'target' && samePlace(mark.place, place),
+        )?.questIds ?? [])
+      : [];
   }
 
   get questTalks(): { questId: string; stepId: string }[] {

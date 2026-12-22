@@ -1,3 +1,4 @@
+import { QuestLogPanel } from './QuestLogPanel';
 import { QuestNotice } from './QuestNotice';
 import { TandemHud } from './TandemHud';
 import { useStore } from 'zustand';
@@ -655,13 +656,15 @@ function DataCredits() {
 export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   useLocale();
   const pins = useHudPins();
+  const [questsOpen, setQuestsOpen] = useState(false);
+  const closeQuests = useCallback(() => setQuestsOpen(false), []);
   const [bigMap, setBigMap] = useState(false);
   const closeBigMap = useCallback(() => setBigMap(false), []);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       const current = useGameStore.getState();
       if (
-        event.code !== 'KeyN' ||
+        (event.code !== 'KeyN' && event.code !== 'KeyJ') ||
         event.repeat ||
         event.defaultPrevented ||
         !current ||
@@ -675,7 +678,8 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
       )
         return;
       event.preventDefault();
-      setBigMap(true);
+      if (event.code === 'KeyJ') setQuestsOpen(true);
+      else setBigMap(true);
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -744,6 +748,15 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
       label: 'hud.autopilotAction',
       run: () => state?.session.toggleAutopilot(),
       pressed: state?.autopilotOn,
+      disabled: Boolean(state?.session.pausedExceptHudOverlay),
+    },
+    {
+      id: 'quests',
+      icon: '📜',
+      key: 'J',
+      label: 'questUi.log',
+      run: () => setQuestsOpen(true),
+      badge: state?.questLog.active.length,
       disabled: Boolean(state?.session.pausedExceptHudOverlay),
     },
   ];
@@ -842,7 +855,9 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
                         ? 'music-entry'
                         : action.id === 'map'
                           ? 'map-entry'
-                          : 'autopilot-entry'
+                          : action.id === 'quests'
+                            ? 'quests-entry'
+                            : 'autopilot-entry'
                   }
                   aria-expanded={action.id === 'music' ? musicOpen : undefined}
                   onClick={action.id === 'music' ? () => setMusicOpen(!musicOpen) : action.run}
@@ -864,6 +879,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
       </div>
       {room && !finished && !cutscene && <GroupChat room={room} pinHost={pinHost} />}
       {room && !finished && !cutscene && <GroupPhotoHud room={room} />}
+      {questsOpen && <QuestLogPanel close={closeQuests} />}
       {bigMap && <BigMap friends={group.friends} close={closeBigMap} session={state?.session} />}
       <RescueOverlay />
       {rescuing && stats.failed && (

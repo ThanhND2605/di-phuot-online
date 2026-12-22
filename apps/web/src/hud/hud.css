@@ -3014,3 +3014,82 @@
     width: calc(100vw - 24px);
   }
 }
+
+.quest-log {
+  width: min(640px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.quest-log-entry {
+  border-top: 1px solid #87623b;
+  padding: 12px 0;
+}
+.quest-log-entry li {
+  margin-block: 8px;
+}
+.quest-map-mark {
+  pointer-events: none;
+  border-radius: 8px;
+  background: #fff7dc;
+  color: #704413;
+  font-size: 20px;
+  font-weight: bold;
+  padding: 0 5px;
+  text-shadow: 0 1px white;
+}
+.hud-map-player {
+  z-index: 2;
+}
+.quests-entry {
+  order: 7;
+}
+
+.quest-notice-floating {
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 80;
+}
+.quest-notice-floating > .poi-button {
+  position: sticky;
+  bottom: 0;
+  background: #fff2db;
+}
+.hud:has(.photo-mode) .quest-notice-floating {
+  top: 110px;
+  max-height: calc(100dvh - 500px);
+}
+@media (max-width: 600px) {
+  .quest-notice-floating {
+    top: 300px;
+    bottom: auto;
+    max-height: calc(100dvh - 620px);
+    gap: 4px;
+    padding: 8px;
+  }
+  .quest-notice-floating p {
+    margin: 4px 0;
+  }
+  .hud:has(.photo-mode) .quest-notice-floating {
+    top: 110px;
+    bottom: auto;
+    max-height: 230px;
+  }
+}
+
+@media (max-width: 600px) {
+  .hud:has(.quest-notice-floating):not(:has(.photo-mode)) .poi-prompts {
+    top: auto;
+    bottom: 64px;
+    max-height: 44px;
+    overflow-y: auto;
+    gap: 4px;
+  }
+  .hud:has(.quest-notice-floating):not(:has(.photo-mode)) .poi-prompts .poi-button {
+    font-size: 12px;
+    padding: 4px;
+  }
+  .hud:has(.quest-notice-floating):not(:has(.photo-mode)) .hud-footer > span {
+    display: none;
+  }
+}

@@ -509,6 +509,7 @@ export type { PoiBuildingDef, PoiBuildingPlacement } from './poi/buildings.ts';
 export { parseQuests } from './quest/schema.ts';
 export {
   MAX_ACTIVE_QUESTS,
+  questRewardVnd,
   createQuestLog,
   isWithinWindow,
   questOffersAt,

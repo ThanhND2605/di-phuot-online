@@ -200,13 +200,17 @@ export function applyQuestEvent(
       result.rewards.push({
         questId: quest.id,
         keepsakeIds,
-        moneyVnd: progress.damaged
-          ? Math.ceil(quest.rewardVnd / 2 / REWARD_STEP_VND) * REWARD_STEP_VND
-          : quest.rewardVnd,
+        moneyVnd: questRewardVnd(quest, progress.damaged),
       });
     }
   }
   return result;
+}
+
+export function questRewardVnd(quest: Pick<Quest, 'rewardVnd'>, damaged: boolean): number {
+  return damaged
+    ? Math.ceil(quest.rewardVnd / 2 / REWARD_STEP_VND) * REWARD_STEP_VND
+    : quest.rewardVnd;
 }
 
 export function recordQuestCrash(
