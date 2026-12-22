@@ -1,6 +1,6 @@
 # Thiết kế hộ chiếu cột mốc và tài khoản (T19)
 
-Phạm vi theo `SPEC.md`, mục 13:
+Phạm vi theo `docs/spec-archive.md`, mục 13:
 
 - Đóng dấu khi tới điểm dừng, lưu dấu vào Supabase.
 - Tạo tài khoản email + mật khẩu bằng cách nâng cấp tài khoản ẩn danh, **giữ nguyên user id**.
