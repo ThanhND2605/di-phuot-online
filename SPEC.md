@@ -10,7 +10,7 @@
 
 | Task | Nội dung | Trạng thái |
 |---|---|---|
-| **T34** | Nhiệm vụ giúp người dân (mục 7) | Đang làm: N1 xong (test chấp nhận), tiếp theo N2 |
+| **T34** | Nhiệm vụ giúp người dân (mục 7) | Đang làm: N1, N2 xong (luật nhiệm vụ), tiếp theo N3 |
 | **T35** | Âm thanh thế giới và còi xe (mục 8.1) | Duyệt ý tưởng 2026-12-22 |
 | **T36** | Đường có sự sống: người, vật nuôi, xe ngược chiều (mục 8.2) | Duyệt 2026-12-22, đã chốt luật va chạm |
 | **T37** | Khoảnh khắc hiếm: biển mây, cầu vồng... (mục 8.3) | Duyệt ý tưởng 2026-12-22 |
@@ -155,7 +155,7 @@ Ba nhiệm vụ nên chuyển điểm nhận hoặc điểm ghé sang quán/home
 Logic làm test trước; người viết code không sửa test. T34 không sửa `world/`, T33 (phần 3D) không sửa `hud/`, để hai việc chạy song song không đụng nhau.
 
 - [x] **N1 (M2):** test chấp nhận cho luật nhiệm vụ trong `shared/src/quest`: schema, nhận, từng loại bước, chuỗi, bỏ, balo đầy, thưởng đúng một lần, tối đa 3 việc.
-- [ ] **N2 (M2):** code cho N1, không sửa test.
+- [x] **N2 (M2):** code cho N1, không sửa test.
 - [ ] **N3 (M1/M2):** 12 nhiệm vụ và kỷ vật trong `packages/content`, lời thoại Việt/Anh. Test: địa điểm có thật, tới được trên mạng đường, giờ/mùa có thể xảy ra.
 - [ ] **N4:** lưu và nối vào game.
   - [ ] N4a (M2, test trước): tiến độ lưu trong save (trường tuỳ chọn, save cũ vẫn đọc được); kỷ vật lưu riêng trên máy, không mất khi đi chuyến mới.
