@@ -74,3 +74,23 @@ Bất biến: `pois` sắp xếp theo `distM` tăng dần, `id` không trùng, `
 - Hết xăng giữa đường: nút "Gọi người tiếp xăng" (`callRescue`).
 - Mini-map: chấm nhỏ cho POI theo loại.
 - Phong cách theo HUD T07; mọi chữ qua i18n.
+
+## Mẫu phong cách công trình
+
+Công trình procedural dùng bảng pastel cream/mint/coral/blue trong `world/buildings/style.ts`:
+ tường thấp 2,2 m, mái lớn với diềm dày 0,42 m và đỉnh thu nhỏ tạo cảm giác vát.
+Footprint là nửa chiều rộng/sâu của catalog; mọi chi tiết phải nằm trong giới hạn đó.
+Mặt tiền là +Z cục bộ; từ heading route-local đổi sang Three bằng `Math.PI - headingRad`.
+Nền đá neo dưới điểm đất thấp nhất của chín mẫu footprint; bệ kéo lên mặt sàn cao hơn mép đất
+cao nhất để che dốc và tránh đất xuyên bàn ghế. Chờ đủ terrain mới hiện.
+Biển tròn nhỏ 65% ở `placement.sign`; biển thị trấn và POI chưa có model giữ nguyên.
+
+Cột bơm, nồi, trà và hình học bàn ghế dùng trực tiếp `createProp` của T30; bàn ghế đổi
+sang màu nhựa pastel riêng trong tài nguyên model. Bake màu vào vertex rồi gộp phần chính
+và chi tiết thành InstancedMesh dùng Lambert, không tạo vật liệu cho từng POI.
+Bộ bàn ghế phụ, trà và gân mái ẩn khi SceneryDetail ≤ 0,5; luôn giữ một bộ bàn ghế, silhouette và vật cản.
+Để thêm model: bổ sung factory và khóa vào `buildingModels`, dùng kích thước catalog,
+kiểm tra footprint và hướng mặt tiền; cùng danh sách hỗ trợ điều khiển biển, vật cản và exclusion.
+Không dùng random để các thành viên nhìn cùng bố cục.
+
+Homestay dùng tường đất vàng nâu, mái ngói xám có gờ và hiên gỗ; tiệm sửa xe dùng mái tôn pastel, lốp và hộp đồ nghề T30. Đèn lồng, chậu hoa, rào đá và gân mái tôn thuộc phần chi tiết (ẩn khi SceneryDetail ≤ 0,5).

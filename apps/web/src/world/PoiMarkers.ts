@@ -18,6 +18,8 @@ import {
 import type { Camera } from 'three';
 import { getLocale, subscribe, type Locale } from '../i18n/locale-store';
 import { placeName } from '../i18n/place-name';
+import type { PoiBuildingPlacement } from '@phuot/shared';
+import { buildingSign } from './PoiBuildingLayer';
 import { TERRAIN_CARVE } from './terrain-config';
 
 const colors: Record<PoiKind, string> = {
@@ -37,6 +39,7 @@ type Marker = {
   kind: PoiKind;
   row: number;
   large: boolean;
+  scale?: number;
 };
 
 /** Build signs without a canvas so placement and selection share the same tested data. */
@@ -44,8 +47,10 @@ export function buildPoiMarkers(
   network: RoadNetwork,
   mainSegmentId: string,
   pois: readonly Poi[],
+  placements: readonly PoiBuildingPlacement[] = [],
 ): Marker[] {
   const projection = createLocalProjection(network.origin);
+  const buildings = new Map(placements.map((p) => [p.poiId, p]));
   let row = 0;
   return network.segments.flatMap((segment) => {
     const entries = [
@@ -85,6 +90,7 @@ export function buildPoiMarkers(
         kind: p.kind,
         row: p.row,
         large: p.large,
+        ...(!p.large && buildings.has(p.id) ? buildingSign(buildings.get(p.id)!) : {}),
       };
     });
   });
@@ -170,11 +176,12 @@ export class PoiMarkers {
     poiSegmentId: string,
     pois: readonly Poi[],
     telemetry?: HTMLElement | null,
+    placements: readonly PoiBuildingPlacement[] = [],
   ) {
     this.telemetry = telemetry;
     this.stops = network.segments.flatMap((segment) => segment.stops);
     this.segments = new Map(network.segments.map((segment) => [segment.id, segment]));
-    this.markers = buildPoiMarkers(network, poiSegmentId, pois);
+    this.markers = buildPoiMarkers(network, poiSegmentId, pois, placements);
     this.posts = new InstancedMesh(
       new CapsuleGeometry(0.16, 2.7, 4, 8),
       new MeshLambertMaterial({ color: '#bd9470' }),
@@ -262,17 +269,17 @@ export class PoiMarkers {
       const ground = this.heights[index];
       if (ground === undefined || !Number.isFinite(ground)) return;
       const obj = this.transform;
-      obj.position.set(p.x, ground + 1.4, p.z);
+      obj.position.set(p.x, ground + 1.4 * (p.scale ?? 1), p.z);
       obj.quaternion.identity();
-      obj.scale.set(1, 1, 1);
+      obj.scale.setScalar(p.scale ?? 1);
       obj.updateMatrix();
       this.posts.setMatrixAt(postCount++, obj.matrix);
-      obj.position.y = ground + (p.large ? 3 : 2.8);
+      obj.position.y = ground + (p.large ? 3 : 2.8) * (p.scale ?? 1);
       const facing = Math.atan2(camera.position.x - p.x, camera.position.z - p.z);
       obj.position.x += Math.sin(facing) * 0.2;
       obj.position.z += Math.cos(facing) * 0.2;
       obj.rotation.set(0, Math.atan2(camera.position.x - p.x, camera.position.z - p.z), 0);
-      obj.scale.setScalar(p.large ? 1.5 : 1.05);
+      obj.scale.setScalar((p.large ? 1.5 : 1.05) * (p.scale ?? 1));
       obj.updateMatrix();
       const mesh = this.boards.get(p.kind)!;
       const slot = counts[p.kind]++;
