@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { QuestLogSchema } from '../quest/log.ts';
 import { CharacterLookSchema } from '../character/look.ts';
 import { SeasonIdSchema } from '../season/season.ts';
 import { SIM_CONSTANTS } from '../sim/types.ts';
@@ -107,6 +108,7 @@ export const SaveGameSchema = z
     seasonId: SeasonIdSchema.optional(),
     character: CharacterLookSchema.optional(),
     tandem: TandemSaveSchema.optional(),
+    quests: QuestLogSchema.optional(),
     sim: SimStateSchema,
     ride: z
       .object({

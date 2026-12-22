@@ -132,52 +132,68 @@ export async function takePhoto(
   const game = useGameStore.getState();
   if (!game?.session.photo || usePhotoStore.getState().status === 'capturing') return;
   const poseId = game.session.photo.poseId;
+  const shot = game.session.questShot(poseId);
   usePhotoStore.setState({ status: 'capturing', error: undefined });
   try {
-    const { filterId, frameId } = usePhotoStore.getState();
-    const filter = photoOptions.filters.find((item) => item.id === filterId);
-    const frame = photoOptions.frames.find((item) => item.id === frameId);
-    if (!renderer || !filter || !frame) throw new Error('Photo renderer unavailable');
-    const { session, sim } = game;
-    const distM = game.km * 1000;
-    const label = photoLabel({
-      stops: session.route.stops,
-      distM,
-      clockMin: sim.clockMin,
-      startWeekday: sim.startWeekday,
-    });
-    const createdAt = Date.now();
-    const metaBase = {
-      id: uniqueId(),
-      tripId: albumTripId(session),
-      createdAt,
-      clockMin: sim.clockMin,
-      distM,
-      stopId: label.stopId,
-      poseId,
-      filterId,
-      frameId,
+    const capture = async () => {
+      try {
+        const { filterId, frameId } = usePhotoStore.getState();
+        const filter = photoOptions.filters.find((item) => item.id === filterId);
+        const frame = photoOptions.frames.find((item) => item.id === frameId);
+        if (!renderer || !filter || !frame) throw new Error('Photo renderer unavailable');
+        const { session, sim } = game;
+        const distM = game.km * 1000;
+        const label = photoLabel({
+          stops: session.route.stops,
+          distM,
+          clockMin: sim.clockMin,
+          startWeekday: sim.startWeekday,
+        });
+        const createdAt = Date.now();
+        const metaBase = {
+          id: uniqueId(),
+          tripId: albumTripId(session),
+          createdAt,
+          clockMin: sim.clockMin,
+          distM,
+          stopId: label.stopId,
+          poseId,
+          filterId,
+          frameId,
+        };
+        const { blob, width, height } = await renderPhoto({
+          ...renderer(),
+          filterCss: filter.css,
+          frame,
+          lines: format(label),
+          attribution,
+        });
+        return { blob, width, height, metaBase, label, createdAt };
+      } catch {
+        usePhotoStore.setState({ error: 'capture' });
+        return undefined;
+      }
     };
-    const { blob, width, height } = await renderPhoto({
-      ...renderer(),
-      filterCss: filter.css,
-      frame,
-      lines: format(label),
-      attribution,
-    });
-    const meta: PhotoMeta = { ...metaBase, width, height };
-    downloadBlob(
-      blob,
-      `phuot-chibi-${label.stopId ?? `km${label.km}`}-${timestamp(new Date(createdAt))}.png`,
-    );
-    await initAlbum();
-    await enqueue(async () => {
-      const result = await savePhoto(usePhotoStore.getState().album, meta, blob);
-      if (result.ok) usePhotoStore.setState({ album: result.photos, persisted: result.persisted });
-      else usePhotoStore.setState({ error: result.reason });
-    });
-  } catch {
-    usePhotoStore.setState({ error: 'capture' });
+    const captured = await capture();
+    if (!captured) return;
+    if (shot) game.session.recordQuestShot(shot);
+    const { blob, width, height, metaBase, label, createdAt } = captured;
+    try {
+      const meta: PhotoMeta = { ...metaBase, width, height };
+      downloadBlob(
+        blob,
+        `phuot-chibi-${label.stopId ?? `km${label.km}`}-${timestamp(new Date(createdAt))}.png`,
+      );
+      await initAlbum();
+      await enqueue(async () => {
+        const result = await savePhoto(usePhotoStore.getState().album, meta, blob);
+        if (result.ok)
+          usePhotoStore.setState({ album: result.photos, persisted: result.persisted });
+        else usePhotoStore.setState({ error: result.reason });
+      });
+    } catch {
+      usePhotoStore.setState({ error: 'capture' });
+    }
   } finally {
     usePhotoStore.setState({ status: 'idle' });
   }

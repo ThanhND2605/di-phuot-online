@@ -1,10 +1,12 @@
+import { attachQuestMarks, questCoordinates } from './quest-map-marks';
 import { useContext, useEffect, useRef, useState } from 'react';
-import { createLocalProjection, sampleRouteAt } from '@phuot/shared';
+import { createLocalProjection, sampleRouteAt, questMapMarks } from '@phuot/shared';
 import type { Map as LibreMap, Marker } from 'maplibre-gl';
 import type { SimSession } from '../ride/sim-session';
 import type { FriendRide } from '../net/group-ride-sync';
 import { friendColor, sampleRemoteRider } from '../world/RemoteRiders';
-import { t } from '../i18n';
+import { useGameStore } from '../state/game-store';
+import { t, type MessageKey } from '../i18n';
 import { MiniMapContext, addMapLayers, mapProtocol, OPEN_FREE_MAP_STYLE_URL } from './map-shared';
 
 export function BigMap({
@@ -17,6 +19,17 @@ export function BigMap({
   session: SimSession | undefined;
 }) {
   const context = useContext(MiniMapContext);
+  const log = useGameStore((state) => state?.questLog);
+  const targets =
+    session && log && context
+      ? questMapMarks(session.content.quests, log, session.seasonId)
+          .filter((mark) => mark.kind === 'target')
+          .flatMap((mark) => {
+            const coordinates = questCoordinates(mark.place, context);
+            return coordinates ? mark.questIds.map((id) => ({ id, coordinates })) : [];
+          })
+      : [];
+  const flyQuest = useRef<((point: [number, number]) => void) | undefined>(undefined);
   const dialog = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const latest = useRef(friends);
@@ -100,6 +113,7 @@ export function BigMap({
     let disposed = false;
     let failed = false;
     let map: LibreMap | undefined;
+    let clearQuestMarks: (() => void) | undefined;
     let self: Marker | undefined;
     let release: (() => void) | undefined;
     let timer: ReturnType<typeof setInterval> | undefined;
@@ -132,6 +146,7 @@ export function BigMap({
           },
           transformRequest: (url) => ({ url: /^https?:/.test(url) ? `hud-big-map://${url}` : url }),
         });
+        flyQuest.current = (point) => map?.flyTo({ center: point, zoom: 14 });
         map.addControl(new libre.NavigationControl({ showCompass: false }));
         // Consume resource errors before and after load: tiles, glyphs and sprites
         // can fail while a valid style is still loading. The 20s load deadline
@@ -155,6 +170,7 @@ export function BigMap({
           if (disposed || failed || !map) return;
           try {
             addMapLayers(map, network, route, pois);
+            clearQuestMarks = attachQuestMarks(map, libre, context, dialog.current ?? host);
             const element = document.createElement('div');
             element.className = 'hud-map-player';
             self = new libre.Marker({ element }).setLngLat(selfPosition()).addTo(map);
@@ -210,8 +226,10 @@ export function BigMap({
       clearInterval(timer);
       paint.current = undefined;
       fly.current = undefined;
+      flyQuest.current = undefined;
       markers.forEach((marker) => marker.remove());
       self?.remove();
+      clearQuestMarks?.();
       map?.remove();
       release?.();
     };
@@ -244,6 +262,23 @@ export function BigMap({
             )}
           </div>
           <aside>
+            <p>★ {t('questUi.target')}</p>
+            <p>! {t('questUi.offerMark')}</p>
+            {targets.length > 0 && (
+              <ul>
+                {targets.map((target) => (
+                  <li key={target.id}>
+                    <button
+                      className="poi-button"
+                      disabled={status !== 'ready'}
+                      onClick={() => flyQuest.current?.(target.coordinates)}
+                    >
+                      ★ {t(`quest.${target.id}.title` as MessageKey)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
             <h3>{t('hud.mapFriends')}</h3>
             <p>
               <span className="big-map-self-key" /> {t('hud.mapSelf')}

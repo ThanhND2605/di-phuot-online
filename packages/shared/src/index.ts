@@ -505,3 +505,47 @@ export {
   placePoiBuildings,
 } from './poi/buildings.ts';
 export type { PoiBuildingDef, PoiBuildingPlacement } from './poi/buildings.ts';
+
+export { parseQuests } from './quest/schema.ts';
+export {
+  MAX_ACTIVE_QUESTS,
+  questRewardVnd,
+  createQuestLog,
+  isWithinWindow,
+  questOffersAt,
+  acceptQuest,
+  questCargoTotals,
+  hasQuestCargo,
+  applyQuestEvent,
+  recordQuestCrash,
+  abandonQuest,
+  questRackLimits,
+} from './quest/logic.ts';
+export type {
+  QuestPlace,
+  QuestWindow,
+  QuestCargo,
+  QuestRiders,
+  QuestRackLimits,
+  QuestCargoTotals,
+  QuestAction,
+  QuestStep,
+  Quest,
+  QuestProgress,
+  QuestLog,
+  QuestAcceptContext,
+  QuestAcceptReason,
+  QuestAcceptResult,
+  QuestEvent,
+  QuestEventContext,
+  QuestReward,
+  QuestEventResult,
+} from './quest/types.ts';
+
+export { parseKeepsakes, KEEPSAKE_KINDS, type Keepsake } from './quest/keepsake.ts';
+
+export { QuestLogSchema, reconcileQuestLog, parseKeepsakeCollection } from './quest/log.ts';
+
+export { questMapMarks, questTalksAt } from './quest/marks.ts';
+export { samePlace } from './quest/logic.ts';
+export type { QuestMapMark } from './quest/types.ts';

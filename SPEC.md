@@ -10,7 +10,7 @@
 
 | Task | Nội dung | Trạng thái |
 |---|---|---|
-| **T34** | Nhiệm vụ giúp người dân (mục 7) | Đã duyệt 2026-12-22, sẵn sàng làm N1 |
+| **T34** | Nhiệm vụ giúp người dân (mục 7) | Đang làm: N1–N5 xong (luật, 12 nhiệm vụ, lời thoại, lưu tiến độ, nối vào phiên chơi, giao diện), tiếp theo N6 (kỷ vật hiện ra) |
 | **T35** | Âm thanh thế giới và còi xe (mục 8.1) | Duyệt ý tưởng 2026-12-22 |
 | **T36** | Đường có sự sống: người, vật nuôi, xe ngược chiều (mục 8.2) | Duyệt 2026-12-22, đã chốt luật va chạm |
 | **T37** | Khoảnh khắc hiếm: biển mây, cầu vồng... (mục 8.3) | Duyệt ý tưởng 2026-12-22 |
@@ -120,47 +120,47 @@ Mục 7.1–7.5 là **đề xuất của Claude**, sửa được trước khi b
 
 | Loại | Xong khi | Dùng hệ thống có sẵn |
 |---|---|---|
-| `deliver` | Mang món hàng tới đúng nơi. Hàng chiếm chỗ, thêm cân trong balo; balo đầy thì không nhận được | Balo, tải trọng, xăng |
+| `deliver` | Mang món hàng tới đúng nơi. Một nhiệm vụ có thể có nhiều món, nhiều nơi giao; hết chỗ thì không nhận được (luật chở ở 7.6) | Balo, tải trọng, xăng |
 | `photo` | Chụp ở đúng nơi, đúng dáng/giờ/mùa. Kiểm tra dữ liệu lúc chụp, **không** nhận dạng hình | Chế độ chụp ảnh |
 | `visit` | Tới nơi và nói chuyện | Điểm dừng |
 | `do` | Làm một việc: ăn món, đi thuyền, nghỉ, ngủ | Menu điểm dừng |
 
 ### 7.3 Phần thưởng
 
-- **Tiền trong chuyến:** 50–200 nghìn mỗi nhiệm vụ. Đủ thấy vui nhưng không xoá nỗi lo tiền (ngân sách đầu chuyến 1,5–3 triệu).
+- **Tiền trong chuyến:** 50–200 nghìn mỗi nhiệm vụ, số tròn nghìn. Đủ thấy vui nhưng không xoá nỗi lo tiền (ngân sách đầu chuyến 1,5–3 triệu).
 - **Kỷ vật giữ mãi:** khăn thổ cẩm, vòng bạc, sticker dán xe, móc khoá treo balo... Đeo hoặc gắn được, bạn cùng nhóm thấy. Mỗi kỷ vật nhận một lần; làm lại nhiệm vụ ở chuyến sau chỉ nhận tiền.
 - Lựa chọn nhân vật đang miễn phí **không bị khoá lại**.
 
-### 7.4 Mười hai nhiệm vụ đợt đầu (nháp)
+### 7.4 Mười hai nhiệm vụ đợt đầu (người dùng duyệt 2026-12-22)
 
 | # | Nhiệm vụ | Nhận → xong | Loại | Kỷ vật |
 |---|---|---|---|---|
 | 1 | **Thư gửi lên cao nguyên.** Bưu tá nhờ mang thư. Nhiệm vụ làm quen | TP Hà Giang → Quản Bạ | deliver | Sticker "Km 0" |
-| 2 | **Mẻ mật ong đầu mùa** | Dốc Bắc Sum → Yên Minh | deliver | |
+| 2 | **Mẻ mật ong đầu mùa** | Dốc Bắc Sum → quán gần Bạch Đích → Yên Minh | deliver | |
 | 3 | **Núi đôi cho bà.** Bà cụ mắt kém muốn cháu có tấm ảnh Cổng trời | Quản Bạ | photo | Móc khoá quả còn |
 | 4 | **Cuốn vở cho lớp học.** Chở sách vở, hàng khá nặng | Yên Minh → Lũng Cú | deliver | Vòng tay chỉ màu |
-| 5 | **Chín khúc cua.** Hoạ sĩ trẻ cần ảnh Dốc Thẩm Mã buổi sớm | Dốc Thẩm Mã, trước 8 giờ | photo | |
+| 5 | **Chín khúc cua.** Hoạ sĩ trẻ cần ảnh Dốc Thẩm Mã buổi sớm | Yên Minh → Dốc Thẩm Mã, 5–8 giờ | photo | |
 | 6 | **Sợi lanh dệt dở.** Mang lanh cho người dệt | Dinh Vương → Đồng Văn | deliver | Khăn thổ cẩm |
 | 7 | **Bát cháo đêm phố cổ.** Ăn cháo ấu tẩu, nghe chủ quán kể chuyện | Đồng Văn, buổi tối | do | |
 | 8 | **Lá cờ trên đỉnh.** Dang tay chụp dưới Cột cờ | Lũng Cú | photo | Sticker Cột cờ |
 | 9 | **Lời nhắn bên sông.** Nhắn người lái thuyền rồi đi thuyền Nho Quế | Đồng Văn → Mã Pí Lèng | visit + do | |
 | 10 | **Hoàng hôn Mã Pí Lèng** | Mã Pí Lèng, 17–18 giờ | photo | Khung ảnh riêng |
-| 11 | **Người trong tấm ảnh cũ.** Chuỗi 4 bước: hỏi thăm qua các bản để trả tấm ảnh | Yên Minh → Đồng Văn → Mèo Vạc → Du Già | visit × 4 | Khung "Ảnh cũ" + nón lá |
-| 12 | **Hạt giống tam giác mạch.** Chỉ mùa `tam-giac-mach` | Mèo Vạc → Du Già | deliver | Hoa cài mũ |
+| 11 | **Người trong tấm ảnh cũ.** Chuỗi 4 bước: hỏi thăm qua các bản để trả tấm ảnh | Yên Minh → Đồng Văn → Mèo Vạc → quán dọc đường → Du Già | visit × 4 | Khung "Ảnh cũ" + nón lá |
+| 12 | **Hạt giống tam giác mạch.** Chỉ mùa `tam-giac-mach` | Mèo Vạc → quán dọc đường → Du Già | deliver | Hoa cài mũ |
 
-Ba nhiệm vụ nên chuyển điểm nhận hoặc điểm ghé sang quán/homestay ở hai quãng dài (mục 3); chọn địa điểm cụ thể ở bước N3.
+Nhiệm vụ 2, 11, 12 có điểm ghé ở quán không tên trên hai quãng dài (mục 3). Nhiệm vụ 4 không nhận được khi đi xe hai người (sách vở chiếm 2 chỗ). Dữ liệu: `packages/content/src/quests.ts`; lời thoại: `apps/web/src/i18n/quests.{vi,en}.ts`.
 
 ### 7.5 Chia việc
 
 Logic làm test trước; người viết code không sửa test. T34 không sửa `world/`, T33 (phần 3D) không sửa `hud/`, để hai việc chạy song song không đụng nhau.
 
-- [ ] **N1 (M2):** test chấp nhận cho luật nhiệm vụ trong `shared/src/quest`: schema, nhận, từng loại bước, chuỗi, bỏ, balo đầy, thưởng đúng một lần, tối đa 3 việc.
-- [ ] **N2 (M2):** code cho N1, không sửa test.
-- [ ] **N3 (M1/M2):** 12 nhiệm vụ và kỷ vật trong `packages/content`, lời thoại Việt/Anh. Test: địa điểm có thật, tới được trên mạng đường, giờ/mùa có thể xảy ra.
-- [ ] **N4:** lưu và nối vào game.
-  - [ ] N4a (M2, test trước): tiến độ lưu trong save (trường tuỳ chọn, save cũ vẫn đọc được); kỷ vật lưu riêng trên máy, không mất khi đi chuyến mới.
-  - [ ] N4b (M2, test trước): nối vào phiên chơi: cân nặng hàng, tiền thưởng, điều kiện ảnh, hành động ở điểm dừng.
-- [ ] **N5 (M2):** giao diện đơn giản: mục nhiệm vụ trong menu điểm dừng, sổ nhiệm vụ, dấu trên bản đồ, thông báo xong việc; i18n; e2e chơi trọn một nhiệm vụ.
+- [x] **N1 (M2):** test chấp nhận cho luật nhiệm vụ trong `shared/src/quest`: schema, nhận, từng loại bước, chuỗi, bỏ, balo đầy, thưởng đúng một lần, tối đa 3 việc.
+- [x] **N2 (M2):** code cho N1, không sửa test.
+- [x] **N3 (M1/M2):** 12 nhiệm vụ và kỷ vật trong `packages/content`, lời thoại Việt/Anh. Test: địa điểm có thật, tới được trên mạng đường, giờ/mùa có thể xảy ra.
+- [x] **N4:** lưu và nối vào game.
+  - [x] N4a (M2, test trước): tiến độ lưu trong save (trường tuỳ chọn, save cũ vẫn đọc được); kỷ vật lưu riêng trên máy, không mất khi đi chuyến mới.
+  - [x] N4b (M2, test trước): nối vào phiên chơi: cân nặng hàng, tiền thưởng, điều kiện ảnh, hành động ở điểm dừng.
+- [x] **N5 (M2):** giao diện đơn giản: mục nhiệm vụ trong menu điểm dừng, sổ nhiệm vụ, dấu trên bản đồ, thông báo xong việc; i18n; e2e chơi trọn một nhiệm vụ.
 - [ ] **N6 (M3):** kỷ vật trên nhân vật, xe, balo; tủ kỷ vật; bạn trong nhóm thấy; ảnh chụp e2e. Làm sau phần 3D của T33 nếu đụng file.
 - [ ] **N7:** review đối kháng, checklist chơi thử.
 
@@ -174,7 +174,16 @@ Không cần thư viện hay bảng dữ liệu mới. Đồng bộ kỷ vật t
 - Đang chở hàng nhiệm vụ thì **không "đi nhanh"** được. Bỏ nhiệm vụ thì đi nhanh lại được.
 - **Ngã nặng khi chở hàng:** giảm nửa tiền thưởng, vẫn được kỷ vật.
 
-**Đề xuất, chưa hỏi:** về đích khi còn nhiệm vụ dở thì nhiệm vụ kết thúc theo chuyến, chuyến sau nhận lại được.
+- **Được chở nhiều hàng**, miễn là hợp sức chở: đi một mình chở được nhiều, xe hai người chở ít hơn, có phân loại hàng cồng kềnh.
+- Hàng lên xe ngay khi nhận. Mùa chỉ xét lúc nhận. Việc đã xong không nhận lại trong cùng chuyến. Bỏ rồi nhận lại thì hàng như mới.
+
+**Con số cụ thể (Claude đề xuất):**
+- Hàng **nhỏ** nằm trong balo, theo giới hạn 40 lít, 15 kg.
+- Hàng **cồng kềnh** chằng lên xe, mỗi món chiếm 1–3 chỗ. Một mình: 3 chỗ, 40 kg. Xe hai người: mỗi người 1 chỗ, 15 kg.
+- Đang chở nhiều rồi mới ghép đôi thì không mất hàng, chỉ không nhận thêm hàng cồng kềnh tới khi đủ chỗ.
+- Giảm nửa tiền thì làm tròn lên nghìn đồng.
+
+**Người dùng chốt 2026-12-22:** về đích khi còn nhiệm vụ dở thì nhiệm vụ kết thúc theo chuyến, chuyến sau nhận lại được.
 
 ## 8. Thế giới sống động (T35, T36, T37)
 

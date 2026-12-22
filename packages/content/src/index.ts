@@ -23,3 +23,5 @@ export { rentalPoints } from './rentals.ts';
 
 export { poiBuildingCatalog } from './poi-buildings.ts';
 export { stopLandmarks, stopLandmarkSites } from './stop-landmarks.ts';
+
+export { quests, keepsakes } from './quests.ts';
