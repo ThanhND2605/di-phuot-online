@@ -1,0 +1,177 @@
+import { keepsakes } from '@phuot/content';
+import { sanitizeWorn } from '@phuot/shared';
+import {
+  BoxGeometry,
+  BufferGeometry,
+  Color,
+  ConeGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
+  Group,
+  Mesh,
+  MeshLambertMaterial,
+  SphereGeometry,
+  TorusGeometry,
+} from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+export const EMPTY_KEEPSAKES: readonly string[] = [];
+
+export const cleanKeepsakes = (ids: readonly string[]) => sanitizeWorn(ids, keepsakes);
+
+/** One coloured mesh per item. All GPU resources belong to this attachment set. */
+export function createKeepsakeModels(ids: readonly string[]) {
+  const items = new Map<string, Group>();
+  const material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+  const geometries: BufferGeometry[] = [];
+  for (const id of cleanKeepsakes(ids)) {
+    const root = new Group();
+    root.name = id;
+    const pieces: BufferGeometry[] = [];
+    const add = (geometry: BufferGeometry, color: string, x = 0, y = 0, z = 0) => {
+      const g = geometry.toNonIndexed();
+      geometry.dispose();
+      g.deleteAttribute('uv');
+      g.translate(x, y, z);
+      const c = new Color(color);
+      const colors = new Float32Array(g.getAttribute('position').count * 3);
+      for (let i = 0; i < colors.length; i += 3) {
+        colors[i] = c.r;
+        colors[i + 1] = c.g;
+        colors[i + 2] = c.b;
+      }
+      g.setAttribute('color', new Float32BufferAttribute(colors, 3));
+      pieces.push(g);
+    };
+    const box = (c: string, x: number, y: number, z: number, w: number, h: number, d: number) =>
+      add(new BoxGeometry(w, h, d), c, x, y, z);
+    if (id.startsWith('sticker-')) {
+      box('#fff5df', 0, 0, 0, 0.22, 0.25, 0.012);
+      if (id === 'sticker-km-0') {
+        box('#ed796c', 0, 0.075, 0.009, 0.18, 0.065, 0.012);
+        box('#667c83', 0, -0.045, 0.009, 0.08, 0.018, 0.012);
+      } else {
+        box('#d96d65', 0, 0, 0.009, 0.2, 0.23, 0.012);
+        box('#ffe3a0', -0.025, 0, 0.019, 0.02, 0.18, 0.012);
+        box('#ffe3a0', 0.025, 0.06, 0.019, 0.1, 0.065, 0.012);
+        box('#ffe3a0', 0, -0.085, 0.019, 0.12, 0.025, 0.012);
+      }
+    } else if (id === 'moc-khoa-qua-con') {
+      const tether = new BoxGeometry(0.17, 0.012, 0.012);
+      tether.rotateY(-0.3);
+      add(tether, '#ffe3a0', -0.08, -0.03, -0.025);
+      add(new TorusGeometry(0.035, 0.008, 4, 8), '#ffe3a0', 0, -0.03);
+      add(new SphereGeometry(0.09, 4, 3), '#e48d9b', 0, -0.17);
+      for (const [i, c] of ['#87c9bf', '#ffe3a0', '#be9bca'].entries())
+        box(c, (i - 1) * 0.045, -0.31, 0, 0.025, 0.17, 0.025);
+      box('#ffe3a0', 0, -0.09, 0, 0.012, 0.08, 0.012);
+    } else if (id === 'vong-tay-chi-mau') {
+      for (const [i, c] of ['#e48d9b', '#ffe3a0', '#87c9bf'].entries()) {
+        const ring = new TorusGeometry(0.097, 0.014, 4, 12);
+        ring.rotateX(Math.PI / 2);
+        add(ring, c, 0, (i - 1) * 0.026);
+      }
+    } else if (id === 'khan-tho-cam') {
+      const ring = new TorusGeometry(0.22, 0.055, 4, 12);
+      ring.rotateX(Math.PI / 2);
+      add(ring, '#bc9bcc');
+      box('#bc9bcc', 0.13, -0.14, -0.22, 0.12, 0.28, 0.045);
+      for (const y of [-0.07, -0.15, -0.23]) box('#ffe3a0', 0.13, y, -0.247, 0.12, 0.018, 0.012);
+    } else if (id === 'non-la') {
+      add(new ConeGeometry(0.61, 0.32, 16, 1, true), '#ead3a0');
+      const rim = new TorusGeometry(0.61, 0.018, 4, 16);
+      rim.rotateX(Math.PI / 2);
+      add(rim, '#c6a576', 0, -0.16);
+    } else if (id === 'hoa-cai-mu') {
+      for (let i = 0; i < 5; i++) {
+        const a = (i * Math.PI * 2) / 5;
+        add(
+          new SphereGeometry(0.065, 6, 4),
+          '#ffe6ad',
+          Math.cos(a) * 0.075,
+          Math.sin(a) * 0.075,
+          0,
+        );
+      }
+      add(new SphereGeometry(0.045, 6, 4), '#e69b79', 0, 0, 0.04);
+    }
+    const geometry = mergeGeometries(pieces);
+    for (const piece of pieces) piece.dispose();
+    if (!geometry) continue;
+    geometries.push(geometry);
+    const mesh = new Mesh(geometry, material);
+    mesh.castShadow = true;
+    root.add(mesh);
+    items.set(id, root);
+  }
+  return {
+    items,
+    animate(timeS: number, speed: number) {
+      const charm = items.get('moc-khoa-qua-con');
+      if (charm)
+        charm.rotation.z = Math.sin(timeS * 3.4) * (0.06 + Math.min(Math.abs(speed), 12) * 0.009);
+    },
+    dispose() {
+      for (const root of items.values()) {
+        root.removeFromParent();
+        root.clear();
+      }
+      for (const geometry of geometries) geometry.dispose();
+      material.dispose();
+      items.clear();
+    },
+  };
+}
+
+/** Body coordinates match RiderModel; wrist follows the actual articulated hand. */
+export function attachKeepsakes(
+  models: ReturnType<typeof createKeepsakeModels>,
+  body: Group,
+  bike: Group | undefined,
+  wrist: Group,
+  standing: boolean,
+  relaxedArms = standing,
+  tandemFront = false,
+  hairId = '',
+) {
+  let sticker = 0;
+  for (const [id, root] of models.items) {
+    root.rotation.set(0, 0, 0);
+    body.add(root);
+    if (id.startsWith('sticker-')) {
+      if (bike) bike.add(root);
+      root.visible = Boolean(bike);
+      if (sticker === 0) {
+        root.position.set(0, 0.97, 0.672);
+        root.scale.setScalar(0.42);
+      } else {
+        root.position.set(sticker === 1 ? 0.247 : -0.247, 0.72, 0.34);
+        root.rotation.y = sticker === 1 ? Math.PI / 2 : -Math.PI / 2;
+      }
+      sticker++;
+    } else if (id === 'moc-khoa-qua-con') root.position.set(0.34, 1.55, 0.54);
+    else if (id === 'khan-tho-cam') root.position.set(0, 1.69, 0.04);
+    else if (id === 'vong-tay-chi-mau') {
+      wrist.add(root);
+      root.position.set(
+        relaxedArms ? 0 : 0.07,
+        relaxedArms ? -0.39 : -0.21,
+        relaxedArms ? 0 : -0.59,
+      );
+      if (!relaxedArms) root.rotation.x = Math.PI / 2 - 0.25;
+    } else if (id === 'non-la') {
+      root.position.set(standing ? 0 : -0.1, standing ? 2.51 : 1.46, standing ? 0.04 : 0.72);
+      root.scale.setScalar(standing ? 1 : 0.65);
+      if (!standing && tandemFront) root.position.x = -0.58;
+      if (!standing) root.rotation.x = Math.PI / 2;
+    } else if (id === 'hoa-cai-mu') {
+      const buns = standing && hairId === 'twin-buns';
+      root.position.set(
+        buns ? 0.49 : standing ? 0.32 : 0.37,
+        buns ? 2.25 : 2.22,
+        buns ? 0.31 : 0.24,
+      );
+      root.rotation.y = 0.65;
+    }
+  }
+}

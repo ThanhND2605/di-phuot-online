@@ -1,3 +1,4 @@
+import { EMPTY_KEEPSAKES } from '../ride/keepsake-models';
 import { remoteLabelScale } from './remote-label';
 import {
   directedSampleAt,
@@ -192,7 +193,11 @@ export class RemoteRiders {
     camera: Camera,
     poses?: ReadonlyMap<string, string>,
     groundElevM?: (x: number, y: number) => number,
-    members: readonly { userId: string; look?: CharacterLook }[] = [],
+    members: readonly {
+      userId: string;
+      look?: CharacterLook;
+      keepsakes?: readonly string[];
+    }[] = [],
     tandem?: TandemState,
   ) {
     this.friends = friends;
@@ -238,6 +243,8 @@ export class RemoteRiders {
             : 'solo',
         look,
         partner,
+        friend.keepsakes ?? EMPTY_KEEPSAKES,
+        members.find((m) => m.userId === passengerId)?.keepsakes ?? EMPTY_KEEPSAKES,
       );
       const rider = sampleRemoteRider(network, mainSegmentId, friend.motion);
       model.rider.group.visible = Boolean(
@@ -299,6 +306,15 @@ export class RemoteRiders {
       const scale = remoteLabelScale(cameraDistance);
       model.label.scale.set(scale, (scale * 192) / 512, 1);
     }
+  }
+
+  get friendKeepsakes() {
+    return JSON.stringify(
+      [...this.models].map(([userId, model]) => ({
+        userId,
+        keepsakes: model.rider.personalKeepsakes,
+      })),
+    );
   }
 
   get friendLooks() {
