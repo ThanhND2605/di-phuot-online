@@ -828,6 +828,7 @@ export class SimSession {
   }
   questLog: QuestLog = createQuestLog();
   questNotice: QuestNotice | null = null;
+  private readonly pendingKeepsakes = new Set<string>();
 
   private questPlace(target: Poi | RouteStop | undefined): QuestPlace | undefined {
     if (!target) return undefined;
@@ -905,7 +906,7 @@ export class SimSession {
     const place = this.questPlace(this.menu);
     if (!place || !this.applyQuestProgress({ type: 'talk', place }, this.state.clockMin))
       return 'unavailable';
-    this.saveNow();
+    this.saveNow(false);
     this.publish(this.ride);
     return 'success';
   }
@@ -926,7 +927,7 @@ export class SimSession {
   recordQuestShot(shot: QuestShot): void {
     for (const place of shot.places) {
       if (this.applyQuestProgress({ type: 'photo', place, poseId: shot.poseId }, shot.clockMin)) {
-        this.saveNow();
+        this.saveNow(false);
         this.publish(this.ride);
         break;
       }
@@ -955,15 +956,27 @@ export class SimSession {
         this.state.moneyVnd + result.rewards.reduce((sum, reward) => sum + reward.moneyVnd, 0),
     };
     const ids = result.rewards.flatMap((reward) => reward.keepsakeIds);
-    const saved =
-      ids.length === 0 ||
-      (this.groupPersistent && (this.storage.addKeepsakes ?? addKeepsakes)(ids).ok);
-    if (saved && ids.length > 0 && this.groupPersistent) useKeepsakeStore.getState().earned(ids);
+    const saved = this.saveKeepsakes(ids);
     this.questNotice = {
       completed: [...(this.questNotice?.completed ?? []), ...result.completed],
       rewards: [...(this.questNotice?.rewards ?? []), ...result.rewards],
       keepsakesSaved: (this.questNotice?.keepsakesSaved ?? true) && saved,
     };
+    return true;
+  }
+
+  private saveKeepsakes(ids: readonly string[]): boolean {
+    if (!ids.length) return true;
+    if (!this.groupPersistent) return false;
+    for (const id of ids) this.pendingKeepsakes.add(id);
+    try {
+      if (!(this.storage.addKeepsakes ?? addKeepsakes)(ids).ok) return false;
+    } catch {
+      // Keep debt without letting a storage failure cancel the trip save.
+      return false;
+    }
+    for (const id of ids) this.pendingKeepsakes.delete(id);
+    useKeepsakeStore.getState().earned(ids);
     return true;
   }
 
@@ -1165,6 +1178,8 @@ export class SimSession {
     options: { bikeId?: string; realWeather?: boolean; seasonId?: SeasonId } = {},
   ) {
     if (!this.preparing) return;
+    this.saveKeepsakes([...this.pendingKeepsakes]);
+    this.pendingKeepsakes.clear();
     // Mùa của phòng là quyết định chung, không bị lựa chọn cá nhân ghi đè khi chuẩn bị xong.
     // Debug chỉ là mặc định cho chuyến solo mới; lựa chọn rõ ràng của người chơi thắng.
     if (!this.group)
@@ -1281,6 +1296,19 @@ export class SimSession {
     const snapshot = structuredClone(save);
     this.questNotice = null;
     this.questLog = reconcileQuestLog(snapshot.quests ?? createQuestLog(), this.content.quests);
+    this.pendingKeepsakes.clear();
+    if (this.groupPersistent) {
+      const ids = new Set(
+        this.content.quests
+          .filter((quest) => this.questLog.doneIds.includes(quest.id))
+          .flatMap((quest) => quest.keepsakeIds),
+      );
+      if (ids.size) {
+        const owned = (this.storage.loadKeepsakes ?? loadKeepsakes)();
+        // Recover from the existing log without rewearing rewards already collected.
+        this.saveKeepsakes([...ids].filter((id) => !owned.ok || !owned.value.includes(id)));
+      }
+    }
     // The current device choice wins, even when continuing an older trip (solo or group).
     const character = useCharacterStore.getState();
     if (!character.hasLocalChoice && snapshot.character) character.setLook(snapshot.character);
@@ -1337,14 +1365,15 @@ export class SimSession {
     this.publish(this.ride);
   }
 
-  saveNow(): boolean {
-    if (this.preparing || !this.tripId) return false;
+  saveNow(retryKeepsakes = true): boolean {
+    if (this.preparing || !this.tripId || (this.group ? !this.groupPersistent : !this.persistent))
+      return false;
+    // Quest completion already tried once; only later saves retry its debt.
+    if (retryKeepsakes) this.saveKeepsakes([...this.pendingKeepsakes]);
     if (this.group) {
-      if (!this.groupPersistent) return false;
       // A group snapshot owns only the group slot, even if its writer is unavailable.
       this.saveFailed = !this.storage.writeGroup?.(this.group.code, this.toSave());
     } else {
-      if (!this.persistent) return false;
       this.saveFailed = !this.storage.write(this.toSave());
     }
     this.publish(this.ride);
@@ -1424,7 +1453,7 @@ export class SimSession {
     this.schedule(prevDistM, prevWeather, simEvents);
     this.limits = rideLimits(this.state);
     this.refreshParams();
-    if (questCompleted || questAction?.saveAlways) this.saveNow();
+    if (questCompleted || questAction?.saveAlways) this.saveNow(!questCompleted);
     this.publish(this.ride);
     return 'success';
   }
@@ -1697,6 +1726,7 @@ export class SimSession {
     const loadKg =
       packTotals(this.inventory, items).weightKg +
       questCargoTotals(this.questLog, this.content.quests).weightKg;
+    if (role === 'passenger') this.tandem?.publishLoadKg?.(loadKg);
     const result = step(
       this.state,
       {
@@ -1710,7 +1740,8 @@ export class SimSession {
           roadRoughness: 0,
           raining: this.weather.raining,
           hasRaincoat: hasItem(this.inventory, 'raincoat'),
-          loadKg: role === 'driver' ? tandemLoadKg(loadKg, 0) : loadKg,
+          loadKg:
+            role === 'driver' ? tandemLoadKg(loadKg, this.tandem?.partnerLoadKg?.() ?? 0) : loadKg,
         }),
         coldStaminaMul: seasonById(this.seasonId).coldStaminaMul,
       },

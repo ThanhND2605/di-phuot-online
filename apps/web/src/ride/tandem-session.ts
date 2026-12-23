@@ -24,6 +24,8 @@ import {
 export interface TandemBinding {
   state(): TandemState;
   publishBikeState(share: BikeShare): void;
+  publishLoadKg?(kg: number): void;
+  partnerLoadKg?(): number;
 }
 
 export class SupportRide {

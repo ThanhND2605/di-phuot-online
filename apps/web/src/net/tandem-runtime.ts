@@ -38,12 +38,17 @@ type SimLike = Pick<
 export function tandemBridge(store: StoreApi<TandemStoreState>): TandemBridge {
   return {
     snapshotFields: () => {
-      const state = store.getState().session.state;
+      const data = store.getState();
+      const state = data.session.state;
+      const passengerLoadKg = data.passengerLoadKg();
       return state.kind !== 'paired'
         ? {}
         : state.role === 'driver'
           ? { passengerId: state.partnerId, tandemEpoch: state.epoch }
-          : { tandemEpoch: state.epoch };
+          : {
+              tandemEpoch: state.epoch,
+              ...(passengerLoadKg === undefined ? {} : { passengerLoadKg }),
+            };
     },
     isPassenger: () => {
       const state = store.getState().session.state;
@@ -101,6 +106,8 @@ export class TandemRuntime {
     sim.setTandem({
       state: () => store.getState().session.state,
       publishBikeState: (share) => store.getState().publishBikeState(share),
+      publishLoadKg: (kg) => store.getState().publishLoadKg(kg),
+      partnerLoadKg: () => store.getState().partnerLoadKg,
     });
     this.cleanups.push(store.getState().onEffect((effect) => sim.applyTandemEffect(effect)));
     const room = getRoomStore();
