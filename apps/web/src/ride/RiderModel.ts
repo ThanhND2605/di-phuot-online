@@ -1,3 +1,9 @@
+import {
+  attachKeepsakes,
+  cleanKeepsakes,
+  createKeepsakeModels,
+  EMPTY_KEEPSAKES,
+} from './keepsake-models';
 import { DEFAULT_CHARACTER_LOOK, characterColorHex, type CharacterLook } from '@phuot/shared';
 import { createRiderHead } from './rider-look';
 import type { CrashPose } from './crash-animation';
@@ -66,6 +72,57 @@ export class RiderModel {
   private personMaterials = new Set<MeshLambertMaterial>();
 
   private palette?: RiderPalette;
+  private worn: readonly string[] = EMPTY_KEEPSAKES;
+  private ownerKeepsakes: readonly string[] = EMPTY_KEEPSAKES;
+  private partnerKeepsakes: readonly string[] = EMPTY_KEEPSAKES;
+  private decorations?: ReturnType<typeof createKeepsakeModels>;
+  private rearPassenger = false;
+  private tandemFront = false;
+
+  get keepsakes(): readonly string[] {
+    return this.worn;
+  }
+
+  get personalKeepsakes(): readonly string[] {
+    return this.travelPose === 'passenger' || this.travelPose === 'support-ride'
+      ? (this.pillion?.keepsakes ?? EMPTY_KEEPSAKES)
+      : this.keepsakes;
+  }
+
+  setKeepsakes(ids: readonly string[]) {
+    this.ownerKeepsakes = ids;
+    if (this.travelPose === 'passenger' || this.travelPose === 'support-ride') {
+      this.pillion?.applyKeepsakes(ids);
+    } else this.applyKeepsakes(ids);
+  }
+
+  private applyKeepsakes(ids: readonly string[]) {
+    if (
+      ids === this.worn ||
+      (ids.length === this.worn.length && ids.every((id, i) => id === this.worn[i]))
+    )
+      return;
+    const clean = cleanKeepsakes(ids);
+    if (clean.length === this.worn.length && clean.every((id, i) => id === this.worn[i])) return;
+    this.decorations?.dispose();
+    this.worn = clean;
+    this.decorations = clean.length ? createKeepsakeModels(clean) : undefined;
+    this.attachKeepsakes();
+  }
+
+  private attachKeepsakes() {
+    if (!this.decorations) return;
+    attachKeepsakes(
+      this.decorations,
+      this.body,
+      this.rearPassenger ? undefined : this.lean,
+      this.standing || this.rearPassenger ? this.elbows[1]! : this.arms[1]!,
+      this.standing,
+      this.standing || this.rearPassenger,
+      this.tandemFront,
+      this.currentLook.hairId,
+    );
+  }
 
   constructor(palette?: RiderPalette, look: CharacterLook = DEFAULT_CHARACTER_LOOK) {
     this.palette = palette;
@@ -188,6 +245,7 @@ export class RiderModel {
     const stance = this.standing ? 'standing' : 'mounted';
     this.poseId = '__rebuild';
     this.setPose(pose, stance);
+    this.attachKeepsakes();
   }
 
   private material(color: string) {
@@ -222,6 +280,7 @@ export class RiderModel {
     if (this.poseId === poseId && this.standing === standing) return;
     this.poseId = poseId;
     this.standing = standing;
+    this.attachKeepsakes();
     this.fingers.visible = standing && poseId === 'chu-v';
     this.body.position.set(standing ? 0.9 : 0, standing ? -0.15 : 0, 0);
     for (const [index, side] of [-1, 1].entries()) {
@@ -246,7 +305,13 @@ export class RiderModel {
   }
 
   /** Reuse the same person meshes across walking, riding and role changes. */
-  setTravelPose(mode: TravelPose, self: CharacterLook, partner?: CharacterLook) {
+  setTravelPose(
+    mode: TravelPose,
+    self: CharacterLook,
+    partner?: CharacterLook,
+    selfKeepsakes: readonly string[] = this.ownerKeepsakes,
+    partnerKeepsakes: readonly string[] = this.partnerKeepsakes,
+  ) {
     if (
       ((this.travelPose === 'driver' && mode === 'passenger') ||
         (this.travelPose === 'passenger' && mode === 'driver')) &&
@@ -255,22 +320,33 @@ export class RiderModel {
       this.swapAt = performance.now() / 1000;
     this.seenSwap = swapStartedAt;
     this.travelPose = mode;
+    this.ownerKeepsakes = selfKeepsakes;
+    this.partnerKeepsakes = partnerKeepsakes;
     const carried = mode === 'passenger' || mode === 'support-ride';
     const walking = mode === 'walking' || mode === 'waiting-support';
     this.setLook(mode === 'support-ride' ? TAXI_LOOK : carried ? (partner ?? self) : self);
+    this.applyKeepsakes(
+      mode === 'support-ride' ? EMPTY_KEEPSAKES : carried ? partnerKeepsakes : selfKeepsakes,
+    );
     this.lean.visible = !walking;
     if (walking) {
       this.setPose(mode === 'waiting-support' ? 'vay-tay' : null, 'standing');
       this.body.position.x = 0;
     }
     const rearLook = carried ? self : mode === 'driver' ? partner : undefined;
+    if (this.tandemFront !== Boolean(rearLook)) {
+      this.tandemFront = Boolean(rearLook);
+      this.attachKeepsakes();
+    }
     if (rearLook) {
       if (!this.pillion) {
         this.pillion = new RiderModel(undefined, rearLook);
         this.pillion.lean.visible = false;
         this.riderRoot.add(this.pillion.group);
       }
+      this.pillion.rearPassenger = true;
       this.pillion.setLook(rearLook);
+      this.pillion.applyKeepsakes(carried ? selfKeepsakes : partnerKeepsakes);
       this.pillion.group.visible = true;
       // Move the front rider towards the bars and leave a full chibi seat behind.
       this.body.position.z = -0.22;
@@ -289,6 +365,8 @@ export class RiderModel {
   }
 
   animateTravel(speedMps: number, timeS: number) {
+    this.decorations?.animate(timeS, speedMps);
+    this.pillion?.decorations?.animate(timeS, speedMps);
     const elapsed = timeS - this.swapAt;
     if (
       elapsed < 3 &&
@@ -365,6 +443,7 @@ export class RiderModel {
   }
 
   dispose() {
+    this.decorations?.dispose();
     this.pillion?.dispose();
     this.appearance.dispose();
     for (const geometry of this.geometries) geometry.dispose();

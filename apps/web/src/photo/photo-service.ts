@@ -1,4 +1,5 @@
-import { photoOptions } from '@phuot/content';
+import { useKeepsakeStore } from '../state/keepsake-store';
+import { photoOptions, keepsakeFrames } from '@phuot/content';
 import { photoLabel, type PhotoLabel, type PhotoMeta } from '@phuot/shared';
 import { create } from 'zustand';
 import {
@@ -62,9 +63,21 @@ export function setPhotoFilter(id: string): void {
     usePhotoStore.setState({ filterId: id });
 }
 
-export function setPhotoFrame(id: string): void {
-  if (photoOptions.frames.some((frame) => frame.id === id)) usePhotoStore.setState({ frameId: id });
+export function availablePhotoFrames(owned: readonly string[]) {
+  return [...photoOptions.frames, ...keepsakeFrames.filter((frame) => owned.includes(frame.id))];
 }
+export function setPhotoFrame(id: string): void {
+  if (usePhotoStore.getState().status === 'capturing') return;
+  if (availablePhotoFrames(useKeepsakeStore.getState().owned).some((frame) => frame.id === id))
+    usePhotoStore.setState({ frameId: id });
+}
+
+// Keep the stored selection and UI aligned when ownership is refreshed.
+useKeepsakeStore.subscribe(({ owned }) => {
+  const { frameId } = usePhotoStore.getState();
+  if (!availablePhotoFrames(owned).some((frame) => frame.id === frameId))
+    usePhotoStore.setState({ frameId: defaultFrame.id });
+});
 
 let renderer: (() => PhotoRenderer) | undefined;
 export function registerPhotoRenderer(get: () => PhotoRenderer): () => void {
@@ -137,10 +150,15 @@ export async function takePhoto(
   try {
     const capture = async () => {
       try {
-        const { filterId, frameId } = usePhotoStore.getState();
+        const { filterId, frameId: selectedFrameId } = usePhotoStore.getState();
         const filter = photoOptions.filters.find((item) => item.id === filterId);
-        const frame = photoOptions.frames.find((item) => item.id === frameId);
+        const frame =
+          availablePhotoFrames(useKeepsakeStore.getState().owned).find(
+            (item) => item.id === selectedFrameId,
+          ) ?? defaultFrame;
         if (!renderer || !filter || !frame) throw new Error('Photo renderer unavailable');
+        const frameId = frame.id;
+        usePhotoStore.setState({ frameId });
         const { session, sim } = game;
         const distM = game.km * 1000;
         const label = photoLabel({

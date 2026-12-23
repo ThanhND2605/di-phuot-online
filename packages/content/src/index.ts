@@ -11,7 +11,7 @@ export { branchLandmarks, landmarks, LandmarkSchema } from './landmarks.ts';
 export type { LandmarkDef } from './landmarks.ts';
 export { haGiangWater } from './water.ts';
 export { haGiangGuardRails } from './guardrails.ts';
-export { photoOptions } from './photo.ts';
+export { photoOptions, keepsakeFrames } from './photo.ts';
 export { quickReactions } from './chat.ts';
 export type { QuickReaction } from './chat.ts';
 export { haGiangNetwork } from './network.ts';

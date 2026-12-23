@@ -1,3 +1,4 @@
+import { useKeepsakeStore } from '../state/keepsake-store';
 import {
   CHARACTER_GENDERS,
   CHARACTER_COLORS,
@@ -14,13 +15,14 @@ const colorFields = ['shirtColor', 'pantsColor', 'helmetColor'] as const;
 
 export function CharacterPicker() {
   useLocale();
+  const worn = useKeepsakeStore((state) => state.worn);
   const { look, setLook } = useCharacterStore();
   return (
     <section id="character-picker" aria-labelledby="character-title" className="prep-body min-w-0">
       <h3 id="character-title">{t('character.title')}</h3>
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="min-w-0" aria-label={t('character.preview')}>
-          <CharacterPreview look={look} />
+          <CharacterPreview look={look} keepsakes={worn} />
           <p>{t('character.localHint')}</p>
         </div>
         <div className="grid min-w-0 gap-4">

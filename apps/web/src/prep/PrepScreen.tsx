@@ -1,3 +1,4 @@
+import { KeepsakeCabinetDialog } from '../hud/KeepsakeCabinet';
 import { memo, useSyncExternalStore } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { usePassport } from '../passport/PassportProvider';
@@ -45,6 +46,13 @@ function PrepFlow({ session }: { session: SimSession }) {
   );
   const { passport, account, catalog } = usePassport();
   const [characterOpen, setCharacterOpen] = useState(false);
+  const [cabinetOpen, setCabinetOpen] = useState(false);
+  const cabinetButton = useRef<HTMLButtonElement>(null);
+  const wasCabinetOpen = useRef(false);
+  useEffect(() => {
+    if (!cabinetOpen && wasCabinetOpen.current) cabinetButton.current?.focus();
+    wasCabinetOpen.current = cabinetOpen;
+  }, [cabinetOpen]);
   const [passportOpen, setPassportOpen] = useState(false);
   const passportButton = useRef<HTMLButtonElement>(null);
   const wasPassportOpen = useRef(false);
@@ -214,7 +222,7 @@ function PrepFlow({ session }: { session: SimSession }) {
     // Keep map controls below the preparation dialog, including the mobile picker.
     <div className="prep-backdrop z-10">
       <section
-        inert={passportOpen}
+        inert={passportOpen || cabinetOpen}
         className={`hud-panel prep-screen${session.group ? ' group-prep' : ''}`}
         role="dialog"
         aria-modal="true"
@@ -257,7 +265,7 @@ function PrepFlow({ session }: { session: SimSession }) {
           ))}
         </div>
         {/* Keep lobby state while editing; only the visible picker owns a preview context. */}
-        {characterOpen && <CharacterPicker />}
+        {characterOpen && !cabinetOpen && <CharacterPicker />}
         <div style={{ display: characterOpen ? 'none' : 'contents' }}>
           {groupOpen && roomStore ? (
             <GroupLobby
@@ -641,10 +649,17 @@ function PrepFlow({ session }: { session: SimSession }) {
           {t(characterOpen ? 'character.close' : 'character.title')}
         </button>
         {/* Append after existing controls to preserve resume/new-trip and wizard Tab order. */}
-        <button ref={passportButton} className="poi-button" onClick={() => setPassportOpen(true)}>
-          {t('passport.title')}
-        </button>
+        {/* One shared row: an extra row would squeeze the scroll region and hide the rejoin button. */}
+        <div className="grid shrink-0 grid-cols-2 gap-2">
+          <button ref={passportButton} className="poi-button" onClick={() => setPassportOpen(true)}>
+            {t('passport.title')}
+          </button>
+          <button ref={cabinetButton} className="poi-button" onClick={() => setCabinetOpen(true)}>
+            {t('cabinet.title')}
+          </button>
+        </div>
       </section>
+      {cabinetOpen && <KeepsakeCabinetDialog close={() => setCabinetOpen(false)} />}
       {passportOpen && (
         <PassportScreen
           passport={passport}

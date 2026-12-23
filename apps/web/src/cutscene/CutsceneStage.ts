@@ -1,3 +1,4 @@
+import { useKeepsakeStore } from '../state/keepsake-store';
 import { useCharacterStore } from '../state/character-store';
 import { evaluateCutscene } from '@phuot/shared';
 import type { Cutscene, CutsceneState } from '@phuot/shared';
@@ -81,13 +82,28 @@ export class CutsceneStage {
       let model: StageModel;
       if (actor.kind === 'rider') {
         const rider = new RiderModel(undefined, this.character);
+        rider.setKeepsakes(useKeepsakeStore.getState().worn);
         this.riders.push(rider);
-        const walking = new VillagerModel(this.resources, 'rider', this.character);
+        const walking = new VillagerModel(
+          this.resources,
+          'rider',
+          this.character,
+          useKeepsakeStore.getState().worn,
+        );
         const group = new Group();
         group.add(rider.group, walking.group);
+        let worn = useKeepsakeStore.getState().worn;
         model = {
           group,
+          dispose: () => walking.dispose(),
           pose(action, timeS) {
+            const next = useKeepsakeStore.getState().worn;
+            if (next !== worn) {
+              worn = next;
+              rider.setKeepsakes(worn);
+              walking.setKeepsakes(worn);
+            }
+            rider.animateTravel(0, timeS);
             // Retain the original mounted silhouette; on foot the bike is a separate prop.
             rider.group.visible = action === 'sit' && !seated;
             walking.group.visible = action !== 'sit' || seated;

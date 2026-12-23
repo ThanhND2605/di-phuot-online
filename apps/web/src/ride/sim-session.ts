@@ -151,6 +151,7 @@ import type {
   ObstacleKind,
   GroupActivity,
 } from '@phuot/shared';
+import { useKeepsakeStore } from '../state/keepsake-store';
 import { useCharacterStore } from '../state/character-store';
 import { useGameStore } from '../state/game-store';
 import type { AutopilotNotice, AutopilotOffReason, TimedSimEvent } from '../state/game-store';
@@ -957,6 +958,7 @@ export class SimSession {
     const saved =
       ids.length === 0 ||
       (this.groupPersistent && (this.storage.addKeepsakes ?? addKeepsakes)(ids).ok);
+    if (saved && ids.length > 0 && this.groupPersistent) useKeepsakeStore.getState().earned(ids);
     this.questNotice = {
       completed: [...(this.questNotice?.completed ?? []), ...result.completed],
       rewards: [...(this.questNotice?.rewards ?? []), ...result.rewards],

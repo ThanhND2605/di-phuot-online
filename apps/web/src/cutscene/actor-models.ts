@@ -1,3 +1,4 @@
+import { attachKeepsakes, createKeepsakeModels } from '../ride/keepsake-models';
 import {
   characterColorHex,
   DEFAULT_CHARACTER_LOOK,
@@ -124,11 +125,17 @@ export class VillagerModel implements StageModel {
   private readonly legs = [new Group(), new Group()];
   private readonly knees = [new Group(), new Group()];
 
+  private decorations?: ReturnType<typeof createKeepsakeModels>;
+  private readonly keepsakeAnchor = new Group();
+  private readonly hairId: CharacterLook['hairId'];
+
   constructor(
     resources: ActorResources,
     look = 'hmong-indigo',
     character: CharacterLook = DEFAULT_CHARACTER_LOOK,
+    keepsakes: readonly string[] = [],
   ) {
+    this.hairId = character.hairId;
     const rider = look === 'rider';
     const red = look === 'dao-red';
     const plain = look === 'tay-plain' || rider;
@@ -189,9 +196,36 @@ export class VillagerModel implements StageModel {
       p(knee, resources.box, pants, 0, -0.15, 0, 0.18, 0.3, 0.19);
       p(knee, resources.box, cream, 0, -0.35, -0.07, 0.23, 0.14, 0.34);
     }
+    if (rider) this.setKeepsakes(keepsakes);
+  }
+
+  setKeepsakes(ids: readonly string[]) {
+    this.decorations?.dispose();
+    this.decorations = ids.length ? createKeepsakeModels(ids) : undefined;
+    if (!this.decorations) return;
+    const anchor = this.keepsakeAnchor;
+    anchor.position.set(0, -0.34, -0.04);
+    this.body.add(anchor);
+    attachKeepsakes(
+      this.decorations,
+      anchor,
+      undefined,
+      this.elbows[1]!,
+      true,
+      true,
+      false,
+      this.hairId,
+    );
+    const wrist = this.decorations.items.get('vong-tay-chi-mau');
+    if (wrist) wrist.position.y = -0.2;
+  }
+
+  dispose() {
+    this.decorations?.dispose();
   }
 
   pose(action: Action, timeS: number, seated = false) {
+    this.decorations?.animate(timeS, 0);
     const swing = Math.sin(timeS * 7);
     this.body.position.set(0, 0, 0);
     this.body.rotation.set(0, 0, 0);

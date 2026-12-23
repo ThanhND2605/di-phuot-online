@@ -1,3 +1,4 @@
+import { useKeepsakeStore } from '../state/keepsake-store';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { photoOptions } from '@phuot/content';
 import type { PhotoLabel } from '@phuot/shared';
@@ -7,6 +8,7 @@ import { photoTitle } from '../photo/photo-title';
 import { useGameStore } from '../state/game-store';
 import {
   usePhotoStore,
+  availablePhotoFrames,
   initAlbum,
   setPhotoFilter,
   setPhotoFrame,
@@ -41,6 +43,8 @@ const names: Record<string, MessageKey> = {
   polaroid: 'photo.polaroid',
   'buu-thiep': 'photo.buu-thiep',
   tem: 'photo.tem',
+  'khung-hoang-hon': 'keepsake.khung-hoang-hon',
+  'khung-anh-cu': 'keepsake.khung-anh-cu',
 };
 function format(label: PhotoLabel) {
   return {
@@ -95,6 +99,8 @@ function AlbumImage({
   );
 }
 export function PhotoPanel() {
+  const owned = useKeepsakeStore((state) => state.owned);
+  const frames = availablePhotoFrames(owned);
   const session = useGameStore((s) => s?.session);
   const poseId = useGameStore((s) => s?.session.photo?.poseId);
   const { filterId, frameId, album, status } = usePhotoStore();
@@ -114,8 +120,9 @@ export function PhotoPanel() {
   const dialog = useRef<HTMLDivElement>(null);
   const albumButton = useRef<HTMLButtonElement>(null);
   const filter = photoOptions.filters.find((item) => item.id === filterId);
-  const frame = photoOptions.frames.find((item) => item.id === frameId);
+  const frame = frames.find((item) => item.id === frameId) ?? photoOptions.frames[0];
   useEffect(() => {
+    useKeepsakeStore.getState().refresh();
     void initAlbum();
   }, []);
   useEffect(() => {
@@ -149,7 +156,7 @@ export function PhotoPanel() {
       t(result.error === 'full' ? 'photo.full' : result.error ? 'photo.failed' : 'photo.saved') +
         (!result.error && !result.persisted ? ` · ${t('photo.temporary')}` : ''),
     );
-  }, []);
+  }, [setToast]);
   useEffect(() => {
     // Recheck on idle as well as new requests so a busy manual capture cannot lose a group shot.
     const unsubscribe = usePhotoStore.subscribe(() => {
@@ -240,7 +247,7 @@ export function PhotoPanel() {
                 },
                 {
                   key: 'photo.frames',
-                  items: photoOptions.frames,
+                  items: frames,
                   value: frameId,
                   select: setPhotoFrame,
                 },

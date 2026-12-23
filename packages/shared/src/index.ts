@@ -549,3 +549,13 @@ export { QuestLogSchema, reconcileQuestLog, parseKeepsakeCollection } from './qu
 export { questMapMarks, questTalksAt } from './quest/marks.ts';
 export { samePlace } from './quest/logic.ts';
 export type { QuestMapMark } from './quest/types.ts';
+
+export {
+  MAX_BIKE_STICKERS,
+  MAX_PRESENCE_KEEPSAKES,
+  sanitizeWorn,
+  reconcileWorn,
+  wearKeepsake,
+  takeOffKeepsake,
+  autoWearKeepsakes,
+} from './quest/wear.ts';

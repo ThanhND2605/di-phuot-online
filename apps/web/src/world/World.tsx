@@ -1,3 +1,5 @@
+import { EMPTY_KEEPSAKES } from '../ride/keepsake-models';
+import { useKeepsakeStore } from '../state/keepsake-store';
 import { getRoomStore, getTandemStore } from '../net/room-client';
 import { TandemRuntime } from '../net/tandem-runtime';
 import { useCharacterStore } from '../state/character-store';
@@ -81,6 +83,7 @@ type Stats = WorldStats & {
   friendSegments: string;
   friendPoses: string;
   friendLooks: string;
+  friendKeepsakes: string;
   initialized: boolean;
   speedKmh: number;
   markers: number;
@@ -599,7 +602,17 @@ class RideSession {
             ? 'waiting-support'
             : 'walking'
           : this.sim.tandemRole;
-    this.model.setTravelPose(travel, useCharacterStore.getState().look, partner);
+    this.model.setTravelPose(
+      travel,
+      useCharacterStore.getState().look,
+      partner,
+      useKeepsakeStore.getState().worn,
+      tandem?.kind === 'paired'
+        ? (getRoomStore()
+            ?.getState()
+            .members.find((m) => m.userId === tandem.partnerId)?.keepsakes ?? EMPTY_KEEPSAKES)
+        : EMPTY_KEEPSAKES,
+    );
     this.model.update(this.state, point, point.grade);
     const crash = this.sim.activeCrash;
     const crashTimeS = crash ? Math.max(0, (performance.now() - crash.startedAtMs) / 1000) : 0;
@@ -1019,6 +1032,7 @@ class WorldRuntime {
         friendSegments: this.remoteRiders?.friendSegments ?? '',
         friendPoses: this.remoteRiders?.friendPoses ?? '',
         friendLooks: this.remoteRiders?.friendLooks ?? '[]',
+        friendKeepsakes: this.remoteRiders?.friendKeepsakes ?? '[]',
         sceneryInstances: this.scenery.count,
         waterPieces: this.water.visible,
         guardRails: this.guardRails.visible,
@@ -1190,6 +1204,7 @@ function Scene({
 }
 
 export function World({ passport }: { passport?: PassportSink }) {
+  const worn = useKeepsakeStore((state) => state.worn);
   const worldRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const store = getRoomStore();
@@ -1228,6 +1243,7 @@ export function World({ passport }: { passport?: PassportSink }) {
     friendSegments: '',
     friendPoses: '',
     friendLooks: '[]',
+    friendKeepsakes: '[]',
     sceneryInstances: 0,
     waterPieces: 0,
     guardRails: 0,
@@ -1281,6 +1297,8 @@ export function World({ passport }: { passport?: PassportSink }) {
       data-friend-segments={stats.friendSegments}
       data-friend-poses={stats.friendPoses}
       data-friend-looks={stats.friendLooks}
+      data-keepsakes={worn.join(' ')}
+      data-friend-keepsakes={stats.friendKeepsakes}
       data-photo-mode="0"
       data-world-ready={stats.ready && !stats.failed}
       data-poi-buildings={stats.poiBuildings}
