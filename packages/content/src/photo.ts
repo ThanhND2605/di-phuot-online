@@ -1,4 +1,4 @@
-import { parsePhotoOptions } from '@phuot/shared';
+import { parsePhotoOptions, PhotoFrameSchema } from '@phuot/shared';
 
 export const photoOptions = parsePhotoOptions({
   poses: [
@@ -21,3 +21,9 @@ export const photoOptions = parsePhotoOptions({
     { id: 'tem', style: 'stamp', paper: '#fff7df', ink: '#36c9bd' },
   ],
 });
+
+// Separate from the ordinary frame catalog: these are earned through quests.
+export const keepsakeFrames = [
+  { id: 'khung-hoang-hon', style: 'postcard', paper: '#ffd6b8', ink: '#a74768' },
+  { id: 'khung-anh-cu', style: 'polaroid', paper: '#eee0b9', ink: '#71513b' },
+].map((frame) => PhotoFrameSchema.parse(frame));

@@ -1,6 +1,37 @@
 import { questsEn } from './quests.en';
 import type { vi } from './vi';
 export const en: Record<keyof typeof vi, string> = {
+  'cabinet.title': 'Keepsakes',
+  'cabinet.count': 'Collected {count}/{total} keepsakes',
+  'cabinet.empty':
+    'Your cabinet is waiting. Visit a stop, listen to a request and lend a hand — each keepsake will recall a meeting.',
+  'cabinet.preview': 'Memories to take along the road.',
+  'cabinet.unlock': 'Earned from “{quest}”',
+  'cabinet.photo': 'Use when taking photos',
+  'cabinet.wear': 'Wear',
+  'cabinet.takeOff': 'Take off',
+  'cabinet.stick': 'Stick on',
+  'cabinet.unstick': 'Remove',
+  'cabinet.bike-sticker': 'Bike',
+  'cabinet.bag-charm': 'Backpack',
+  'cabinet.wrist': 'Wrist',
+  'cabinet.neck': 'Neck',
+  'cabinet.head': 'Head',
+  'cabinet.photo-frame': 'Photo frames',
+  'cabinet.story.sticker-km-0': 'A reminder of carrying Tuan’s mail to Quan Ba.',
+  'cabinet.story.moc-khoa-qua-con': 'For the Twin Mountains photo taken for Mai’s grandchild.',
+  'cabinet.story.vong-tay-chi-mau':
+    'Braided by the children after you brought school supplies to Lung Cu.',
+  'cabinet.story.khan-tho-cam': 'From delivering My’s spun flax to Dong Van.',
+  'cabinet.story.sticker-cot-co':
+    'For the arms-out photo at the flag tower that Pao put on the wall.',
+  'cabinet.story.khung-hoang-hon':
+    'A sunset frame Lan made to thank you for the photo at the pass.',
+  'cabinet.story.khung-anh-cu':
+    'Remembering the search for the person in the photo Quan kept for twenty years.',
+  'cabinet.story.non-la': 'The teacher’s gift on receiving her photo from when she was seven.',
+  'cabinet.story.hoa-cai-mu': 'A flower from delivering Dinh’s seeds to Du Gia.',
+
   'questUi.keepsake': 'Keepsake: {name}',
   'questUi.log': 'Quest log',
   'questUi.empty': 'Find ❗ at a stop to hear a request.',

@@ -1,3 +1,4 @@
+import { KeepsakeCabinet } from './KeepsakeCabinet';
 import { MAX_ACTIVE_QUESTS, questRewardVnd } from '@phuot/shared';
 import { useEffect, useRef, useState } from 'react';
 import { t, type MessageKey } from '../i18n';
@@ -12,7 +13,12 @@ export function QuestLogPanel({ close }: { close: () => void }) {
   const dialog = useRef<HTMLDivElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const restoreAbandon = useRef<string | undefined>(undefined);
+  const [tab, setTab] = useState<'quests' | 'keepsakes'>('quests');
   const [confirm, setConfirm] = useState<string>();
+  const confirmRef = useRef(confirm);
+  useEffect(() => {
+    confirmRef.current = confirm;
+  }, [confirm]);
   useEffect(() => {
     if (confirm !== undefined) cancelButton.current?.focus();
   }, [confirm]);
@@ -25,7 +31,12 @@ export function QuestLogPanel({ close }: { close: () => void }) {
       event.stopImmediatePropagation();
       if (event.code === 'Escape' || event.code === 'KeyJ') {
         event.preventDefault();
-        if (!event.repeat) close();
+        if (!event.repeat) {
+          if (event.code === 'Escape' && confirmRef.current) {
+            restoreAbandon.current = confirmRef.current;
+            setConfirm(undefined);
+          } else close();
+        }
       } else if (event.code === 'Tab') {
         event.preventDefault();
         const controls = Array.from(
@@ -62,101 +73,130 @@ export function QuestLogPanel({ close }: { close: () => void }) {
             {t('questUi.close')}
           </button>
         </header>
-        {!state.questLog.active.length && <p>{t('questUi.empty')}</p>}
-        {state.questLog.active.map((progress) => {
-          const quest = session.content.quests.find((q) => q.id === progress.questId);
-          if (!quest) return null;
-          const cargo = quest.steps
-            .slice(progress.stepIndex)
-            .flatMap((step) => (step.type === 'deliver' ? step.cargo : []));
-          return (
-            <article key={quest.id} className="quest-log-entry">
-              <h3>{t(`quest.${quest.id}.title` as MessageKey)}</h3>
-              <p>{t(`quest.${quest.id}.giver` as MessageKey)}</p>
-              <ol>
-                {quest.steps.map((step, index) => (
-                  <li
-                    key={step.id}
-                    aria-current={index === progress.stepIndex ? 'step' : undefined}
-                  >
-                    {index <= progress.stepIndex && (
-                      <strong>
-                        {t(index < progress.stepIndex ? 'questUi.completed' : 'questUi.current')}
-                        :{' '}
-                      </strong>
-                    )}
-                    {t(`quest.${quest.id}.step.${step.id}` as MessageKey)}
-                  </li>
-                ))}
-              </ol>
-              <p>
-                {t('questUi.reward')}: {money(questRewardVnd(quest, progress.damaged))}
-              </p>
-              {progress.damaged && <p>{t('questUi.damaged')}</p>}
-              {quest.keepsakeIds.map((id) => (
-                <p key={id}>
-                  {t('questUi.keepsake').replace('{name}', t(`keepsake.${id}` as MessageKey))}
-                </p>
-              ))}
-              {cargo.length > 0 && (
-                <>
-                  <p>{t('questUi.carrying')}</p>
-                  <ul>
-                    {cargo.map((item) => (
-                      <li key={item.id}>{t(`cargo.${item.id}` as MessageKey)}</li>
+        <div className="cabinet-tabs" role="group" aria-label={t('questUi.log')}>
+          <button
+            className="poi-button"
+            aria-pressed={tab === 'quests'}
+            onClick={() => setTab('quests')}
+          >
+            {t('questUi.log')}
+          </button>
+          <button
+            className="poi-button"
+            aria-pressed={tab === 'keepsakes'}
+            onClick={() => {
+              setConfirm(undefined);
+              setTab('keepsakes');
+            }}
+          >
+            {t('cabinet.title')}
+          </button>
+        </div>
+        {tab === 'keepsakes' ? (
+          <KeepsakeCabinet />
+        ) : (
+          <>
+            {!state.questLog.active.length && <p>{t('questUi.empty')}</p>}
+            {state.questLog.active.map((progress) => {
+              const quest = session.content.quests.find((q) => q.id === progress.questId);
+              if (!quest) return null;
+              const cargo = quest.steps
+                .slice(progress.stepIndex)
+                .flatMap((step) => (step.type === 'deliver' ? step.cargo : []));
+              return (
+                <article key={quest.id} className="quest-log-entry">
+                  <h3>{t(`quest.${quest.id}.title` as MessageKey)}</h3>
+                  <p>{t(`quest.${quest.id}.giver` as MessageKey)}</p>
+                  <ol>
+                    {quest.steps.map((step, index) => (
+                      <li
+                        key={step.id}
+                        aria-current={index === progress.stepIndex ? 'step' : undefined}
+                      >
+                        {index <= progress.stepIndex && (
+                          <strong>
+                            {t(
+                              index < progress.stepIndex ? 'questUi.completed' : 'questUi.current',
+                            )}
+                            :{' '}
+                          </strong>
+                        )}
+                        {t(`quest.${quest.id}.step.${step.id}` as MessageKey)}
+                      </li>
                     ))}
-                  </ul>
-                </>
-              )}
-              {confirm === quest.id ? (
-                <div>
-                  <p>{t('questUi.confirm')}</p>
-                  <button
-                    className="poi-button"
-                    onClick={() => {
-                      session.abandonQuest(quest.id);
-                      setConfirm(undefined);
-                      dialog.current?.querySelector('button')?.focus();
-                    }}
-                  >
-                    {t('questUi.yes')}
-                  </button>
-                  <button
-                    className="poi-button"
-                    ref={cancelButton}
-                    onClick={() => {
-                      restoreAbandon.current = quest.id;
-                      setConfirm(undefined);
-                    }}
-                  >
-                    {t('questUi.cancel')}
-                  </button>
-                </div>
-              ) : (
-                <button
-                  className="poi-button"
-                  ref={(node) => {
-                    if (node && restoreAbandon.current === quest.id) {
-                      node.focus();
-                      restoreAbandon.current = undefined;
-                    }
-                  }}
-                  onClick={() => setConfirm(quest.id)}
-                >
-                  {t('questUi.abandon')}
-                </button>
-              )}
-            </article>
-          );
-        })}
-        <footer>
-          <p>{t('questUi.doneCount').replace('{count}', String(state.questLog.doneIds.length))}</p>
-          <p>
-            {t('questUi.count')
-              .replace('{count}', String(state.questLog.active.length))
-              .replace('{max}', String(MAX_ACTIVE_QUESTS))}
-          </p>
-        </footer>
+                  </ol>
+                  <p>
+                    {t('questUi.reward')}: {money(questRewardVnd(quest, progress.damaged))}
+                  </p>
+                  {progress.damaged && <p>{t('questUi.damaged')}</p>}
+                  {quest.keepsakeIds.map((id) => (
+                    <p key={id}>
+                      {t('questUi.keepsake').replace('{name}', t(`keepsake.${id}` as MessageKey))}
+                    </p>
+                  ))}
+                  {cargo.length > 0 && (
+                    <>
+                      <p>{t('questUi.carrying')}</p>
+                      <ul>
+                        {cargo.map((item) => (
+                          <li key={item.id}>{t(`cargo.${item.id}` as MessageKey)}</li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                  {confirm === quest.id ? (
+                    <div>
+                      <p>{t('questUi.confirm')}</p>
+                      <button
+                        className="poi-button"
+                        onClick={() => {
+                          session.abandonQuest(quest.id);
+                          setConfirm(undefined);
+                          dialog.current?.querySelector('button')?.focus();
+                        }}
+                      >
+                        {t('questUi.yes')}
+                      </button>
+                      <button
+                        className="poi-button"
+                        ref={cancelButton}
+                        onClick={() => {
+                          restoreAbandon.current = quest.id;
+                          setConfirm(undefined);
+                        }}
+                      >
+                        {t('questUi.cancel')}
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      className="poi-button"
+                      ref={(node) => {
+                        if (node && restoreAbandon.current === quest.id) {
+                          node.focus();
+                          restoreAbandon.current = undefined;
+                        }
+                      }}
+                      onClick={() => setConfirm(quest.id)}
+                    >
+                      {t('questUi.abandon')}
+                    </button>
+                  )}
+                </article>
+              );
+            })}
+            <footer>
+              <p>
+                {t('questUi.doneCount').replace('{count}', String(state.questLog.doneIds.length))}
+              </p>
+              <p>
+                {t('questUi.count')
+                  .replace('{count}', String(state.questLog.active.length))
+                  .replace('{max}', String(MAX_ACTIVE_QUESTS))}
+              </p>
+            </footer>
+          </>
+        )}
       </div>
     </div>
   );
