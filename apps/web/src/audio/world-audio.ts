@@ -1,0 +1,262 @@
+import { worldMix, type SoundScene, type WorldMix } from '@phuot/shared';
+import { soundSettings, type SoundSettingsStore } from './sound-settings';
+
+type ChannelMix = 'engineGain' | 'wind' | 'rain' | 'brake' | 'gravel';
+interface Channel {
+  source: OscillatorNode | AudioBufferSourceNode;
+  filter: BiquadFilterNode;
+  gain: GainNode;
+  mix: ChannelMix;
+  level: number;
+}
+
+interface AudioOptions {
+  createContext?: () => AudioContext;
+  gestures?: EventTarget;
+  visibility?: Pick<Document, 'hidden' | 'addEventListener' | 'removeEventListener'>;
+  settings?: SoundSettingsStore;
+}
+
+const UPDATE_MS = 100;
+const FADE_S = 0.08;
+
+export class WorldAudio {
+  private context: AudioContext | undefined;
+  private world: GainNode | undefined;
+  private master: GainNode | undefined;
+  private readonly channels: Channel[] = [];
+  private disposed = false;
+  private unlocked = false;
+  private unlocking = false;
+  private visibilityPending = false;
+  private lastUpdateMs = -Infinity;
+  private readonly gestures: EventTarget;
+  private readonly visibility: NonNullable<AudioOptions['visibility']>;
+  private readonly settings: SoundSettingsStore;
+  private readonly createContext: () => AudioContext;
+  private readonly unsubscribe: () => void;
+  private readonly readScene: () => SoundScene | null;
+
+  constructor(readScene: () => SoundScene | null, options: AudioOptions = {}) {
+    this.readScene = readScene;
+    this.gestures = options.gestures ?? window;
+    this.visibility = options.visibility ?? document;
+    this.settings = options.settings ?? soundSettings;
+    this.createContext = options.createContext ?? (() => new AudioContext());
+    this.listenForGesture();
+    this.visibility.addEventListener('visibilitychange', this.onVisibility);
+    this.unsubscribe = this.settings.subscribe(this.applySettings);
+  }
+
+  private listenForGesture(): void {
+    this.gestures.addEventListener('pointerdown', this.onGesture, true);
+    this.gestures.addEventListener('keydown', this.onGesture, true);
+  }
+
+  private removeGestures(): void {
+    this.gestures.removeEventListener('pointerdown', this.onGesture, true);
+    this.gestures.removeEventListener('keydown', this.onGesture, true);
+  }
+
+  private onGesture = (): void => {
+    void this.activate(true);
+  };
+
+  private async activate(fromGesture: boolean): Promise<void> {
+    if (this.disposed || this.unlocking || this.visibility.hidden) return;
+    if (!fromGesture && !this.unlocked) return;
+    this.unlocking = true;
+    try {
+      if (!this.context) {
+        // Construct inside the capture listener so even the start button can unlock audio.
+        this.context = this.createContext();
+        try {
+          this.createGraph(this.context);
+        } catch {
+          this.releaseContext();
+          return;
+        }
+      }
+      const context = this.context;
+      await context.resume();
+      if (this.disposed) return;
+      if (context.state !== 'running' && !this.visibility.hidden) return;
+      this.unlocked = true;
+      this.removeGestures();
+      if (this.visibility.hidden) {
+        this.onVisibility();
+        return;
+      }
+      this.master?.gain.setTargetAtTime(1, context.currentTime, FADE_S);
+      this.update();
+    } catch {
+      // Autoplay can reject again after a tab switch; the next gesture must be able to retry.
+      if (!this.disposed) {
+        this.unlocked = false;
+        this.listenForGesture();
+      }
+    } finally {
+      this.unlocking = false;
+      if (this.visibilityPending) {
+        this.visibilityPending = false;
+        this.onVisibility();
+      }
+    }
+  }
+
+  private onVisibility = (): void => {
+    const context = this.context;
+    if (this.disposed || !context) return;
+    if (this.visibility.hidden) {
+      // Also gate the output immediately while the browser asynchronously suspends its clock.
+      this.master?.gain.setValueAtTime(0, context.currentTime);
+      try {
+        void context.suspend().catch(() => {});
+      } catch {
+        // A device/context failure must never interrupt the game.
+      }
+    } else {
+      if (this.unlocking) this.visibilityPending = true;
+      else void this.activate(false);
+    }
+  };
+
+  private createGraph(context: AudioContext): void {
+    this.master = context.createGain();
+    this.master.gain.value = 0;
+    this.master.connect(context.destination);
+    this.world = context.createGain();
+    this.world.gain.value = this.settings.getSnapshot().world;
+    this.world.connect(this.master);
+
+    const noise = context.createBuffer(1, context.sampleRate * 2, context.sampleRate);
+    const samples = noise.getChannelData(0);
+    // Generate only at graph creation; every noise channel shares this looping buffer.
+    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+
+    const engine = context.createOscillator();
+    engine.type = 'sawtooth';
+    this.addChannel(context, engine, 'engineGain', 0.32, 'lowpass', 260, 0.45);
+    this.addNoise(context, noise, 'wind', 0.16, 'lowpass', 420, 0.5);
+    this.addNoise(context, noise, 'rain', 0.18, 'highpass', 1700, 0.5);
+    this.addNoise(context, noise, 'gravel', 0.18, 'bandpass', 850, 1.2);
+    this.addNoise(context, noise, 'brake', 0.1, 'bandpass', 2600, 2.5);
+  }
+
+  private addNoise(
+    context: AudioContext,
+    buffer: AudioBuffer,
+    mix: ChannelMix,
+    level: number,
+    type: BiquadFilterType,
+    frequency: number,
+    q: number,
+  ): void {
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    this.addChannel(context, source, mix, level, type, frequency, q);
+  }
+
+  private addChannel(
+    context: AudioContext,
+    source: Channel['source'],
+    mix: ChannelMix,
+    level: number,
+    type: BiquadFilterType,
+    frequency: number,
+    q: number,
+  ): void {
+    const filter = context.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.value = frequency;
+    filter.Q.value = q;
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.world!);
+    this.channels.push({ source, filter, gain, mix, level });
+    source.start();
+  }
+
+  private applySettings = (): void => {
+    if (this.disposed || !this.context) return;
+    // Buses react immediately, independently of the scene's 10 Hz budget.
+    this.world?.gain.setTargetAtTime(
+      this.settings.getSnapshot().world,
+      this.context.currentTime,
+      0.05,
+    );
+  };
+
+  update(nowMs = performance.now()): void {
+    const context = this.context;
+    if (
+      this.disposed ||
+      !this.unlocked ||
+      !context ||
+      this.visibility.hidden ||
+      nowMs - this.lastUpdateMs < UPDATE_MS
+    )
+      return;
+    this.lastUpdateMs = nowMs;
+    const scene = this.readScene();
+    let mix: WorldMix | undefined;
+    try {
+      if (scene) mix = worldMix(scene);
+    } catch {
+      // Invalid transient simulation values should silence this tick, never break rendering.
+    }
+    for (const channel of this.channels) {
+      channel.gain.gain.setTargetAtTime(
+        (mix?.[channel.mix] ?? 0) * channel.level,
+        context.currentTime,
+        FADE_S,
+      );
+      if (channel.mix === 'engineGain' && mix) {
+        const oscillator = channel.source as OscillatorNode;
+        // A low fundamental and a gentle low-pass keep the small single-cylinder engine mellow.
+        oscillator.frequency.setTargetAtTime(24 + mix.engineRpm * 90, context.currentTime, 0.12);
+        channel.filter.frequency.setTargetAtTime(
+          220 + mix.engineRpm * 240,
+          context.currentTime,
+          0.12,
+        );
+      }
+    }
+  }
+
+  private releaseContext(): void {
+    for (const { source, filter, gain } of this.channels) {
+      try {
+        source.stop();
+      } catch {
+        // Partial graph construction may fail before start().
+      }
+      source.disconnect();
+      filter.disconnect();
+      gain.disconnect();
+    }
+    this.channels.length = 0;
+    this.world?.disconnect();
+    this.master?.disconnect();
+    const context = this.context;
+    this.context = undefined;
+    this.world = this.master = undefined;
+    try {
+      void context?.close().catch(() => {});
+    } catch {
+      // Closing an already failed audio device is best effort.
+    }
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.removeGestures();
+    this.visibility.removeEventListener('visibilitychange', this.onVisibility);
+    this.unsubscribe();
+    this.releaseContext();
+  }
+}
