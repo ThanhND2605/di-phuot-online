@@ -25,3 +25,4 @@ export { poiBuildingCatalog } from './poi-buildings.ts';
 export { stopLandmarks, stopLandmarkSites } from './stop-landmarks.ts';
 
 export { quests, keepsakes } from './quests.ts';
+export { haGiangSoundZones } from './sound-zones.ts';
