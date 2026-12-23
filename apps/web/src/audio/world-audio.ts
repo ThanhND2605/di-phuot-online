@@ -36,6 +36,7 @@ interface AudioOptions {
 
 const UPDATE_MS = 100;
 const FADE_S = 0.08;
+const GESTURES = ['pointerdown', 'keydown', 'pointerup', 'touchend', 'click'] as const;
 
 export class WorldAudio {
   private context: AudioContext | undefined;
@@ -54,8 +55,7 @@ export class WorldAudio {
   private readonly channels: Channel[] = [];
   private disposed = false;
   private unlocked = false;
-  private unlocking = false;
-  private visibilityPending = false;
+  private activation = 0;
   private lastUpdateMs = -Infinity;
   private readonly gestures: EventTarget;
   private readonly visibility: NonNullable<AudioOptions['visibility']>;
@@ -78,80 +78,94 @@ export class WorldAudio {
   }
 
   private listenForGesture(): void {
-    this.gestures.addEventListener('pointerdown', this.onGesture, true);
-    this.gestures.addEventListener('keydown', this.onGesture, true);
+    for (const type of GESTURES) this.gestures.addEventListener(type, this.onGesture, true);
   }
 
   private removeGestures(): void {
-    this.gestures.removeEventListener('pointerdown', this.onGesture, true);
-    this.gestures.removeEventListener('keydown', this.onGesture, true);
+    for (const type of GESTURES) this.gestures.removeEventListener(type, this.onGesture, true);
   }
 
   private onGesture = (): void => {
     void this.activate(true);
   };
 
+  private restoreRunning(context: AudioContext): void {
+    if (this.disposed || this.visibility.hidden || context !== this.context) return;
+    if (context.state !== 'running') {
+      this.master?.gain.setValueAtTime(0, context.currentTime);
+      this.listenForGesture();
+      return;
+    }
+    // Automatic recovery also supersedes pending resume promises.
+    ++this.activation;
+    this.unlocked = true;
+    this.removeGestures();
+    if (!this.loadStarted) {
+      this.loadStarted = true;
+      void this.loadSounds(context);
+    }
+    this.master?.gain.setTargetAtTime(1, context.currentTime, FADE_S);
+    this.update();
+  }
+
   private async activate(fromGesture: boolean): Promise<void> {
-    if (this.disposed || this.unlocking || this.visibility.hidden) return;
+    if (this.disposed || this.visibility.hidden) return;
     if (!fromGesture && !this.unlocked) return;
-    this.unlocking = true;
+    // Each gesture can retry a pending Safari resume; only the newest result may act.
+    const activation = ++this.activation;
     try {
       if (!this.context) {
         // Construct inside the capture listener so even the start button can unlock audio.
         this.context = this.createContext();
         try {
           this.createGraph(this.context);
+          this.context.addEventListener?.('statechange', this.onStateChange);
         } catch {
           this.releaseContext();
           return;
         }
       }
       const context = this.context;
-      await context.resume();
-      if (this.disposed) return;
-      if (context.state !== 'running' && !this.visibility.hidden) return;
-      this.unlocked = true;
-      this.removeGestures();
-      if (!this.loadStarted) {
-        this.loadStarted = true;
-        void this.loadSounds(context);
-      }
-      if (this.visibility.hidden) {
-        this.onVisibility();
-        return;
-      }
-      this.master?.gain.setTargetAtTime(1, context.currentTime, FADE_S);
-      this.update();
+      if (context.state !== 'running') await context.resume();
+      if (activation !== this.activation) return;
+      this.restoreRunning(context);
     } catch {
-      // Autoplay can reject again after a tab switch; the next gesture must be able to retry.
-      if (!this.disposed) {
-        this.unlocked = false;
+      // Autoplay can reject again after a tab switch; the next gesture can retry.
+      if (!this.disposed && activation === this.activation) {
+        this.master?.gain.setValueAtTime(0, this.context?.currentTime ?? 0);
         this.listenForGesture();
-      }
-    } finally {
-      this.unlocking = false;
-      if (this.visibilityPending) {
-        this.visibilityPending = false;
-        this.onVisibility();
       }
     }
   }
+
+  private onStateChange = (): void => {
+    const context = this.context;
+    if (this.disposed || !context) return;
+    if (this.visibility.hidden) {
+      this.master?.gain.setValueAtTime(0, context.currentTime);
+      return;
+    }
+    // Compare only with running: Safari can also report interrupted, even when
+    // the installed DOM types do not include that state.
+    this.restoreRunning(context);
+  };
 
   private onVisibility = (): void => {
     const context = this.context;
     if (this.disposed || !context) return;
     if (this.visibility.hidden) {
+      ++this.activation;
       // Also gate the output immediately while the browser asynchronously suspends its clock.
       this.master?.gain.setValueAtTime(0, context.currentTime);
       for (const voice of this.voices) this.stopVoice(voice);
+      this.listenForGesture();
       try {
         void context.suspend().catch(() => {});
       } catch {
         // A device/context failure must never interrupt the game.
       }
     } else {
-      if (this.unlocking) this.visibilityPending = true;
-      else void this.activate(false);
+      void this.activate(false);
     }
   };
 
@@ -430,6 +444,7 @@ export class WorldAudio {
     this.effects?.disconnect();
     this.master?.disconnect();
     const context = this.context;
+    context?.removeEventListener?.('statechange', this.onStateChange);
     this.context = undefined;
     this.world = this.master = this.effects = undefined;
     try {
@@ -442,6 +457,7 @@ export class WorldAudio {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    ++this.activation;
     this.loading.abort();
     this.removeGestures();
     this.visibility.removeEventListener('visibilitychange', this.onVisibility);
