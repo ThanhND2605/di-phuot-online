@@ -180,6 +180,10 @@ function roomPair() {
     a,
     b,
     pair,
+    // Unpairing is only allowed in the lobby.
+    lobby: () => {
+      phase = 'lobby';
+    },
     at: (ms: number) => {
       now = ms;
     },
@@ -289,6 +293,7 @@ it('unpair clears partner load and a different partner cannot inherit it', () =>
   h.pair();
   h.a.receive(packet(B, 0, 20));
   expect(partnerLoad(h.a)).toBe(20);
+  h.lobby();
   h.a.store.getState().dispatch({ type: 'unpair' });
   expect(partnerLoad(h.a)).toBe(0);
   h.a.store.setState({
@@ -369,6 +374,7 @@ it('store clears remembered load immediately on unpair', () => {
   h.pair();
   note(h.a, B, 20);
   expect(partnerLoad(h.a)).toBe(20);
+  h.lobby();
   h.a.store.getState().dispatch({ type: 'unpair' });
   expect(partnerLoad(h.a)).toBe(0);
   expect(h.a.bridge.snapshotFields()).toEqual({});

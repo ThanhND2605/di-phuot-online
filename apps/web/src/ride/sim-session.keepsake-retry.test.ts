@@ -403,7 +403,8 @@ it('the next periodic autosave retries debt without a reload or another quest ev
   const previous = { ...h.ride, speedMps: 10 };
   const next = { ...previous, distM: 1100, odometerM: 100 };
   h.session.commit(previous, next, 30, 0, 0);
-  expect(h.addKeepsakes).toHaveBeenCalledTimes(2);
+  // Completion and closing the menu both failed; the autosave is the third try.
+  expect(h.addKeepsakes).toHaveBeenCalledTimes(3);
   expect(h.collection).toEqual(['sticker-km-0']);
   expect(earned).toHaveBeenCalledExactlyOnceWith(['sticker-km-0']);
   expect(h.session.state.moneyVnd).toBe(money);
