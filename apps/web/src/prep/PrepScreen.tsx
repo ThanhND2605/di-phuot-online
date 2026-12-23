@@ -649,12 +649,15 @@ function PrepFlow({ session }: { session: SimSession }) {
           {t(characterOpen ? 'character.close' : 'character.title')}
         </button>
         {/* Append after existing controls to preserve resume/new-trip and wizard Tab order. */}
-        <button ref={passportButton} className="poi-button" onClick={() => setPassportOpen(true)}>
-          {t('passport.title')}
-        </button>
-        <button ref={cabinetButton} className="poi-button" onClick={() => setCabinetOpen(true)}>
-          {t('cabinet.title')}
-        </button>
+        {/* One shared row: an extra row would squeeze the scroll region and hide the rejoin button. */}
+        <div className="grid shrink-0 grid-cols-2 gap-2">
+          <button ref={passportButton} className="poi-button" onClick={() => setPassportOpen(true)}>
+            {t('passport.title')}
+          </button>
+          <button ref={cabinetButton} className="poi-button" onClick={() => setCabinetOpen(true)}>
+            {t('cabinet.title')}
+          </button>
+        </div>
       </section>
       {cabinetOpen && <KeepsakeCabinetDialog close={() => setCabinetOpen(false)} />}
       {passportOpen && (
