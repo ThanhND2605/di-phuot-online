@@ -42,9 +42,14 @@ interface FriendEvent {
 }
 
 export interface TandemBridge {
-  snapshotFields(): { passengerId?: string; tandemEpoch?: number };
+  snapshotFields(): { passengerId?: string; tandemEpoch?: number; passengerLoadKg?: number };
   isPassenger(): boolean;
-  onSnapshot(s: { userId: string; passengerId?: string; tandemEpoch?: number }): void;
+  onSnapshot(s: {
+    userId: string;
+    passengerId?: string;
+    tandemEpoch?: number;
+    passengerLoadKg?: number;
+  }): void;
 }
 
 export class GroupRideSync {
@@ -101,6 +106,9 @@ export class GroupRideSync {
           userId,
           passengerId: motion.passengerId,
           tandemEpoch: motion.tandemEpoch,
+          ...(motion.passengerLoadKg === undefined
+            ? {}
+            : { passengerLoadKg: motion.passengerLoadKg }),
         });
       }
       const before = previous.at(-1);

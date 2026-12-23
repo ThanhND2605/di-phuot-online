@@ -36,6 +36,7 @@ export const RideSnapshotSchema = z
     userId: z.uuid(),
     passengerId: z.uuid().optional(),
     tandemEpoch: z.number().int().nonnegative().optional(),
+    passengerLoadKg: z.number().finite().min(0).max(200).optional(),
     seq: z.number().int().nonnegative(),
     distM: z.number().finite().nonnegative(),
     lateralM: z.number().finite(),
@@ -57,6 +58,16 @@ export const RideSnapshotSchema = z
   })
   .strict()
   .superRefine((snapshot, ctx) => {
+    if (
+      snapshot.passengerLoadKg !== undefined &&
+      (snapshot.tandemEpoch === undefined || snapshot.passengerId !== undefined)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['passengerLoadKg'],
+        message: 'Load requires the passenger role and epoch',
+      });
+    }
     if (snapshot.passengerId !== undefined && snapshot.tandemEpoch === undefined) {
       ctx.addIssue({ code: 'custom', path: ['tandemEpoch'], message: 'Passenger requires epoch' });
     }

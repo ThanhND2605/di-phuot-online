@@ -10,7 +10,7 @@
 
 | Task | Nội dung | Trạng thái |
 |---|---|---|
-| **T34** | Nhiệm vụ giúp người dân (mục 7) | Đang làm: N1–N6 xong (luật, 12 nhiệm vụ, giao diện, kỷ vật trên nhân vật và tủ kỷ vật), tiếp theo N7 (review đối kháng, chơi thử) |
+| **T34** | Nhiệm vụ giúp người dân (mục 7) | Đang làm: N1–N6 xong (luật, 12 nhiệm vụ, giao diện, kỷ vật trên nhân vật và tủ kỷ vật), N7 đã review và sửa, còn chờ người dùng chơi thử (`docs/playtest-t34.md`) |
 | **T35** | Âm thanh thế giới và còi xe (mục 8.1) | Duyệt ý tưởng 2026-12-22 |
 | **T36** | Đường có sự sống: người, vật nuôi, xe ngược chiều (mục 8.2) | Duyệt 2026-12-22, đã chốt luật va chạm |
 | **T37** | Khoảnh khắc hiếm: biển mây, cầu vồng... (mục 8.3) | Duyệt ý tưởng 2026-12-22 |
@@ -163,6 +163,9 @@ Logic làm test trước; người viết code không sửa test. T34 không s�
 - [x] **N5 (M2):** giao diện đơn giản: mục nhiệm vụ trong menu điểm dừng, sổ nhiệm vụ, dấu trên bản đồ, thông báo xong việc; i18n; e2e chơi trọn một nhiệm vụ.
 - [x] **N6 (M3):** kỷ vật trên nhân vật, xe, balo; tủ kỷ vật; bạn trong nhóm thấy; ảnh chụp e2e. Luật đeo (Claude đề xuất): mỗi vị trí 1 món, sticker xe tối đa 3, tự đeo khi nhận nếu còn chỗ; khung ảnh mở khoá trong chế độ chụp.
 - [ ] **N7:** review đối kháng, checklist chơi thử.
+  - [x] Review hai lượt, đã sửa: kỷ vật ghi lỗi thì thử ghi lại sau; balo và hàng của người ngồi sau tính vào xăng; bỏ gói tải của lần ghép đôi cũ.
+  - [ ] Người dùng chơi thử theo `docs/playtest-t34.md`.
+  - Rủi ro chấp nhận: kho kỷ vật lỗi suốt tới hết chuyến rồi tải lại trang thì kỷ vật chưa ghi bị mất.
 
 **Đợt đầu xong khi:** nhận và trả được cả 12 nhiệm vụ; tải lại trang không mất tiến độ; kỷ vật còn nguyên ở chuyến sau; save cũ vẫn mở được.
 

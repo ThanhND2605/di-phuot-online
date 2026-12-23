@@ -31,10 +31,18 @@ export interface TandemStoreDeps {
 export interface TandemStoreState {
   session: TandemSession;
   lastBikeState: BikeShare | null;
+  partnerLoadKg: number;
+  passengerLoadKg(): number | undefined;
+  publishLoadKg(kg: number): void;
   directionHint: { dir: string; from: string; atMs: number } | null;
   emotes: { emote: string; from: string; atMs: number }[];
   dispatch(action: TandemActionInput): void;
-  notePartnerSnapshot(s: { userId: string; passengerId?: string; tandemEpoch?: number }): void;
+  notePartnerSnapshot(s: {
+    userId: string;
+    passengerId?: string;
+    tandemEpoch?: number;
+    passengerLoadKg?: number;
+  }): void;
   publishBikeState(share: BikeShare): void;
   onEffect(listener: (e: TandemEffect) => void): () => void;
   dispose(): void;
@@ -59,6 +67,8 @@ function withId(action: TandemActionInput, newId: () => string): TandemAction {
 export function createTandemStore(deps: TandemStoreDeps): StoreApi<TandemStoreState> {
   let disposed = false;
   let lastSent: { atMs: number; share: BikeShare } | null = null;
+  // Frame updates are wire data, so keep them outside reactive HUD state.
+  let passengerLoadKg: number | undefined;
   const listeners = new Set<(effect: TandemEffect) => void>();
   const send = (message: TandemMessage) => {
     // Transport failure must not roll back authority or retry transient messages indefinitely.
@@ -67,6 +77,14 @@ export function createTandemStore(deps: TandemStoreDeps): StoreApi<TandemStoreSt
   const store = createStore<TandemStoreState>((set, get) => ({
     session: deps.initial ?? createTandemSession(deps.me),
     lastBikeState: null,
+    partnerLoadKg: 0,
+    passengerLoadKg: () => passengerLoadKg,
+    publishLoadKg: (kg) => {
+      if (disposed) return;
+      const state = get().session.state;
+      if (state.kind !== 'paired' || state.role !== 'passenger') return;
+      passengerLoadKg = Number.isFinite(kg) ? Math.max(0, Math.min(200, kg)) : 0;
+    },
     directionHint: null,
     emotes: [],
     dispatch: (input) => {
@@ -118,6 +136,17 @@ export function createTandemStore(deps: TandemStoreDeps): StoreApi<TandemStoreSt
           ? { type: 'partner-driving', epoch: snapshot.tandemEpoch ?? 0 }
           : { type: 'partner-seen' },
       );
+      const current = get().session.state;
+      const partnerLoadKg =
+        current.kind === 'paired' &&
+        current.role === 'driver' &&
+        current.partnerId === snapshot.userId &&
+        snapshot.passengerId === undefined &&
+        // A delayed packet from an earlier pairing must not load the current bike.
+        snapshot.tandemEpoch === current.epoch
+          ? (snapshot.passengerLoadKg ?? 0)
+          : 0;
+      if (get().partnerLoadKg !== partnerLoadKg) set({ partnerLoadKg });
     },
     publishBikeState: (share) => {
       if (disposed) return;
@@ -149,9 +178,25 @@ export function createTandemStore(deps: TandemStoreDeps): StoreApi<TandemStoreSt
       disposed = true;
       deps.clearInterval(timer);
       unsubscribe();
+      unsubscribePair();
       listeners.clear();
     },
   }));
+  const unsubscribePair = store.subscribe((current, previous) => {
+    const before = previous.session.state;
+    const after = current.session.state;
+    if (
+      before.kind === 'paired' &&
+      after.kind === 'paired' &&
+      before.partnerId === after.partnerId &&
+      before.role === after.role &&
+      before.epoch === after.epoch
+    )
+      return;
+    // Cargo reports belong to one pairing and role, including after handover.
+    passengerLoadKg = undefined;
+    if (current.partnerLoadKg !== 0) store.setState({ partnerLoadKg: 0 });
+  });
   const unsubscribe = deps.room.onSignal((kind, data) => {
     if (disposed || kind !== 'tandem') return;
     const message = parseTandemMessage(data);
