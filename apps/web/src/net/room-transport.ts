@@ -49,7 +49,8 @@ export function isRoomSignal(value: unknown): value is RoomSignal {
     (envelope.kind === 'chat' ||
       envelope.kind === 'photo' ||
       envelope.kind === 'pose' ||
-      envelope.kind === 'tandem') &&
+      envelope.kind === 'tandem' ||
+      envelope.kind === 'horn') &&
     Object.hasOwn(envelope, 'data')
   );
 }
