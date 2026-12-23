@@ -142,7 +142,8 @@ export function createTandemStore(deps: TandemStoreDeps): StoreApi<TandemStoreSt
         current.role === 'driver' &&
         current.partnerId === snapshot.userId &&
         snapshot.passengerId === undefined &&
-        snapshot.tandemEpoch !== undefined
+        // A delayed packet from an earlier pairing must not load the current bike.
+        snapshot.tandemEpoch === current.epoch
           ? (snapshot.passengerLoadKg ?? 0)
           : 0;
       if (get().partnerLoadKg !== partnerLoadKg) set({ partnerLoadKg });

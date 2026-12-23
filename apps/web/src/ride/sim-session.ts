@@ -980,6 +980,15 @@ export class SimSession {
     return true;
   }
 
+  private retryKeepsakes(): void {
+    if (!this.pendingKeepsakes.size) return;
+    const owned = (this.storage.loadKeepsakes ?? loadKeepsakes)();
+    // Unreadable ownership is unknown: earning again would re-wear what the player took off.
+    if (!owned.ok && owned.reason === 'unavailable') return;
+    if (owned.ok) for (const id of owned.value) this.pendingKeepsakes.delete(id);
+    this.saveKeepsakes([...this.pendingKeepsakes]);
+  }
+
   private finishQuestAction(
     run: () => SimResult | ApplyChoiceResult,
     action: QuestAction,
@@ -1178,7 +1187,7 @@ export class SimSession {
     options: { bikeId?: string; realWeather?: boolean; seasonId?: SeasonId } = {},
   ) {
     if (!this.preparing) return;
-    this.saveKeepsakes([...this.pendingKeepsakes]);
+    this.retryKeepsakes();
     this.pendingKeepsakes.clear();
     // Mùa của phòng là quyết định chung, không bị lựa chọn cá nhân ghi đè khi chuẩn bị xong.
     // Debug chỉ là mặc định cho chuyến solo mới; lựa chọn rõ ràng của người chơi thắng.
@@ -1303,11 +1312,8 @@ export class SimSession {
           .filter((quest) => this.questLog.doneIds.includes(quest.id))
           .flatMap((quest) => quest.keepsakeIds),
       );
-      if (ids.size) {
-        const owned = (this.storage.loadKeepsakes ?? loadKeepsakes)();
-        // Recover from the existing log without rewearing rewards already collected.
-        this.saveKeepsakes([...ids].filter((id) => !owned.ok || !owned.value.includes(id)));
-      }
+      for (const id of ids) this.pendingKeepsakes.add(id);
+      this.retryKeepsakes();
     }
     // The current device choice wins, even when continuing an older trip (solo or group).
     const character = useCharacterStore.getState();
@@ -1369,7 +1375,7 @@ export class SimSession {
     if (this.preparing || !this.tripId || (this.group ? !this.groupPersistent : !this.persistent))
       return false;
     // Quest completion already tried once; only later saves retry its debt.
-    if (retryKeepsakes) this.saveKeepsakes([...this.pendingKeepsakes]);
+    if (retryKeepsakes) this.retryKeepsakes();
     if (this.group) {
       // A group snapshot owns only the group slot, even if its writer is unavailable.
       this.saveFailed = !this.storage.writeGroup?.(this.group.code, this.toSave());

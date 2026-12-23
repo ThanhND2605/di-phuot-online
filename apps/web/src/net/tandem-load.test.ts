@@ -343,6 +343,7 @@ function note(
   userId: string,
   passengerLoadKg?: number,
   passengerId?: string,
+  tandemEpoch = 0,
 ) {
   const snapshot: {
     userId: string;
@@ -351,7 +352,7 @@ function note(
     passengerId?: string;
   } = {
     userId,
-    tandemEpoch: 0,
+    tandemEpoch,
     ...(passengerLoadKg === undefined ? {} : { passengerLoadKg }),
     ...(passengerId === undefined ? {} : { passengerId }),
   };
@@ -391,6 +392,9 @@ it('store uses no load from a partner who is driving after a swap', () => {
   expect(partnerLoad(h.b)).toBe(0);
   note(h.a, B, 20);
   expect(partnerLoad(h.a)).toBe(0);
-  note(h.b, A, 3);
+  note(h.b, A, 80);
+  // Epoch 0 ended with the swap, so its delayed report is ignored.
+  expect(partnerLoad(h.b)).toBe(0);
+  note(h.b, A, 3, undefined, 1);
   expect(partnerLoad(h.b)).toBe(3);
 });

@@ -424,3 +424,15 @@ it('resume subtracts owned keepsakes and retries only the missing reward', () =>
   expect(h.collection).toEqual(['sticker-km-0', 'silver-bracelet']);
   unchanged(h.session, save);
 });
+it('unreadable storage on resume never re-wears a keepsake the player already owns', () => {
+  const first = failReward();
+  const h = setup([quest()], '', { ok: true, value: ['sticker-km-0'] });
+  h.loadKeepsakes.mockReturnValueOnce({ ok: false, reason: 'unavailable' });
+  h.addKeepsakes.mockReturnValue({ ok: false, reason: 'unavailable' });
+  expect(h.session.resume(first.save)).toBe('success');
+  h.addKeepsakes.mockClear().mockImplementation(h.persist);
+  expect(h.session.saveNow()).toBe(true);
+  expect(h.addKeepsakes).not.toHaveBeenCalled();
+  expect(earned).not.toHaveBeenCalled();
+  unchanged(h.session, first.save);
+});
