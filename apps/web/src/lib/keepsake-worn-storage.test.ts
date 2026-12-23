@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { WORN_KEEPSAKES_KEY, loadWornKeepsakes, saveWornKeepsakes } from './keepsake-worn-storage';
-const KEY = 'phuot-chibi:keepsakes-worn:v1';
+const KEY = 'phuot-chibi:worn:v1';
 function storage(raw?: string) {
   const entries = new Map<string, string>(raw === undefined ? [] : [[KEY, raw]]);
   const local = {

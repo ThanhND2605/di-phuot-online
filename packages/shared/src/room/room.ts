@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_PRESENCE_KEEPSAKES } from '../quest/wear.ts';
 import { CharacterLookSchema } from '../character/look.ts';
 import { SeasonIdSchema } from '../season/season.ts';
 import { DifficultyParamsSchema } from '../sim/types.ts';
@@ -29,6 +30,16 @@ export const PresenceMemberSchema = z.object({
   joinedAt: z.number().int().nonnegative(),
   // Invalid appearance from a peer must not hide their presence in the room.
   look: CharacterLookSchema.optional().catch(undefined),
+  keepsakes: z
+    .array(
+      z
+        .string()
+        .max(40)
+        .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+    )
+    .max(MAX_PRESENCE_KEEPSAKES)
+    .optional()
+    .catch(undefined),
 });
 
 export type Room = z.infer<typeof RoomSchema>;

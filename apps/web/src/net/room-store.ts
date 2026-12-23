@@ -88,57 +88,84 @@ export function createRoomStore(
   });
 
   return createStore<RoomStoreState & RoomSignalActions>((set, get) => {
-    type LookUpdate = { look: CharacterLook; attempts: number };
-    let confirmedLook: CharacterLook | undefined;
-    let desiredLook: LookUpdate | undefined;
-    let sendingLook: LookUpdate | undefined;
-    let lookRetry: ReturnType<typeof setTimeout> | undefined;
-    const cancelLookRetry = () => {
-      if (lookRetry !== undefined) timers.clearTimeout(lookRetry);
-      lookRetry = undefined;
+    type PresenceUpdate = { member: PresenceMember; attempts: number };
+    const sameMember = (left: PresenceMember | undefined, right: PresenceMember) =>
+      left !== undefined &&
+      (left.look === right.look || (right.look !== undefined && sameLook(left.look, right.look))) &&
+      (left.keepsakes === right.keepsakes ||
+        (left.keepsakes !== undefined &&
+          right.keepsakes !== undefined &&
+          left.keepsakes.length === right.keepsakes.length &&
+          left.keepsakes.every((id, index) => id === right.keepsakes?.[index])));
+    let confirmedMember: PresenceMember | undefined;
+    let desiredMember: PresenceUpdate | undefined;
+    let sendingMember: PresenceUpdate | undefined;
+    let presenceRetry: ReturnType<typeof setTimeout> | undefined;
+    const cancelPresenceRetry = () => {
+      if (presenceRetry !== undefined) timers.clearTimeout(presenceRetry);
+      presenceRetry = undefined;
     };
-    const resetLooks = () => {
-      cancelLookRetry();
-      confirmedLook = undefined;
-      desiredLook = undefined;
-      sendingLook = undefined;
+    const resetPresence = () => {
+      cancelPresenceRetry();
+      confirmedMember = undefined;
+      desiredMember = undefined;
+      sendingMember = undefined;
     };
-    const canSendLook = () => get().status === 'lobby' || get().status === 'started';
-    const sendLook = async (): Promise<void> => {
-      if (sendingLook || !desiredLook || !canSendLook() || !channel?.updateMe || !me) return;
-      const update = desiredLook;
-      if (sameLook(confirmedLook, update.look)) {
-        desiredLook = undefined;
+    const canSendPresence = () => get().status === 'lobby' || get().status === 'started';
+    const sendPresence = async (): Promise<void> => {
+      if (sendingMember || !desiredMember || !canSendPresence() || !channel?.updateMe || !me)
+        return;
+      const update = desiredMember;
+      if (sameMember(confirmedMember, update.member)) {
+        desiredMember = undefined;
         return;
       }
       const token = generation;
       const currentChannel = channel;
-      sendingLook = update;
+      sendingMember = update;
       update.attempts++;
       let succeeded = false;
       try {
-        // Identity stays fixed at join; only confirmed look changes after success.
-        await currentChannel.updateMe!({ ...me, look: { ...update.look } });
+        // Identity stays fixed at join; only confirmed presence changes after success.
+        await currentChannel.updateMe!(update.member);
         succeeded = true;
       } catch {
         // Keep failed choices eligible for a bounded retry or an explicit later call.
       }
       if (token !== generation) return;
-      sendingLook = undefined;
-      if (succeeded) confirmedLook = { ...update.look };
-      if (desiredLook !== update) {
-        await sendLook();
+      sendingMember = undefined;
+      if (succeeded) confirmedMember = update.member;
+      if (desiredMember !== update) {
+        await sendPresence();
       } else if (succeeded) {
-        desiredLook = undefined;
+        desiredMember = undefined;
       } else {
         const delay = [2000, 5000][update.attempts - 1];
         if (delay !== undefined) {
-          lookRetry = timers.setTimeout(() => {
-            lookRetry = undefined;
-            if (token === generation && desiredLook === update) void sendLook();
+          presenceRetry = timers.setTimeout(() => {
+            presenceRetry = undefined;
+            if (token === generation && desiredMember === update) void sendPresence();
           }, delay);
         }
       }
+    };
+    const queueMember = async (member: PresenceMember) => {
+      if (!canSendPresence() || !channel?.updateMe || !me) return;
+      // Keep the latest complete choice even after the retry budget is exhausted.
+      me = member;
+      cancelPresenceRetry();
+      if (sendingMember && sameMember(sendingMember.member, member)) {
+        desiredMember = sendingMember;
+        return;
+      }
+      if (
+        !desiredMember ||
+        !sameMember(desiredMember.member, member) ||
+        desiredMember.attempts === 3
+      ) {
+        desiredMember = { member, attempts: 0 };
+      }
+      await sendPresence();
     };
     const enter = async (
       nicknameInput: string,
@@ -159,7 +186,7 @@ export function createRoomStore(
         return;
       }
       const token = ++generation;
-      resetLooks();
+      resetPresence();
       set({ status: 'busy' });
       let entered = false;
       let pendingStart = false;
@@ -225,6 +252,7 @@ export function createRoomStore(
           nickname,
           joinedAt: now(),
           ...(options?.getLook ? { look: { ...options.getLook() } } : {}),
+          ...(options?.getKeepsakes ? { keepsakes: [...options.getKeepsakes()] } : {}),
         };
         channel = await transport.joinChannel(
           room.code,
@@ -255,7 +283,7 @@ export function createRoomStore(
           room.hostId,
           ...(rejoin ? [{ rejoin: true }] : []),
         );
-        confirmedLook = me.look ? { ...me.look } : undefined;
+        confirmedMember = me;
         set({ status: rejoin ? 'started' : 'lobby', userId, room, error: undefined });
         entered = true;
         // Rejoin already verified a riding room: lobby timers would serve no purpose.
@@ -264,7 +292,7 @@ export function createRoomStore(
       } catch (error) {
         // A failed subscription may still have queued callbacks.
         generation++;
-        resetLooks();
+        resetPresence();
         stopChecks();
         set({ ...idle(), error: errorCode(error) });
       }
@@ -273,16 +301,12 @@ export function createRoomStore(
     return {
       ...idle(),
       setLook: async (look) => {
-        if (!canSendLook() || !channel?.updateMe || !me) return;
-        cancelLookRetry();
-        if (sendingLook && sameLook(sendingLook.look, look)) {
-          desiredLook = sendingLook;
-          return;
-        }
-        if (!sameLook(desiredLook?.look, look) || desiredLook?.attempts === 3) {
-          desiredLook = { look: { ...look }, attempts: 0 };
-        }
-        await sendLook();
+        if (!me) return;
+        await queueMember({ ...me, look: { ...look } });
+      },
+      setKeepsakes: async (ids) => {
+        if (!me || !options?.getKeepsakes) return;
+        await queueMember({ ...me, keepsakes: [...ids] });
       },
       create: (nickname, difficultyId, seasonId) => enter(nickname, difficultyId, false, seasonId),
       join: (nickname, code) => enter(nickname, { code }),
@@ -348,7 +372,7 @@ export function createRoomStore(
         me = undefined;
         // Invalidate before awaiting teardown, including callbacks from an earlier room.
         generation++;
-        resetLooks();
+        resetPresence();
         cancelChecks();
         set({ ...idle(), status: previous ? 'busy' : 'idle' });
         try {

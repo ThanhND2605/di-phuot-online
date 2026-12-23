@@ -1,3 +1,7 @@
+import { keepsakes } from '@phuot/content';
+import { reconcileWorn, wearKeepsake, takeOffKeepsake, autoWearKeepsakes } from '@phuot/shared';
+import { loadKeepsakes } from '../lib/keepsake-storage';
+import { loadWornKeepsakes, saveWornKeepsakes } from '../lib/keepsake-worn-storage';
 import { create } from 'zustand';
 interface KeepsakeState {
   owned: string[];
@@ -7,14 +11,38 @@ interface KeepsakeState {
   earned(ids: readonly string[]): void;
   refresh(): void;
 }
-function unimplemented(): never {
-  throw new Error('not implemented');
+function readOwned(): string[] {
+  const result = loadKeepsakes();
+  return result.ok ? result.value : [];
 }
-export const useKeepsakeStore = create<KeepsakeState>(() => ({
-  owned: [],
-  worn: [],
-  wear: unimplemented,
-  takeOff: unimplemented,
-  earned: unimplemented,
-  refresh: unimplemented,
-}));
+function readState() {
+  const owned = readOwned();
+  const result = loadWornKeepsakes();
+  return { owned, worn: reconcileWorn(result.ok ? result.value : [], owned, keepsakes) };
+}
+export const useKeepsakeStore = create<KeepsakeState>((set, get) => {
+  const select = (worn: string[]) => {
+    saveWornKeepsakes(worn);
+    // Storage failure must not discard the rider's current choice.
+    set({ worn });
+  };
+  return {
+    ...readState(),
+    wear: (id) => {
+      if (get().owned.includes(id)) select(wearKeepsake(get().worn, id, keepsakes));
+    },
+    takeOff: (id) => select(takeOffKeepsake(get().worn, id)),
+    earned: (ids) => {
+      const owned = readOwned();
+      set({ owned });
+      select(
+        autoWearKeepsakes(
+          reconcileWorn(get().worn, owned, keepsakes),
+          ids.filter((id) => owned.includes(id)),
+          keepsakes,
+        ),
+      );
+    },
+    refresh: () => set(readState()),
+  };
+});

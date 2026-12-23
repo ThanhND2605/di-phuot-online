@@ -219,12 +219,19 @@ export class GroupRideSync {
     const nowMs = this.now();
     const friends: FriendRide[] = [];
     const carried = this.carriedMembers();
-    for (const { userId, nickname, look } of this.store.getState().members) {
+    for (const { userId, nickname, look, keepsakes } of this.store.getState().members) {
       if (userId === this.selfUserId || carried.has(userId)) continue;
       const track = this.tracks.get(userId);
       if (!track) continue;
       const motion = sampleTrack(track, nowMs);
-      if (motion) friends.push({ userId, nickname, motion, ...(look ? { look } : {}) });
+      if (motion)
+        friends.push({
+          userId,
+          nickname,
+          motion,
+          ...(look ? { look } : {}),
+          ...(keepsakes ? { keepsakes: [...keepsakes] } : {}),
+        });
     }
     return friends;
   }

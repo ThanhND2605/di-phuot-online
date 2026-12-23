@@ -1,6 +1,7 @@
 import { useGameStore } from '../state/game-store';
 import { createTandemStore } from './tandem-store';
 import { tandemBridge, tandemCtx } from './tandem-runtime';
+import { useKeepsakeStore } from '../state/keepsake-store';
 import { useCharacterStore } from '../state/character-store';
 import { createGroupPhoto, type GroupPhoto, type PhotoSession } from './group-photo';
 import { GroupRideSync } from './group-ride-sync';
@@ -23,6 +24,10 @@ export function getRoomStore() {
     if (transport) {
       store = createRoomStore(transport, Date.now, undefined, {
         getLook: () => useCharacterStore.getState().look,
+        getKeepsakes: () => useKeepsakeStore.getState().worn,
+      });
+      useKeepsakeStore.subscribe(({ worn }) => {
+        void store?.getState().setKeepsakes?.(worn);
       });
       // Preparation can finish after the room has already started.
       useCharacterStore.subscribe(({ look }) => {
@@ -35,6 +40,7 @@ export function getRoomStore() {
           (state.status === 'lobby' || state.status === 'started')
         ) {
           void state.setLook?.(useCharacterStore.getState().look);
+          void state.setKeepsakes?.(useKeepsakeStore.getState().worn);
         }
         if (
           state.status === 'idle' ||
