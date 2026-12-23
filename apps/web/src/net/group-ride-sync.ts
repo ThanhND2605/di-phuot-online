@@ -20,6 +20,7 @@ import type { StoreApi } from 'zustand/vanilla';
 import type { RoomStoreState } from './room-store';
 
 export interface FriendRide {
+  keepsakes?: string[];
   look?: CharacterLook;
   userId: string;
   nickname: string;

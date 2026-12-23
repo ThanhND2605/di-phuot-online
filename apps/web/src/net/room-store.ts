@@ -24,6 +24,7 @@ export interface RoomSignalActions {
 }
 // Older ride-only consumers can describe their state without implementing signals.
 export interface RoomStoreState extends Partial<RoomSignalActions> {
+  setKeepsakes?(ids: readonly string[]): Promise<void>;
   setLook?(look: CharacterLook): Promise<void>;
   status: 'idle' | 'busy' | 'lobby' | 'started';
   userId: string | undefined;
@@ -67,7 +68,7 @@ export function createRoomStore(
   transport: RoomTransport,
   now = Date.now,
   timers: RoomStoreTimers = defaultTimers,
-  options?: { getLook?: () => CharacterLook },
+  options?: { getLook?: () => CharacterLook; getKeepsakes?: () => readonly string[] },
 ) {
   let me: PresenceMember | undefined;
   let channel: RoomChannel | undefined;
