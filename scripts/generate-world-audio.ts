@@ -21,7 +21,7 @@ const ffmpeg = process.env.FFMPEG ?? 'ffmpeg';
 const ffprobe = process.env.FFPROBE ?? 'ffprobe';
 const output =
   process.env.AUDIO_OUTPUT_DIR ??
-  fileURLToPath(new URL('../apps/web/public/assets/audio/', import.meta.url));
+  fileURLToPath(new URL('../apps/web/src/audio/files/', import.meta.url));
 const rate = 44_100;
 const tau = 2 * Math.PI;
 const definitions = [

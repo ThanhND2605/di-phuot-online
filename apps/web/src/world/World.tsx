@@ -75,6 +75,8 @@ import { createGroundSampler } from './ground-sampler';
 import { shouldThrottleRender } from './render-throttle';
 import { WorldAudio } from '../audio/world-audio';
 import { buildSoundScene } from '../audio/sound-scene';
+import { passportSoundSink } from '../audio/passport-sound';
+import { usePassport } from '../passport/PassportProvider';
 
 const RIDER_ROAD_LIFT_M = 0.15;
 
@@ -466,26 +468,29 @@ class RideSession {
     const { sim, state } = this;
     if (sim.paused || sim.preparing || sim.cutscene || sim.photo || sim.finished) return null;
     const segment = this.segments.get(state.segmentId)!;
-    return buildSoundScene({
-      role: sim.tandemRole,
-      crashed: Boolean(sim.activeCrash),
-      rescuing: Boolean(sim.activeRescue),
-      fuelL: sim.state.fuelL,
-      speedMps: state.speedMps,
-      maxSpeedMps: sim.params.maxSpeedMps,
-      throttle: this.soundThrottle,
-      brake: this.soundBrake,
-      // Passengers bypass the physics grade calculation; use their current travel direction.
-      travelGrade:
-        sim.tandemRole === 'passenger'
-          ? routeFrameAt(segment.points, state.distM).grade * state.dir
-          : this.grade,
-      surface: this.surface,
-      lateralM: state.lateralM,
-      roadHalfWidthM: this.context.roadHalfWidthM,
-      raining: sim.weather.raining,
-      clockMin: sim.state.clockMin,
-    });
+    return buildSoundScene(
+      {
+        role: sim.tandemRole,
+        crashed: Boolean(sim.activeCrash),
+        rescuing: Boolean(sim.activeRescue),
+        fuelL: sim.state.fuelL,
+        speedMps: state.speedMps,
+        maxSpeedMps: sim.params.maxSpeedMps,
+        throttle: this.soundThrottle,
+        brake: this.soundBrake,
+        // Passengers bypass the physics grade calculation; use their current travel direction.
+        travelGrade:
+          sim.tandemRole === 'passenger'
+            ? routeFrameAt(segment.points, state.distM).grade * state.dir
+            : this.grade,
+        surface: this.surface,
+        lateralM: state.lateralM,
+        roadHalfWidthM: this.context.roadHalfWidthM,
+        raining: sim.weather.raining,
+        clockMin: sim.state.clockMin,
+      },
+      state,
+    );
   }
 
   commit(next: SteerRideState) {
@@ -901,6 +906,7 @@ class WorldRuntime {
     scene.add(this.flowers.group);
     scene.add(this.roads.group, this.terrain.group, this.scenery.group, this.landmarks.group);
     this.audio = new WorldAudio(() => (this.areaReady ? (this.ride?.soundScene() ?? null) : null));
+    if (this.ride) this.ride.sim.onSound = (effect) => this.audio.playEffect(effect);
   }
 
   recordRender(): void {
@@ -1102,6 +1108,7 @@ class WorldRuntime {
   }
 
   dispose(scene: ThreeScene) {
+    if (this.ride) this.ride.sim.onSound = undefined;
     this.audio.dispose();
     this.clearRemoteRiders();
     if (this.fly) window.removeEventListener('keydown', this.fly.key);
@@ -1240,6 +1247,11 @@ function Scene({
 }
 
 export function World({ passport }: { passport?: PassportSink }) {
+  const { passport: passportStore } = usePassport();
+  const audiblePassport = useMemo(
+    () => (passport ? passportSoundSink(passport, passportStore.getState) : undefined),
+    [passport, passportStore],
+  );
   const worn = useKeepsakeStore((state) => state.worn);
   const worldRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1366,7 +1378,7 @@ export function World({ passport }: { passport?: PassportSink }) {
             report={setStats}
             target={worldRef}
             positionRef={positionRef}
-            passport={passport}
+            passport={audiblePassport}
           />
         )}
       </Canvas>

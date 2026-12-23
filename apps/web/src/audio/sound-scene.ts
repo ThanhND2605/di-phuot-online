@@ -1,4 +1,21 @@
-import { clamp, STEER_SHOULDER_M, type SoundScene, type TandemRole } from '@phuot/shared';
+import {
+  clamp,
+  createRiverLookup,
+  zoneWeights,
+  STEER_SHOULDER_M,
+  type SoundScene,
+  type TandemRole,
+} from '@phuot/shared';
+import { haGiangSoundZones, haGiangWater } from '@phuot/content';
+
+const riverDistance = createRiverLookup(haGiangWater.rivers, 200);
+
+export interface SoundPosition {
+  segmentId: string;
+  distM: number;
+  x: number;
+  y: number;
+}
 
 export interface RideSoundState {
   role: TandemRole | 'solo' | 'walker';
@@ -17,7 +34,7 @@ export interface RideSoundState {
   clockMin: number;
 }
 
-export function buildSoundScene(ride: RideSoundState): SoundScene {
+export function buildSoundScene(ride: RideSoundState, position?: SoundPosition): SoundScene {
   const passenger = ride.role === 'passenger';
   const lateral = Math.abs(ride.lateralM);
   return {
@@ -38,7 +55,11 @@ export function buildSoundScene(ride: RideSoundState): SoundScene {
       : ride.surface,
     raining: ride.raining,
     clockMin: ride.clockMin,
-    riverDistM: null,
-    zones: { forest: 0, village: 0, pass: 0 },
+    // Both the water data and SteerRideState use the route origin's local x/y.
+    // Three.js maps y to z only for rendering; passenger poses use these same x/y.
+    riverDistM: position ? riverDistance(position.x, position.y) : null,
+    zones: position
+      ? zoneWeights(haGiangSoundZones, position.segmentId, position.distM)
+      : { forest: 0, village: 0, pass: 0 },
   };
 }

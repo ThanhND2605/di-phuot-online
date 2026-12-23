@@ -1,5 +1,20 @@
-import { worldMix, type SoundScene, type WorldMix } from '@phuot/shared';
+import {
+  soundBus,
+  worldMix,
+  type SoundEffect,
+  type SoundScene,
+  type WorldMix,
+} from '@phuot/shared';
 import { soundSettings, type SoundSettingsStore } from './sound-settings';
+import type { SoundFile } from './sound-files';
+
+type PlaceLoop = 'cicada' | 'river' | 'cricket';
+type PlaceCall = 'rooster' | 'khen';
+interface BufferVoice {
+  source: AudioBufferSourceNode;
+  gain: GainNode;
+  mix?: PlaceLoop | PlaceCall;
+}
 
 type ChannelMix = 'engineGain' | 'wind' | 'rain' | 'brake' | 'gravel';
 interface Channel {
@@ -15,6 +30,8 @@ interface AudioOptions {
   gestures?: EventTarget;
   visibility?: Pick<Document, 'hidden' | 'addEventListener' | 'removeEventListener'>;
   settings?: SoundSettingsStore;
+  fetch?: typeof fetch;
+  random?: () => number;
 }
 
 const UPDATE_MS = 100;
@@ -24,6 +41,16 @@ export class WorldAudio {
   private context: AudioContext | undefined;
   private world: GainNode | undefined;
   private master: GainNode | undefined;
+  private effects: GainNode | undefined;
+  private readonly buffers = new Map<SoundFile, AudioBuffer>();
+  private readonly loops: BufferVoice[] = [];
+  private readonly voices = new Set<BufferVoice>();
+  private readonly nextCall = new Map<PlaceCall, number>();
+  private readonly loading = new AbortController();
+  private loadStarted = false;
+  private mix: WorldMix | undefined;
+  private readonly fetchFile: typeof fetch;
+  private readonly random: () => number;
   private readonly channels: Channel[] = [];
   private disposed = false;
   private unlocked = false;
@@ -43,6 +70,8 @@ export class WorldAudio {
     this.visibility = options.visibility ?? document;
     this.settings = options.settings ?? soundSettings;
     this.createContext = options.createContext ?? (() => new AudioContext());
+    this.fetchFile = options.fetch ?? ((...args) => fetch(...args));
+    this.random = options.random ?? Math.random;
     this.listenForGesture();
     this.visibility.addEventListener('visibilitychange', this.onVisibility);
     this.unsubscribe = this.settings.subscribe(this.applySettings);
@@ -83,6 +112,10 @@ export class WorldAudio {
       if (context.state !== 'running' && !this.visibility.hidden) return;
       this.unlocked = true;
       this.removeGestures();
+      if (!this.loadStarted) {
+        this.loadStarted = true;
+        void this.loadSounds(context);
+      }
       if (this.visibility.hidden) {
         this.onVisibility();
         return;
@@ -110,6 +143,7 @@ export class WorldAudio {
     if (this.visibility.hidden) {
       // Also gate the output immediately while the browser asynchronously suspends its clock.
       this.master?.gain.setValueAtTime(0, context.currentTime);
+      for (const voice of this.voices) this.stopVoice(voice);
       try {
         void context.suspend().catch(() => {});
       } catch {
@@ -188,7 +222,139 @@ export class WorldAudio {
       this.context.currentTime,
       0.05,
     );
+    this.effects?.gain.setTargetAtTime(
+      this.settings.getSnapshot().effects,
+      this.context.currentTime,
+      0.05,
+    );
   };
+
+  private async loadSounds(context: AudioContext): Promise<void> {
+    try {
+      // URL module (including inline data URLs) and all binary work wait for unlock.
+      const { soundFiles } = await import('./sound-files');
+      if (this.disposed) return;
+      await Promise.all(
+        (Object.keys(soundFiles) as SoundFile[]).map(async (name) => {
+          try {
+            const response = await this.fetchFile(soundFiles[name], {
+              signal: this.loading.signal,
+            });
+            if (!response.ok || this.disposed) return;
+            const bytes = await response.arrayBuffer();
+            if (this.disposed) return;
+            const buffer = await context.decodeAudioData(bytes);
+            if (this.disposed || this.context !== context) return;
+            this.buffers.set(name, buffer);
+            if (name === 'cicada' || name === 'river' || name === 'cricket') {
+              const voice = this.bufferVoice(context, buffer, this.world!, name);
+              voice.source.loop = true;
+              this.loops.push(voice);
+              try {
+                voice.source.start();
+              } catch {
+                this.loops.splice(this.loops.indexOf(voice), 1);
+                this.releaseVoice(voice);
+              }
+            } else if (name === 'rooster' || name === 'khen') {
+              this.scheduleCall(name, context.currentTime);
+            }
+          } catch {
+            // Each failed fetch/decode is isolated; never queue a missed effect.
+          }
+        }),
+      );
+    } catch {
+      // An unavailable asset chunk must leave procedural channels operational.
+    }
+  }
+
+  private bufferVoice(
+    context: AudioContext,
+    buffer: AudioBuffer,
+    bus: GainNode,
+    mix?: BufferVoice['mix'],
+    level = 1,
+  ): BufferVoice {
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    try {
+      source.buffer = buffer;
+      gain.gain.value = mix ? (this.mix?.[mix] ?? 0) : level;
+      source.connect(gain);
+      gain.connect(bus);
+      return { source, gain, mix };
+    } catch (error) {
+      source.disconnect();
+      gain.disconnect();
+      throw error;
+    }
+  }
+
+  private scheduleCall(name: PlaceCall, time: number): void {
+    const minimum = name === 'rooster' ? 15 : 45;
+    const span = name === 'rooster' ? 20 : 75;
+    this.nextCall.set(name, time + minimum + this.random() * span);
+  }
+
+  private startVoice(buffer: AudioBuffer, bus: GainNode, mix?: PlaceCall, level = 1): void {
+    if (this.voices.size >= 8 || !this.context) return;
+    const voice = this.bufferVoice(this.context, buffer, bus, mix, level);
+    this.voices.add(voice);
+    voice.source.onended = () => this.releaseVoice(voice);
+    try {
+      voice.source.start();
+    } catch {
+      this.releaseVoice(voice);
+    }
+  }
+
+  private releaseVoice(voice: BufferVoice): void {
+    this.voices.delete(voice);
+    voice.source.onended = null;
+    voice.source.disconnect();
+    voice.gain.disconnect();
+  }
+
+  private stopVoice(voice: BufferVoice): void {
+    try {
+      voice.source.stop();
+    } catch {
+      // start() may have failed, or the voice may already have ended.
+    }
+    this.releaseVoice(voice);
+  }
+
+  playEffect(effect: SoundEffect, gain = 1): void {
+    try {
+      const context = this.context;
+      const buffer = this.buffers.get(effect);
+      if (
+        this.disposed ||
+        !this.unlocked ||
+        this.visibility.hidden ||
+        !context ||
+        context.state !== 'running' ||
+        !buffer ||
+        !Number.isFinite(gain) ||
+        gain <= 0 ||
+        this.voices.size >= 8
+      )
+        return;
+      let bus = this.world;
+      if (soundBus(effect) === 'effects') {
+        if (!this.effects) {
+          this.effects = context.createGain();
+          this.effects.gain.value = this.settings.getSnapshot().effects;
+          this.effects.connect(this.master!);
+        }
+        bus = this.effects;
+      }
+      if (bus) this.startVoice(buffer, bus, undefined, Math.min(1, gain));
+    } catch {
+      // Sound is best effort, including failures during node creation/start.
+    }
+  }
 
   update(nowMs = performance.now()): void {
     const context = this.context;
@@ -201,12 +367,29 @@ export class WorldAudio {
     )
       return;
     this.lastUpdateMs = nowMs;
-    const scene = this.readScene();
     let mix: WorldMix | undefined;
     try {
+      const scene = this.readScene();
       if (scene) mix = worldMix(scene);
     } catch {
       // Invalid transient simulation values should silence this tick, never break rendering.
+    }
+    this.mix = mix;
+    for (const voice of [...this.loops, ...this.voices]) {
+      if (voice.mix)
+        voice.gain.gain.setTargetAtTime(mix?.[voice.mix] ?? 0, context.currentTime, FADE_S);
+    }
+    for (const [name, due] of this.nextCall) {
+      if (context.currentTime < due) continue;
+      this.scheduleCall(name, context.currentTime);
+      const buffer = this.buffers.get(name);
+      if ((mix?.[name] ?? 0) > 0 && buffer && context.state === 'running') {
+        try {
+          this.startVoice(buffer, this.world!, name);
+        } catch {
+          // A failed intermittent call must not interrupt the simulation frame.
+        }
+      }
     }
     for (const channel of this.channels) {
       channel.gain.gain.setTargetAtTime(
@@ -228,6 +411,10 @@ export class WorldAudio {
   }
 
   private releaseContext(): void {
+    for (const voice of [...this.loops, ...this.voices]) this.stopVoice(voice);
+    this.loops.length = 0;
+    this.buffers.clear();
+    this.nextCall.clear();
     for (const { source, filter, gain } of this.channels) {
       try {
         source.stop();
@@ -240,10 +427,11 @@ export class WorldAudio {
     }
     this.channels.length = 0;
     this.world?.disconnect();
+    this.effects?.disconnect();
     this.master?.disconnect();
     const context = this.context;
     this.context = undefined;
-    this.world = this.master = undefined;
+    this.world = this.master = this.effects = undefined;
     try {
       void context?.close().catch(() => {});
     } catch {
@@ -254,6 +442,7 @@ export class WorldAudio {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.loading.abort();
     this.removeGestures();
     this.visibility.removeEventListener('visibilitychange', this.onVisibility);
     this.unsubscribe();

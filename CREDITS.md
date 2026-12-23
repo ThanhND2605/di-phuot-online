@@ -73,12 +73,13 @@ không tải preview thay bản gốc. Chưa xác minh được bản khèn Môn
 không đăng nhập; dùng phương án tự tạo được cho phép trong brief. Không có âm thanh
 tải về trong bộ asset này, nên không có file nguồn ngoài cần giải mã.
 
-Asset theo quy ước Vite `apps/web/public/`, nằm tại
-`apps/web/public/assets/audio/<tên>.mp3`, URL phục vụ `/assets/audio/<tên>.mp3`.
+Asset nguồn do Vite quản lý, nằm tại
+`apps/web/src/audio/files/<tên>.mp3`, import URL qua Vite để bản build có hash
+trong tên `/assets/<tên>-<hash>.mp3`; file nhỏ có thể được nhúng thành data URL.
 Tất cả là MP3 MPEG-1 Layer III, 44.100 Hz, mono, 64 kb/s, có metadata gapless Xing/LAME.
 Đây là định dạng được Chrome, Firefox và Safari hỗ trợ; chưa kiểm thử phát trên
-Safari thật ở bước dữ liệu này. Khi nối bộ phát, cần dùng mẫu giải mã để lặp,
-không dựa vào timer hay vòng lặp của phần tử media để bảo đảm không có khoảng nghỉ.
+Safari thật. Bộ phát tải URL sau khi mở khóa AudioContext, giải mã bằng
+`decodeAudioData` và lặp bằng `AudioBufferSourceNode.loop` để không có khoảng nghỉ.
 
 Tái tạo (cần FFmpeg có `libmp3lame` và FFprobe, không thêm dependency dự án):
 

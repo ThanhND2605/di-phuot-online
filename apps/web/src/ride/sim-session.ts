@@ -1,4 +1,10 @@
-import { reconcileQuestLog, createQuestLog, type QuestLog, type Quest } from '@phuot/shared';
+import {
+  reconcileQuestLog,
+  createQuestLog,
+  type QuestLog,
+  type Quest,
+  type SoundEffect,
+} from '@phuot/shared';
 import {
   acceptQuest as acceptQuestLog,
   abandonQuest as abandonQuestLog,
@@ -173,7 +179,7 @@ export const CRASH_RECOVERY_MS: Readonly<Record<CrashTier, number>> = {
 export const RESCUE_SCREEN_MS = 4000;
 
 export interface PassportSink {
-  recordArrival(key: StampKey): void;
+  recordArrival(key: StampKey): boolean | void;
 }
 
 const PASSPORT_DEV_PARAMS = [
@@ -199,6 +205,14 @@ const PASSPORT_DEV_PARAMS = [
 ] as const;
 
 export class SimSession {
+  onSound?: (effect: SoundEffect) => void;
+  private emitSound(effect: SoundEffect): void {
+    try {
+      this.onSound?.(effect);
+    } catch {
+      // Optional presentation listeners must never interrupt a committed action.
+    }
+  }
   private tandem: TandemBinding | undefined;
   private support: SupportRide | undefined;
   private supportFastForwardOn = false;
@@ -441,14 +455,15 @@ export class SimSession {
     this.passport = sink;
   }
 
-  private checkPassportArrival(): void {
+  private checkPassportArrival(audible = true): void {
     if (!this.passportEnabled || this.preparing || !this.passport) return;
     const arrival = findArrivalStamp(this.passportCatalog, this.ride, this.passportSeen);
     if (arrival === undefined) return;
     const { networkId, segmentId, stopId } = arrival;
     try {
-      this.passport.recordArrival({ networkId, segmentId, stopId });
+      const added = this.passport.recordArrival({ networkId, segmentId, stopId });
       this.passportSeen.add(stampKeyId(arrival));
+      if (audible && added === true) this.emitSound('stamp');
     } catch {
       // Keep an unrecorded arrival eligible for retry without interrupting the ride.
     }
@@ -635,6 +650,7 @@ export class SimSession {
     // Pause before scheduling so fault events wait until the bike is upright.
     this.finish({ ok: true, state: result.state }, this.ride.odometerM, this.weather, events);
     this.saveNow();
+    this.emitSound('crash');
     return true;
   }
   endCrash() {
@@ -676,6 +692,7 @@ export class SimSession {
     // Rescue already pauses the session; presentation starts only after its result is saved.
     this.activeRescue.cutscene = this.content.cutscenes.some((entry) => entry.id === 'keo-xe');
     if (this.activeRescue.cutscene) this.startCutscene('keo-xe');
+    this.emitSound('crash');
     return { tripOver: result.tripOver, paidVnd: result.paidVnd };
   }
   endRescue() {
@@ -962,6 +979,7 @@ export class SimSession {
       rewards: [...(this.questNotice?.rewards ?? []), ...result.rewards],
       keepsakesSaved: (this.questNotice?.keepsakesSaved ?? true) && saved,
     };
+    this.emitSound('quest');
     return true;
   }
 
@@ -1273,7 +1291,7 @@ export class SimSession {
     )
       return 'unavailable';
     this.restoreSave(save, bike);
-    this.checkPassportArrival();
+    this.checkPassportArrival(false);
     return 'success';
   }
 
@@ -1295,7 +1313,7 @@ export class SimSession {
       return 'unavailable';
     this.group = { code: room.code, difficultyId: room.difficultyId, seed: room.seed };
     this.restoreSave({ ...save, seasonId: room.seasonId ?? roomSeasonForClock(this.now) }, bike);
-    this.checkPassportArrival();
+    this.checkPassportArrival(false);
     return 'success';
   }
 
@@ -1468,7 +1486,10 @@ export class SimSession {
     if (this.tandemRole === 'passenger' || this.tandemRole === 'walker') return 'unavailable';
     if (!this.menu || !('osmId' in this.menu) || this.menu.kind !== 'fuel') return 'unavailable';
     const status = this.finish(refuel(this.state, liters, this.content.economy.fuelPricePerL));
-    if (status === 'success') this.queueCutscene('do-xang');
+    if (status === 'success') {
+      this.queueCutscene('do-xang');
+      this.emitSound('refuel');
+    }
     return status;
   }
 
