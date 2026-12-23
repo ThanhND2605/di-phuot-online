@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState, type RefAttributes, type ButtonHTMLAttributes } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefAttributes,
+  type ButtonHTMLAttributes,
+} from 'react';
+import { soundSettings } from '../audio/sound-settings';
 import type { SimSession } from '../ride/sim-session';
 import { t, type MessageKey } from '../i18n';
 import { setLocale, useLocale } from '../i18n/locale-store';
@@ -55,6 +63,7 @@ export function HudMenu({
   session: SimSession | undefined;
 }) {
   const locale = useLocale();
+  const sound = useSyncExternalStore(soundSettings.subscribe, soundSettings.getSnapshot);
   const pins = useHudPins();
   const unread = actions.find((action) => action.id === 'chat' && !pins.includes('chat'))?.badge;
   const [view, setView] = useState<'menu' | 'settings' | null>(null);
@@ -158,6 +167,25 @@ export function HudMenu({
               </>
             ) : (
               <>
+                <fieldset className="hud-sound-settings">
+                  <legend>{t('hud.sound')}</legend>
+                  {(['world', 'effects'] as const).map((bus) => (
+                    <label key={bus}>
+                      <span>{t(bus === 'world' ? 'hud.soundWorld' : 'hud.soundEffects')}</span>
+                      <input
+                        type="range"
+                        min="0"
+                        max="1"
+                        step="0.01"
+                        aria-label={t(bus === 'world' ? 'hud.soundWorld' : 'hud.soundEffects')}
+                        value={sound[bus]}
+                        onChange={(event) =>
+                          soundSettings.setVolume(bus, event.target.valueAsNumber)
+                        }
+                      />
+                    </label>
+                  ))}
+                </fieldset>
                 <p>{t('hud.pinHelp')}</p>
                 <div className="hud-settings-pins">
                   {actions.map((action) => (

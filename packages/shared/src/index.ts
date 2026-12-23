@@ -201,6 +201,7 @@ export {
 export type { SkyKeyframe, SkyState, WeatherVisual } from './scenery/sky.ts';
 export { parseWaterFile, WaterFileSchema } from './water/schema.ts';
 export type { WaterPoint, River, WaterFile } from './water/schema.ts';
+export { createRiverLookup } from './water/river-distance.ts';
 export {
   drapeRiver,
   buildWaterRibbon,
@@ -559,3 +560,31 @@ export {
   takeOffKeepsake,
   autoWearKeepsakes,
 } from './quest/wear.ts';
+
+export {
+  SoundZoneSchema,
+  parseSoundZones,
+  zoneWeights,
+  worldMix,
+  SOUND_EFFECTS,
+  soundBus,
+  DEFAULT_SOUND_SETTINGS,
+  parseSoundSettings,
+} from './audio/world-sound.ts';
+export type {
+  SoundZoneKind,
+  SoundZone,
+  SoundScene,
+  WorldMix,
+  SoundEffect,
+} from './audio/world-sound.ts';
+export {
+  HORN_RATE_LIMIT,
+  HORN_RATE_WINDOW_MS,
+  HORN_FULL_M,
+  HORN_RANGE_M,
+  HornSignalSchema,
+  canHonk,
+  hornGainAt,
+} from './group/horn.ts';
+export type { HornSignal } from './group/horn.ts';

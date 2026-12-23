@@ -11,7 +11,7 @@
 | Task | Nội dung | Trạng thái |
 |---|---|---|
 | **T34** | Nhiệm vụ giúp người dân (mục 7) | Đang làm: N1–N6 xong (luật, 12 nhiệm vụ, giao diện, kỷ vật trên nhân vật và tủ kỷ vật), N7 đã review và sửa, còn chờ người dùng chơi thử (`docs/playtest-t34.md`) |
-| **T35** | Âm thanh thế giới và còi xe (mục 8.1) | Duyệt ý tưởng 2026-12-22 |
+| **T35** | Âm thanh thế giới và còi xe (mục 8.1) | S1–S3 xong, đã review và sửa; còn chờ người dùng chơi thử (`docs/playtest-t35.md`) |
 | **T36** | Đường có sự sống: người, vật nuôi, xe ngược chiều (mục 8.2) | Duyệt 2026-12-22, đã chốt luật va chạm |
 | **T37** | Khoảnh khắc hiếm: biển mây, cầu vồng... (mục 8.3) | Duyệt ý tưởng 2026-12-22 |
 | **T38** | 10 mini game MG1–MG10 (mục 9) | Duyệt 2026-12-22 |
@@ -206,9 +206,9 @@ Không cần thư viện hay bảng dữ liệu mới. Đồng bộ kỷ vật t
 - Tiếng máy và gió tạo bằng Web Audio; tiếng còn lại dùng file CC0, ghi `CREDITS.md`. Không cần thư viện mới.
 - Trình duyệt chỉ cho phát tiếng sau khi người chơi bấm lần đầu, nên bật tiếng từ nút xuất phát.
 
-- [ ] **S1 (M2, test trước):** luật âm thanh thuần: tốc độ, ga, thời tiết, giờ, địa điểm → loại tiếng và âm lượng.
-- [ ] **S2 (M2):** bộ phát, tiếng máy, gió, mưa; thanh âm lượng; tắt tiếng khi ẩn tab.
-- [ ] **S3 (M2):** tiếng nơi chốn, tiếng hành động, còi, gửi còi cho nhóm; e2e.
+- [x] **S1 (M2, test trước):** luật âm thanh thuần: tốc độ, ga, thời tiết, giờ, địa điểm → loại tiếng và âm lượng.
+- [x] **S2 (M2):** bộ phát, tiếng máy, gió, mưa; thanh âm lượng; tắt tiếng khi ẩn tab.
+- [x] **S3 (M2):** tiếng nơi chốn, tiếng hành động, còi, gửi còi cho nhóm; e2e.
 
 ### 8.2 T36: Đường có sự sống
 

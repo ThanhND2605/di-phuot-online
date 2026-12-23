@@ -1,6 +1,8 @@
 import { EMPTY_KEEPSAKES } from '../ride/keepsake-models';
 import { useKeepsakeStore } from '../state/keepsake-store';
-import { getRoomStore, getTandemStore } from '../net/room-client';
+import { getHornClient, getRoomStore, getTandemStore } from '../net/room-client';
+import { hornDistanceTo } from '../net/horn-distance';
+import { hornRideEnabled } from '../ride/horn-input';
 import { TandemRuntime } from '../net/tandem-runtime';
 import { useCharacterStore } from '../state/character-store';
 import { seasonById } from '@phuot/content';
@@ -73,6 +75,10 @@ import type { WorldStats } from './FpsMeter';
 import { RIDE_ROAD_HALF_WIDTH_M, TERRAIN_CARVE } from '@phuot/shared';
 import { createGroundSampler } from './ground-sampler';
 import { shouldThrottleRender } from './render-throttle';
+import { WorldAudio } from '../audio/world-audio';
+import { buildSoundScene } from '../audio/sound-scene';
+import { passportSoundSink } from '../audio/passport-sound';
+import { usePassport } from '../passport/PassportProvider';
 
 const RIDER_ROAD_LIFT_M = 0.15;
 
@@ -123,6 +129,8 @@ type Data = Awaited<ReturnType<typeof loadWorld>> & {
 };
 
 class RideSession {
+  private soundThrottle = 0;
+  private soundBrake = 0;
   private readonly crashFrame = crashPose('light', CRASH_RECOVERY_MS.light / 1000);
   headingRad = 0;
   readonly keyboard = new RideKeyboard();
@@ -391,6 +399,7 @@ class RideSession {
   }
 
   propose(dtS: number) {
+    this.soundThrottle = this.soundBrake = 0;
     this.syncPose();
     if (this.sim.tandemRole === 'passenger') {
       // Pillion movement comes from the driver's interpolated track, never steering physics.
@@ -446,15 +455,44 @@ class RideSession {
       this.hazard = null;
       return { ...this.state, speedMps: 0, leanRad: 0 };
     }
-    const result = stepSteerRide(
-      this.state,
-      this.sim.steering(this.keyboard.update(this.context.dtS)),
-      this.context,
-    );
+    const input = this.sim.steering(this.keyboard.update(this.context.dtS));
+    // Capture the command used by physics, including autopilot and support driving.
+    this.soundThrottle = input.throttle;
+    this.soundBrake = input.brake;
+    const result = stepSteerRide(this.state, input, this.context);
     this.surface = result.surface;
     this.impact = result.impact;
     this.hazard = result.hazard;
     return result.state;
+  }
+
+  soundScene() {
+    const { sim, state } = this;
+    if (sim.paused || sim.preparing || sim.cutscene || sim.photo || sim.finished) return null;
+    const segment = this.segments.get(state.segmentId)!;
+    return buildSoundScene(
+      {
+        role: sim.tandemRole,
+        crashed: Boolean(sim.activeCrash),
+        rescuing: Boolean(sim.activeRescue),
+        fuelL: sim.state.fuelL,
+        speedMps: state.speedMps,
+        maxSpeedMps: sim.params.maxSpeedMps,
+        throttle: this.soundThrottle,
+        brake: this.soundBrake,
+        // Passengers bypass the physics grade calculation; use their current travel direction.
+        travelGrade:
+          sim.tandemRole === 'passenger'
+            ? routeFrameAt(segment.points, state.distM).grade * state.dir
+            : this.grade,
+        surface: this.surface,
+        lateralM: state.lateralM,
+        roadHalfWidthM: this.context.roadHalfWidthM,
+        raining: sim.weather.raining,
+        clockMin: sim.state.clockMin,
+      },
+      state,
+    );
   }
 
   commit(next: SteerRideState) {
@@ -781,6 +819,8 @@ class WorldRuntime {
     return /^[1-3]$/.test(value) ? Number(value) : 0;
   })();
   private debugCutscene = new URLSearchParams(window.location.search).get('cutscene');
+  private readonly audio: WorldAudio;
+  private readonly detachHorn: () => void;
 
   constructor(data: Data, scene: ThreeScene, canvas: HTMLElement) {
     this.route = data.route;
@@ -868,6 +908,25 @@ class WorldRuntime {
     );
     scene.add(this.flowers.group);
     scene.add(this.roads.group, this.terrain.group, this.scenery.group, this.landmarks.group);
+    this.audio = new WorldAudio(() => (this.areaReady ? (this.ride?.soundScene() ?? null) : null));
+    if (this.ride) this.ride.sim.onSound = (effect) => this.audio.playEffect(effect);
+    this.detachHorn = getHornClient().attach({
+      enabled: () => hornRideEnabled(this.ride?.sim, Boolean(this.fly)),
+      play: (gain) => this.audio.playEffect('horn', gain),
+      distanceTo: (userId) => {
+        const ride = this.ride;
+        const room = getRoomStore()?.getState();
+        if (!ride?.sim.group || ride.sim.group.code !== room?.room?.code) return null;
+        const pair = getTandemStore()?.getState().session.state;
+        return hornDistanceTo(
+          userId,
+          ride.state,
+          getGroupRideSync()?.friends() ?? [],
+          this.network.segments,
+          pair?.kind === 'paired' ? pair.partnerId : undefined,
+        );
+      },
+    });
   }
 
   recordRender(): void {
@@ -954,6 +1013,8 @@ class WorldRuntime {
       this.loggedError = true;
     }
     const changed = this.areaReady !== wasReady || this.failed !== hadFailed;
+    // The player throttles scene construction too, so this frame hook allocates no audio data.
+    this.audio.update();
     this.water.update(this.terrain);
     this.guardRails.update(this.terrain);
     if (this.ride) this.ride.draw(camera, frameDt, this.terrain);
@@ -1067,6 +1128,9 @@ class WorldRuntime {
   }
 
   dispose(scene: ThreeScene) {
+    this.detachHorn();
+    if (this.ride) this.ride.sim.onSound = undefined;
+    this.audio.dispose();
     this.clearRemoteRiders();
     if (this.fly) window.removeEventListener('keydown', this.fly.key);
     if (this.ride) {
@@ -1204,6 +1268,11 @@ function Scene({
 }
 
 export function World({ passport }: { passport?: PassportSink }) {
+  const { passport: passportStore } = usePassport();
+  const audiblePassport = useMemo(
+    () => (passport ? passportSoundSink(passport, passportStore.getState) : undefined),
+    [passport, passportStore],
+  );
   const worn = useKeepsakeStore((state) => state.worn);
   const worldRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1330,7 +1399,7 @@ export function World({ passport }: { passport?: PassportSink }) {
             report={setStats}
             target={worldRef}
             positionRef={positionRef}
-            passport={passport}
+            passport={audiblePassport}
           />
         )}
       </Canvas>

@@ -194,6 +194,11 @@ export async function takePhoto(
     };
     const captured = await capture();
     if (!captured) return;
+    try {
+      game.session.onSound?.('photo');
+    } catch {
+      // Optional sound output must not prevent downloading a successful capture.
+    }
     if (shot) game.session.recordQuestShot(shot);
     const { blob, width, height, metaBase, label, createdAt } = captured;
     try {
