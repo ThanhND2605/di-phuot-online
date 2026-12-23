@@ -201,6 +201,7 @@ export {
 export type { SkyKeyframe, SkyState, WeatherVisual } from './scenery/sky.ts';
 export { parseWaterFile, WaterFileSchema } from './water/schema.ts';
 export type { WaterPoint, River, WaterFile } from './water/schema.ts';
+export { createRiverLookup } from './water/river-distance.ts';
 export {
   drapeRiver,
   buildWaterRibbon,
