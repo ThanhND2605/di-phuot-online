@@ -3112,3 +3112,11 @@
     display: none;
   }
 }
+
+.horn-entry:disabled {
+  opacity: 0.45;
+}
+.horn-entry.horn-pressed {
+  background: #dceacb;
+  transform: scale(0.94);
+}

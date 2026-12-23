@@ -8,18 +8,19 @@ export function createHornStore(
     randomUUID(): string;
     play(gain: number): void;
     distanceTo(userId: string): number | null;
+    budget?: { sentAt: number[] };
   },
 ): {
   honk(): Promise<'sent' | 'local' | 'rateLimited' | 'failed'>;
   dispose(): void;
 } {
   let disposed = false;
-  let sentAt: number[] = [];
+  const budget = deps.budget ?? { sentAt: [] };
   const received = new Map<string, { id: string; atMs: number }[]>();
 
   function prune(now: number): void {
     const cutoff = now - HORN_RATE_WINDOW_MS;
-    sentAt = sentAt.filter((at) => at > cutoff);
+    budget.sentAt = budget.sentAt.filter((at) => at > cutoff);
     const { members } = roomStore.getState();
     for (const [userId, entries] of received) {
       const recent = entries.filter(({ atMs }) => atMs > cutoff);
@@ -72,7 +73,7 @@ export function createHornStore(
       room.room?.code !== previous.room?.code ||
       room.userId !== previous.userId
     ) {
-      sentAt = [];
+      if (!deps.budget) budget.sentAt = [];
       received.clear();
     } else prune(deps.now());
   });
@@ -82,9 +83,9 @@ export function createHornStore(
       if (disposed) return 'local';
       const now = deps.now();
       prune(now);
-      if (!canHonk(sentAt, now)) return 'rateLimited';
+      if (!canHonk(budget.sentAt, now)) return 'rateLimited';
       // Reserve before playback and transport so concurrent calls share the same budget.
-      sentAt.push(now);
+      budget.sentAt.push(now);
       deps.play(1);
       const room = roomStore.getState();
       if (
@@ -107,7 +108,7 @@ export function createHornStore(
       disposed = true;
       offSignal();
       offRoom();
-      sentAt = [];
+      if (!deps.budget) budget.sentAt = [];
       received.clear();
     },
   };

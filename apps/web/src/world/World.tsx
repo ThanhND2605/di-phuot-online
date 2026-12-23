@@ -1,6 +1,8 @@
 import { EMPTY_KEEPSAKES } from '../ride/keepsake-models';
 import { useKeepsakeStore } from '../state/keepsake-store';
-import { getRoomStore, getTandemStore } from '../net/room-client';
+import { getHornClient, getRoomStore, getTandemStore } from '../net/room-client';
+import { hornDistanceTo } from '../net/horn-distance';
+import { hornRideEnabled } from '../ride/horn-input';
 import { TandemRuntime } from '../net/tandem-runtime';
 import { useCharacterStore } from '../state/character-store';
 import { seasonById } from '@phuot/content';
@@ -818,6 +820,7 @@ class WorldRuntime {
   })();
   private debugCutscene = new URLSearchParams(window.location.search).get('cutscene');
   private readonly audio: WorldAudio;
+  private readonly detachHorn: () => void;
 
   constructor(data: Data, scene: ThreeScene, canvas: HTMLElement) {
     this.route = data.route;
@@ -907,6 +910,23 @@ class WorldRuntime {
     scene.add(this.roads.group, this.terrain.group, this.scenery.group, this.landmarks.group);
     this.audio = new WorldAudio(() => (this.areaReady ? (this.ride?.soundScene() ?? null) : null));
     if (this.ride) this.ride.sim.onSound = (effect) => this.audio.playEffect(effect);
+    this.detachHorn = getHornClient().attach({
+      enabled: () => hornRideEnabled(this.ride?.sim, Boolean(this.fly)),
+      play: (gain) => this.audio.playEffect('horn', gain),
+      distanceTo: (userId) => {
+        const ride = this.ride;
+        const room = getRoomStore()?.getState();
+        if (!ride?.sim.group || ride.sim.group.code !== room?.room?.code) return null;
+        const pair = getTandemStore()?.getState().session.state;
+        return hornDistanceTo(
+          userId,
+          ride.state,
+          getGroupRideSync()?.friends() ?? [],
+          this.network.segments,
+          pair?.kind === 'paired' ? pair.partnerId : undefined,
+        );
+      },
+    });
   }
 
   recordRender(): void {
@@ -1108,6 +1128,7 @@ class WorldRuntime {
   }
 
   dispose(scene: ThreeScene) {
+    this.detachHorn();
     if (this.ride) this.ride.sim.onSound = undefined;
     this.audio.dispose();
     this.clearRemoteRiders();

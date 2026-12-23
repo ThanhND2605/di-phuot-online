@@ -6,6 +6,7 @@ import { useCharacterStore } from '../state/character-store';
 import { createGroupPhoto, type GroupPhoto, type PhotoSession } from './group-photo';
 import { GroupRideSync } from './group-ride-sync';
 import { createChatStore } from './chat-store';
+import { createHornClient } from './horn-client';
 import { createRoomStore } from './room-store';
 import { createLocalRoomTransport } from './room-transport';
 import { createSupabaseRoomTransport, isSupabaseConfigured } from '../lib/supabase';
@@ -70,6 +71,16 @@ export function getRoomStore() {
 }
 export function groupAvailable() {
   return getRoomStore() !== undefined;
+}
+
+let horn: ReturnType<typeof createHornClient> | undefined;
+export function getHornClient(): ReturnType<typeof createHornClient> {
+  horn ??= createHornClient(getRoomStore(), {
+    now: Date.now,
+    randomUUID: () => crypto.randomUUID(),
+    hidden: () => document.hidden,
+  });
+  return horn;
 }
 
 let chat: ReturnType<typeof createChatStore> | undefined;
