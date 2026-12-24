@@ -14,6 +14,7 @@ import {
   CORN_CONFIG,
   PATCH_CONFIG,
   WEAVE_CONFIG,
+  THROW_CON_CONFIG,
   eat,
 } from '@phuot/shared';
 import {
@@ -32,7 +33,14 @@ import {
   type ApplyChoiceResult,
 } from '@phuot/shared';
 import { loadKeepsakes, addKeepsakes } from '../lib/keepsake-storage';
-import { quests, WEAVE_KEEPSAKE_ID, WEAVE_PLACE_ID } from '@phuot/content';
+import {
+  quests,
+  WEAVE_KEEPSAKE_ID,
+  WEAVE_PLACE_ID,
+  THROW_CON_KEEPSAKE_ID,
+  THROW_CON_PLACE_ID,
+  THROW_CON_SEASON_ID,
+} from '@phuot/content';
 import type { QuestAcceptReason, QuestPlace, QuestReward } from '@phuot/shared';
 import type { StorageResult } from '../lib/passport-storage';
 
@@ -214,6 +222,11 @@ const PASSPORT_DEV_PARAMS = [
   'crash',
   'speed',
 ] as const;
+
+interface MiniGameSettlement {
+  status: 'success' | 'unavailable' | 'storageUnavailable';
+  rewarded: boolean;
+}
 
 export class SimSession {
   onSound?: (effect: SoundEffect) => void;
@@ -694,14 +707,38 @@ export class SimSession {
     if (!this.menu || 'osmId' in this.menu || this.menu.id !== WEAVE_PLACE_ID) return undefined;
     return WEAVE_PLACE_ID;
   }
-  settleWeaveMiniGame(outcome: RoundOutcome): {
-    status: 'success' | 'unavailable' | 'storageUnavailable';
-    rewarded: boolean;
-  } {
-    const placeId = this.weaveMiniGamePlaceId;
+  settleWeaveMiniGame(outcome: RoundOutcome): MiniGameSettlement {
+    return this.settleKeepsakeMiniGame(
+      outcome,
+      this.weaveMiniGamePlaceId,
+      WEAVE_CONFIG.gameId,
+      WEAVE_KEEPSAKE_ID,
+    );
+  }
+  get throwConMiniGamePlaceId(): string | undefined {
+    // Chỉ điểm dừng (không phải POI trùng id) và chỉ đúng mùa hoa đào.
+    if (this.seasonId !== THROW_CON_SEASON_ID) return undefined;
+    if (!this.menu || 'osmId' in this.menu || this.menu.id !== THROW_CON_PLACE_ID) return undefined;
+    return THROW_CON_PLACE_ID;
+  }
+  settleThrowConMiniGame(outcome: RoundOutcome): MiniGameSettlement {
+    return this.settleKeepsakeMiniGame(
+      outcome,
+      this.throwConMiniGamePlaceId,
+      THROW_CON_CONFIG.gameId,
+      THROW_CON_KEEPSAKE_ID,
+    );
+  }
+  // Dùng chung cho trò thưởng kỷ vật: claim chỉ ghi sau khi kho đã nhận thật.
+  private settleKeepsakeMiniGame(
+    outcome: RoundOutcome,
+    placeId: string | undefined,
+    gameId: string,
+    keepsakeId: string,
+  ): MiniGameSettlement {
     if (
       placeId === undefined ||
-      outcome.gameId !== WEAVE_CONFIG.gameId ||
+      outcome.gameId !== gameId ||
       (outcome.type === 'result' &&
         (outcome.placeId !== placeId || outcome.day !== timeOfDay(this.state.clockMin).day))
     )
@@ -713,14 +750,14 @@ export class SimSession {
       const owned = (this.storage.loadKeepsakes ?? loadKeepsakes)();
       // Kho hỏng vẫn ghi lại được; chỉ khi không đọc được mới không đoán quyền sở hữu.
       if (!owned.ok && owned.reason === 'unavailable') return failed;
-      if (owned.ok && owned.value.includes(WEAVE_KEEPSAKE_ID))
+      if (owned.ok && owned.value.includes(keepsakeId))
         return { status: 'success', rewarded: false };
     } catch {
       return failed;
     }
-    if (!this.saveKeepsakes([WEAVE_KEEPSAKE_ID])) {
-      // Đã báo không thưởng thì không giữ nợ, kẻo autosave sau cấp khăn mà không có sổ.
-      this.pendingKeepsakes.delete(WEAVE_KEEPSAKE_ID);
+    if (!this.saveKeepsakes([keepsakeId])) {
+      // Đã báo không thưởng thì không giữ nợ, kẻo autosave sau cấp kỷ vật mà không có sổ.
+      this.pendingKeepsakes.delete(keepsakeId);
       return failed;
     }
     this.tryClaimMiniGameReward(outcome);

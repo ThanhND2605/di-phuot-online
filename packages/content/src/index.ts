@@ -28,6 +28,9 @@ export { quests, keepsakes } from './quests.ts';
 export {
   WEAVE_PLACE_ID,
   WEAVE_KEEPSAKE_ID,
+  THROW_CON_PLACE_ID,
+  THROW_CON_SEASON_ID,
+  THROW_CON_KEEPSAKE_ID,
   miniGameKeepsakes,
   allKeepsakes,
 } from './minigame-keepsakes.ts';
