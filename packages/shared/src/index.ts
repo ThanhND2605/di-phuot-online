@@ -588,3 +588,21 @@ export {
   hornGainAt,
 } from './group/horn.ts';
 export type { HornSignal } from './group/horn.ts';
+
+export {
+  createRound,
+  startRound,
+  advanceRound,
+  finishRound,
+  skipRound,
+  gradeScore,
+  decideReward,
+} from './minigame/session.ts';
+export type {
+  MiniGameConfig,
+  MiniGameGrade,
+  RewardClaim,
+  RoundOutcome,
+  RoundState,
+  RoundStep,
+} from './minigame/session.ts';
