@@ -34,7 +34,8 @@ const session = (page: Page) =>
   }, storePath);
 
 async function openMaPiLeng(page: Page, moneyVnd?: number) {
-  await page.goto('/');
+  // Chuyến ngẫu nhiên có thể gặp sương ở Mã Pí Lèng, thẻ sự kiện sẽ chen vào giữa bài thử.
+  await page.goto('/?skipPrep=0&seed=1&weather=clear');
   await expect(page.locator('[data-world-ready]')).toHaveAttribute('data-world-ready', 'true', {
     timeout: 60_000,
   });
