@@ -56,22 +56,25 @@ export function useHeldSteer(active: boolean, onSteer: (steer: Steer) => void) {
       const steer = keySteer[event.code];
       if (steer === undefined) return false;
       event.preventDefault();
-      if (!event.repeat) hold(event.code, steer);
+      // Phím lặp cũng nhận: người chơi có thể đã giữ sẵn từ trước khi ván bắt đầu.
+      hold(event.code, steer);
       return true;
     },
-    button(steer: -1 | 1) {
+    button(steer: -1 | 1, current: Steer) {
       const source = `button${steer}`;
       return {
+        'aria-pressed': current === steer,
         // Giữ tiêu điểm ở bảng chơi để phím vẫn dùng được sau khi chạm.
         onMouseDown: (event: MouseEvent) => event.preventDefault(),
         onContextMenu: (event: MouseEvent) => event.preventDefault(),
         onPointerDown: (event: PointerEvent<HTMLElement>) => {
           event.currentTarget.setPointerCapture(event.pointerId);
-          hold(source, steer);
+          // Mỗi ngón một nguồn: nhấc một ngón không được thả hộ ngón còn lại.
+          hold(`${source}:${event.pointerId}`, steer);
         },
-        onPointerUp: () => release(source),
-        onPointerCancel: () => release(source),
-        onLostPointerCapture: () => release(source),
+        onPointerUp: (event: PointerEvent) => release(`${source}:${event.pointerId}`),
+        onPointerCancel: (event: PointerEvent) => release(`${source}:${event.pointerId}`),
+        onLostPointerCapture: (event: PointerEvent) => release(`${source}:${event.pointerId}`),
         // Enter hoặc trình đọc màn hình chỉ phát click: bấm một lần để lái, bấm nữa để thôi.
         onClick: (event: MouseEvent) => {
           if (event.detail !== 0) return;

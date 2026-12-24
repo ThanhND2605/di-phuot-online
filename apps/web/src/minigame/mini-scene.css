@@ -66,3 +66,49 @@
   border-radius: 14px;
   box-shadow: 0 4px 14px #51443c33;
 }
+.mini-scene-missing {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  padding: 16px;
+  text-align: center;
+  font-weight: 800;
+}
+.mini-scene-controls .poi-button[aria-pressed='true'] {
+  background: #dceacb;
+  border-color: #7d946b;
+}
+/* Điện thoại nằm ngang: thu cảnh và giấu lời hướng dẫn, để đồng hồ và nút bỏ qua không bị cuộn mất. */
+@media (max-height: 520px) and (min-width: 560px) {
+  .minigame-dialog:has(.minigame-scene) {
+    width: min(760px, 100%);
+    gap: 6px;
+    padding: 8px 14px;
+  }
+  .minigame-dialog:has(.minigame-scene) .minigame-help {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .minigame-dialog:has(.minigame-scene) .minigame-timer {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+  }
+  .minigame-board:has(.minigame-scene) {
+    min-height: 0;
+    padding: 6px 10px;
+    gap: 4px;
+  }
+  .minigame-scene {
+    height: calc(100dvh - 268px);
+    min-height: 90px;
+  }
+  .mini-scene-controls .poi-button {
+    min-height: 44px;
+    padding-block: 4px;
+  }
+}

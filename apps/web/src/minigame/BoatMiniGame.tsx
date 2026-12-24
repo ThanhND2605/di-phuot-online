@@ -11,6 +11,7 @@ import {
   type BoatGate,
   type BoatState,
 } from '@phuot/shared';
+import { money } from '../hud/StopMenu';
 import { t } from '../i18n';
 import { saveScenePhoto, type ScenePhotoResult } from '../photo/photo-service';
 import { useCharacterStore } from '../state/character-store';
@@ -82,6 +83,7 @@ export function BoatMiniGame({ game, onClose }: Props) {
   const settled = useRef(false);
   const scene = useRef<MiniSceneHandle>(null);
   const [photo, setPhoto] = useState<Photo>();
+  const [noShot, setNoShot] = useState(false);
   const { view, easy, setEasy, start, skip, update } = useEventMiniGame({
     game,
     config: BOAT_CONFIG,
@@ -92,9 +94,10 @@ export function BoatMiniGame({ game, onClose }: Props) {
     isComplete: boatDone,
     placeId: () => game.session.boatMiniGamePlaceId,
     settle: (outcome) => {
-      const result = game.session.settleBoatMiniGame(outcome);
-      // Chụp ngay lúc này: màn kết quả sẽ gỡ cảnh 3D đi.
-      if (result.rewarded) takePhoto();
+      // Chụp trước khi chốt: màn kết quả sẽ gỡ cảnh 3D, và không có ảnh thì chưa tính lượt thưởng hôm nay.
+      const shot = outcome.type === 'result' && outcome.grade === 'good' ? takeShot() : undefined;
+      const result = game.session.settleBoatMiniGame(outcome, shot !== undefined);
+      if (result.rewarded && shot) keepPhoto(shot);
       return result;
     },
     closeMessage: (status) =>
@@ -104,17 +107,18 @@ export function BoatMiniGame({ game, onClose }: Props) {
     onClose,
   });
 
-  function takePhoto() {
+  function takeShot(): HTMLCanvasElement | undefined {
     let shot: HTMLCanvasElement | undefined;
     try {
       shot = scene.current?.snapshot();
     } catch {
-      // Mất WebGL giữa chừng: chuyến thuyền vẫn tính, chỉ báo là không có ảnh.
+      // Lỗi vẽ cũng như mất WebGL: chuyến thuyền vẫn tính, chỉ là chưa có ảnh.
     }
-    if (!shot) {
-      setPhoto({ state: 'failed' });
-      return;
-    }
+    setNoShot(shot === undefined);
+    return shot;
+  }
+
+  function keepPhoto(shot: HTMLCanvasElement) {
     setPhoto({ state: 'saving' });
     game.session.onSound?.('photo');
     saveScenePhoto(shot, {
@@ -139,6 +143,10 @@ export function BoatMiniGame({ game, onClose }: Props) {
   const frameProps = { title: t('minigame.boat.title'), icon: '🛶' };
   const good = String(BOAT_CONFIG.goodScore);
   const instructions = t('minigame.boat.instructions').replace('{good}', good);
+  const fare = t('minigame.boat.fare').replace(
+    '{price}',
+    money(game.session.economy.nhoQueBoatVnd),
+  );
 
   if (view.phase === 'result')
     return (
@@ -148,7 +156,7 @@ export function BoatMiniGame({ game, onClose }: Props) {
           view.rewarded
             ? t('minigame.boat.source')
             : view.grade === 'good'
-              ? t('minigame.boat.claimed')
+              ? t(noShot ? 'minigame.boat.noShot' : 'minigame.boat.claimed')
               : t('minigame.boat.noReward').replace('{good}', good)
         }
         phase="result"
@@ -162,7 +170,7 @@ export function BoatMiniGame({ game, onClose }: Props) {
     return (
       <MiniGameDialog
         {...frameProps}
-        instructions={instructions}
+        instructions={`${instructions} ${fare}`}
         phase="intro"
         easy={easy}
         onEasyChange={setEasy}
@@ -205,11 +213,11 @@ export function BoatMiniGame({ game, onClose }: Props) {
               .replace('{total}', String(board.gates.length))}
           </p>
           <div className="mini-scene-controls mini-scene-controls-two">
-            <button type="button" className="poi-button" {...steer.button(-1)}>
+            <button type="button" className="poi-button" {...steer.button(-1, board.steer)}>
               <span aria-hidden="true">◀ </span>
               {t('minigame.boat.steerLeft')}
             </button>
-            <button type="button" className="poi-button" {...steer.button(1)}>
+            <button type="button" className="poi-button" {...steer.button(1, board.steer)}>
               {t('minigame.boat.steerRight')}
               <span aria-hidden="true"> ▶</span>
             </button>

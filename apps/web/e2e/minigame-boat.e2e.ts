@@ -57,6 +57,11 @@ async function openMaPiLeng(page: Page, moneyVnd?: number) {
   await expect(page.getByRole('dialog')).toContainText(place.name);
 }
 
+/** Cảnh 3D chỉ dựng sau vài nhịp đồng hồ, mà đồng hồ trong test đang đứng. */
+async function letSceneBuild(page: Page) {
+  for (let tick = 0; tick < 6; tick++) await page.clock.fastForward(50);
+}
+
 /** Lái chỉ theo dòng gợi ý khe nước ở bên nào. */
 async function rowToTheEnd(
   page: Page,
@@ -117,6 +122,22 @@ test('desktop: a clean run pays one fare and puts one souvenir photo in the albu
     return [image.naturalWidth, image.naturalHeight];
   });
   expect(size).toEqual([1280, 800]);
+  // Ảnh trống vẫn có đúng cỡ và vẫn lưu được, nên phải nhìn vào chính tấm ảnh.
+  const colours = await photo.locator('img').evaluate((node) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1280;
+    canvas.height = 800;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(node as HTMLImageElement, 0, 0);
+    const seen = new Set<string>();
+    for (let x = 100; x < 1200; x += 50)
+      for (let y = 60; y < 600; y += 40)
+        seen.add(
+          Array.from(context.getImageData(x, y, 1, 1).data.slice(0, 3), (c) => c >> 4).join(),
+        );
+    return seen.size;
+  });
+  expect(colours).toBeGreaterThan(12);
   await page.screenshot({ path: 'screenshots/t38-mg9-desktop-result.png' });
   await photo.locator('img').screenshot({ path: 'screenshots/t38-mg9-photo.png' });
   const after = await session(page);
@@ -131,6 +152,64 @@ test('desktop: a clean run pays one fare and puts one souvenir photo in the albu
   await expect(page.getByTestId('photo-count')).toHaveText('1');
 });
 
+test('a lost 3D context costs the picture but not the chance to try again', async ({ page }) => {
+  await openMaPiLeng(page);
+  await freezeClock(page);
+  const dialog = page.getByRole('dialog');
+  const play = page.getByRole('button', { name: playName });
+  await play.click();
+  await dialog.getByRole('button', { name: vi['minigame.start'] }).click();
+  await letSceneBuild(page);
+  // three ghi data-engine khi đã dựng xong; mất WebGL sớm hơn là một lỗi khác, có test riêng.
+  await expect(page.locator('.minigame-scene canvas')).toHaveAttribute('data-engine', /three/);
+  await page.locator('.minigame-scene canvas').evaluate((node) => {
+    const gl = (node as HTMLCanvasElement).getContext('webgl2')!;
+    gl.getExtension('WEBGL_lose_context')!.loseContext();
+  });
+  let down: string | undefined;
+  await rowToTheEnd(page, {
+    hold: async (side) => {
+      down = side === 'left' ? 'ArrowLeft' : 'ArrowRight';
+      await page.keyboard.down(down);
+    },
+    release: async () => {
+      if (down) await page.keyboard.up(down);
+    },
+  });
+  await expect(dialog).toContainText(vi['minigame.grade.good']);
+  await expect(dialog).toContainText(vi['minigame.boat.noShot']);
+  await expect(dialog).not.toContainText(vi['minigame.boat.reward']);
+  await expect(page.getByTestId('boat-photo')).toHaveCount(0);
+  await dialog.getByRole('button', { name: vi['minigame.continue'] }).click();
+  await expect(play).toBeVisible();
+});
+
+test('a browser that refuses a second 3D context still lets the round be played', async ({
+  page,
+}) => {
+  await openMaPiLeng(page);
+  await freezeClock(page);
+  const dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: playName }).click();
+  await page.evaluate(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await dialog.getByRole('button', { name: vi['minigame.start'] }).click();
+  await letSceneBuild(page);
+  await expect(dialog).toContainText(vi['minigame.sceneMissing']);
+  const guide = page.getByTestId('boat-guide');
+  const side = await guide.getAttribute('data-side');
+  await page.keyboard.down(side === 'left' ? 'ArrowLeft' : 'ArrowRight');
+  for (let step = 0; step < 12 && (await guide.getAttribute('data-side')) === side; step++)
+    await page.clock.fastForward(150);
+  await expect(guide).not.toHaveAttribute('data-side', side!);
+  // Trình duyệt, three và React đều báo lỗi này ra console; ngoài nó ra không được có lỗi nào khác.
+  const errors = consoleErrors.get(page)!;
+  expect(errors.length).toBeGreaterThan(0);
+  expect(errors.filter((text) => !text.includes('WebGL'))).toEqual([]);
+  consoleErrors.set(page, []);
+});
+
 test('skipping is a plain boat trip, and an empty wallet hides the game', async ({ page }) => {
   await openMaPiLeng(page, economy.nhoQueBoatVnd);
   const play = page.getByRole('button', { name: playName });
@@ -139,6 +218,32 @@ test('skipping is a plain boat trip, and an empty wallet hides the game', async 
   await expect(page.locator('.poi-toast')).toContainText(vi['poi.boat']);
   expect((await session(page)).moneyVnd).toBe(0);
   await expect(play).toHaveCount(0);
+});
+
+test.describe('phone on its side', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('the clock, the scene and the steering all fit without scrolling', async ({ page }) => {
+    await openMaPiLeng(page);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await freezeClock(page);
+    await page.getByRole('button', { name: playName }).tap();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: vi['minigame.start'] }).tap();
+    for (const part of [
+      dialog.getByRole('button', { name: vi['minigame.skip'] }),
+      dialog.locator('.minigame-timer'),
+      page.locator('.minigame-scene'),
+      page.getByTestId('boat-guide'),
+      dialog.getByRole('button', { name: vi['minigame.boat.steerLeft'] }),
+      dialog.getByRole('button', { name: vi['minigame.boat.steerRight'] }),
+    ])
+      await expect(part).toBeInViewport({ ratio: 1 });
+    await letSceneBuild(page);
+    await expect(page.locator('.minigame-scene canvas')).toHaveAttribute('data-engine', /three/);
+    await letSceneBuild(page);
+    await page.screenshot({ path: 'screenshots/t38-mg9-landscape.png' });
+  });
 });
 
 test.describe('touch', () => {

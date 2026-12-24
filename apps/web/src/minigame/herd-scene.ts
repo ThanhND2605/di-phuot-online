@@ -24,6 +24,7 @@ import {
 } from '@phuot/shared';
 import { ActorResources, VillagerModel } from '../cutscene/actor-models';
 import { RiderModel } from '../ride/RiderModel';
+import { Baker } from './bake';
 import type { MiniSceneModel } from './MiniScene';
 
 export interface HerdFrame {
@@ -45,7 +46,7 @@ class GoatModel {
   private readonly alarm = new Group();
   private readonly gather: number;
 
-  constructor(resources: ActorResources, index: number) {
+  constructor(resources: ActorResources, baker: Baker, index: number) {
     const coat = coats[index % coats.length]!;
     const p = resources.part.bind(resources);
     const { ball, box } = resources;
@@ -78,6 +79,7 @@ class GoatModel {
     p(this.alarm, box, '#d9533f', 0, 1.78, 0, 0.13, 0.36, 0.13);
     p(this.alarm, box, '#d9533f', 0, 1.48, 0, 0.13, 0.13, 0.13);
     this.alarm.visible = false;
+    for (const part of [this.body, this.neck, this.alarm, ...this.legs]) baker.bake(part);
   }
 
   update(goat: Goat, timeS: number, dtS: number, index: number) {
@@ -122,6 +124,7 @@ class GoatModel {
 export class HerdScene implements MiniSceneModel<HerdFrame> {
   readonly group = new Group();
   private readonly resources = new ActorResources();
+  private readonly baker = new Baker();
   private readonly goats: GoatModel[];
   private readonly rider: RiderModel;
   private readonly herder: VillagerModel;
@@ -168,7 +171,9 @@ export class HerdScene implements MiniSceneModel<HerdFrame> {
       r.part(group, r.ball, '#7f9f62', x, 1.9, z, 1, 1.1, 1);
       r.part(group, r.ball, '#93b173', x + 0.5, 1.5, z + 0.3, 0.6, 0.6, 0.6);
     }
-    this.goats = Array.from({ length: count }, (_, index) => new GoatModel(r, index));
+    // Tới đây nhóm chỉ có cảnh tĩnh, gộp hết vào một mesh.
+    this.baker.bake(group);
+    this.goats = Array.from({ length: count }, (_, index) => new GoatModel(r, this.baker, index));
     for (const goat of this.goats) group.add(goat.group);
     this.herder = new VillagerModel(r, 'hmong-indigo');
     this.herder.group.position.set(6.6, 0, -9.6);
@@ -233,6 +238,7 @@ export class HerdScene implements MiniSceneModel<HerdFrame> {
     this.plane.dispose();
     this.cone.dispose();
     this.ring.dispose();
+    this.baker.dispose();
     this.resources.dispose();
   }
 }

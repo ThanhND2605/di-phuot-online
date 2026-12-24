@@ -894,7 +894,11 @@ export class SimSession {
     );
   }
   // Tự chèo vẫn là một chuyến thuyền: bỏ qua hay chơi dở đều đi trọn chuyến như bấm nút thường.
-  settleBoatMiniGame(outcome: RoundOutcome): {
+  // photoReady false: máy không chụp được ảnh, nên không ghi sổ để hôm nay còn chơi lại lấy ảnh.
+  settleBoatMiniGame(
+    outcome: RoundOutcome,
+    photoReady = true,
+  ): {
     status: 'success' | 'unavailable' | 'insufficientFunds';
     rewarded: boolean;
   } {
@@ -903,7 +907,7 @@ export class SimSession {
       return { status: 'unavailable', rewarded: false };
     if (!this.canPlayBoatMiniGame) return { status: 'insufficientFunds', rewarded: false };
     if (this.boat() !== 'success') return { status: 'unavailable', rewarded: false };
-    const rewarded = this.tryClaimMiniGameReward(outcome);
+    const rewarded = photoReady && this.tryClaimMiniGameReward(outcome);
     this.saveNow();
     return { status: 'success', rewarded };
   }

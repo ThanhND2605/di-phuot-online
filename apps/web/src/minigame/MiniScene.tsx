@@ -1,6 +1,14 @@
-import { useEffect, useImperativeHandle, useRef, type RefObject } from 'react';
+import {
+  Component,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import type { Camera, Group, Scene, WebGLRenderer } from 'three';
+import { t } from '../i18n';
 
 /** Cảnh 3D của một trò: chỉ đọc bảng chơi rồi vẽ, không giữ luật nào. */
 export interface MiniSceneModel<Frame> {
@@ -14,6 +22,7 @@ export interface MiniSceneModel<Frame> {
 }
 
 export interface MiniSceneHandle {
+  /** Không có ảnh khi cảnh chưa dựng xong hoặc trình duyệt đã thu hồi WebGL. */
   snapshot(): HTMLCanvasElement | undefined;
 }
 
@@ -42,21 +51,48 @@ function Stage<Frame>({ create, frame, handle }: Props<Frame>) {
       built.dispose();
     };
   }, [create, scene]);
-  useImperativeHandle(handle, () => ({ snapshot: () => model.current?.photo?.(gl, scene) }), [
-    gl,
-    scene,
-  ]);
+  useImperativeHandle(
+    handle,
+    () => ({
+      snapshot() {
+        // Mất WebGL thì three vẽ ra khung trống mà không báo lỗi, nên phải hỏi trước và sau khi vẽ.
+        if (gl.getContext().isContextLost()) return undefined;
+        const shot = model.current?.photo?.(gl, scene);
+        return gl.getContext().isContextLost() ? undefined : shot;
+      },
+    }),
+    [gl, scene],
+  );
   useFrame(({ camera }, dt) => model.current?.update(latest.current, camera, Math.min(dt, 0.1)));
   return null;
+}
+
+/** Máy không mở được thêm WebGL thì chỉ mất hình: luật và dòng gợi ý vẫn đủ để chơi. */
+class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  override render() {
+    return this.state.failed ? (
+      <p className="mini-scene-missing">{t('minigame.sceneMissing')}</p>
+    ) : (
+      this.props.children
+    );
+  }
 }
 
 /** Bảng chữ bên cạnh đã nói đủ tình hình, nên cảnh 3D ẩn với trình đọc màn hình. */
 export function MiniScene<Frame>(props: Props<Frame>) {
   return (
     <div className="minigame-scene" aria-hidden="true">
-      <Canvas dpr={[1, 1.5]} camera={{ near: 0.1, far: 220, fov: 50 }} gl={{ antialias: true }}>
-        <Stage {...props} />
-      </Canvas>
+      <SceneBoundary>
+        <Canvas dpr={[1, 1.5]} camera={{ near: 0.1, far: 220, fov: 50 }} gl={{ antialias: true }}>
+          <Stage {...props} />
+        </Canvas>
+      </SceneBoundary>
     </div>
   );
 }

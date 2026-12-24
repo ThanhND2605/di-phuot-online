@@ -174,7 +174,7 @@ export function HerdMiniGame({ game, settled, onClose }: Props) {
             {message}
           </p>
           <div className="mini-scene-controls">
-            <button type="button" className="poi-button" {...steer.button(-1)}>
+            <button type="button" className="poi-button" {...steer.button(-1, board.steer)}>
               <span aria-hidden="true">◀ </span>
               {t('minigame.herd.steerLeft')}
             </button>
@@ -188,7 +188,7 @@ export function HerdMiniGame({ game, settled, onClose }: Props) {
               <span aria-hidden="true">📯 </span>
               {t('minigame.herd.honk')}
             </button>
-            <button type="button" className="poi-button" {...steer.button(1)}>
+            <button type="button" className="poi-button" {...steer.button(1, board.steer)}>
               {t('minigame.herd.steerRight')}
               <span aria-hidden="true"> ▶</span>
             </button>

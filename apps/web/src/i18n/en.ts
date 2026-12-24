@@ -977,6 +977,7 @@ export const en: Record<keyof typeof vi, string> = {
   'minigame.shuttlecock.reward': 'The “{title}” title',
   'minigame.shuttlecock.noReward': 'Rally finished. Return {good} in a row to earn the title.',
   'minigame.shuttlecock.failed': 'Feather shuttlecock is not available right now',
+  'minigame.sceneMissing': 'The 3D view is unavailable. You can still play using the text below.',
   'minigame.herd.title': 'Goat herding',
   'minigame.herd.play': 'Help herd the goats',
   'minigame.herd.instructions':
@@ -1014,6 +1015,9 @@ export const en: Record<keyof typeof vi, string> = {
   'minigame.boat.score': 'Clean passes {count}/{total}',
   'minigame.boat.source': 'The boatman took a photo of you in the Tu San gorge.',
   'minigame.boat.reward': 'Nho Que River souvenir photo',
+  'minigame.boat.fare': 'The trip costs {price}; skipping still takes you on the full ride.',
+  'minigame.boat.noShot':
+    'Well rowed, but the photo could not be taken. You can row again today to get it.',
   'minigame.boat.claimed': 'Well rowed! You already have a souvenir photo today.',
   'minigame.boat.noReward':
     'The boat trip is over. Pass {good} groups of rocks cleanly for a photo.',

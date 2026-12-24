@@ -963,6 +963,7 @@ export const vi = {
   'minigame.shuttlecock.reward': 'Danh hiệu “{title}”',
   'minigame.shuttlecock.noReward': 'Đã đánh xong. Đỡ liền {good} quả mới có danh hiệu.',
   'minigame.shuttlecock.failed': 'Chưa đánh yến được lúc này',
+  'minigame.sceneMissing': 'Máy không dựng được cảnh 3D. Bạn vẫn chơi được theo dòng chữ bên dưới.',
   'minigame.herd.title': 'Lùa dê',
   'minigame.herd.play': 'Giúp lùa dê',
   'minigame.herd.instructions':
@@ -1000,6 +1001,9 @@ export const vi = {
   'minigame.boat.score': 'Qua êm {count}/{total}',
   'minigame.boat.source': 'Người lái thuyền chụp giúp bạn một tấm giữa hẻm Tu Sản.',
   'minigame.boat.reward': 'Ảnh kỷ niệm sông Nho Quế',
+  'minigame.boat.fare': 'Chuyến thuyền giá {price}; bỏ qua thì vẫn đi trọn chuyến như thường.',
+  'minigame.boat.noShot':
+    'Chèo khéo lắm, nhưng máy chưa chụp được ảnh. Hôm nay bạn vẫn có thể chèo lại để lấy ảnh.',
   'minigame.boat.claimed': 'Chèo khéo lắm! Hôm nay bạn đã có ảnh kỷ niệm rồi.',
   'minigame.boat.noReward': 'Chuyến thuyền đã xong. Qua êm {good} cụm đá mới có ảnh kỷ niệm.',
   'minigame.boat.failed': 'Chưa đi thuyền được lúc này',

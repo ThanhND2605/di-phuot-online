@@ -52,6 +52,7 @@ export type MiniGameDialogProps = CommonProps &
 const focusable =
   'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])';
 const activatable = 'button, a[href], input[type="checkbox"]';
+const STRAY_PRESS_MS = 600;
 const textEntry = 'input:not([type="checkbox"]), textarea, select, [contenteditable="true"]';
 
 export function MiniGameDialog(props: MiniGameDialogProps) {
@@ -70,8 +71,10 @@ export function MiniGameDialog(props: MiniGameDialogProps) {
   }, []);
 
   // Each phase unmounts the focused control; without this, keys would fall through to the ride.
+  const shownAt = useRef(0);
   useEffect(() => {
     (phase === 'playing' ? board : primary).current?.focus();
+    shownAt.current = performance.now();
   }, [phase]);
 
   // A game board may remove its own focused target mid-round.
@@ -104,7 +107,12 @@ export function MiniGameDialog(props: MiniGameDialogProps) {
     // Enter and Space belong to the focused control; other keys stay game input after a tap.
     if ((event.key === 'Enter' || event.key === ' ') && target.closest(activatable)) {
       // A key still held from the round must not press the button that just appeared.
-      if (event.repeat) event.preventDefault();
+      // Space is a game key: a press meant for the last beat must not close the result unread.
+      const stray =
+        props.phase === 'result' &&
+        event.key === ' ' &&
+        performance.now() - shownAt.current < STRAY_PRESS_MS;
+      if (event.repeat || stray) event.preventDefault();
       return;
     }
     if (props.phase === 'playing') props.onBoardKeyDown?.(event);
