@@ -537,6 +537,8 @@ export class SimSession {
   eventState: EventState;
   event: EventDef | undefined;
   private pendingEvents: EventDef[] = [];
+  // Ô 500 m chốt khi gánh ngô thành sự kiện hiện tại; chỉ có nghĩa khi event đó còn mở.
+  private cornAnchorPlaceId: string | undefined;
   forecast: Forecast | null = null;
   weatherStatus: 'off' | 'loading' | 'used' | 'fallback' = 'off';
   weather: Weather = { raining: false, fog: false };
@@ -582,6 +584,8 @@ export class SimSession {
   private showPending() {
     if (this.paused || !this.pendingEvents.length) return;
     this.event = this.pendingEvents.shift();
+    // Ô được chốt đúng lúc sự kiện mở; xe đi tiếp không được kéo ô sang chỗ khác.
+    this.cornAnchorPlaceId = this.event?.id === 'corn-seller' ? this.cornCellAtRide() : undefined;
     this.ride.speedMps = 0;
   }
   setForecast(forecast: Forecast | null, status: 'used' | 'fallback') {
@@ -595,6 +599,9 @@ export class SimSession {
   // Ô đường 500 m của gánh ngô đang mở; đặt tên nơi để tính hạn mức thưởng mỗi ngày.
   get cornMiniGamePlaceId(): string | undefined {
     if (this.event?.id !== 'corn-seller') return undefined;
+    return this.cornAnchorPlaceId;
+  }
+  private cornCellAtRide(): string | undefined {
     const { segmentId, distM } = this.ride;
     const segment = this.segments.get(segmentId);
     if (!segment) return undefined;
@@ -643,6 +650,7 @@ export class SimSession {
     });
     if (!result.ok) return result.reason;
     this.event = undefined;
+    this.cornAnchorPlaceId = undefined;
     this.inventory = result.inventory;
     // Phần thưởng phải vào state trước finish để mua và thưởng cùng nằm trong một lần lưu.
     this.finish(afterChoice ? { ...result, state: afterChoice(result.state) } : result);
@@ -1256,6 +1264,7 @@ export class SimSession {
     this.tripSeed = room.seed;
     this.difficulty = this.difficulties[room.difficultyId];
     this.event = undefined;
+    this.cornAnchorPlaceId = undefined;
     this.pendingEvents = [];
     ({
       eventState: this.eventState,
