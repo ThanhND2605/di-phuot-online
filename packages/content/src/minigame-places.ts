@@ -11,3 +11,7 @@ export const POUND_CAKE_PLACE_IDS: readonly string[] = ['meo-vac', 'du-gia'];
 
 export const SHUTTLECOCK_PLACE_IDS: readonly string[] = ['dinh-thu-ho-vuong', 'cot-co-lung-cu'];
 export const SHUTTLECOCK_SEASON_ID = 'hoa-dao';
+
+export const HERD_EVENT_ID = 'dan-de-qua-duong';
+export const HERD_KEEPSAKE_ID = 'chuong-de';
+export const BOAT_PLACE_ID = 'ma-pi-leng';

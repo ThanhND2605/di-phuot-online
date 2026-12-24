@@ -36,6 +36,9 @@ export {
 } from './minigame-keepsakes.ts';
 export {
   KHEN_KEEPSAKE_ID,
+  HERD_EVENT_ID,
+  HERD_KEEPSAKE_ID,
+  BOAT_PLACE_ID,
   KHEN_STOP_ID,
   KHEN_HOMESTAY_IDS,
   POUND_CAKE_PLACE_IDS,

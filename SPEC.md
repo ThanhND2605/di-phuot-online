@@ -14,7 +14,7 @@
 | **T35** | Âm thanh thế giới và còi xe (mục 8.1) | S1–S3 xong, đã review và sửa; còn chờ người dùng chơi thử (`docs/playtest-t35.md`) |
 | **T36** | Đường có sự sống: người, vật nuôi, xe ngược chiều (mục 8.2) | Duyệt 2026-12-22, đã chốt luật va chạm |
 | **T37** | Khoảnh khắc hiếm: biển mây, cầu vồng... (mục 8.3) | Duyệt ý tưởng 2026-12-22 |
-| **T38** | 10 mini game MG1–MG10 (mục 9) | Đợt A đã merge; đợt B (MG4, MG5, MG10, chơi đôi) xong trên nhánh `feat/t38-batch-b`; chờ chơi thử cả hai đợt. Đợt C cần T36 |
+| **T38** | 10 mini game MG1–MG10 (mục 9) | Đợt A đã merge; đợt B (MG4, MG5, MG10, chơi đôi) xong trên nhánh `feat/t38-batch-b`; đợt C (MG6, MG9) xong trên nhánh `feat/t38-batch-c`; chờ chơi thử cả ba đợt |
 | **T33** | Làm đẹp thế giới 3D rồi tới giao diện (mục 10) | Đã duyệt, chưa lập kế hoạch chi tiết |
 | **T30 H2** | Hoạt cảnh tại điểm hộ chiếu (mục 10) | Làm được rồi (T32 đã xong) |
 | **T25** | Nhạc nhóm (mục 10) | Dở dang trên nhánh `feat/group-music` |
@@ -270,7 +270,7 @@ Không cần thư viện hay bảng dữ liệu mới. Đồng bộ kỷ vật t
 | MG3 | **Chằng hàng lên xe** | Xoay và xếp thùng, bao, gùi cho vừa và cân | Khi nhận nhiệm vụ giao hàng | Thêm tiền công | M |
 | MG4 | **Thổi khèn** | Bấm theo nốt nhạc rơi, 4 phím | Homestay, Đồng Văn | Thể lực, kỷ vật khèn nhỏ | M |
 | MG5 | **Giã bánh dày** | Giã theo nhịp; đi nhóm thì hai người thay phiên | Mèo Vạc, bản | Bánh mang theo ăn dọc đường | S |
-| MG6 | **Lùa dê** | Dùng còi và vị trí xe đưa đàn dê qua đường | Dọc đường (cần T36) | Người chăn dê tặng quà | M |
+| MG6 | **Lùa dê** | Dùng còi và vị trí xe đưa đàn dê qua đường | Dọc đường, sự kiện đàn dê qua đường | Nước uống, lần đầu được chuông dê | M |
 | MG7 | **Ném còn** | Canh góc và lực, ném quả còn qua vòng tròn | Du Già, mùa `hoa-dao` | Kỷ vật quả còn | S |
 | MG8 | **Dệt thổ cẩm** | Nhớ và lặp lại hoa văn, dài dần | Quản Bạ | Màu khăn mới | S |
 | MG9 | **Chèo thuyền Nho Quế** | Lái thuyền nhẹ nhàng qua hẻm vực, tránh đá, ngắm cảnh | Mã Pí Lèng, khi đi thuyền | Ảnh đặc biệt | L |
@@ -293,10 +293,10 @@ Làm theo thứ tự này để trò nào cũng có sẵn thứ nó cần. Mỗi
   - [x] MG5 Giã bánh dày: Mèo Vạc, Du Già; bánh cất vào mục Lương khô, balo đầy thì ăn luôn. [Checklist MG5](docs/playtest-t38-mg5.md)
   - [x] MG10 Đánh yến: Sà Phìn, Lũng Cú mùa `hoa-dao`; đỡ liền 10 quả được danh hiệu ở tổng kết chuyến. [Checklist MG10](docs/playtest-t38-mg10.md)
   - [x] Chơi đôi cho MG5 và MG10 qua phòng nhóm: mỗi người một nốt chẵn/lẻ, thưởng riêng; bạn rời thì người ở lại chơi tiếp. Mới thử hai tab cục bộ, chưa thử Supabase thật. [Checklist chơi đôi](docs/playtest-t38-duo.md)
-- [ ] **Đợt C, cần cảnh 3D:**
-  - [ ] MG6 Lùa dê (M3), cần T36
-  - [ ] MG9 Chèo thuyền Nho Quế (M3), trò lớn nhất, chia nhỏ khi bắt đầu
-- [ ] **P4:** sau mỗi đợt: review đối kháng, chơi thử; trò nào chưa vui thì chỉnh trước khi sang đợt sau. Đợt A: đã review và sửa (đề mới mỗi ván, đồng hồ dừng khi ẩn tab), mutation 94,8%; còn chờ người dùng chơi thử. Đợt B: review đối kháng tìm 7 lỗi chơi đôi, đã sửa; mutation 94,8%; còn chờ người dùng chơi thử.
+- [x] **Đợt C, có cảnh 3D riêng trong hộp thoại** (Claude: test và review `opus`):
+  - [x] MG6 Lùa dê: mở từ sự kiện mới `dan-de-qua-duong`, đưa 7/8 con qua được 15 nước, lần đầu được chuông dê. Làm tách khỏi T36 (người dùng chốt 2026-12-25, cùng các mức thưởng và ngưỡng thắng của MG6, MG9); khi T36 có đàn dê trên đường thì cho đàn dê đó mở trò này. [Checklist MG6](docs/playtest-t38-mg6.md)
+  - [x] MG9 Chèo thuyền Nho Quế: Mã Pí Lèng, giá và thời gian bằng chuyến thuyền thường; qua êm 10/12 cụm đá được ảnh bưu thiếp trong album. [Checklist MG9](docs/playtest-t38-mg9.md)
+- [ ] **P4:** sau mỗi đợt: review đối kháng, chơi thử; trò nào chưa vui thì chỉnh trước khi sang đợt sau. Đợt A: đã review và sửa (đề mới mỗi ván, đồng hồ dừng khi ẩn tab), mutation 94,8%; còn chờ người dùng chơi thử. Đợt B: review đối kháng tìm 7 lỗi chơi đôi, đã sửa; mutation 94,8%; còn chờ người dùng chơi thử. Đợt C: review đối kháng nêu 8 điểm, đã sửa; mutation 97,5%; còn chờ người dùng chơi thử.
 
 ## 10. Việc đang mở khác
 

@@ -617,6 +617,8 @@ export * from './minigame/rhythm.ts';
 export * from './minigame/khen.ts';
 export * from './minigame/pound-cake.ts';
 export * from './minigame/shuttlecock.ts';
+export * from './minigame/herd.ts';
+export * from './minigame/boat.ts';
 export type {
   MiniGameConfig,
   MiniGameGrade,

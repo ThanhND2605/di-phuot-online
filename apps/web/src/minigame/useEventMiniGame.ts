@@ -28,7 +28,8 @@ export interface StopGame {
 type SettleStatus =
   | ReturnType<SimSession['settleCornMiniGame']>['status']
   | ReturnType<SimSession['settleWeaveMiniGame']>['status']
-  | ReturnType<SimSession['settlePackingMiniGame']>['status'];
+  | ReturnType<SimSession['settlePackingMiniGame']>['status']
+  | ReturnType<SimSession['settleBoatMiniGame']>['status'];
 
 // A replaced session, event or stop menu must not start, buy, reward or publish over the ride.
 function originIsCurrent(game: EventGame | StopGame) {
