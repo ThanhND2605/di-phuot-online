@@ -608,6 +608,7 @@ export {
   cornWindows,
 } from './minigame/corn.ts';
 export type { CornState, CornTurn, CornWindow, CornCue } from './minigame/corn.ts';
+export * from './minigame/patch.ts';
 export type {
   MiniGameConfig,
   MiniGameGrade,

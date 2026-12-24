@@ -12,6 +12,7 @@ import {
   chunkCount,
   ROUTE_CHUNK_LENGTH_M,
   CORN_CONFIG,
+  PATCH_CONFIG,
   eat,
 } from '@phuot/shared';
 import {
@@ -537,8 +538,8 @@ export class SimSession {
   eventState: EventState;
   event: EventDef | undefined;
   private pendingEvents: EventDef[] = [];
-  // Ô 500 m chốt khi gánh ngô thành sự kiện hiện tại; chỉ có nghĩa khi event đó còn mở.
-  private cornAnchorPlaceId: string | undefined;
+  // Ô 500 m chốt khi sự kiện có trò chơi nhỏ mở ra; chỉ có nghĩa khi event đó còn mở.
+  private miniGameAnchorPlaceId: string | undefined;
   forecast: Forecast | null = null;
   weatherStatus: 'off' | 'loading' | 'used' | 'fallback' = 'off';
   weather: Weather = { raining: false, fog: false };
@@ -585,7 +586,10 @@ export class SimSession {
     if (this.paused || !this.pendingEvents.length) return;
     this.event = this.pendingEvents.shift();
     // Ô được chốt đúng lúc sự kiện mở; xe đi tiếp không được kéo ô sang chỗ khác.
-    this.cornAnchorPlaceId = this.event?.id === 'corn-seller' ? this.cornCellAtRide() : undefined;
+    this.miniGameAnchorPlaceId =
+      this.event?.id === 'corn-seller' || this.event?.id === 'flat-tyre'
+        ? this.roadCellAtRide()
+        : undefined;
     this.ride.speedMps = 0;
   }
   setForecast(forecast: Forecast | null, status: 'used' | 'fallback') {
@@ -599,9 +603,9 @@ export class SimSession {
   // Ô đường 500 m của gánh ngô đang mở; đặt tên nơi để tính hạn mức thưởng mỗi ngày.
   get cornMiniGamePlaceId(): string | undefined {
     if (this.event?.id !== 'corn-seller') return undefined;
-    return this.cornAnchorPlaceId;
+    return this.miniGameAnchorPlaceId;
   }
-  private cornCellAtRide(): string | undefined {
+  private roadCellAtRide(): string | undefined {
     const { segmentId, distM } = this.ride;
     const segment = this.segments.get(segmentId);
     if (!segment) return undefined;
@@ -640,9 +644,58 @@ export class SimSession {
     });
     return { status, rewarded };
   }
-  private chooseEvent(id: string, afterChoice?: (state: SimState) => SimState) {
-    const choice = this.event?.choices.find((entry) => entry.id === id);
-    if (!choice) return 'unavailable';
+  get patchMiniGamePlaceId(): string | undefined {
+    if (this.event?.id !== 'flat-tyre') return undefined;
+    return this.miniGameAnchorPlaceId;
+  }
+  get canPlayPatchMiniGame(): boolean {
+    if (this.event?.id !== 'flat-tyre' || !this.state.faults.includes('flatTyre')) return false;
+    const patch = availableChoices(this.event, this.state, this.inventory).find(
+      (choice) => choice.id === 'patch',
+    );
+    return patch !== undefined && patch.locked === undefined;
+  }
+  settlePatchMiniGame(outcome: RoundOutcome): {
+    status: 'success' | 'unavailable' | 'insufficientFunds' | 'missingItem';
+    rewarded: boolean;
+  } {
+    const placeId = this.patchMiniGamePlaceId;
+    if (
+      placeId === undefined ||
+      !this.state.faults.includes('flatTyre') ||
+      outcome.gameId !== PATCH_CONFIG.gameId ||
+      (outcome.type === 'result' &&
+        (outcome.placeId !== placeId || outcome.day !== timeOfDay(this.state.clockMin).day))
+    )
+      return { status: 'unavailable', rewarded: false };
+    const faster = this.decideMiniGameReward(outcome) !== undefined;
+    let rewarded = false;
+    const status = this.chooseEvent(
+      'patch',
+      (patched) => {
+        rewarded = this.tryClaimMiniGameReward(outcome);
+        return patched;
+      },
+      // Bản sao riêng cho lượt này: catalog giữ nguyên, đồng hồ không phải tua lùi.
+      faster
+        ? (choice) => ({
+            ...choice,
+            effects: choice.effects.map((effect) =>
+              effect.type === 'wait' ? { ...effect, minutes: 10 } : effect,
+            ),
+          })
+        : undefined,
+    );
+    return { status, rewarded };
+  }
+  private chooseEvent(
+    id: string,
+    afterChoice?: (state: SimState) => SimState,
+    adjust?: (choice: Choice) => Choice,
+  ) {
+    const found = this.event?.choices.find((entry) => entry.id === id);
+    if (!found) return 'unavailable';
+    const choice = adjust ? adjust(found) : found;
     const cargo = questCargoTotals(this.questLog, this.content.quests).pack;
     const result = applyChoice(this.state, this.inventory, choice, this.seasonalDifficulty, items, {
       volumeL: Math.max(0, packLimits.volumeL - cargo.volumeL),
@@ -650,7 +703,7 @@ export class SimSession {
     });
     if (!result.ok) return result.reason;
     this.event = undefined;
-    this.cornAnchorPlaceId = undefined;
+    this.miniGameAnchorPlaceId = undefined;
     this.inventory = result.inventory;
     // Phần thưởng phải vào state trước finish để mua và thưởng cùng nằm trong một lần lưu.
     this.finish(afterChoice ? { ...result, state: afterChoice(result.state) } : result);
@@ -914,13 +967,19 @@ export class SimSession {
 
   // tại sao: không tự lưu, để caller áp hiệu ứng thưởng rồi lưu một lần cùng với sổ.
   tryClaimMiniGameReward(outcome: RoundOutcome): boolean {
-    if (outcome.type !== 'result') return false;
+    const claimed = this.decideMiniGameReward(outcome);
+    if (!claimed) return false;
+    this.miniGameClaims = claimed;
+    return true;
+  }
+  // Chỉ xét, không ghi: trả về sổ mới nếu lượt này được thưởng.
+  private decideMiniGameReward(outcome: RoundOutcome): readonly RewardClaim[] | undefined {
+    if (outcome.type !== 'result') return undefined;
     const { gameId, placeId, day } = outcome;
     // Một claim sai lọt vào sổ sẽ làm mọi lần lưu sau đó thất bại.
-    if (!RewardClaimSchema.safeParse({ gameId, placeId, day }).success) return false;
+    if (!RewardClaimSchema.safeParse({ gameId, placeId, day }).success) return undefined;
     const { grant, claimed } = decideReward(this.miniGameClaims, outcome);
-    this.miniGameClaims = claimed;
-    return grant;
+    return grant ? claimed : undefined;
   }
   private readonly pendingKeepsakes = new Set<string>();
 
@@ -1264,7 +1323,7 @@ export class SimSession {
     this.tripSeed = room.seed;
     this.difficulty = this.difficulties[room.difficultyId];
     this.event = undefined;
-    this.cornAnchorPlaceId = undefined;
+    this.miniGameAnchorPlaceId = undefined;
     this.pendingEvents = [];
     ({
       eventState: this.eventState,
