@@ -358,7 +358,9 @@ describe('duo store: judged', () => {
     expect(sendSignal.mock.calls).toEqual(
       ['h', 'hmh', 'hmhh'].map((text) => ['duo', result(MY_ROUND, ME, PEER, text)]),
     );
-    expect(changed).not.toHaveBeenCalled();
+    // Kết quả của mình nằm trong state để gửi lại được, nên mỗi lần dài thêm là một lần đổi.
+    expect(changed).toHaveBeenCalledTimes(3);
+    expect(playingOf(store)).toMatchObject({ mine: marks('hmhh') });
   });
 
   it('does not count results given before playing as sent', async () => {
@@ -498,7 +500,7 @@ describe('duo store: room changes', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('stops joining a host who is gone and keeps playing without a partner who is gone', async () => {
+  it('stops joining a host who is gone and gives a vanished partner 5 s to return', async () => {
     const joining = await setup();
     guestJoining(joining);
     joining.room.setState({ members: members(ME, OTHER) });
@@ -506,6 +508,9 @@ describe('duo store: room changes', () => {
     const playing = await setup();
     guestPlaying(playing);
     playing.room.setState({ members: members(ME, OTHER) });
+    vi.advanceTimersByTime(4999);
+    expect(playingOf(playing.store).partnerLeft).toBe(false);
+    vi.advanceTimersByTime(1001);
     expect(playingOf(playing.store).partnerLeft).toBe(true);
   });
 
@@ -590,18 +595,27 @@ describe('duo store: timer', () => {
   });
 
   it.each([
-    ['inviting', busyPhases[0][1], DUO_INVITE_TTL_MS, invite(ME, MY_ROUND).roundId, null],
-    ['joining', guestJoining, DUO_START_TIMEOUT_MS, ROUND, PEER],
+    ['inviting', busyPhases[0][1], DUO_INVITE_TTL_MS, invite(ME, MY_ROUND).roundId, null, []],
+    [
+      'joining',
+      guestJoining,
+      DUO_START_TIMEOUT_MS,
+      ROUND,
+      PEER,
+      // Mỗi giây xin vào lại một lần, phòng khi lời nhận hoặc tin bắt đầu bị rơi.
+      Array.from({ length: 4 }, () => ['duo', direct('accept', ROUND, ME, PEER)]),
+    ],
   ] as const)(
     'gives up %s in time, tells once, then stops',
-    async (kind, enter, limit, roundId, to) => {
+    async (kind, enter, limit, roundId, to, retries) => {
       const harness = await setup();
       const { store, sendSignal } = harness;
       enter(harness);
       sendSignal.mockClear();
       vi.advanceTimersByTime(limit - 1);
       expect(kindOf(store)).toBe(kind);
-      expect(sendSignal).not.toHaveBeenCalled();
+      expect(sendSignal.mock.calls).toEqual(retries);
+      sendSignal.mockClear();
       vi.advanceTimersByTime(1001);
       expect(kindOf(store)).toBe('idle');
       expect(vi.getTimerCount()).toBe(0);
@@ -783,8 +797,15 @@ function shakeHands(host: Machine, guest: Machine) {
   return received.roundId;
 }
 const typesOf = (sent: readonly Sent[]) => sent.map(({ message }) => message.type);
+const otherTypesOf = (sent: readonly Sent[]) => typesOf(sent).filter((type) => type !== 'judged');
 const resultsOf = (sent: readonly Sent[]) =>
   sent.flatMap(({ message }) => (message.type === 'judged' ? [message.judged] : []));
+/** Đủ 10 kết quả thì được gửi lại nguyên chuỗi cuối; trước đó mỗi chuỗi chỉ đi một lần. */
+function expectResultsOnce(sent: readonly Sent[]) {
+  const results = resultsOf(sent);
+  expect(results.slice(0, 10).map((text) => text.length)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  expect(new Set(results.slice(9)).size).toBe(1);
+}
 function busiestSecond(sent: readonly Sent[]) {
   return Math.max(
     0,
@@ -819,12 +840,19 @@ describe('stores sharing one room', () => {
     vi.advanceTimersByTime(60_000);
     expect(vi.getTimerCount()).toBe(0);
 
-    const results = Array.from({ length: 10 }, () => 'judged');
-    expect(typesOf(host.sent)).toEqual(['invite', 'start', 'leave', ...results, 'leave']);
-    expect(typesOf(guest.sent)).toEqual(['accept', ...results]);
+    expect(otherTypesOf(host.sent)).toEqual(['invite', 'start', 'leave', 'leave']);
+    // Kết quả đi ngay trước lời chào để bạn không mất nốt cuối.
+    const [lastResults, goodbye] = host.sent.slice(-2);
+    expect([lastResults, goodbye]).toMatchObject([
+      { atMs: goodbye?.atMs, message: { type: 'judged' } },
+      { message: { type: 'leave' } },
+    ]);
+    expect(otherTypesOf(guest.sent)).toEqual(['accept']);
     expect(typesOf(third.sent)).toEqual(['accept']);
     for (const { sent } of [host, guest]) {
-      expect(resultsOf(sent).map((text) => text.length)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+      expectResultsOnce(sent);
+      // Xong phần mình rồi vẫn gửi lại trong lúc chờ, phòng khi tin cuối bị rơi.
+      expect(resultsOf(sent).length).toBeGreaterThan(10);
       expect(busiestSecond(sent)).toBeLessThanOrEqual(5);
     }
   });
@@ -861,7 +889,7 @@ describe('stores sharing one room', () => {
       shakeHands(host, third);
       const again = playRound([host, third]).map((read) => read());
       expect(again).toEqual([planned, planned]);
-      expect(resultsOf(host.sent.slice(before))).toHaveLength(10);
+      expectResultsOnce(host.sent.slice(before));
     },
   );
 
@@ -882,6 +910,6 @@ describe('stores sharing one room', () => {
       'start',
       ...resultsOf(host.sent).map(() => 'judged'),
     ]);
-    expect(resultsOf(host.sent)).toHaveLength(10);
+    expectResultsOnce(host.sent);
   });
 });

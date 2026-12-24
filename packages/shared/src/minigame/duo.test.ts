@@ -44,6 +44,8 @@ type DuoPhase =
       role: DuoRole;
       offer: DuoOffer;
       theirs: readonly RhythmJudgement[];
+      mine: readonly RhythmJudgement[];
+      absentSinceMs: number | null;
       partnerLeft: boolean;
     };
 interface DuoState {
@@ -405,6 +407,8 @@ describe('stepDuo: starting', () => {
       role: 0,
       offer,
       theirs: [],
+      mine: [],
+      absentSinceMs: null,
       partnerLeft: false,
     });
     expect(step.send).toEqual([start]);
@@ -441,6 +445,8 @@ describe('stepDuo: starting', () => {
       role: 1,
       offer,
       theirs: [],
+      mine: [],
+      absentSinceMs: null,
       partnerLeft: false,
     });
     expect(step.send).toEqual([]);
@@ -468,7 +474,7 @@ describe('stepDuo: sharing results', () => {
     const state = playing();
     const step = stepDuo(state, { type: 'judged', judged: judgedOf('hmh') }, T0);
     expect(step.send).toEqual([judgedMsg(from, to, 'hmh')]);
-    expect(step.state).toBe(state);
+    expect(step.state).toEqual({ ...state, phase: { ...state.phase, mine: judgedOf('hmh') } });
   });
 
   it('sends nothing when not playing or when the partner has left', () => {
@@ -582,10 +588,10 @@ describe('stepDuo: room members', () => {
     expect(step.send).toEqual([]);
   });
 
-  it('keeps playing alone when the partner is gone', () => {
+  it('waits for a partner who dropped out of the room', () => {
     const playing = guestPlaying();
     const step = stepDuo(playing, members(GUEST), T0);
-    expect(step.state.phase).toEqual({ ...playing.phase, partnerLeft: true });
+    expect(step.state.phase).toEqual({ ...playing.phase, absentSinceMs: T0 });
     expect(step.send).toEqual([]);
     expectIgnored(step.state, members(GUEST));
   });
@@ -623,7 +629,10 @@ describe('stepDuo: time', () => {
   });
 
   it('gives up joining after 5 s without a start', () => {
-    expectIgnored(joining(), tick, T0 + 4999);
+    const waiting = joining();
+    const early = stepDuo(waiting, tick, T0 + 4999);
+    expect(early.state).toBe(waiting);
+    expect(early.send).toEqual([accept]);
     const step = stepDuo(joining(), tick, T0 + 5001);
     expect(step.state.phase).toEqual({ kind: 'idle' });
     expect(step.send).toEqual([leaveTo(GUEST, HOST)]);

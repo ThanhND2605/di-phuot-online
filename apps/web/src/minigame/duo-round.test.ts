@@ -29,11 +29,22 @@ const offer: DuoOffer = { gameId: 'pound-cake', placeId: 'meo-vac', easy: false,
 const notes = poundCakeNotes(false);
 const timing = poundCakeTiming(false);
 type Playing = Extract<DuoPhase, { kind: 'playing' }>;
+// Rải từ hằng để không vướng kiểm tra thuộc tính thừa khi kiểu chưa có hai trường này.
+const recovery = { mine: [], absentSinceMs: null };
 const playing = (
   role: DuoRole,
   theirs: readonly RhythmJudgement[] = [],
   partnerLeft = false,
-): Playing => ({ kind: 'playing', roundId, partnerId: 'ban', role, offer, theirs, partnerLeft });
+): Playing => ({
+  ...recovery,
+  kind: 'playing',
+  roundId,
+  partnerId: 'ban',
+  role,
+  offer,
+  theirs,
+  partnerLeft,
+});
 const hits = (count: number) => Array.from({ length: count }, (): RhythmJudgement => 'hit');
 
 /** Bấm trúng mọi nốt của mình, trừ các chỉ số gốc trong skip. */
@@ -113,16 +124,19 @@ describe('theo dõi bạn chơi', () => {
 
 describe('confirmedJudged', () => {
   const both = (theirs: readonly RhythmJudgement[], left: boolean) => {
-    let board = duoRound(notes, timing, playing(0, theirs, left), 'Lan');
-    for (const index of [0, 2, 4])
-      board = pressRoundBoard(board, notes[index]!.lane, notes[index]!.atMs);
+    const phase = playing(0, theirs, left);
+    let board = duoRound(notes, timing, phase, 'Lan');
+    for (const index of [0, 2, 4]) {
+      const { lane, atMs } = notes[index]!;
+      board = pressRoundBoard(advanceRoundBoard(board, atMs, phase), lane, atMs);
+    }
     return confirmedJudged(board);
   };
   it('dừng ở nốt chưa biết của bạn thay vì coi là trượt', () => {
     expect(both(hits(1), false)).toEqual(hits(3));
   });
-  it('bạn đã rời thì nốt thiếu là trượt, nhưng không vượt quá nốt mình đã đánh', () => {
-    expect(both(hits(1), true)).toEqual(['hit', 'hit', 'hit', 'miss', 'hit', 'miss']);
+  it('bạn đã rời thì nốt nhận thay mà bỏ qua là trượt, nốt chưa tới lượt thì chưa tính', () => {
+    expect(both(hits(1), true)).toEqual(['hit', 'hit', 'hit', 'miss', 'hit']);
   });
 });
 
