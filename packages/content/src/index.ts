@@ -34,4 +34,12 @@ export {
   miniGameKeepsakes,
   allKeepsakes,
 } from './minigame-keepsakes.ts';
+export {
+  KHEN_KEEPSAKE_ID,
+  KHEN_STOP_ID,
+  KHEN_HOMESTAY_IDS,
+  POUND_CAKE_PLACE_IDS,
+  SHUTTLECOCK_PLACE_IDS,
+  SHUTTLECOCK_SEASON_ID,
+} from './minigame-places.ts';
 export { haGiangSoundZones } from './sound-zones.ts';
