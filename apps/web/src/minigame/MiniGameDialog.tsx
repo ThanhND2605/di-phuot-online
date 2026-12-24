@@ -1,0 +1,210 @@
+import { useEffect, useId, useRef } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
+import type { MiniGameGrade } from '@phuot/shared';
+import { t } from '../i18n';
+import './minigame.css';
+
+interface CommonProps {
+  /** Text props arrive translated, so the frame never needs to know which game it hosts. */
+  title: string;
+  instructions: string;
+  icon?: string;
+}
+
+export type MiniGameDialogProps = CommonProps &
+  (
+    | {
+        phase: 'intro';
+        easy: boolean;
+        onEasyChange(easy: boolean): void;
+        onStart(): void;
+        onSkip(): void;
+      }
+    | {
+        phase: 'playing';
+        remainingMs: number;
+        limitMs: number;
+        board: ReactNode;
+        onBoardKeyDown?(event: KeyboardEvent<HTMLElement>): void;
+        onSkip(): void;
+      }
+    | {
+        phase: 'result';
+        grade: MiniGameGrade;
+        /** Set only when the reward was actually granted. */
+        reward?: string;
+        onContinue(): void;
+      }
+  );
+
+const focusable =
+  'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])';
+const activatable = 'button, a[href], input[type="checkbox"]';
+const textEntry = 'input:not([type="checkbox"]), textarea, select, [contenteditable="true"]';
+
+export function MiniGameDialog(props: MiniGameDialogProps) {
+  const id = useId();
+  const dialog = useRef<HTMLDivElement>(null);
+  const primary = useRef<HTMLButtonElement>(null);
+  const board = useRef<HTMLDivElement>(null);
+  const { phase } = props;
+
+  // Must stay above the phase effect: the opener has to be read before focus moves inside.
+  useEffect(() => {
+    const opener = document.activeElement;
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
+  }, []);
+
+  // Each phase unmounts the focused control; without this, keys would fall through to the ride.
+  useEffect(() => {
+    (phase === 'playing' ? board : primary).current?.focus();
+  }, [phase]);
+
+  // A game board may remove its own focused target mid-round.
+  useEffect(() => {
+    if (document.activeElement === document.body) dialog.current?.focus();
+  });
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    // The dialog owns the keyboard: ride, horn and HUD shortcuts must not hear these.
+    event.stopPropagation();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      if (event.repeat) return;
+      if (props.phase === 'result') props.onContinue();
+      else props.onSkip();
+      return;
+    }
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(focusable));
+      const index = controls.indexOf(document.activeElement as HTMLElement);
+      const step = event.shiftKey ? -1 : 1;
+      const next = index < 0 && event.shiftKey ? controls.length - 1 : index + step;
+      controls[(next + controls.length) % controls.length]?.focus();
+      return;
+    }
+    const target = event.target as HTMLElement;
+    if (target.closest(textEntry)) return;
+    // Enter and Space belong to the focused control; other keys stay game input after a tap.
+    if ((event.key === 'Enter' || event.key === ' ') && target.closest(activatable)) {
+      // A key still held from the round must not press the button that just appeared.
+      if (event.repeat) event.preventDefault();
+      return;
+    }
+    if (props.phase === 'playing') props.onBoardKeyDown?.(event);
+  }
+
+  return (
+    <div
+      className="poi-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) event.preventDefault();
+      }}
+    >
+      <div
+        ref={dialog}
+        tabIndex={-1}
+        className="hud-panel minigame-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${id}-title`}
+        aria-describedby={`${id}-help`}
+        onKeyDown={onKeyDown}
+      >
+        <header className="minigame-header">
+          {props.icon && (
+            <span className="minigame-icon" aria-hidden="true">
+              {props.icon}
+            </span>
+          )}
+          <h2 id={`${id}-title`}>{props.title}</h2>
+          {props.phase !== 'result' && (
+            <button type="button" className="poi-button" onClick={props.onSkip}>
+              {t('minigame.skip')}
+            </button>
+          )}
+        </header>
+        <p id={`${id}-help`} className="minigame-help">
+          {props.instructions}
+        </p>
+
+        {props.phase === 'intro' && (
+          <>
+            <label className="minigame-easy">
+              <input
+                type="checkbox"
+                checked={props.easy}
+                onChange={(event) => props.onEasyChange(event.target.checked)}
+              />
+              <span>
+                <strong>{t('minigame.easy')}</strong>
+                <small>{t('minigame.easyHint')}</small>
+              </span>
+            </label>
+            <button
+              ref={primary}
+              type="button"
+              className="poi-button minigame-primary"
+              onClick={props.onStart}
+            >
+              {t('minigame.start')}
+            </button>
+          </>
+        )}
+
+        {props.phase === 'playing' && (
+          <>
+            <div className="minigame-timer">
+              <span>
+                {t('minigame.timeLeft').replace(
+                  '{seconds}',
+                  String(Math.ceil(Math.max(0, props.remainingMs) / 1000)),
+                )}
+              </span>
+              <progress
+                aria-hidden="true"
+                max={props.limitMs}
+                value={Math.max(0, props.remainingMs)}
+              />
+            </div>
+            <div
+              ref={board}
+              tabIndex={0}
+              className="minigame-board"
+              role="group"
+              aria-labelledby={`${id}-title`}
+              aria-describedby={`${id}-help`}
+            >
+              {props.board}
+            </div>
+          </>
+        )}
+
+        {props.phase === 'result' && (
+          <>
+            <div id={`${id}-result`} className="minigame-result" role="status">
+              <strong>{t(`minigame.grade.${props.grade}`)}</strong>
+              {props.reward && (
+                <p>
+                  {t('minigame.reward')} {props.reward}
+                </p>
+              )}
+            </div>
+            <button
+              ref={primary}
+              type="button"
+              className="poi-button minigame-primary"
+              aria-describedby={`${id}-result`}
+              onClick={props.onContinue}
+            >
+              {t('minigame.continue')}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
