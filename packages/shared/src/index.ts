@@ -611,6 +611,7 @@ export type { CornState, CornTurn, CornWindow, CornCue } from './minigame/corn.t
 export * from './minigame/patch.ts';
 export * from './minigame/weave.ts';
 export * from './minigame/throw-con.ts';
+export * from './minigame/packing.ts';
 export type {
   MiniGameConfig,
   MiniGameGrade,

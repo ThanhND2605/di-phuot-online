@@ -16,6 +16,7 @@ export const QuestLogSchema: z.ZodType<QuestLog> = z
             questId: slug,
             stepIndex: z.number().int().nonnegative(),
             damaged: z.boolean(),
+            packingBonusVnd: z.number().int().positive().optional(),
           })
           .strict(),
       )

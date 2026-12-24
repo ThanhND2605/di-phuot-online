@@ -33,7 +33,12 @@ export type Quest = {
   rewardVnd: number;
   keepsakeIds: string[];
 };
-export type QuestProgress = { questId: string; stepIndex: number; damaged: boolean };
+export type QuestProgress = {
+  questId: string;
+  stepIndex: number;
+  damaged: boolean;
+  packingBonusVnd?: number;
+};
 export type QuestLog = { active: QuestProgress[]; doneIds: string[] };
 export type QuestAcceptContext = {
   quests: readonly Quest[];
@@ -42,6 +47,7 @@ export type QuestAcceptContext = {
   pack: { volumeL: number; weightKg: number };
   limits: PackLimits;
   riders: QuestRiders;
+  packingBonusVnd?: number;
 };
 export type QuestAcceptReason =
   | 'alreadyActive'

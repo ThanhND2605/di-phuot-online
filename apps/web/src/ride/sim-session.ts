@@ -15,6 +15,9 @@ import {
   PATCH_CONFIG,
   WEAVE_CONFIG,
   THROW_CON_CONFIG,
+  PACKING_CONFIG,
+  PACKING_BONUS_VND,
+  questPackingCargo,
   eat,
 } from '@phuot/shared';
 import {
@@ -1101,10 +1104,25 @@ export class SimSession {
     const place = this.questPlace(this.menu);
     return place ? questOffersAt(this.content.quests, this.questLog, place, this.seasonId) : [];
   }
-  acceptQuest(id: string): 'success' | 'unavailable' | QuestAcceptReason {
+  // Một đường duy nhất cho nút nhận thường và nhận sau mini-game: luật nhận không chép lại.
+  private acceptQuestWith(
+    id: string,
+    bonus?: readonly RewardClaim[],
+  ): 'success' | 'unavailable' | QuestAcceptReason {
+    const attempt = this.tryAcceptQuest(id, bonus === undefined ? undefined : PACKING_BONUS_VND);
+    if (attempt === undefined) return 'unavailable';
+    if (!attempt.result.ok) return attempt.result.reason;
+    this.questLog = attempt.result.log;
+    // Sổ claim và bonus nằm trong cùng một lần lưu.
+    if (bonus !== undefined) this.miniGameClaims = bonus;
+    this.saveNow();
+    this.publish(this.ride);
+    return 'success';
+  }
+  private tryAcceptQuest(id: string, packingBonusVnd?: number) {
     const place = this.questPlace(this.menu);
     const quest = this.content.quests.find((entry) => entry.id === id);
-    if (!place || !quest || this.preparing || this.finished) return 'unavailable';
+    if (!place || !quest || this.preparing || this.finished) return undefined;
     const result = acceptQuestLog(this.questLog, quest, {
       quests: this.content.quests,
       place,
@@ -1112,12 +1130,35 @@ export class SimSession {
       pack: packTotals(this.inventory, items),
       limits: packLimits,
       riders: this.tandemRole === 'driver' || this.tandemRole === 'passenger' ? 2 : 1,
+      ...(packingBonusVnd === undefined ? {} : { packingBonusVnd }),
     });
-    if (!result.ok) return result.reason;
-    this.questLog = result.log;
-    this.saveNow();
-    this.publish(this.ride);
-    return 'success';
+    return { quest, result };
+  }
+  acceptQuest(id: string): 'success' | 'unavailable' | QuestAcceptReason {
+    return this.acceptQuestWith(id);
+  }
+  canPlayPackingMiniGame(id: string): boolean {
+    const attempt = this.tryAcceptQuest(id);
+    return (
+      attempt !== undefined && attempt.result.ok && questPackingCargo(attempt.quest).length > 0
+    );
+  }
+  settlePackingMiniGame(
+    id: string,
+    outcome: RoundOutcome,
+  ): { status: 'success' | 'unavailable' | QuestAcceptReason; rewarded: boolean } {
+    const quest = this.content.quests.find((entry) => entry.id === id);
+    if (
+      quest === undefined ||
+      questPackingCargo(quest).length === 0 ||
+      outcome.gameId !== PACKING_CONFIG.gameId ||
+      (outcome.type === 'result' &&
+        (outcome.placeId !== quest.giver.id || outcome.day !== timeOfDay(this.state.clockMin).day))
+    )
+      return { status: 'unavailable', rewarded: false };
+    const claimed = this.decideMiniGameReward(outcome);
+    const status = this.acceptQuestWith(id, claimed);
+    return { status, rewarded: status === 'success' && claimed !== undefined };
   }
   abandonQuest(id: string): 'success' | 'unavailable' {
     if (
