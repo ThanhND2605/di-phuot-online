@@ -14,7 +14,7 @@
 | **T35** | Âm thanh thế giới và còi xe (mục 8.1) | S1–S3 xong, đã review và sửa; còn chờ người dùng chơi thử (`docs/playtest-t35.md`) |
 | **T36** | Đường có sự sống: người, vật nuôi, xe ngược chiều (mục 8.2) | Duyệt 2026-12-22, đã chốt luật va chạm |
 | **T37** | Khoảnh khắc hiếm: biển mây, cầu vồng... (mục 8.3) | Duyệt ý tưởng 2026-12-22 |
-| **T38** | 10 mini game MG1–MG10 (mục 9) | Đợt A xong (MG1, MG2, MG3, MG7, MG8), chờ chơi thử rồi sang đợt B |
+| **T38** | 10 mini game MG1–MG10 (mục 9) | Đợt A đã merge; đợt B (MG4, MG5, MG10, chơi đôi) xong trên nhánh `feat/t38-batch-b`; chờ chơi thử cả hai đợt. Đợt C cần T36 |
 | **T33** | Làm đẹp thế giới 3D rồi tới giao diện (mục 10) | Đã duyệt, chưa lập kế hoạch chi tiết |
 | **T30 H2** | Hoạt cảnh tại điểm hộ chiếu (mục 10) | Làm được rồi (T32 đã xong) |
 | **T25** | Nhạc nhóm (mục 10) | Dở dang trên nhánh `feat/group-music` |
@@ -288,15 +288,15 @@ Làm theo thứ tự này để trò nào cũng có sẵn thứ nó cần. Mỗi
   - [x] MG8 Dệt thổ cẩm (Claude `standard`): mở ở Quản Bạ, khăn chàm lưu qua chuyến; Playwright bàn phím/cảm ứng và tủ kỷ vật. [Checklist MG8](docs/playtest-t38-mg8.md)
   - [x] MG7 Ném còn (Claude `standard`): mở ở Du Già mùa `hoa-dao`, trúng cả 3 lần được quả còn Du Già; Playwright bàn phím/cảm ứng. [Checklist MG7](docs/playtest-t38-mg7.md)
   - [x] MG3 Chằng hàng lên xe (Claude: test `opus`, code `standard`): mở từ lời nhờ giao hàng, xếp cân thêm 10.000đ khi giao xong, mỗi nơi một lần mỗi ngày. [Checklist MG3](docs/playtest-t38-mg3.md)
-- [ ] **Đợt B, trò nhịp điệu và chơi đôi:**
-  - [ ] MG4 Thổi khèn (M2), cần T35
-  - [ ] MG5 Giã bánh dày (M2), bản một người
-  - [ ] MG10 Đánh yến (M2), bản một người
-  - [ ] Chơi đôi cho MG5 và MG10 qua phòng nhóm (M2, test trước)
+- [x] **Đợt B, trò nhịp điệu và chơi đôi** (Claude: test và review `opus`, code `standard`/`opus`):
+  - [x] MG4 Thổi khèn: phố cổ Đồng Văn và các homestay, +10 thể lực mỗi nơi mỗi ngày, lần đầu được khèn nhỏ. [Checklist MG4](docs/playtest-t38-mg4.md)
+  - [x] MG5 Giã bánh dày: Mèo Vạc, Du Già; bánh cất vào mục Lương khô, balo đầy thì ăn luôn. [Checklist MG5](docs/playtest-t38-mg5.md)
+  - [x] MG10 Đánh yến: Sà Phìn, Lũng Cú mùa `hoa-dao`; đỡ liền 10 quả được danh hiệu ở tổng kết chuyến. [Checklist MG10](docs/playtest-t38-mg10.md)
+  - [x] Chơi đôi cho MG5 và MG10 qua phòng nhóm: mỗi người một nốt chẵn/lẻ, thưởng riêng; bạn rời thì người ở lại chơi tiếp. Mới thử hai tab cục bộ, chưa thử Supabase thật. [Checklist chơi đôi](docs/playtest-t38-duo.md)
 - [ ] **Đợt C, cần cảnh 3D:**
   - [ ] MG6 Lùa dê (M3), cần T36
   - [ ] MG9 Chèo thuyền Nho Quế (M3), trò lớn nhất, chia nhỏ khi bắt đầu
-- [ ] **P4:** sau mỗi đợt: review đối kháng, chơi thử; trò nào chưa vui thì chỉnh trước khi sang đợt sau. Đợt A: đã review và sửa (đề mới mỗi ván, đồng hồ dừng khi ẩn tab), mutation 94,8%; còn chờ người dùng chơi thử.
+- [ ] **P4:** sau mỗi đợt: review đối kháng, chơi thử; trò nào chưa vui thì chỉnh trước khi sang đợt sau. Đợt A: đã review và sửa (đề mới mỗi ván, đồng hồ dừng khi ẩn tab), mutation 94,8%; còn chờ người dùng chơi thử. Đợt B: review đối kháng tìm 7 lỗi chơi đôi, đã sửa; mutation 94,8%; còn chờ người dùng chơi thử.
 
 ## 10. Việc đang mở khác
 

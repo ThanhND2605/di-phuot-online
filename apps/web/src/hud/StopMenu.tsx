@@ -1,6 +1,6 @@
 import { StopQuests } from './StopQuests';
 import { QuestNotice } from './QuestNotice';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { hasQuestCargo, nextStop, SIM_CONSTANTS } from '@phuot/shared';
 import { t } from '../i18n';
 import type { MessageKey } from '../i18n';
@@ -10,7 +10,12 @@ import { useGameStore } from '../state/game-store';
 import { WeaveMiniGame } from '../minigame/WeaveMiniGame';
 import { ThrowConMiniGame } from '../minigame/ThrowConMiniGame';
 import { PackingMiniGame } from '../minigame/PackingMiniGame';
-import type { StopGame } from '../minigame/useEventMiniGame';
+import { KhenMiniGame } from '../minigame/KhenMiniGame';
+import { PoundCakeMiniGame } from '../minigame/PoundCakeMiniGame';
+import { ShuttlecockMiniGame } from '../minigame/ShuttlecockMiniGame';
+import { DuoInvites } from '../minigame/DuoLobby';
+import type { RhythmStopGame } from '../minigame/useRhythmGame';
+import { getDuoClient } from '../net/duo-client';
 
 export const money = (value: number) =>
   `${new Intl.NumberFormat('vi-VN').format(value)} ${t('poi.currency')}`;
@@ -34,11 +39,18 @@ const results: Record<string, MessageKey> = {
   unavailable: 'poi.unavailable',
   backward: 'poi.unavailable',
 };
-type StopGameKind = 'weave' | 'throw-con' | 'packing';
+// Games opened by a plain button; packing starts from its quest card instead.
+const buttonGames = {
+  weave: { Game: WeaveMiniGame, icon: '🧵', label: 'minigame.weave.play' },
+  'throw-con': { Game: ThrowConMiniGame, icon: '🎯', label: 'minigame.throwCon.play' },
+  khen: { Game: KhenMiniGame, icon: '🎶', label: 'minigame.khen.play' },
+  'pound-cake': { Game: PoundCakeMiniGame, icon: '🍡', label: 'minigame.poundCake.play' },
+  shuttlecock: { Game: ShuttlecockMiniGame, icon: '🏸', label: 'minigame.shuttlecock.play' },
+} as const;
+type ButtonGameKind = keyof typeof buttonGames;
+type StopGameKind = ButtonGameKind | 'packing';
 // One object per round: the mini game's HUD overlay follows its identity.
-type OpenGame = StopGame & { round: number } & (
-    { kind: 'weave' | 'throw-con' } | { kind: 'packing'; questId: string }
-  );
+type OpenGame = RhythmStopGame & ({ kind: ButtonGameKind } | { kind: 'packing'; questId: string });
 
 export function StopMenu() {
   // Menus must also update while the simulation is paused and emits no snapshots.
@@ -47,6 +59,7 @@ export function StopMenu() {
   const [toast, setToast] = useState<{ text: string }>();
   const dialog = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const focusMenu = useCallback(() => dialog.current?.focus(), []);
   const menu = snapshot?.menu;
   const [game, setGame] = useState<OpenGame>();
   const playing = game && game.session === snapshot?.session && game.menu === menu;
@@ -132,6 +145,29 @@ export function StopMenu() {
     const result = action();
     setToast({ text: t(result === 'success' ? success : (results[result] ?? 'poi.unavailable')) });
   };
+  const gameButton = (kind: ButtonGameKind, placeId: string | undefined) =>
+    menu &&
+    placeId !== undefined && (
+      <button
+        key={kind}
+        type="button"
+        className="poi-button"
+        ref={(node) => {
+          gameButtons.current[kind] = node;
+        }}
+        // Enter still held from "continue" must not reopen the game.
+        onKeyDown={(event) => {
+          if (event.repeat && event.key === 'Enter') event.preventDefault();
+        }}
+        onClick={() => {
+          setToast(undefined);
+          setGame({ session, menu, kind, round: ++rounds.current });
+        }}
+      >
+        {buttonGames[kind].icon} {t(buttonGames[kind].label)}
+      </button>
+    );
+  const Game = playing && game.kind !== 'packing' ? buttonGames[game.kind].Game : undefined;
   const next = menu && !('osmId' in menu) ? nextStop(session.route.stops, menu.distM) : undefined;
   const travelBlockedReason: MessageKey | undefined = !session.difficulty.fastTravel
     ? 'poi.notAllowed'
@@ -177,18 +213,14 @@ export function StopMenu() {
           )}
         </div>
       )}
-      {playing &&
-        (game.kind === 'weave' ? (
-          <WeaveMiniGame game={game} onClose={(message) => closeGame(game.kind, message)} />
-        ) : game.kind === 'packing' ? (
-          <PackingMiniGame
-            game={game}
-            questId={game.questId}
-            onClose={(message) => closeGame(game.kind, message)}
-          />
-        ) : (
-          <ThrowConMiniGame game={game} onClose={(message) => closeGame(game.kind, message)} />
-        ))}
+      {playing && game.kind === 'packing' && (
+        <PackingMiniGame
+          game={game}
+          questId={game.questId}
+          onClose={(message) => closeGame(game.kind, message)}
+        />
+      )}
+      {playing && Game && <Game game={game} onClose={(message) => closeGame(game.kind, message)} />}
       {menu && !playing && (
         <div className="poi-backdrop">
           <div
@@ -199,7 +231,7 @@ export function StopMenu() {
             tabIndex={-1}
             ref={dialog}
           >
-            <QuestNotice inMenu focusMenu={() => dialog.current?.focus()} />
+            <QuestNotice inMenu focusMenu={focusMenu} />
             <div className="poi-heading">
               <h2 id="poi-title">{placeName(menu, locale)}</h2>
               <button
@@ -215,8 +247,26 @@ export function StopMenu() {
             <p>
               {t('poi.wallet')}: {money(sim.moneyVnd)}
             </p>
+            <DuoInvites
+              session={session}
+              focusMenu={focusMenu}
+              onJoin={({ roundId, offer }) => {
+                if (!getDuoClient().accept(roundId)) {
+                  setToast({ text: t('minigame.duo.gone') });
+                  return;
+                }
+                setToast(undefined);
+                setGame({
+                  session,
+                  menu,
+                  kind: offer.gameId,
+                  round: ++rounds.current,
+                  duoRoundId: roundId,
+                });
+              }}
+            />
             <StopQuests
-              focusMenu={() => dialog.current?.focus()}
+              focusMenu={focusMenu}
               onPack={(questId) => {
                 setToast(undefined);
                 setGame({ session, menu, kind: 'packing', questId, round: ++rounds.current });
@@ -265,6 +315,7 @@ export function StopMenu() {
                     {t('poi.sleep')} · {money(menuPrices.lodgingPerNightVnd)}
                   </button>
                 )}
+                {menu.kind === 'lodging' && gameButton('khen', session.khenMiniGamePlaceId)}
                 {ownsBike &&
                   menu.kind === 'repair' &&
                   (sim.faults.length ? (
@@ -289,34 +340,11 @@ export function StopMenu() {
                 >
                   {t('poi.rest')} · {economy.scenicRestMinutes} {t('poi.minutes')}
                 </button>
-                {(
-                  [
-                    ['weave', session.weaveMiniGamePlaceId, '🧵', 'minigame.weave.play'],
-                    ['throw-con', session.throwConMiniGamePlaceId, '🎯', 'minigame.throwCon.play'],
-                  ] as const
-                ).map(
-                  ([kind, placeId, icon, label]) =>
-                    placeId !== undefined && (
-                      <button
-                        key={kind}
-                        type="button"
-                        className="poi-button"
-                        ref={(node) => {
-                          gameButtons.current[kind] = node;
-                        }}
-                        // Enter still held from "continue" must not reopen the game.
-                        onKeyDown={(event) => {
-                          if (event.repeat && event.key === 'Enter') event.preventDefault();
-                        }}
-                        onClick={() => {
-                          setToast(undefined);
-                          setGame({ session, menu, kind, round: ++rounds.current });
-                        }}
-                      >
-                        {icon} {t(label)}
-                      </button>
-                    ),
-                )}
+                {gameButton('weave', session.weaveMiniGamePlaceId)}
+                {gameButton('throw-con', session.throwConMiniGamePlaceId)}
+                {gameButton('khen', session.khenMiniGamePlaceId)}
+                {gameButton('pound-cake', session.poundCakeMiniGamePlaceId)}
+                {gameButton('shuttlecock', session.shuttlecockMiniGamePlaceId)}
                 {menu.id === 'ma-pi-leng' && (
                   <button
                     className="poi-button"

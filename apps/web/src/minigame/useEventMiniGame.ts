@@ -100,9 +100,12 @@ export function useEventMiniGame<Board>({
   }, [game]);
 
   // A hidden tab stops RAF but not performance.now(), so the round clock is frozen while hidden.
+  // A friend's clock keeps running, so a shared round must not freeze or the two would drift apart.
   const hiddenAt = useRef<number>(undefined);
+  const shared = useRef(false);
   useEffect(() => {
     const onVisibility = () => {
+      if (shared.current) return;
       if (document.visibilityState === 'hidden') {
         hiddenAt.current ??= performance.now();
       } else if (hiddenAt.current !== undefined) {
@@ -144,10 +147,13 @@ export function useEventMiniGame<Board>({
       if (!round.current) return;
       const elapsedMs = elapsed();
       if (advanceBoard) board.current = advanceBoard(board.current as Board, elapsedMs);
-      const step = advanceRound(round.current, {
-        elapsedMs,
-        score: scoreBoard(board.current as Board),
-      });
+      const current = board.current as Board;
+      const score = scoreBoard(current);
+      // Bảng có thể tự xong theo thời gian (nốt cuối trôi qua): kết thúc luôn, không chờ hết giờ.
+      const done = elapsedMs < round.current.limitMs && isComplete?.(current);
+      const step = done
+        ? finishRound(round.current, score)
+        : advanceRound(round.current, { elapsedMs, score });
       round.current = step.state;
       if (step.emitted) finish(step.emitted);
       else show(elapsedMs);
@@ -162,7 +168,8 @@ export function useEventMiniGame<Board>({
     return () => cancelAnimationFrame(id);
   }, [playing]);
 
-  function start() {
+  /** Ván đôi theo chế độ đã ghi trong lời mời, không theo ô đang chọn trên máy này. */
+  function startWith(easy: boolean, withFriend: boolean) {
     if (round.current) return;
     if (!originIsCurrent(game)) {
       onClose();
@@ -179,9 +186,13 @@ export function useEventMiniGame<Board>({
     const first = createBoard(easy);
     board.current = first;
     startedAt.current = performance.now();
-    hiddenAt.current = document.visibilityState === 'hidden' ? startedAt.current : undefined;
+    shared.current = withFriend;
+    hiddenAt.current =
+      !withFriend && document.visibilityState === 'hidden' ? startedAt.current : undefined;
     setView({ phase: 'playing', board: first, elapsedMs: 0, limitMs: ready.limitMs });
   }
+
+  const start = () => startWith(easy, false);
 
   function skip() {
     const step = skipRound(round.current ?? createRound(config, { easy }));
@@ -205,5 +216,5 @@ export function useEventMiniGame<Board>({
     show(elapsedMs);
   }
 
-  return { view, easy, setEasy, start, skip, update };
+  return { view, easy, setEasy, start, startWith, skip, update };
 }

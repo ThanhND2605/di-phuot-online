@@ -19,12 +19,21 @@ export type MiniGameDialogProps = CommonProps &
         onEasyChange(easy: boolean): void;
         onStart(): void;
         onSkip(): void;
+        /** Chỉ có khi rủ được người khác trong phòng chơi cùng. */
+        onInvite?(): void;
+        notice?: string;
+      }
+    | {
+        phase: 'waiting';
+        message: string;
+        onCancel(): void;
       }
     | {
         phase: 'playing';
         remainingMs: number;
         limitMs: number;
         board: ReactNode;
+        notice?: string;
         onBoardKeyDown?(event: KeyboardEvent<HTMLElement>): void;
         onSkip(): void;
       }
@@ -33,6 +42,7 @@ export type MiniGameDialogProps = CommonProps &
         grade: MiniGameGrade;
         /** Set only when the reward was actually granted. */
         reward?: string;
+        companion?: string;
         onContinue(): void;
       }
   );
@@ -74,6 +84,7 @@ export function MiniGameDialog(props: MiniGameDialogProps) {
       event.preventDefault();
       if (event.repeat) return;
       if (props.phase === 'result') props.onContinue();
+      else if (props.phase === 'waiting') props.onCancel();
       else props.onSkip();
       return;
     }
@@ -121,15 +132,22 @@ export function MiniGameDialog(props: MiniGameDialogProps) {
             </span>
           )}
           <h2 id={`${id}-title`}>{props.title}</h2>
-          {props.phase !== 'result' && (
+          {props.phase !== 'result' && props.phase !== 'waiting' && (
             <button type="button" className="poi-button" onClick={props.onSkip}>
               {t('minigame.skip')}
             </button>
           )}
         </header>
-        <p id={`${id}-help`} className="minigame-help">
-          {props.instructions}
-        </p>
+        {props.phase === 'playing' && props.notice ? (
+          // Thế chỗ hướng dẫn thay vì chèn thêm, để nút bấm không xê dịch giữa ván.
+          <p id={`${id}-help`} role="status" className="minigame-notice">
+            {props.notice}
+          </p>
+        ) : (
+          <p id={`${id}-help`} className="minigame-help">
+            {props.instructions}
+          </p>
+        )}
 
         {props.phase === 'intro' && (
           <>
@@ -144,13 +162,37 @@ export function MiniGameDialog(props: MiniGameDialogProps) {
                 <small>{t('minigame.easyHint')}</small>
               </span>
             </label>
-            <button
-              ref={primary}
-              type="button"
-              className="poi-button minigame-primary"
-              onClick={props.onStart}
-            >
-              {t('minigame.start')}
+            {props.notice && (
+              <p role="status" className="minigame-notice">
+                {props.notice}
+              </p>
+            )}
+            <div className="minigame-actions">
+              <button
+                ref={primary}
+                type="button"
+                className="poi-button minigame-primary"
+                onClick={props.onStart}
+              >
+                {t('minigame.start')}
+              </button>
+              {props.onInvite && (
+                <button type="button" className="poi-button" onClick={props.onInvite}>
+                  <span aria-hidden="true">👥 </span>
+                  {t('minigame.duo.invite')}
+                </button>
+              )}
+            </div>
+          </>
+        )}
+
+        {props.phase === 'waiting' && (
+          <>
+            <p role="status" className="minigame-notice minigame-waiting">
+              {props.message}
+            </p>
+            <button ref={primary} type="button" className="poi-button" onClick={props.onCancel}>
+              {t('minigame.duo.cancel')}
             </button>
           </>
         )}
@@ -187,6 +229,7 @@ export function MiniGameDialog(props: MiniGameDialogProps) {
           <>
             <div id={`${id}-result`} className="minigame-result" role="status">
               <strong>{t(`minigame.grade.${props.grade}`)}</strong>
+              {props.companion && <p>{props.companion}</p>}
               {props.reward && (
                 <p>
                   {t('minigame.reward')} {props.reward}

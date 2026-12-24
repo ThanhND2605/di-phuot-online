@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import {
   keepsakes,
+  KHEN_KEEPSAKE_ID,
   miniGameKeepsakes,
   THROW_CON_KEEPSAKE_ID,
   WEAVE_KEEPSAKE_ID,
@@ -20,6 +21,7 @@ const miniGameLabels: Record<string, { name: MessageKey; source: MessageKey }> =
     name: 'minigame.throwCon.keepsake',
     source: 'minigame.throwCon.source',
   },
+  [KHEN_KEEPSAKE_ID]: { name: 'minigame.khen.keepsake', source: 'minigame.khen.source' },
 };
 
 function Illustration({ id }: { id: string }) {
@@ -89,6 +91,14 @@ function Illustration({ id }: { id: string }) {
               />
             ))}
             <circle cx="60" cy="44" r="9" fill="#e69b79" />
+          </>
+        ) : id === KHEN_KEEPSAKE_ID ? (
+          <>
+            <circle cx="60" cy="12" r="7" fill="none" stroke="#d8c58f" />
+            <path d="M50 66V26M58 66V20M66 66V24M74 66V30" stroke="#d9b679" strokeWidth="6" />
+            <path d="M48 40h28" stroke="#c97f6b" strokeWidth="4" />
+            <path d="M44 62 22 74" strokeWidth="5" strokeLinecap="round" />
+            <rect x="40" y="52" width="42" height="20" rx="10" fill="#a8703c" />
           </>
         ) : id === THROW_CON_KEEPSAKE_ID ? (
           <>

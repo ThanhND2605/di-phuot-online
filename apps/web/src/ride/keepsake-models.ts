@@ -1,4 +1,9 @@
-import { allKeepsakes, THROW_CON_KEEPSAKE_ID, WEAVE_KEEPSAKE_ID } from '@phuot/content';
+import {
+  allKeepsakes,
+  KHEN_KEEPSAKE_ID,
+  THROW_CON_KEEPSAKE_ID,
+  WEAVE_KEEPSAKE_ID,
+} from '@phuot/content';
 import { sanitizeWorn } from '@phuot/shared';
 import {
   BoxGeometry,
@@ -70,6 +75,21 @@ export function createKeepsakeModels(ids: readonly string[]) {
       ).entries())
         box(c, (i - 1) * 0.045, -0.31, 0, 0.025, 0.17, 0.025);
       box(du ? '#d8c58f' : '#ffe3a0', 0, -0.09, 0, 0.012, 0.08, 0.012);
+    } else if (id === KHEN_KEEPSAKE_ID) {
+      // Hung from the same strap spot as the other bag charms, so it shares their tether.
+      const tether = new BoxGeometry(0.17, 0.012, 0.012);
+      tether.rotateY(-0.3);
+      add(tether, '#d8c58f', -0.08, -0.03, -0.025);
+      add(new TorusGeometry(0.035, 0.008, 4, 8), '#d8c58f', 0, -0.03);
+      for (const [i, h] of [0.24, 0.29, 0.26, 0.21].entries())
+        box('#d9b679', (i - 1.5) * 0.034, -0.32 + h / 2, 0, 0.024, h, 0.024);
+      box('#c97f6b', 0, -0.2, 0, 0.145, 0.022, 0.034);
+      const body = new SphereGeometry(0.075, 8, 5);
+      body.scale(1.35, 0.75, 0.8);
+      add(body, '#8a5a2c', 0, -0.31, 0);
+      const mouth = new BoxGeometry(0.15, 0.024, 0.024);
+      mouth.rotateZ(0.45);
+      add(mouth, '#6b4522', -0.14, -0.34, 0);
     } else if (id === 'vong-tay-chi-mau') {
       for (const [i, c] of ['#e48d9b', '#ffe3a0', '#87c9bf'].entries()) {
         const ring = new TorusGeometry(0.097, 0.014, 4, 12);
@@ -116,7 +136,7 @@ export function createKeepsakeModels(ids: readonly string[]) {
     items,
     animate(timeS: number, speed: number) {
       const swing = Math.sin(timeS * 3.4) * (0.06 + Math.min(Math.abs(speed), 12) * 0.009);
-      for (const id of ['moc-khoa-qua-con', THROW_CON_KEEPSAKE_ID]) {
+      for (const id of ['moc-khoa-qua-con', THROW_CON_KEEPSAKE_ID, KHEN_KEEPSAKE_ID]) {
         const charm = items.get(id);
         if (charm) charm.rotation.z = swing;
       }
@@ -159,7 +179,7 @@ export function attachKeepsakes(
         root.rotation.y = sticker === 1 ? Math.PI / 2 : -Math.PI / 2;
       }
       sticker++;
-    } else if (id === 'moc-khoa-qua-con' || id === THROW_CON_KEEPSAKE_ID)
+    } else if (id === 'moc-khoa-qua-con' || id === THROW_CON_KEEPSAKE_ID || id === KHEN_KEEPSAKE_ID)
       root.position.set(0.34, 1.55, 0.54);
     else if (id === 'khan-tho-cam' || id === WEAVE_KEEPSAKE_ID) root.position.set(0, 1.69, 0.04);
     else if (id === 'vong-tay-chi-mau') {

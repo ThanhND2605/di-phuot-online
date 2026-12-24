@@ -19,6 +19,10 @@ import {
   PACKING_BONUS_VND,
   questPackingCargo,
   eat,
+  KHEN_CONFIG,
+  POUND_CAKE_CONFIG,
+  SHUTTLECOCK_CONFIG,
+  miniGameTitles,
 } from '@phuot/shared';
 import {
   acceptQuest as acceptQuestLog,
@@ -43,6 +47,12 @@ import {
   THROW_CON_KEEPSAKE_ID,
   THROW_CON_PLACE_ID,
   THROW_CON_SEASON_ID,
+  KHEN_KEEPSAKE_ID,
+  KHEN_STOP_ID,
+  KHEN_HOMESTAY_IDS,
+  POUND_CAKE_PLACE_IDS,
+  SHUTTLECOCK_PLACE_IDS,
+  SHUTTLECOCK_SEASON_ID,
 } from '@phuot/content';
 import type { QuestAcceptReason, QuestPlace, QuestReward } from '@phuot/shared';
 import type { StorageResult } from '../lib/passport-storage';
@@ -134,7 +144,7 @@ import {
   eventRatePerKm,
   photoOptions,
 } from '@phuot/content';
-import { hasItem, packTotals, useItem as consumeItem } from '@phuot/shared';
+import { addItem, hasItem, packTotals, useItem as consumeItem } from '@phuot/shared';
 import type { Inventory, ItemId, FinalizePrepResult } from '@phuot/shared';
 import type { economy, haGiangPois } from '@phuot/content';
 import {
@@ -225,6 +235,12 @@ const PASSPORT_DEV_PARAMS = [
   'crash',
   'speed',
 ] as const;
+
+// Ba trò nhịp không đụng kho nên không có 'storageUnavailable'.
+interface RhythmSettlement {
+  status: 'success' | 'unavailable';
+  rewarded: boolean;
+}
 
 interface MiniGameSettlement {
   status: 'success' | 'unavailable' | 'storageUnavailable';
@@ -739,33 +755,121 @@ export class SimSession {
     gameId: string,
     keepsakeId: string,
   ): MiniGameSettlement {
-    if (
-      placeId === undefined ||
-      outcome.gameId !== gameId ||
-      (outcome.type === 'result' &&
-        (outcome.placeId !== placeId || outcome.day !== timeOfDay(this.state.clockMin).day))
-    )
+    if (!this.outcomeFits(outcome, placeId, gameId))
       return { status: 'unavailable', rewarded: false };
     if (!this.decideMiniGameReward(outcome)) return { status: 'success', rewarded: false };
-    const failed = { status: 'storageUnavailable', rewarded: false } as const;
-    if (!this.groupPersistent) return failed;
-    try {
-      const owned = (this.storage.loadKeepsakes ?? loadKeepsakes)();
-      // Kho hỏng vẫn ghi lại được; chỉ khi không đọc được mới không đoán quyền sở hữu.
-      if (!owned.ok && owned.reason === 'unavailable') return failed;
-      if (owned.ok && owned.value.includes(keepsakeId))
-        return { status: 'success', rewarded: false };
-    } catch {
-      return failed;
-    }
-    if (!this.saveKeepsakes([keepsakeId])) {
-      // Đã báo không thưởng thì không giữ nợ, kẻo autosave sau cấp kỷ vật mà không có sổ.
-      this.pendingKeepsakes.delete(keepsakeId);
-      return failed;
-    }
+    const granted = this.grantKeepsake(keepsakeId);
+    if (granted === 'failed') return { status: 'storageUnavailable', rewarded: false };
+    if (granted === 'owned') return { status: 'success', rewarded: false };
     this.tryClaimMiniGameReward(outcome);
     this.saveNow();
     return { status: 'success', rewarded: true };
+  }
+  // Kết quả phải đúng trò, đúng nơi đang mở và đúng ngày; skip chỉ cần đúng trò.
+  private outcomeFits(
+    outcome: RoundOutcome,
+    placeId: string | undefined,
+    gameId: string,
+  ): placeId is string {
+    return (
+      placeId !== undefined &&
+      outcome.gameId === gameId &&
+      (outcome.type !== 'result' ||
+        (outcome.placeId === placeId && outcome.day === timeOfDay(this.state.clockMin).day))
+    );
+  }
+  // Chỉ ghi vào kho khi chưa có; không giữ nợ khi lỗi, kẻo autosave sau cấp kỷ vật mà không có sổ.
+  private grantKeepsake(keepsakeId: string): 'granted' | 'owned' | 'failed' {
+    if (!this.groupPersistent) return 'failed';
+    try {
+      const owned = (this.storage.loadKeepsakes ?? loadKeepsakes)();
+      // Kho hỏng vẫn ghi lại được; chỉ khi không đọc được mới không đoán quyền sở hữu.
+      if (!owned.ok && owned.reason === 'unavailable') return 'failed';
+      if (owned.ok && owned.value.includes(keepsakeId)) return 'owned';
+    } catch {
+      return 'failed';
+    }
+    if (!this.saveKeepsakes([keepsakeId])) {
+      this.pendingKeepsakes.delete(keepsakeId);
+      return 'failed';
+    }
+    return 'granted';
+  }
+  // POI có thể trùng id với điểm dừng, nên chỉ nhận menu là điểm dừng (không có osmId).
+  private stopMenuIn(ids: readonly string[]): string | undefined {
+    const { menu } = this;
+    return menu && !('osmId' in menu) && ids.includes(menu.id) ? menu.id : undefined;
+  }
+  get khenMiniGamePlaceId(): string | undefined {
+    const { menu } = this;
+    if (!menu) return undefined;
+    if ('osmId' in menu) return KHEN_HOMESTAY_IDS.includes(menu.id) ? menu.id : undefined;
+    return menu.id === KHEN_STOP_ID ? menu.id : undefined;
+  }
+  settleKhenMiniGame(outcome: RoundOutcome): RhythmSettlement & { keepsake: boolean } {
+    const placeId = this.khenMiniGamePlaceId;
+    if (!this.outcomeFits(outcome, placeId, KHEN_CONFIG.gameId))
+      return { status: 'unavailable', rewarded: false, keepsake: false };
+    if (!this.tryClaimMiniGameReward(outcome))
+      return { status: 'success', rewarded: false, keepsake: false };
+    // Thể lực luôn được thưởng; kho kỷ vật lỗi chỉ làm mất kỷ vật chứ không mất cả lượt.
+    const keepsake = this.grantKeepsake(KHEN_KEEPSAKE_ID) === 'granted';
+    this.finish({
+      ok: true,
+      state: eat(this.state, { satiety: 0, hydration: 0, stamina: 10, specialty: false }),
+    });
+    this.saveNow();
+    return { status: 'success', rewarded: true, keepsake };
+  }
+  get poundCakeMiniGamePlaceId(): string | undefined {
+    return this.stopMenuIn(POUND_CAKE_PLACE_IDS);
+  }
+  settlePoundCakeMiniGame(outcome: RoundOutcome): RhythmSettlement & {
+    cake: 'packed' | 'eaten' | null;
+  } {
+    const placeId = this.poundCakeMiniGamePlaceId;
+    if (!this.outcomeFits(outcome, placeId, POUND_CAKE_CONFIG.gameId))
+      return { status: 'unavailable', rewarded: false, cake: null };
+    if (!this.tryClaimMiniGameReward(outcome))
+      return { status: 'success', rewarded: false, cake: null };
+    const added = addItem(this.inventory, 'dry-food', items, this.packRoom());
+    let cake: 'packed' | 'eaten';
+    if (added.ok) {
+      this.inventory = added.inventory;
+      cake = 'packed';
+      this.publish(this.ride);
+    } else {
+      // Hết chỗ thì ăn luôn: dùng đúng hiệu ứng gói lương khô, không đụng balo.
+      const meal = consumeItem(this.state, { 'dry-food': 1 }, 'dry-food');
+      if (meal.ok) this.finish(meal);
+      cake = 'eaten';
+    }
+    this.saveNow();
+    return { status: 'success', rewarded: true, cake };
+  }
+  get shuttlecockMiniGamePlaceId(): string | undefined {
+    return this.seasonId === SHUTTLECOCK_SEASON_ID
+      ? this.stopMenuIn(SHUTTLECOCK_PLACE_IDS)
+      : undefined;
+  }
+  settleShuttlecockMiniGame(outcome: RoundOutcome): RhythmSettlement {
+    const placeId = this.shuttlecockMiniGamePlaceId;
+    if (!this.outcomeFits(outcome, placeId, SHUTTLECOCK_CONFIG.gameId))
+      return { status: 'unavailable', rewarded: false };
+    if (!this.tryClaimMiniGameReward(outcome)) return { status: 'success', rewarded: false };
+    this.saveNow();
+    return { status: 'success', rewarded: true };
+  }
+  get tripTitles(): readonly string[] {
+    return miniGameTitles(this.miniGameClaims);
+  }
+  // Chỗ còn trống trong balo sau khi trừ hàng nhiệm vụ đang chở.
+  private packRoom() {
+    const cargo = questCargoTotals(this.questLog, this.content.quests).pack;
+    return {
+      volumeL: Math.max(0, packLimits.volumeL - cargo.volumeL),
+      weightKg: Math.max(0, packLimits.weightKg - cargo.weightKg),
+    };
   }
   private chooseEvent(
     id: string,
@@ -775,11 +879,14 @@ export class SimSession {
     const found = this.event?.choices.find((entry) => entry.id === id);
     if (!found) return 'unavailable';
     const choice = adjust ? adjust(found) : found;
-    const cargo = questCargoTotals(this.questLog, this.content.quests).pack;
-    const result = applyChoice(this.state, this.inventory, choice, this.seasonalDifficulty, items, {
-      volumeL: Math.max(0, packLimits.volumeL - cargo.volumeL),
-      weightKg: Math.max(0, packLimits.weightKg - cargo.weightKg),
-    });
+    const result = applyChoice(
+      this.state,
+      this.inventory,
+      choice,
+      this.seasonalDifficulty,
+      items,
+      this.packRoom(),
+    );
     if (!result.ok) return result.reason;
     this.event = undefined;
     this.miniGameAnchorPlaceId = undefined;
