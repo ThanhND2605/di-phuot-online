@@ -135,3 +135,37 @@
     transform: translateY(12px) scale(0.97);
   }
 }
+.throwcon-pole {
+  width: 100%;
+  max-width: 320px;
+  height: auto;
+}
+.throwcon-meter {
+  position: relative;
+  width: 100%;
+  height: 22px;
+  border-radius: 11px;
+  background: #e5dccb;
+  overflow: hidden;
+}
+.throwcon-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #bfe0b0;
+  border: 2px dashed #7d946b;
+  box-sizing: border-box;
+}
+.throwcon-marker {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  margin-left: -3px;
+  background: #a75a24;
+}
+.minigame-dialog .throwcon-button {
+  min-height: 52px;
+  min-width: 0;
+  padding: 6px 4px;
+}

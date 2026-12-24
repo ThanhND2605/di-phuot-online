@@ -8,6 +8,7 @@ import { useLocale } from '../i18n/locale-store';
 import { placeName } from '../i18n/place-name';
 import { useGameStore } from '../state/game-store';
 import { WeaveMiniGame } from '../minigame/WeaveMiniGame';
+import { ThrowConMiniGame } from '../minigame/ThrowConMiniGame';
 import type { StopGame } from '../minigame/useEventMiniGame';
 
 export const money = (value: number) =>
@@ -32,6 +33,10 @@ const results: Record<string, MessageKey> = {
   unavailable: 'poi.unavailable',
   backward: 'poi.unavailable',
 };
+type StopGameKind = 'weave' | 'throw-con';
+// One object per round: the mini game's HUD overlay follows its identity.
+type OpenGame = StopGame & { kind: StopGameKind };
+
 export function StopMenu() {
   // Menus must also update while the simulation is paused and emits no snapshots.
   const locale = useLocale();
@@ -40,10 +45,10 @@ export function StopMenu() {
   const dialog = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const menu = snapshot?.menu;
-  const [game, setGame] = useState<StopGame>();
+  const [game, setGame] = useState<OpenGame>();
   const playing = game && game.session === snapshot?.session && game.menu === menu;
-  const weaveButton = useRef<HTMLButtonElement>(null);
-  const returning = useRef(false);
+  const gameButtons = useRef<Partial<Record<StopGameKind, HTMLButtonElement | null>>>({});
+  const returning = useRef<StopGameKind>(undefined);
   useEffect(() => {
     if (!menu) return;
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -55,8 +60,9 @@ export function StopMenu() {
   // The menu is rebuilt after a round, so the button that opened the game is a new node.
   useEffect(() => {
     if (game || !returning.current) return;
-    returning.current = false;
-    (weaveButton.current ?? dialog.current)?.focus();
+    const kind = returning.current;
+    returning.current = undefined;
+    (gameButtons.current[kind] ?? dialog.current)?.focus();
   }, [game]);
   useEffect(() => {
     if (!toast) return;
@@ -112,6 +118,11 @@ export function StopMenu() {
   const { session, nearbyPoi, nearbyStop, speedKmh, sim } = snapshot;
   const { economy, menuPrices } = session;
   const ownsBike = session.tandemRole !== 'passenger' && session.tandemRole !== 'walker';
+  const closeGame = (kind: StopGameKind, message?: string) => {
+    returning.current = kind;
+    setGame(undefined);
+    if (message) setToast({ text: message });
+  };
   const act = (action: () => string, success: MessageKey = 'poi.success') => {
     const result = action();
     setToast({ text: t(result === 'success' ? success : (results[result] ?? 'poi.unavailable')) });
@@ -161,16 +172,12 @@ export function StopMenu() {
           )}
         </div>
       )}
-      {playing && (
-        <WeaveMiniGame
-          game={game}
-          onClose={(message) => {
-            returning.current = true;
-            setGame(undefined);
-            if (message) setToast({ text: message });
-          }}
-        />
-      )}
+      {playing &&
+        (game.kind === 'weave' ? (
+          <WeaveMiniGame game={game} onClose={(message) => closeGame(game.kind, message)} />
+        ) : (
+          <ThrowConMiniGame game={game} onClose={(message) => closeGame(game.kind, message)} />
+        ))}
       {menu && !playing && (
         <div className="poi-backdrop">
           <div
@@ -265,22 +272,33 @@ export function StopMenu() {
                 >
                   {t('poi.rest')} · {economy.scenicRestMinutes} {t('poi.minutes')}
                 </button>
-                {session.weaveMiniGamePlaceId !== undefined && (
-                  <button
-                    type="button"
-                    className="poi-button"
-                    ref={weaveButton}
-                    // Enter still held from "continue" must not reopen the game.
-                    onKeyDown={(event) => {
-                      if (event.repeat && event.key === 'Enter') event.preventDefault();
-                    }}
-                    onClick={() => {
-                      setToast(undefined);
-                      setGame({ session, menu });
-                    }}
-                  >
-                    🧵 {t('minigame.weave.play')}
-                  </button>
+                {(
+                  [
+                    ['weave', session.weaveMiniGamePlaceId, '🧵', 'minigame.weave.play'],
+                    ['throw-con', session.throwConMiniGamePlaceId, '🎯', 'minigame.throwCon.play'],
+                  ] as const
+                ).map(
+                  ([kind, placeId, icon, label]) =>
+                    placeId !== undefined && (
+                      <button
+                        key={kind}
+                        type="button"
+                        className="poi-button"
+                        ref={(node) => {
+                          gameButtons.current[kind] = node;
+                        }}
+                        // Enter still held from "continue" must not reopen the game.
+                        onKeyDown={(event) => {
+                          if (event.repeat && event.key === 'Enter') event.preventDefault();
+                        }}
+                        onClick={() => {
+                          setToast(undefined);
+                          setGame({ session, menu, kind });
+                        }}
+                      >
+                        {icon} {t(label)}
+                      </button>
+                    ),
                 )}
                 {menu.id === 'ma-pi-leng' && (
                   <button

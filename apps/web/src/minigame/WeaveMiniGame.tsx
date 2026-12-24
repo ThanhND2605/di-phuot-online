@@ -11,6 +11,7 @@ import {
 } from '@phuot/shared';
 import { t } from '../i18n';
 import { MiniGameDialog } from './MiniGameDialog';
+import { seedFor } from './seed';
 import { useEventMiniGame, type StopGame } from './useEventMiniGame';
 
 interface Props {
@@ -20,13 +21,6 @@ interface Props {
 
 const symbols: readonly WeaveSymbol[] = [1, 2, 3];
 const shapes = { 1: '◆', 2: '▲', 3: '●' } as const;
-
-// Tính từ chuyến, nơi và phút trong game: bỏ qua rồi mở lại ngay không đổi được đề.
-function seedFor(text: string): number {
-  let hash = 0;
-  for (const char of text) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return hash;
-}
 
 function WeaveMark({ symbol }: { symbol: WeaveSymbol }) {
   return (
