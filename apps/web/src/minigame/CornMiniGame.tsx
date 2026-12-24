@@ -48,6 +48,7 @@ export function CornMiniGame({ game, settled, onClose }: Props) {
   const playing = Boolean(play) && !result;
 
   useEffect(() => {
+    if (useGameStore.getState()?.session !== game.session) return;
     game.session.setHudOverlay('minigame', true);
     return () => {
       // Closing publishes the session, so a replaced one must not write itself back to the store.
@@ -61,7 +62,8 @@ export function CornMiniGame({ game, settled, onClose }: Props) {
 
   function settle(outcome: RoundOutcome) {
     if (settled.current) return;
-    if (game.session.event !== game.event) {
+    // A replaced session must not buy, reward or publish itself over the current ride.
+    if (useGameStore.getState()?.session !== game.session || game.session.event !== game.event) {
       onClose();
       return;
     }
