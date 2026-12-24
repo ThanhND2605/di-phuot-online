@@ -288,7 +288,7 @@ function PrepFlow({ session }: { session: SimSession }) {
               </header>
               {session.group && roomStore && <GroupBanner store={roomStore} />}
               {/* One scroll region keeps both saved-trip cards and preparation controls reachable. */}
-              <div style={{ overflowY: 'auto', minHeight: 0 }}>
+              <div className="prep-scroll">
                 {session.groupPersistent && roomStore && !session.group && (
                   <GroupRejoinCard
                     store={roomStore}
