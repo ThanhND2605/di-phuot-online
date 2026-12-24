@@ -808,4 +808,15 @@ export const en: Record<keyof typeof vi, string> = {
   'minigame.grade.good': 'Brilliant!',
   'minigame.grade.pass': 'Nicely done',
   'minigame.grade.low': 'Next time',
+  'minigame.corn.title': 'Corn grilling',
+  'minigame.corn.instructions':
+    'Wait for “Turn now!”, then press Space or Turn corn. There are 3 turns. Skipping still buys the corn as usual ({price}).',
+  'minigame.corn.play': 'Grill the corn yourself',
+  'minigame.corn.turn': 'Turn corn',
+  'minigame.corn.wait': 'Wait for it to brown…',
+  'minigame.corn.now': 'Turn now!',
+  'minigame.corn.hit': 'Nicely turned',
+  'minigame.corn.miss': 'Missed this turn',
+  'minigame.corn.reward': 'Fuller, with more stamina',
+  'minigame.corn.failed': 'The corn cannot be bought right now',
 };

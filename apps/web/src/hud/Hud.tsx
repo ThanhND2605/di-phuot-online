@@ -781,8 +781,11 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
       Boolean(s?.event) ||
       Boolean(s?.session.photo) ||
       Boolean(s?.session.activeCrash) ||
-      Boolean(s?.session.activeRescue),
+      Boolean(s?.session.activeRescue) ||
+      Boolean(s?.session.miniGameOpen),
   );
+  // Settling clears the event while the result is still up, so the game gates the HUD itself.
+  const miniGame = useGameStore((s) => Boolean(s?.session.miniGameOpen));
   return (
     <div className="hud">
       <p className="brush-hint hud-panel" role="status">
@@ -829,7 +832,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
         </div>
         {!fly && !paused && <StopMenu />}
         {room && !preparing && !paused && <TandemHud />}
-        {!fly && !preparing && !photo && !cutscene && (
+        {!fly && !preparing && !photo && !cutscene && !miniGame && (
           <div className="hud-pinbar" ref={setPinHost}>
             <HudMenu
               actions={actions.filter((action) => canDrive || action.id !== 'autopilot')}
@@ -867,7 +870,9 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
               ))}
           </div>
         )}
-        {!fly && <MusicPanel pinHost={pinHost} visible={!photo && !finished && !cutscene} />}
+        {!fly && (
+          <MusicPanel pinHost={pinHost} visible={!photo && !finished && !cutscene && !miniGame} />
+        )}
         {!fly && <EventCard />}
         <footer className="hud-footer">
           {(fly || canDrive) && <span>{t(fly ? 'world.controls' : 'ride.controls')}</span>}

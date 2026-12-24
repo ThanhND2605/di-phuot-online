@@ -795,4 +795,15 @@ export const vi = {
   'minigame.grade.good': 'Khéo quá!',
   'minigame.grade.pass': 'Được đấy',
   'minigame.grade.low': 'Lần sau nhé',
+  'minigame.corn.title': 'Nướng ngô',
+  'minigame.corn.instructions':
+    'Chờ chữ “Trở ngay!” rồi bấm Space hoặc nút Trở ngô, có 3 lượt. Bỏ qua vẫn mua ngô như thường ({price}).',
+  'minigame.corn.play': 'Tự tay nướng ngô',
+  'minigame.corn.turn': 'Trở ngô',
+  'minigame.corn.wait': 'Chờ bắp vàng…',
+  'minigame.corn.now': 'Trở ngay!',
+  'minigame.corn.hit': 'Trở khéo rồi',
+  'minigame.corn.miss': 'Lỡ lượt này',
+  'minigame.corn.reward': 'No hơn, thêm thể lực',
+  'minigame.corn.failed': 'Không mua được ngô lúc này',
 } as const;
