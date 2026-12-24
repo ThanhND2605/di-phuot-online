@@ -126,8 +126,17 @@ export function QuestLogPanel({ close }: { close: () => void }) {
                     ))}
                   </ol>
                   <p>
-                    {t('questUi.reward')}: {money(questRewardVnd(quest, progress.damaged))}
+                    {t('questUi.reward')}:{' '}
+                    {money(questRewardVnd(quest, progress.damaged, progress.packingBonusVnd))}
                   </p>
+                  {progress.packingBonusVnd !== undefined && (
+                    <p>
+                      {t('questUi.packingBonus').replace(
+                        '{amount}',
+                        money(progress.packingBonusVnd),
+                      )}
+                    </p>
+                  )}
                   {progress.damaged && <p>{t('questUi.damaged')}</p>}
                   {quest.keepsakeIds.map((id) => (
                     <p key={id}>

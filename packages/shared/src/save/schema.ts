@@ -71,6 +71,18 @@ export const TripStatsSchema = z
   })
   .strict();
 
+// tại sao: id toàn khoảng trắng bị từ chối giống luật của lượt chơi.
+const claimId = z.string().refine((id) => id.trim() !== '', 'ID must not be blank');
+
+export const RewardClaimSchema = z
+  .object({ gameId: claimId, placeId: claimId, day: count })
+  .strict();
+
+const miniGameClaims = z.array(RewardClaimSchema).refine((claims) => {
+  const keys = claims.map(({ gameId, placeId, day }) => JSON.stringify([gameId, placeId, day]));
+  return new Set(keys).size === keys.length;
+}, 'Reward claims must be unique');
+
 // Kept here so protocol can reuse persistence types without a circular import.
 export const TandemSaveSchema = z
   .object({
@@ -109,6 +121,7 @@ export const SaveGameSchema = z
     character: CharacterLookSchema.optional(),
     tandem: TandemSaveSchema.optional(),
     quests: QuestLogSchema.optional(),
+    miniGameClaims: miniGameClaims.optional(),
     sim: SimStateSchema,
     ride: z
       .object({

@@ -249,6 +249,7 @@ export {
   InventorySchema,
   EventStateSchema,
   TripStatsSchema,
+  RewardClaimSchema,
   SaveGameSchema,
   parseSave,
   serializeSave,
@@ -588,3 +589,34 @@ export {
   hornGainAt,
 } from './group/horn.ts';
 export type { HornSignal } from './group/horn.ts';
+
+export {
+  createRound,
+  startRound,
+  advanceRound,
+  finishRound,
+  skipRound,
+  gradeScore,
+  decideReward,
+} from './minigame/session.ts';
+export {
+  CORN_CONFIG,
+  createCorn,
+  turnCorn,
+  cornScore,
+  cornCue,
+  cornWindows,
+} from './minigame/corn.ts';
+export type { CornState, CornTurn, CornWindow, CornCue } from './minigame/corn.ts';
+export * from './minigame/patch.ts';
+export * from './minigame/weave.ts';
+export * from './minigame/throw-con.ts';
+export * from './minigame/packing.ts';
+export type {
+  MiniGameConfig,
+  MiniGameGrade,
+  RewardClaim,
+  RoundOutcome,
+  RoundState,
+  RoundStep,
+} from './minigame/session.ts';

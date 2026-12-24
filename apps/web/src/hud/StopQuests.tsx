@@ -1,24 +1,18 @@
 import { useEffect, useState } from 'react';
-import { type QuestAcceptReason } from '@phuot/shared';
+import { PACKING_BONUS_VND } from '@phuot/shared';
 import { t, type MessageKey } from '../i18n';
 import { useLocale } from '../i18n/locale-store';
 import { useGameStore } from '../state/game-store';
 import { money } from './StopMenu';
+import { questAcceptReasons } from './quest-reasons';
 
-const reasons: Record<QuestAcceptReason | 'unavailable', MessageKey> = {
-  alreadyActive: 'questUi.alreadyActive',
-  alreadyDone: 'questUi.alreadyDone',
-  wrongPlace: 'questUi.wrongPlace',
-  wrongSeason: 'questUi.wrongSeason',
-  tooMany: 'questUi.tooMany',
-  overVolume: 'questUi.overVolume',
-  overWeight: 'questUi.overWeight',
-  overRackSlots: 'questUi.overRackSlots',
-  overRackWeight: 'questUi.overRackWeight',
-  unavailable: 'questUi.unavailable',
-};
-
-export function StopQuests({ focusMenu }: { focusMenu: () => void }) {
+export function StopQuests({
+  focusMenu,
+  onPack,
+}: {
+  focusMenu: () => void;
+  onPack: (questId: string) => void;
+}) {
   useLocale();
   const snapshot = useGameStore();
   const [expanded, setExpanded] = useState<string>();
@@ -96,7 +90,9 @@ export function StopQuests({ focusMenu }: { focusMenu: () => void }) {
                 className="poi-button"
                 onClick={() => {
                   const result = session.acceptQuest(quest.id);
-                  setMessage(result === 'success' ? 'questUi.accepted' : reasons[result]);
+                  setMessage(
+                    result === 'success' ? 'questUi.accepted' : questAcceptReasons[result],
+                  );
                   if (result === 'success') {
                     setExpanded(undefined);
                     focusMenu();
@@ -105,6 +101,14 @@ export function StopQuests({ focusMenu }: { focusMenu: () => void }) {
               >
                 {t('questUi.accept')}
               </button>
+              {session.canPlayPackingMiniGame(quest.id) && (
+                <>
+                  <button className="poi-button" onClick={() => onPack(quest.id)}>
+                    🧳 {t('questUi.packing')}
+                  </button>
+                  <p>{t('questUi.packingHint').replace('{amount}', money(PACKING_BONUS_VND))}</p>
+                </>
+              )}
               <button
                 className="poi-button"
                 onClick={() => {

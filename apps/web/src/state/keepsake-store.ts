@@ -1,4 +1,4 @@
-import { keepsakes } from '@phuot/content';
+import { allKeepsakes } from '@phuot/content';
 import { reconcileWorn, wearKeepsake, takeOffKeepsake, autoWearKeepsakes } from '@phuot/shared';
 import { loadKeepsakes } from '../lib/keepsake-storage';
 import { loadWornKeepsakes, saveWornKeepsakes } from '../lib/keepsake-worn-storage';
@@ -18,7 +18,7 @@ function readOwned(): string[] {
 function readState() {
   const owned = readOwned();
   const result = loadWornKeepsakes();
-  return { owned, worn: reconcileWorn(result.ok ? result.value : [], owned, keepsakes) };
+  return { owned, worn: reconcileWorn(result.ok ? result.value : [], owned, allKeepsakes) };
 }
 export const useKeepsakeStore = create<KeepsakeState>((set, get) => {
   const select = (worn: string[]) => {
@@ -29,7 +29,7 @@ export const useKeepsakeStore = create<KeepsakeState>((set, get) => {
   return {
     ...readState(),
     wear: (id) => {
-      if (get().owned.includes(id)) select(wearKeepsake(get().worn, id, keepsakes));
+      if (get().owned.includes(id)) select(wearKeepsake(get().worn, id, allKeepsakes));
     },
     takeOff: (id) => select(takeOffKeepsake(get().worn, id)),
     earned: (ids) => {
@@ -37,9 +37,9 @@ export const useKeepsakeStore = create<KeepsakeState>((set, get) => {
       set({ owned });
       select(
         autoWearKeepsakes(
-          reconcileWorn(get().worn, owned, keepsakes),
+          reconcileWorn(get().worn, owned, allKeepsakes),
           ids.filter((id) => owned.includes(id)),
-          keepsakes,
+          allKeepsakes,
         ),
       );
     },

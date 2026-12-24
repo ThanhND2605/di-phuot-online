@@ -123,7 +123,18 @@ export function acceptQuest(
   if (log.active.length >= MAX_ACTIVE_QUESTS) return { ok: false, reason: 'tooMany' };
   const incoming = remainingCargo(quest, 0);
   const newLog: QuestLog = {
-    active: [...log.active, { questId: quest.id, stepIndex: 0, damaged: false }],
+    active: [
+      ...log.active,
+      {
+        questId: quest.id,
+        stepIndex: 0,
+        damaged: false,
+        // Không bonus thì không có khóa, để save cũ giữ nguyên hình dạng.
+        ...(context.packingBonusVnd === undefined
+          ? {}
+          : { packingBonusVnd: context.packingBonusVnd }),
+      },
+    ],
     doneIds: [...log.doneIds],
   };
   const totals = questCargoTotals(newLog, [
@@ -200,17 +211,21 @@ export function applyQuestEvent(
       result.rewards.push({
         questId: quest.id,
         keepsakeIds,
-        moneyVnd: questRewardVnd(quest, progress.damaged),
+        moneyVnd: questRewardVnd(quest, progress.damaged, progress.packingBonusVnd),
       });
     }
   }
   return result;
 }
 
-export function questRewardVnd(quest: Pick<Quest, 'rewardVnd'>, damaged: boolean): number {
-  return damaged
-    ? Math.ceil(quest.rewardVnd / 2 / REWARD_STEP_VND) * REWARD_STEP_VND
-    : quest.rewardVnd;
+export function questRewardVnd(
+  quest: Pick<Quest, 'rewardVnd'>,
+  damaged: boolean,
+  bonusVnd = 0,
+): number {
+  // Làm tròn một lần trên tổng; làm tròn từng nửa sẽ lệch lên.
+  const total = quest.rewardVnd + bonusVnd;
+  return damaged ? Math.ceil(total / 2 / REWARD_STEP_VND) * REWARD_STEP_VND : total;
 }
 
 export function recordQuestCrash(

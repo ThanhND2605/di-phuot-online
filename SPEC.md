@@ -14,7 +14,7 @@
 | **T35** | Âm thanh thế giới và còi xe (mục 8.1) | S1–S3 xong, đã review và sửa; còn chờ người dùng chơi thử (`docs/playtest-t35.md`) |
 | **T36** | Đường có sự sống: người, vật nuôi, xe ngược chiều (mục 8.2) | Duyệt 2026-12-22, đã chốt luật va chạm |
 | **T37** | Khoảnh khắc hiếm: biển mây, cầu vồng... (mục 8.3) | Duyệt ý tưởng 2026-12-22 |
-| **T38** | 10 mini game MG1–MG10 (mục 9) | Duyệt 2026-12-22 |
+| **T38** | 10 mini game MG1–MG10 (mục 9) | Đợt A xong (MG1, MG2, MG3, MG7, MG8), chờ chơi thử rồi sang đợt B |
 | **T33** | Làm đẹp thế giới 3D rồi tới giao diện (mục 10) | Đã duyệt, chưa lập kế hoạch chi tiết |
 | **T30 H2** | Hoạt cảnh tại điểm hộ chiếu (mục 10) | Làm được rồi (T32 đã xong) |
 | **T25** | Nhạc nhóm (mục 10) | Dở dang trên nhánh `feat/group-music` |
@@ -280,14 +280,14 @@ Không cần thư viện hay bảng dữ liệu mới. Đồng bộ kỷ vật t
 
 Làm theo thứ tự này để trò nào cũng có sẵn thứ nó cần. Mỗi trò một task, luật chơi có test trước.
 
-- [ ] **P1 (M2, test trước):** khung chung: trạng thái, chấm điểm, thưởng một lần mỗi ngày, bỏ qua, lưu.
-- [ ] **P2 (M3):** giao diện mẫu cùng **MG1 Nướng ngô**; bàn phím và cảm ứng; ảnh chụp e2e.
-- [ ] **P3:** chơi thử MG1, chỉnh khung trước khi nhân ra các trò sau.
-- [ ] **Đợt A, gắn với việc có sẵn:**
-  - [ ] MG2 Vá săm (M2)
-  - [ ] MG8 Dệt thổ cẩm (M2)
-  - [ ] MG7 Ném còn (M2)
-  - [ ] MG3 Chằng hàng lên xe (M2), cần T34
+- [x] **P1 (M2, test trước):** khung chung: trạng thái, chấm điểm, thưởng một lần mỗi ngày, bỏ qua, lưu.
+- [x] **P2 (Claude `standard`):** giao diện mẫu cùng **MG1 Nướng ngô**; bàn phím và cảm ứng; Playwright và ảnh chụp. Đã review và sửa lỗi địa điểm tính thưởng khi đi đôi.
+- [x] **P3:** người dùng yêu cầu tiếp tục với khung MG1 hiện tại. [Checklist MG1](docs/playtest-t38-mg1.md) vẫn dùng được để góp ý.
+- [x] **Đợt A, gắn với việc có sẵn:**
+  - [x] MG2 Vá săm (Claude `standard`): kiểm tra bàn phím, cảm ứng, thời gian sửa và bộ vá. [Checklist MG2](docs/playtest-t38-mg2.md)
+  - [x] MG8 Dệt thổ cẩm (Claude `standard`): mở ở Quản Bạ, khăn chàm lưu qua chuyến; Playwright bàn phím/cảm ứng và tủ kỷ vật. [Checklist MG8](docs/playtest-t38-mg8.md)
+  - [x] MG7 Ném còn (Claude `standard`): mở ở Du Già mùa `hoa-dao`, trúng cả 3 lần được quả còn Du Già; Playwright bàn phím/cảm ứng. [Checklist MG7](docs/playtest-t38-mg7.md)
+  - [x] MG3 Chằng hàng lên xe (Claude: test `opus`, code `standard`): mở từ lời nhờ giao hàng, xếp cân thêm 10.000đ khi giao xong, mỗi nơi một lần mỗi ngày. [Checklist MG3](docs/playtest-t38-mg3.md)
 - [ ] **Đợt B, trò nhịp điệu và chơi đôi:**
   - [ ] MG4 Thổi khèn (M2), cần T35
   - [ ] MG5 Giã bánh dày (M2), bản một người
@@ -296,7 +296,7 @@ Làm theo thứ tự này để trò nào cũng có sẵn thứ nó cần. Mỗi
 - [ ] **Đợt C, cần cảnh 3D:**
   - [ ] MG6 Lùa dê (M3), cần T36
   - [ ] MG9 Chèo thuyền Nho Quế (M3), trò lớn nhất, chia nhỏ khi bắt đầu
-- [ ] **P4:** sau mỗi đợt: review đối kháng, chơi thử; trò nào chưa vui thì chỉnh trước khi sang đợt sau.
+- [ ] **P4:** sau mỗi đợt: review đối kháng, chơi thử; trò nào chưa vui thì chỉnh trước khi sang đợt sau. Đợt A: đã review và sửa (đề mới mỗi ván, đồng hồ dừng khi ẩn tab), mutation 94,8%; còn chờ người dùng chơi thử.
 
 ## 10. Việc đang mở khác
 

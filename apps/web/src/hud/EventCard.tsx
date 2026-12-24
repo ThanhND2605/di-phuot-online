@@ -3,6 +3,10 @@ import { availableChoices } from '@phuot/shared';
 import { t } from '../i18n';
 import type { MessageKey } from '../i18n';
 import { useGameStore } from '../state/game-store';
+import { CornMiniGame, type CornGame } from '../minigame/CornMiniGame';
+import { PatchMiniGame } from '../minigame/PatchMiniGame';
+import type { EventGame } from '../minigame/useEventMiniGame';
+import { money } from './StopMenu';
 
 const emoji: Record<string, string> = {
   'flat-tyre': '🛞',
@@ -21,14 +25,27 @@ export function EventCard() {
   const event = s?.event;
   const dialog = useRef<HTMLDivElement>(null);
   const [toast, setToast] = useState<string>();
+  const [game, setGame] = useState<
+    ({ kind: 'corn' } & CornGame) | ({ kind: 'patch' } & EventGame)
+  >();
+  const settled = useRef(false);
+  // A round belongs to one session and, until settled, to one event.
   useEffect(() => {
-    if (!event) return;
+    if (game && (s?.session !== game.session || (!settled.current && s.event !== game.event)))
+      setGame(undefined);
+  }, [s, game]);
+  const cornCost = event?.choices
+    .find((choice) => choice.id === 'buy')
+    ?.effects.find((effect) => effect.type === 'money');
+  const cornPrice = money(cornCost?.type === 'money' ? Math.abs(cornCost.delta) : 0);
+  useEffect(() => {
+    if (!event || game) return;
     const opener = document.activeElement;
     dialog.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
     return () => {
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
     };
-  }, [event]);
+  }, [event, game]);
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(undefined), 3500);
@@ -36,7 +53,27 @@ export function EventCard() {
   }, [toast]);
   return (
     <>
-      {s && event && (
+      {game?.kind === 'patch' && (
+        <PatchMiniGame
+          game={game}
+          settled={settled}
+          onClose={(message) => {
+            setGame(undefined);
+            setToast(message);
+          }}
+        />
+      )}
+      {game?.kind === 'corn' && (
+        <CornMiniGame
+          game={game}
+          settled={settled}
+          onClose={(message) => {
+            setGame(undefined);
+            setToast(message);
+          }}
+        />
+      )}
+      {s && event && !game && (
         <div className="poi-backdrop">
           <div
             ref={dialog}
@@ -88,6 +125,32 @@ export function EventCard() {
                 )}
               </button>
             ))}
+            {event.id === 'corn-seller' && s.session.canPlayCornMiniGame && (
+              <button
+                type="button"
+                className="poi-button"
+                onClick={() => {
+                  settled.current = false;
+                  setToast(undefined);
+                  setGame({ kind: 'corn', session: s.session, event, price: cornPrice });
+                }}
+              >
+                🌽 {t('minigame.corn.play')} · {cornPrice}
+              </button>
+            )}
+            {event.id === 'flat-tyre' && s.session.canPlayPatchMiniGame && (
+              <button
+                type="button"
+                className="poi-button"
+                onClick={() => {
+                  settled.current = false;
+                  setToast(undefined);
+                  setGame({ kind: 'patch', session: s.session, event });
+                }}
+              >
+                🛞 {t('minigame.patch.play')}
+              </button>
+            )}
           </div>
         </div>
       )}
