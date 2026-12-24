@@ -4,6 +4,10 @@ import {
   type QuestLog,
   type Quest,
   type SoundEffect,
+  decideReward,
+  RewardClaimSchema,
+  type RewardClaim,
+  type RoundOutcome,
 } from '@phuot/shared';
 import {
   acceptQuest as acceptQuestLog,
@@ -845,6 +849,18 @@ export class SimSession {
   }
   questLog: QuestLog = createQuestLog();
   questNotice: QuestNotice | null = null;
+  private miniGameClaims: readonly RewardClaim[] = [];
+
+  // tại sao: không tự lưu, để caller áp hiệu ứng thưởng rồi lưu một lần cùng với sổ.
+  tryClaimMiniGameReward(outcome: RoundOutcome): boolean {
+    if (outcome.type !== 'result') return false;
+    const { gameId, placeId, day } = outcome;
+    // Một claim sai lọt vào sổ sẽ làm mọi lần lưu sau đó thất bại.
+    if (!RewardClaimSchema.safeParse({ gameId, placeId, day }).success) return false;
+    const { grant, claimed } = decideReward(this.miniGameClaims, outcome);
+    this.miniGameClaims = claimed;
+    return grant;
+  }
   private readonly pendingKeepsakes = new Set<string>();
 
   private questPlace(target: Poi | RouteStop | undefined): QuestPlace | undefined {
@@ -1214,6 +1230,7 @@ export class SimSession {
         options.seasonId ?? this.debugSeasonId ?? seasonForMonth(this.currentMonth);
     this.arrivalBrakeHeld = false;
     this.questLog = createQuestLog();
+    this.miniGameClaims = [];
     this.questNotice = null;
     this.state = result.state;
     if (this.startHour !== undefined) this.state.clockMin = this.startHour * 60;
@@ -1249,6 +1266,9 @@ export class SimSession {
       savedAt: now,
       ...(this.questLog.active.length || this.questLog.doneIds.length
         ? { quests: this.questLog }
+        : {}),
+      ...(this.miniGameClaims.length
+        ? { miniGameClaims: this.miniGameClaims.map((claim) => ({ ...claim })) }
         : {}),
       ...(tandem ? { tandem } : {}),
       tripId: this.tripId,
@@ -1322,6 +1342,7 @@ export class SimSession {
     this.arrivalBrakeHeld = false;
     const snapshot = structuredClone(save);
     this.questNotice = null;
+    this.miniGameClaims = snapshot.miniGameClaims ?? [];
     this.questLog = reconcileQuestLog(snapshot.quests ?? createQuestLog(), this.content.quests);
     this.pendingKeepsakes.clear();
     if (this.groupPersistent) {

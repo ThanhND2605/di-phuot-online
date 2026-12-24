@@ -249,6 +249,7 @@ export {
   InventorySchema,
   EventStateSchema,
   TripStatsSchema,
+  RewardClaimSchema,
   SaveGameSchema,
   parseSave,
   serializeSave,

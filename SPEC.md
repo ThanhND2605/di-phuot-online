@@ -14,7 +14,7 @@
 | **T35** | Âm thanh thế giới và còi xe (mục 8.1) | S1–S3 xong, đã review và sửa; còn chờ người dùng chơi thử (`docs/playtest-t35.md`) |
 | **T36** | Đường có sự sống: người, vật nuôi, xe ngược chiều (mục 8.2) | Duyệt 2026-12-22, đã chốt luật va chạm |
 | **T37** | Khoảnh khắc hiếm: biển mây, cầu vồng... (mục 8.3) | Duyệt ý tưởng 2026-12-22 |
-| **T38** | 10 mini game MG1–MG10 (mục 9) | Duyệt 2026-12-22 |
+| **T38** | 10 mini game MG1–MG10 (mục 9) | Đang làm: P1 xong, tiếp theo là khung giao diện và MG1 |
 | **T33** | Làm đẹp thế giới 3D rồi tới giao diện (mục 10) | Đã duyệt, chưa lập kế hoạch chi tiết |
 | **T30 H2** | Hoạt cảnh tại điểm hộ chiếu (mục 10) | Làm được rồi (T32 đã xong) |
 | **T25** | Nhạc nhóm (mục 10) | Dở dang trên nhánh `feat/group-music` |
@@ -280,7 +280,7 @@ Không cần thư viện hay bảng dữ liệu mới. Đồng bộ kỷ vật t
 
 Làm theo thứ tự này để trò nào cũng có sẵn thứ nó cần. Mỗi trò một task, luật chơi có test trước.
 
-- [ ] **P1 (M2, test trước):** khung chung: trạng thái, chấm điểm, thưởng một lần mỗi ngày, bỏ qua, lưu.
+- [x] **P1 (M2, test trước):** khung chung: trạng thái, chấm điểm, thưởng một lần mỗi ngày, bỏ qua, lưu.
 - [ ] **P2 (M3):** giao diện mẫu cùng **MG1 Nướng ngô**; bàn phím và cảm ứng; ảnh chụp e2e.
 - [ ] **P3:** chơi thử MG1, chỉnh khung trước khi nhân ra các trò sau.
 - [ ] **Đợt A, gắn với việc có sẵn:**
