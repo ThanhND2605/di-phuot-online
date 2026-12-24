@@ -284,7 +284,7 @@ Làm theo thứ tự này để trò nào cũng có sẵn thứ nó cần. Mỗi
 - [x] **P2 (Claude `standard`):** giao diện mẫu cùng **MG1 Nướng ngô**; bàn phím và cảm ứng; Playwright và ảnh chụp. Đã review và sửa lỗi địa điểm tính thưởng khi đi đôi.
 - [x] **P3:** người dùng yêu cầu tiếp tục với khung MG1 hiện tại. [Checklist MG1](docs/playtest-t38-mg1.md) vẫn dùng được để góp ý.
 - [ ] **Đợt A, gắn với việc có sẵn:**
-  - [ ] MG2 Vá săm (M2)
+  - [x] MG2 Vá săm (Claude `standard`): kiểm tra bàn phím, cảm ứng, thời gian sửa và bộ vá. [Checklist MG2](docs/playtest-t38-mg2.md)
   - [ ] MG8 Dệt thổ cẩm (M2)
   - [ ] MG7 Ném còn (M2)
   - [ ] MG3 Chằng hàng lên xe (M2), cần T34
