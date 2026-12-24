@@ -8,7 +8,7 @@ import {
   type RhythmJudgement,
 } from '@phuot/shared';
 import { t } from '../i18n';
-import { finalJudged, partnerQuit, verdictsOf } from './duo-round';
+import { activePartner, finalJudged, partnerQuit, verdictsOf } from './duo-round';
 import { MiniGameDialog } from './MiniGameDialog';
 import { PRESS_SHOWN_MS, RhythmBoard, type RhythmLane } from './RhythmBoard';
 import { useRhythmGame, type RhythmStopGame } from './useRhythmGame';
@@ -185,13 +185,14 @@ export function PoundCakeMiniGame({ game, onClose }: Props) {
 
   const { board, elapsedMs } = view;
   const { mine, partner } = board;
+  const friend = activePartner(board);
   const hits = countHits(finalJudged(board));
 
   return (
     <MiniGameDialog
       {...frameProps}
       instructions={
-        partner ? t('minigame.duo.hint').replaceAll('{name}', () => partner.name) : instructions
+        friend ? t('minigame.duo.hint').replaceAll('{name}', () => friend.name) : instructions
       }
       phase="playing"
       notice={
@@ -212,7 +213,7 @@ export function PoundCakeMiniGame({ game, onClose }: Props) {
           lanes={lanes}
           press={press}
           onPress={rhythm.play}
-          partner={partner && { name: partner.name, owns: (index) => index % 2 !== partner.role }}
+          partner={friend && { name: friend.name, owns: (index) => index % 2 !== friend.role }}
           scene={
             <MortarScene
               down={press !== undefined && elapsedMs - press.atMs < PRESS_SHOWN_MS}

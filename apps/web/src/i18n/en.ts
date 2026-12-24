@@ -945,7 +945,7 @@ export const en: Record<keyof typeof vi, string> = {
   'minigame.duo.offer.shuttlecock': '{name} invites you to play feather shuttlecock',
   'minigame.duo.hint':
     'Dashed notes tagged {name} belong to {name}; you play the others. The score is shared.',
-  'minigame.duo.left': '{name} has left, finish your own part',
+  'minigame.duo.left': '{name} has left, you now play their notes too',
   'minigame.duo.together': 'With {name}',
   'minigame.duo.friend': 'Your friend',
   'minigame.poundCake.title': 'Rice cake pounding',

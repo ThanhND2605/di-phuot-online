@@ -10,6 +10,7 @@ import type {
 import { t } from '../i18n';
 import { getDuoClient, useDuo, useDuoMembers } from '../net/duo-client';
 import {
+  activePartner,
   advanceRoundBoard,
   duoRound,
   duoStage,
@@ -86,7 +87,7 @@ export function useRhythmGame({
 
   // Báo ngay khi bảng đổi: kết quả cuối phải đi trước tin rời ván.
   function report(board: RhythmRound) {
-    if (board.partner) getDuoClient().judged(board.mine.judged);
+    if (activePartner(board)) getDuoClient().judged(board.mine.judged);
     return board;
   }
 
@@ -119,16 +120,18 @@ export function useRhythmGame({
   const follow = useRef<() => void>(() => {});
   useEffect(() => {
     follow.current = () => {
-      const id = roundId.current;
-      if (!id || started.current) return;
+      if (!roundId.current || started.current) return;
       const current = phase();
-      const stage = duoStage(id, current);
+      // Hai người mời nhau cùng lúc thì một máy chuyển sang ván của người kia khi đang chờ.
+      if (current && current.kind !== 'idle' && current.offer.gameId === gameId)
+        roundId.current = current.roundId;
+      const stage = duoStage(roundId.current, current);
       if (stage === 'waiting') return;
       if (stage === 'playing' && current?.kind === 'playing') {
         started.current = true;
         setCompanion(partnerName(current.partnerId));
         setLobby(undefined);
-        startWith(current.offer.easy);
+        startWith(current.offer.easy, true);
         return;
       }
       roundId.current = undefined;
@@ -204,7 +207,7 @@ export function useRhythmGame({
     onInvite: canInvite ? invite : undefined,
     waiting: lobby && {
       message:
-        lobby === 'host'
+        lobby === 'host' && duo?.phase.kind !== 'joining'
           ? t('minigame.duo.waiting')
           : t('minigame.duo.joining').replace('{name}', () => hostName(duo?.phase)),
       onCancel: cancel,

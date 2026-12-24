@@ -131,7 +131,12 @@ export function RhythmBoard({
             if (leftMs > LEAD_MS * 1.1 || leftMs < -lingerMs) return null;
             const offsetMs =
               // Kết quả của bạn tới trễ theo mạng: để nốt trôi tiếp thay vì giật ngược về vạch.
-              verdict === 'hit' && !theirs ? 0 : reduced ? steppedOffset(leftMs, windowMs) : leftMs;
+              // Nốt nhận thay có thể đã có kết quả từ trước khi tới vạch, nên cũng phải trôi tiếp.
+              verdict === 'hit' && !theirs && leftMs <= windowMs
+                ? 0
+                : reduced
+                  ? steppedOffset(leftMs, windowMs)
+                  : leftMs;
             return (
               <div
                 key={index}

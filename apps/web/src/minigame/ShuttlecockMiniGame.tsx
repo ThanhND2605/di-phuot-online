@@ -8,7 +8,13 @@ import {
   type RhythmNote,
 } from '@phuot/shared';
 import { t } from '../i18n';
-import { confirmedJudged, partnerQuit, upcomingIndex, verdictsOf } from './duo-round';
+import {
+  activePartner,
+  confirmedJudged,
+  partnerQuit,
+  upcomingIndex,
+  verdictsOf,
+} from './duo-round';
 import { MiniGameDialog } from './MiniGameDialog';
 import {
   PRESS_SHOWN_MS,
@@ -216,6 +222,7 @@ export function ShuttlecockMiniGame({ game, onClose }: Props) {
 
   const { board, elapsedMs } = view;
   const { mine, partner } = board;
+  const friend = activePartner(board);
   const next = upcomingIndex(board, elapsedMs);
   const confirmed = confirmedJudged(board);
 
@@ -223,7 +230,7 @@ export function ShuttlecockMiniGame({ game, onClose }: Props) {
     <MiniGameDialog
       {...frameProps}
       instructions={
-        partner ? t('minigame.duo.hint').replaceAll('{name}', () => partner.name) : instructions
+        friend ? t('minigame.duo.hint').replaceAll('{name}', () => friend.name) : instructions
       }
       phase="playing"
       notice={
@@ -244,11 +251,11 @@ export function ShuttlecockMiniGame({ game, onClose }: Props) {
           lanes={lanes}
           press={press}
           onPress={rhythm.play}
-          partner={partner && { name: partner.name, owns: (index) => index % 2 !== partner.role }}
+          partner={friend && { name: friend.name, owns: (index) => index % 2 !== friend.role }}
           scene={
             <ShuttleScene
               next={board.notes[next]}
-              yours={!partner || next % 2 === partner.role}
+              yours={!friend || next % 2 === friend.role}
               returned={
                 mine.judged.at(-1) === 'hit' ? mine.notes[mine.judged.length - 1] : undefined
               }

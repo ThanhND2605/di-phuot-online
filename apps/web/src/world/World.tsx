@@ -1,5 +1,6 @@
 import { EMPTY_KEEPSAKES } from '../ride/keepsake-models';
 import { useKeepsakeStore } from '../state/keepsake-store';
+import { getDuoClient } from '../net/duo-client';
 import { getHornClient, getRoomStore, getTandemStore } from '../net/room-client';
 import { hornDistanceTo } from '../net/horn-distance';
 import { hornRideEnabled } from '../ride/horn-input';
@@ -1275,6 +1276,10 @@ export function World({ passport }: { passport?: PassportSink }) {
   );
   const worn = useKeepsakeStore((state) => state.worn);
   const worldRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Lời mời chơi đôi có thể tới trước khi mở menu điểm dừng đầu tiên, nên phải nghe ngay từ đầu.
+    getDuoClient();
+  }, []);
   useEffect(() => {
     const store = getRoomStore();
     const report = () => {

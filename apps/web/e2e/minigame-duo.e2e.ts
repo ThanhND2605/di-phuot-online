@@ -11,6 +11,7 @@ import {
 } from './rhythm-helpers';
 
 const storePath = '/src/state/game-store.ts';
+const duoPath = '/src/net/duo-client.ts';
 const HOST = 'Minh';
 const GUEST = 'Lan';
 
@@ -89,6 +90,16 @@ const presses = (page: Page) =>
 const inviteCard = (page: Page) => page.getByTestId('duo-invite');
 const named = (page: Page, key: 'minigame.duo.invite' | 'minigame.duo.cancel') =>
   page.getByRole('button', { name: vi[key] });
+
+/** Ván mà máy này đang ở trong đó, để chắc hai máy vào chung một ván chứ không phải hai ván riêng. */
+const playingRound = (page: Page) =>
+  page.evaluate(async (path) => {
+    const { getDuoClient }: typeof import('../src/net/duo-client') = await import(path);
+    const phase = getDuoClient().getState()?.phase;
+    return phase?.kind === 'playing' ? { roundId: phase.roundId, role: phase.role } : null;
+  }, duoPath);
+
+const partnerNotes = (page: Page) => page.locator('[data-testid=rhythm-note][data-partner]');
 
 async function openIntro(page: Page, game: 'poundCake' | 'shuttlecock') {
   await page.getByRole('button', { name: new RegExp(vi[`minigame.${game}.play`]) }).click();
@@ -182,10 +193,103 @@ test('shuttlecock: a friend leaving mid-round lets the other finish alone', asyn
     guest.getByRole('button', { name: new RegExp(vi['minigame.shuttlecock.play']) }),
   ).toBeFocused();
 
-  // Người ở lại vẫn chơi hết ván; nốt của bạn đã rời tính là trượt nên không đủ chuỗi để có danh hiệu.
+  // Người ở lại nhận luôn các quả còn lại của bạn nên vẫn đủ chuỗi để có danh hiệu.
+  await expect(partnerNotes(host)).toHaveCount(0);
   await expect(host.locator('.minigame-result')).toBeVisible({ timeout: 90_000 });
-  await expect(host.locator('.minigame-result')).not.toContainText(vi['minigame.grade.good']);
+  await expect(host.locator('.minigame-result')).toContainText(vi['minigame.grade.good']);
   await host.getByRole('button', { name: vi['minigame.continue'] }).click();
   await expect(host.getByRole('dialog')).not.toHaveAccessibleName(vi['minigame.shuttlecock.title']);
+  for (const page of [host, guest]) expectNoErrors(page);
+});
+
+test('an invite sent before the friend opened any stop menu is still there', async ({
+  page: host,
+  context,
+}) => {
+  const guest = await startGroup(host, context);
+  const place = POUND_CAKE_PLACE_IDS[0]!;
+  await openPlace(host, place);
+  await openIntro(host, 'poundCake');
+  await named(host, 'minigame.duo.invite').click();
+  await expect(named(host, 'minigame.duo.cancel')).toBeFocused();
+
+  // Khách mở menu lần đầu trong chuyến sau khi tin mời đã đi qua; tin không được gửi lại.
+  await openPlace(guest, place);
+  await expect(inviteCard(guest)).toContainText(
+    vi['minigame.duo.offer.pound-cake'].replace('{name}', HOST),
+  );
+  await inviteCard(guest).getByRole('button', { name: vi['minigame.duo.join'] }).click();
+  for (const page of [host, guest]) await expect(page.locator('.rhythm')).toBeVisible();
+  for (const page of [host, guest]) expectNoErrors(page);
+});
+
+test('two friends inviting each other at the same moment share one round', async ({
+  page: host,
+  context,
+}) => {
+  const guest = await startGroup(host, context);
+  const place = POUND_CAKE_PLACE_IDS[0]!;
+  for (const page of [host, guest]) {
+    await openPlace(page, place);
+    await openIntro(page, 'poundCake');
+  }
+
+  // Hẹn cùng một thời điểm trong trang: hai lệnh bấm qua CDP cách nhau đủ lâu để tin mời kịp tới.
+  const at = Date.now() + 1500;
+  await Promise.all(
+    [host, guest].map((page) =>
+      named(page, 'minigame.duo.invite').evaluate(
+        (button: HTMLElement, at) =>
+          new Promise<void>((resolve) => {
+            window.setTimeout(() => {
+              button.click();
+              resolve();
+            }, at - Date.now());
+          }),
+        at,
+      ),
+    ),
+  );
+  for (const page of [host, guest]) await expect(page.locator('.rhythm')).toBeVisible();
+
+  const [first, second] = [await playingRound(host), await playingRound(guest)];
+  expect(first).not.toBeNull();
+  expect(second?.roundId).toBe(first?.roundId);
+  expect([first?.role, second?.role].sort()).toEqual([0, 1]);
+  for (const page of [host, guest]) {
+    await expect(partnerNotes(page).first()).toBeVisible();
+    await expect(page.locator('.minigame-notice')).toHaveCount(0);
+  }
+  for (const page of [host, guest]) expectNoErrors(page);
+});
+
+test('shuttlecock: the guest takes over when the host leaves, plays every note and wins', async ({
+  page: host,
+  context,
+}) => {
+  const guest = await startGroup(host, context);
+  const place = SHUTTLECOCK_PLACE_IDS[0]!;
+  for (const page of [host, guest]) await openPlace(page, place);
+
+  await openIntro(host, 'shuttlecock');
+  await named(host, 'minigame.duo.invite').click();
+  await autoplay(host, 2);
+  await autoplay(guest);
+  await inviteCard(guest).getByRole('button', { name: vi['minigame.duo.join'] }).click();
+  for (const page of [host, guest]) await expect(page.locator('.rhythm')).toBeVisible();
+
+  await expect.poll(() => presses(host), { timeout: 60_000 }).toBe(2);
+  await host.getByRole('button', { name: vi['minigame.skip'] }).click();
+  await expect(guest.locator('.minigame-notice')).toContainText(
+    vi['minigame.duo.left'].replace('{name}', HOST),
+  );
+  await expect(partnerNotes(guest)).toHaveCount(0);
+
+  const result = guest.locator('.minigame-result');
+  await expect(result).toBeVisible({ timeout: 90_000 });
+  await expect(result).toContainText(vi['minigame.grade.good']);
+  await expect(result).toContainText(vi['minigame.shuttlecock.ace']);
+  // Riêng phần của mình chỉ có 10 nốt: bấm nhiều hơn thế nghĩa là đã đánh thay thật.
+  expect(await presses(guest)).toBeGreaterThan(10);
   for (const page of [host, guest]) expectNoErrors(page);
 });

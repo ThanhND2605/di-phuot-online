@@ -932,7 +932,7 @@ export const vi = {
   'minigame.duo.offer.shuttlecock': '{name} rủ bạn đánh yến',
   'minigame.duo.hint':
     'Nốt viền đứt ghi tên {name} là phần của {name}, bạn chơi các nốt còn lại. Điểm tính chung.',
-  'minigame.duo.left': '{name} đã rời, chơi nốt phần mình nhé',
+  'minigame.duo.left': '{name} đã rời, từ giờ bạn chơi thay luôn phần còn lại nhé',
   'minigame.duo.together': 'Cùng {name}',
   'minigame.duo.friend': 'Bạn cùng chơi',
   'minigame.poundCake.title': 'Giã bánh dày',

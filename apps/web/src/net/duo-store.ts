@@ -37,7 +37,6 @@ export function createDuoStore(
   let snapshot: DuoStoreState = { duo };
   let roomKey: string | null = null;
   let knownMembers = room.getState().members;
-  let sentResults: { roundId: string; length: number } | null = null;
   let timer: ReturnType<typeof setInterval> | null = null;
   const listeners = new Set<(state: DuoStoreState) => void>();
 
@@ -90,7 +89,6 @@ export function createDuoStore(
     if (key !== roomKey) {
       roomKey = key;
       knownMembers = current.members;
-      sentResults = null;
       const next = key === null || current.userId === undefined ? null : createDuo(current.userId);
       if (next !== null || duo !== null) commit(next);
       return;
@@ -106,7 +104,9 @@ export function createDuoStore(
     const parsed = DuoMessageSchema.safeParse(data);
     if (!parsed.success) return;
     const { from } = parsed.data;
-    if (from === duo.me || !room.getState().members.some(({ userId }) => userId === from)) return;
+    // Presence chớp tắt không được chặn tin của bạn đang chơi: chính tin đó cho biết bạn vẫn còn.
+    const partner = duo.phase.kind === 'playing' && duo.phase.partnerId === from;
+    if (!partner && !room.getState().members.some(({ userId }) => userId === from)) return;
     apply({ type: 'receive', message: parsed.data });
   });
   const offRoom = room.subscribe(syncRoom);
@@ -128,14 +128,8 @@ export function createDuoStore(
     leave: () => apply({ type: 'leave' }),
     judged: (judged) => {
       if (disposed || duo === null || duo.phase.kind !== 'playing') return;
-      const { roundId } = duo.phase;
-      const before = sentResults?.roundId === roundId ? sentResults.length : 0;
       // Chỉ gửi khi chuỗi dài thêm, để gọi mỗi khung hình không gửi trùng.
-      if (judged.length <= before) return;
-      const step = stepDuo(duo, { type: 'judged', judged }, deps.now());
-      if (step.send.length === 0) return;
-      sentResults = { roundId, length: judged.length };
-      step.send.forEach(post);
+      if (judged.length > duo.phase.mine.length) apply({ type: 'judged', judged });
     },
     dispose: () => {
       if (disposed) return;

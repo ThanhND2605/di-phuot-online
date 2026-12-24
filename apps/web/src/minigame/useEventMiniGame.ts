@@ -100,9 +100,12 @@ export function useEventMiniGame<Board>({
   }, [game]);
 
   // A hidden tab stops RAF but not performance.now(), so the round clock is frozen while hidden.
+  // A friend's clock keeps running, so a shared round must not freeze or the two would drift apart.
   const hiddenAt = useRef<number>(undefined);
+  const shared = useRef(false);
   useEffect(() => {
     const onVisibility = () => {
+      if (shared.current) return;
       if (document.visibilityState === 'hidden') {
         hiddenAt.current ??= performance.now();
       } else if (hiddenAt.current !== undefined) {
@@ -166,7 +169,7 @@ export function useEventMiniGame<Board>({
   }, [playing]);
 
   /** Ván đôi theo chế độ đã ghi trong lời mời, không theo ô đang chọn trên máy này. */
-  function startWith(easy: boolean) {
+  function startWith(easy: boolean, withFriend: boolean) {
     if (round.current) return;
     if (!originIsCurrent(game)) {
       onClose();
@@ -183,11 +186,13 @@ export function useEventMiniGame<Board>({
     const first = createBoard(easy);
     board.current = first;
     startedAt.current = performance.now();
-    hiddenAt.current = document.visibilityState === 'hidden' ? startedAt.current : undefined;
+    shared.current = withFriend;
+    hiddenAt.current =
+      !withFriend && document.visibilityState === 'hidden' ? startedAt.current : undefined;
     setView({ phase: 'playing', board: first, elapsedMs: 0, limitMs: ready.limitMs });
   }
 
-  const start = () => startWith(easy);
+  const start = () => startWith(easy, false);
 
   function skip() {
     const step = skipRound(round.current ?? createRound(config, { easy }));
