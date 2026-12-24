@@ -1,29 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, RefObject } from 'react';
-import {
-  CORN_CONFIG,
-  advanceRound,
-  cornCue,
-  cornScore,
-  cornWindows,
-  createCorn,
-  createRound,
-  skipRound,
-  startRound,
-  turnCorn,
-  type EventDef,
-  type MiniGameGrade,
-  type RoundOutcome,
-  type RoundState,
-} from '@phuot/shared';
+import { CORN_CONFIG, cornCue, cornScore, cornWindows, createCorn, turnCorn } from '@phuot/shared';
 import { t } from '../i18n';
-import type { SimSession } from '../ride/sim-session';
-import { useGameStore } from '../state/game-store';
 import { MiniGameDialog } from './MiniGameDialog';
+import { useEventMiniGame, type EventGame } from './useEventMiniGame';
 
-export interface CornGame {
-  session: SimSession;
-  event: EventDef;
+export interface CornGame extends EventGame {
   price: string;
 }
 
@@ -35,95 +16,23 @@ interface Props {
 }
 
 export function CornMiniGame({ game, settled, onClose }: Props) {
-  const [easy, setEasy] = useState(false);
-  const [play, setPlay] = useState<{
-    limitMs: number;
-    elapsedMs: number;
-    corn: ReturnType<typeof createCorn>;
-  }>();
-  const [result, setResult] = useState<{ grade: MiniGameGrade; rewarded: boolean }>();
-  const round = useRef<RoundState>(undefined);
-  const corn = useRef(createCorn({ easy: false }));
-  const startedAt = useRef(0);
-  const playing = Boolean(play) && !result;
-
-  useEffect(() => {
-    if (useGameStore.getState()?.session !== game.session) return;
-    game.session.setHudOverlay('minigame', true);
-    return () => {
-      // Closing publishes the session, so a replaced one must not write itself back to the store.
-      if (useGameStore.getState()?.session === game.session)
-        game.session.setHudOverlay('minigame', false);
-    };
-  }, [game]);
-
-  // Monotonic time since the start; the RAF timestamp can predate it.
-  const elapsed = () => Math.max(0, performance.now() - startedAt.current);
-
-  function settle(outcome: RoundOutcome) {
-    if (settled.current) return;
-    // A replaced session must not buy, reward or publish itself over the current ride.
-    if (useGameStore.getState()?.session !== game.session || game.session.event !== game.event) {
-      onClose();
-      return;
-    }
-    settled.current = true;
-    const { status, rewarded } = game.session.settleCornMiniGame(outcome);
-    if (status !== 'success') {
-      onClose(t(status === 'insufficientFunds' ? 'poi.insufficientFunds' : 'minigame.corn.failed'));
-    } else if (outcome.type === 'skipped') {
-      onClose(`${t('event.corn-seller.buy')} · ${t('poi.success')}`);
-    } else {
-      setResult({ grade: outcome.grade, rewarded });
-    }
-  }
-
-  // The loop outlives renders, so it must reach the latest closure without restarting.
-  const frame = useRef<() => void>(() => {});
-  useEffect(() => {
-    frame.current = () => {
-      if (!round.current) return;
-      const elapsedMs = elapsed();
-      const step = advanceRound(round.current, { elapsedMs, score: cornScore(corn.current) });
-      round.current = step.state;
-      if (step.emitted) settle(step.emitted);
-      else setPlay((previous) => previous && { ...previous, elapsedMs, corn: corn.current });
-    };
+  const { view, easy, setEasy, start, skip, update } = useEventMiniGame({
+    game,
+    config: CORN_CONFIG,
+    settled,
+    createBoard: (easy) => createCorn({ easy }),
+    scoreBoard: cornScore,
+    placeId: () => game.session.cornMiniGamePlaceId,
+    settle: (outcome) => game.session.settleCornMiniGame(outcome),
+    closeMessage: (status) =>
+      status === 'success'
+        ? `${t('event.corn-seller.buy')} · ${t('poi.success')}`
+        : t(status === 'insufficientFunds' ? 'poi.insufficientFunds' : 'minigame.corn.failed'),
+    onClose,
   });
-  useEffect(() => {
-    if (!playing) return;
-    let id = requestAnimationFrame(function loop() {
-      id = requestAnimationFrame(loop);
-      frame.current();
-    });
-    return () => cancelAnimationFrame(id);
-  }, [playing]);
-
-  function start() {
-    if (round.current) return;
-    const placeId = game.session.cornMiniGamePlaceId;
-    if (placeId === undefined) {
-      onClose(t('minigame.corn.failed'));
-      return;
-    }
-    const ready = createRound(CORN_CONFIG, { easy });
-    round.current = startRound(ready, { placeId, clockMin: game.session.state.clockMin }).state;
-    corn.current = createCorn({ easy });
-    startedAt.current = performance.now();
-    setPlay({ limitMs: ready.limitMs, elapsedMs: 0, corn: corn.current });
-  }
-
-  function skip() {
-    const step = skipRound(round.current ?? createRound(CORN_CONFIG, { easy }));
-    round.current = step.state;
-    if (step.emitted) settle(step.emitted);
-  }
 
   function turn() {
-    if (!playing) return;
-    const elapsedMs = elapsed();
-    corn.current = turnCorn(corn.current, elapsedMs);
-    setPlay((previous) => previous && { ...previous, elapsedMs, corn: corn.current });
+    update(turnCorn);
   }
 
   function onBoardKeyDown(event: KeyboardEvent<HTMLElement>) {
@@ -138,17 +47,17 @@ export function CornMiniGame({ game, settled, onClose }: Props) {
     icon: '🌽',
   };
 
-  if (result)
+  if (view.phase === 'result')
     return (
       <MiniGameDialog
         {...frameProps}
         phase="result"
-        grade={result.grade}
-        reward={result.rewarded ? t('minigame.corn.reward') : undefined}
+        grade={view.grade}
+        reward={view.rewarded ? t('minigame.corn.reward') : undefined}
         onContinue={() => onClose()}
       />
     );
-  if (!play)
+  if (view.phase === 'intro')
     return (
       <MiniGameDialog
         {...frameProps}
@@ -160,8 +69,8 @@ export function CornMiniGame({ game, settled, onClose }: Props) {
       />
     );
 
-  const cue = cornCue(play.corn, Math.min(play.elapsedMs, play.limitMs));
-  const turned = play.corn.turns[cue.index];
+  const cue = cornCue(view.board, Math.min(view.elapsedMs, view.limitMs));
+  const turned = view.board.turns[cue.index];
   const [icon, message] =
     cue.phase === 'open'
       ? (['🔥', 'minigame.corn.now'] as const)
@@ -170,14 +79,14 @@ export function CornMiniGame({ game, settled, onClose }: Props) {
         : turned === 'hit'
           ? (['✓', 'minigame.corn.hit'] as const)
           : (['✗', 'minigame.corn.miss'] as const);
-  const percent = (ms: number) => `${Math.min(100, (ms / play.limitMs) * 100)}%`;
+  const percent = (ms: number) => `${Math.min(100, (ms / view.limitMs) * 100)}%`;
 
   return (
     <MiniGameDialog
       {...frameProps}
       phase="playing"
-      limitMs={play.limitMs}
-      remainingMs={play.limitMs - play.elapsedMs}
+      limitMs={view.limitMs}
+      remainingMs={view.limitMs - view.elapsedMs}
       onSkip={skip}
       onBoardKeyDown={onBoardKeyDown}
       board={
@@ -197,7 +106,7 @@ export function CornMiniGame({ game, settled, onClose }: Props) {
             aria-hidden="true"
             className="relative h-11 w-full overflow-hidden rounded-xl bg-white"
           >
-            {cornWindows(play.corn.easy).map((window, index) => (
+            {cornWindows(view.board.easy).map((window, index) => (
               <span
                 key={window.startMs}
                 className="absolute inset-y-0 grid place-items-center border-x-2 border-solid bg-amber-200 font-black"
@@ -206,12 +115,12 @@ export function CornMiniGame({ game, settled, onClose }: Props) {
                   width: percent(window.endMs - window.startMs),
                 }}
               >
-                {{ pending: '🔥', hit: '✓', miss: '✗' }[play.corn.turns[index]!]}
+                {{ pending: '🔥', hit: '✓', miss: '✗' }[view.board.turns[index]!]}
               </span>
             ))}
             <span
               className="absolute inset-y-0 w-1 -translate-x-1/2 bg-stone-800"
-              style={{ left: percent(play.elapsedMs) }}
+              style={{ left: percent(view.elapsedMs) }}
             />
           </div>
           <button
