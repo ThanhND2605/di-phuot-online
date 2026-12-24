@@ -599,6 +599,15 @@ export {
   gradeScore,
   decideReward,
 } from './minigame/session.ts';
+export {
+  CORN_CONFIG,
+  createCorn,
+  turnCorn,
+  cornScore,
+  cornCue,
+  cornWindows,
+} from './minigame/corn.ts';
+export type { CornState, CornTurn, CornWindow, CornCue } from './minigame/corn.ts';
 export type {
   MiniGameConfig,
   MiniGameGrade,

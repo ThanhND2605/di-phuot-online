@@ -8,6 +8,11 @@ import {
   RewardClaimSchema,
   type RewardClaim,
   type RoundOutcome,
+  availableChoices,
+  chunkCount,
+  ROUTE_CHUNK_LENGTH_M,
+  CORN_CONFIG,
+  eat,
 } from '@phuot/shared';
 import {
   acceptQuest as acceptQuestLog,
@@ -585,6 +590,50 @@ export class SimSession {
     this.publish(this.ride);
   }
   choose(id: string) {
+    return this.chooseEvent(id);
+  }
+  // Ô đường 500 m của gánh ngô đang mở; đặt tên nơi để tính hạn mức thưởng mỗi ngày.
+  get cornMiniGamePlaceId(): string | undefined {
+    if (this.event?.id !== 'corn-seller') return undefined;
+    const { segmentId, distM } = this.ride;
+    const segment = this.segments.get(segmentId);
+    if (!segment) return undefined;
+    // Điểm cuối đường thuộc ô cuối, không mở thêm một ô rỗng phía sau.
+    const cell = Math.min(
+      Math.floor(distM / ROUTE_CHUNK_LENGTH_M),
+      chunkCount(segment.lengthM) - 1,
+    );
+    return `${segmentId}:${cell}`;
+  }
+  get canPlayCornMiniGame(): boolean {
+    if (this.event?.id !== 'corn-seller') return false;
+    const buy = availableChoices(this.event, this.state, this.inventory).find(
+      (choice) => choice.id === 'buy',
+    );
+    return buy !== undefined && buy.locked === undefined;
+  }
+  settleCornMiniGame(outcome: RoundOutcome): {
+    status: 'success' | 'unavailable' | 'insufficientFunds' | 'missingItem';
+    rewarded: boolean;
+  } {
+    const placeId = this.cornMiniGamePlaceId;
+    if (
+      placeId === undefined ||
+      outcome.gameId !== CORN_CONFIG.gameId ||
+      (outcome.type === 'result' &&
+        (outcome.placeId !== placeId || outcome.day !== timeOfDay(this.state.clockMin).day))
+    )
+      return { status: 'unavailable', rewarded: false };
+    let rewarded = false;
+    const status = this.chooseEvent('buy', (bought) => {
+      rewarded = this.tryClaimMiniGameReward(outcome);
+      return rewarded
+        ? eat(bought, { satiety: 8, stamina: 5, hydration: 0, specialty: false })
+        : bought;
+    });
+    return { status, rewarded };
+  }
+  private chooseEvent(id: string, afterChoice?: (state: SimState) => SimState) {
     const choice = this.event?.choices.find((entry) => entry.id === id);
     if (!choice) return 'unavailable';
     const cargo = questCargoTotals(this.questLog, this.content.quests).pack;
@@ -595,9 +644,10 @@ export class SimSession {
     if (!result.ok) return result.reason;
     this.event = undefined;
     this.inventory = result.inventory;
-    const status = this.finish(result);
+    // Phần thưởng phải vào state trước finish để mua và thưởng cùng nằm trong một lần lưu.
+    this.finish(afterChoice ? { ...result, state: afterChoice(result.state) } : result);
     this.saveNow();
-    return status;
+    return 'success' as const;
   }
   boat() {
     if (this.menu?.id !== 'ma-pi-leng' || 'osmId' in this.menu) return 'unavailable';
@@ -781,8 +831,11 @@ export class SimSession {
   get seed() {
     return this.tripSeed;
   }
-  private readonly hudOverlays = new Set<'menu' | 'map' | 'quests'>();
-  setHudOverlay(id: 'menu' | 'map' | 'quests', open: boolean) {
+  private readonly hudOverlays = new Set<'menu' | 'map' | 'quests' | 'minigame'>();
+  get miniGameOpen() {
+    return this.hudOverlays.has('minigame');
+  }
+  setHudOverlay(id: 'menu' | 'map' | 'quests' | 'minigame', open: boolean) {
     if (this.hudOverlays.has(id) === open) return;
     if (open) this.hudOverlays.add(id);
     else this.hudOverlays.delete(id);
