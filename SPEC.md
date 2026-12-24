@@ -285,7 +285,7 @@ Làm theo thứ tự này để trò nào cũng có sẵn thứ nó cần. Mỗi
 - [x] **P3:** người dùng yêu cầu tiếp tục với khung MG1 hiện tại. [Checklist MG1](docs/playtest-t38-mg1.md) vẫn dùng được để góp ý.
 - [ ] **Đợt A, gắn với việc có sẵn:**
   - [x] MG2 Vá săm (Claude `standard`): kiểm tra bàn phím, cảm ứng, thời gian sửa và bộ vá. [Checklist MG2](docs/playtest-t38-mg2.md)
-  - [ ] MG8 Dệt thổ cẩm (M2)
+  - [x] MG8 Dệt thổ cẩm (Claude `standard`): mở ở Quản Bạ, khăn chàm lưu qua chuyến; Playwright bàn phím/cảm ứng và tủ kỷ vật. [Checklist MG8](docs/playtest-t38-mg8.md)
   - [ ] MG7 Ném còn (M2)
   - [ ] MG3 Chằng hàng lên xe (M2), cần T34
 - [ ] **Đợt B, trò nhịp điệu và chơi đôi:**
