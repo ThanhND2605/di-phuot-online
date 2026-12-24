@@ -144,10 +144,13 @@ export function useEventMiniGame<Board>({
       if (!round.current) return;
       const elapsedMs = elapsed();
       if (advanceBoard) board.current = advanceBoard(board.current as Board, elapsedMs);
-      const step = advanceRound(round.current, {
-        elapsedMs,
-        score: scoreBoard(board.current as Board),
-      });
+      const current = board.current as Board;
+      const score = scoreBoard(current);
+      // Bảng có thể tự xong theo thời gian (nốt cuối trôi qua): kết thúc luôn, không chờ hết giờ.
+      const done = elapsedMs < round.current.limitMs && isComplete?.(current);
+      const step = done
+        ? finishRound(round.current, score)
+        : advanceRound(round.current, { elapsedMs, score });
       round.current = step.state;
       if (step.emitted) finish(step.emitted);
       else show(elapsedMs);

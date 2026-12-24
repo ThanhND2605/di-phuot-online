@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { tripSummary } from '@phuot/shared';
-import { t } from '../i18n';
+import { t, type MessageKey } from '../i18n';
 import { useGameStore } from '../state/game-store';
 import { albumTripId, initAlbum, usePhotoStore } from '../photo/photo-service';
 import type { AlbumPhoto } from '../lib/album-db';
 import { clearSave } from '../lib/save-storage';
 import { clearGroupSave } from '../lib/group-save-storage';
 import { money } from './StopMenu';
+
+const titleKeys: Record<string, MessageKey> = {
+  'shuttlecock-ace': 'minigame.shuttlecock.ace',
+};
 
 function Memory({ photo }: { photo: AlbumPhoto }) {
   const image = useRef<HTMLImageElement>(null);
@@ -67,6 +71,10 @@ export function TripSummary() {
     summary.playMinutes >= 60
       ? duration(Math.floor(summary.playMinutes / 60), summary.playMinutes % 60)
       : t('summary.minutes').replace('{n}', String(summary.playMinutes));
+  const titles = session.tripTitles.flatMap((id) => {
+    const key = titleKeys[id];
+    return key ? [t(key)] : [];
+  });
   const photos = album
     .filter((photo) => photo.meta.tripId === albumTripId(session))
     .sort((a, b) => b.meta.createdAt - a.meta.createdAt);
@@ -120,6 +128,12 @@ export function TripSummary() {
             </div>
           ))}
         </dl>
+        {titles.length > 0 && (
+          <p className="summary-titles" data-testid="summary-titles">
+            <span aria-hidden="true">🏸 </span>
+            {t('summary.titles')} {titles.join(', ')}
+          </p>
+        )}
         <section className="summary-album" aria-labelledby="summary-album-title">
           <h3 id="summary-album-title">
             {t('summary.album')} <span>{photos.length}</span>

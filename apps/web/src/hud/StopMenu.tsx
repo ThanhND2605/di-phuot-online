@@ -10,6 +10,9 @@ import { useGameStore } from '../state/game-store';
 import { WeaveMiniGame } from '../minigame/WeaveMiniGame';
 import { ThrowConMiniGame } from '../minigame/ThrowConMiniGame';
 import { PackingMiniGame } from '../minigame/PackingMiniGame';
+import { KhenMiniGame } from '../minigame/KhenMiniGame';
+import { PoundCakeMiniGame } from '../minigame/PoundCakeMiniGame';
+import { ShuttlecockMiniGame } from '../minigame/ShuttlecockMiniGame';
 import type { StopGame } from '../minigame/useEventMiniGame';
 
 export const money = (value: number) =>
@@ -34,10 +37,19 @@ const results: Record<string, MessageKey> = {
   unavailable: 'poi.unavailable',
   backward: 'poi.unavailable',
 };
-type StopGameKind = 'weave' | 'throw-con' | 'packing';
+// Games opened by a plain button; packing starts from its quest card instead.
+const buttonGames = {
+  weave: { Game: WeaveMiniGame, icon: '🧵', label: 'minigame.weave.play' },
+  'throw-con': { Game: ThrowConMiniGame, icon: '🎯', label: 'minigame.throwCon.play' },
+  khen: { Game: KhenMiniGame, icon: '🎶', label: 'minigame.khen.play' },
+  'pound-cake': { Game: PoundCakeMiniGame, icon: '🍡', label: 'minigame.poundCake.play' },
+  shuttlecock: { Game: ShuttlecockMiniGame, icon: '🏸', label: 'minigame.shuttlecock.play' },
+} as const;
+type ButtonGameKind = keyof typeof buttonGames;
+type StopGameKind = ButtonGameKind | 'packing';
 // One object per round: the mini game's HUD overlay follows its identity.
 type OpenGame = StopGame & { round: number } & (
-    { kind: 'weave' | 'throw-con' } | { kind: 'packing'; questId: string }
+    { kind: ButtonGameKind } | { kind: 'packing'; questId: string }
   );
 
 export function StopMenu() {
@@ -132,6 +144,29 @@ export function StopMenu() {
     const result = action();
     setToast({ text: t(result === 'success' ? success : (results[result] ?? 'poi.unavailable')) });
   };
+  const gameButton = (kind: ButtonGameKind, placeId: string | undefined) =>
+    menu &&
+    placeId !== undefined && (
+      <button
+        key={kind}
+        type="button"
+        className="poi-button"
+        ref={(node) => {
+          gameButtons.current[kind] = node;
+        }}
+        // Enter still held from "continue" must not reopen the game.
+        onKeyDown={(event) => {
+          if (event.repeat && event.key === 'Enter') event.preventDefault();
+        }}
+        onClick={() => {
+          setToast(undefined);
+          setGame({ session, menu, kind, round: ++rounds.current });
+        }}
+      >
+        {buttonGames[kind].icon} {t(buttonGames[kind].label)}
+      </button>
+    );
+  const Game = playing && game.kind !== 'packing' ? buttonGames[game.kind].Game : undefined;
   const next = menu && !('osmId' in menu) ? nextStop(session.route.stops, menu.distM) : undefined;
   const travelBlockedReason: MessageKey | undefined = !session.difficulty.fastTravel
     ? 'poi.notAllowed'
@@ -177,18 +212,14 @@ export function StopMenu() {
           )}
         </div>
       )}
-      {playing &&
-        (game.kind === 'weave' ? (
-          <WeaveMiniGame game={game} onClose={(message) => closeGame(game.kind, message)} />
-        ) : game.kind === 'packing' ? (
-          <PackingMiniGame
-            game={game}
-            questId={game.questId}
-            onClose={(message) => closeGame(game.kind, message)}
-          />
-        ) : (
-          <ThrowConMiniGame game={game} onClose={(message) => closeGame(game.kind, message)} />
-        ))}
+      {playing && game.kind === 'packing' && (
+        <PackingMiniGame
+          game={game}
+          questId={game.questId}
+          onClose={(message) => closeGame(game.kind, message)}
+        />
+      )}
+      {playing && Game && <Game game={game} onClose={(message) => closeGame(game.kind, message)} />}
       {menu && !playing && (
         <div className="poi-backdrop">
           <div
@@ -265,6 +296,7 @@ export function StopMenu() {
                     {t('poi.sleep')} · {money(menuPrices.lodgingPerNightVnd)}
                   </button>
                 )}
+                {menu.kind === 'lodging' && gameButton('khen', session.khenMiniGamePlaceId)}
                 {ownsBike &&
                   menu.kind === 'repair' &&
                   (sim.faults.length ? (
@@ -289,34 +321,11 @@ export function StopMenu() {
                 >
                   {t('poi.rest')} · {economy.scenicRestMinutes} {t('poi.minutes')}
                 </button>
-                {(
-                  [
-                    ['weave', session.weaveMiniGamePlaceId, '🧵', 'minigame.weave.play'],
-                    ['throw-con', session.throwConMiniGamePlaceId, '🎯', 'minigame.throwCon.play'],
-                  ] as const
-                ).map(
-                  ([kind, placeId, icon, label]) =>
-                    placeId !== undefined && (
-                      <button
-                        key={kind}
-                        type="button"
-                        className="poi-button"
-                        ref={(node) => {
-                          gameButtons.current[kind] = node;
-                        }}
-                        // Enter still held from "continue" must not reopen the game.
-                        onKeyDown={(event) => {
-                          if (event.repeat && event.key === 'Enter') event.preventDefault();
-                        }}
-                        onClick={() => {
-                          setToast(undefined);
-                          setGame({ session, menu, kind, round: ++rounds.current });
-                        }}
-                      >
-                        {icon} {t(label)}
-                      </button>
-                    ),
-                )}
+                {gameButton('weave', session.weaveMiniGamePlaceId)}
+                {gameButton('throw-con', session.throwConMiniGamePlaceId)}
+                {gameButton('khen', session.khenMiniGamePlaceId)}
+                {gameButton('pound-cake', session.poundCakeMiniGamePlaceId)}
+                {gameButton('shuttlecock', session.shuttlecockMiniGamePlaceId)}
                 {menu.id === 'ma-pi-leng' && (
                   <button
                     className="poi-button"
