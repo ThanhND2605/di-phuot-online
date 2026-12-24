@@ -13,6 +13,7 @@ import { PackingMiniGame } from '../minigame/PackingMiniGame';
 import { KhenMiniGame } from '../minigame/KhenMiniGame';
 import { PoundCakeMiniGame } from '../minigame/PoundCakeMiniGame';
 import { ShuttlecockMiniGame } from '../minigame/ShuttlecockMiniGame';
+import { BoatMiniGame } from '../minigame/BoatMiniGame';
 import { DuoInvites } from '../minigame/DuoLobby';
 import type { RhythmStopGame } from '../minigame/useRhythmGame';
 import { getDuoClient } from '../net/duo-client';
@@ -46,6 +47,7 @@ const buttonGames = {
   khen: { Game: KhenMiniGame, icon: '🎶', label: 'minigame.khen.play' },
   'pound-cake': { Game: PoundCakeMiniGame, icon: '🍡', label: 'minigame.poundCake.play' },
   shuttlecock: { Game: ShuttlecockMiniGame, icon: '🏸', label: 'minigame.shuttlecock.play' },
+  boat: { Game: BoatMiniGame, icon: '🛶', label: 'minigame.boat.play' },
 } as const;
 type ButtonGameKind = keyof typeof buttonGames;
 type StopGameKind = ButtonGameKind | 'packing';
@@ -145,7 +147,7 @@ export function StopMenu() {
     const result = action();
     setToast({ text: t(result === 'success' ? success : (results[result] ?? 'poi.unavailable')) });
   };
-  const gameButton = (kind: ButtonGameKind, placeId: string | undefined) =>
+  const gameButton = (kind: ButtonGameKind, placeId: string | undefined, cost = '') =>
     menu &&
     placeId !== undefined && (
       <button
@@ -165,6 +167,7 @@ export function StopMenu() {
         }}
       >
         {buttonGames[kind].icon} {t(buttonGames[kind].label)}
+        {cost}
       </button>
     );
   const Game = playing && game.kind !== 'packing' ? buttonGames[game.kind].Game : undefined;
@@ -357,6 +360,12 @@ export function StopMenu() {
                     )}
                   </button>
                 )}
+                {session.canPlayBoatMiniGame &&
+                  gameButton(
+                    'boat',
+                    session.boatMiniGamePlaceId,
+                    ` (${money(economy.nhoQueBoatVnd)}, ${t('poi.boatDuration')})`,
+                  )}
                 {ownsBike && next && (
                   <>
                     <button

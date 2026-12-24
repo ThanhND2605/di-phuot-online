@@ -43,6 +43,8 @@ export type MiniGameDialogProps = CommonProps &
         /** Set only when the reward was actually granted. */
         reward?: string;
         companion?: string;
+        /** Phần thưởng nhìn thấy được, như tấm ảnh vừa chụp. */
+        extra?: ReactNode;
         onContinue(): void;
       }
   );
@@ -236,6 +238,7 @@ export function MiniGameDialog(props: MiniGameDialogProps) {
                 </p>
               )}
             </div>
+            {props.extra}
             <button
               ref={primary}
               type="button"

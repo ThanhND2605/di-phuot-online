@@ -1,5 +1,6 @@
 import {
   allKeepsakes,
+  HERD_KEEPSAKE_ID,
   KHEN_KEEPSAKE_ID,
   THROW_CON_KEEPSAKE_ID,
   WEAVE_KEEPSAKE_ID,
@@ -10,6 +11,7 @@ import {
   BufferGeometry,
   Color,
   ConeGeometry,
+  CylinderGeometry,
   DoubleSide,
   Float32BufferAttribute,
   Group,
@@ -21,6 +23,14 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const EMPTY_KEEPSAKES: readonly string[] = [];
+
+// Treo cùng một quai balo, nên chung chỗ gắn và chung nhịp đung đưa.
+const bagCharms: readonly string[] = [
+  'moc-khoa-qua-con',
+  THROW_CON_KEEPSAKE_ID,
+  KHEN_KEEPSAKE_ID,
+  HERD_KEEPSAKE_ID,
+];
 
 export const cleanKeepsakes = (ids: readonly string[]) => sanitizeWorn(ids, allKeepsakes);
 
@@ -90,6 +100,18 @@ export function createKeepsakeModels(ids: readonly string[]) {
       const mouth = new BoxGeometry(0.15, 0.024, 0.024);
       mouth.rotateZ(0.45);
       add(mouth, '#6b4522', -0.14, -0.34, 0);
+    } else if (id === HERD_KEEPSAKE_ID) {
+      const tether = new BoxGeometry(0.17, 0.012, 0.012);
+      tether.rotateY(-0.3);
+      add(tether, '#a75a24', -0.08, -0.03, -0.025);
+      add(new TorusGeometry(0.035, 0.008, 4, 8), '#a75a24', 0, -0.03);
+      box('#a75a24', 0, -0.1, 0, 0.03, 0.09, 0.02);
+      add(new CylinderGeometry(0.055, 0.115, 0.17, 10, 1, true), '#e3a857', 0, -0.23);
+      add(new SphereGeometry(0.056, 8, 4), '#e3a857', 0, -0.15);
+      const lip = new TorusGeometry(0.115, 0.013, 4, 12);
+      lip.rotateX(Math.PI / 2);
+      add(lip, '#b97b2f', 0, -0.315);
+      add(new SphereGeometry(0.034, 6, 4), '#6b4522', 0, -0.335);
     } else if (id === 'vong-tay-chi-mau') {
       for (const [i, c] of ['#e48d9b', '#ffe3a0', '#87c9bf'].entries()) {
         const ring = new TorusGeometry(0.097, 0.014, 4, 12);
@@ -136,7 +158,7 @@ export function createKeepsakeModels(ids: readonly string[]) {
     items,
     animate(timeS: number, speed: number) {
       const swing = Math.sin(timeS * 3.4) * (0.06 + Math.min(Math.abs(speed), 12) * 0.009);
-      for (const id of ['moc-khoa-qua-con', THROW_CON_KEEPSAKE_ID, KHEN_KEEPSAKE_ID]) {
+      for (const id of bagCharms) {
         const charm = items.get(id);
         if (charm) charm.rotation.z = swing;
       }
@@ -179,8 +201,7 @@ export function attachKeepsakes(
         root.rotation.y = sticker === 1 ? Math.PI / 2 : -Math.PI / 2;
       }
       sticker++;
-    } else if (id === 'moc-khoa-qua-con' || id === THROW_CON_KEEPSAKE_ID || id === KHEN_KEEPSAKE_ID)
-      root.position.set(0.34, 1.55, 0.54);
+    } else if (bagCharms.includes(id)) root.position.set(0.34, 1.55, 0.54);
     else if (id === 'khan-tho-cam' || id === WEAVE_KEEPSAKE_ID) root.position.set(0, 1.69, 0.04);
     else if (id === 'vong-tay-chi-mau') {
       wrist.add(root);

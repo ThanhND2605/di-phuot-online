@@ -1,0 +1,68 @@
+.minigame-dialog:has(.minigame-scene) {
+  width: min(720px, 100%);
+}
+.minigame-scene {
+  width: 100%;
+  height: clamp(200px, 42dvh, 380px);
+  overflow: hidden;
+  border-radius: 16px;
+  background: #cfe8f2;
+}
+.mini-scene-hint {
+  margin: 0;
+  min-height: 24px;
+  font-weight: 800;
+  text-align: center;
+}
+.mini-scene-controls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.mini-scene-controls-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.mini-scene-controls .poi-button {
+  min-height: 56px;
+  /* Giữ nút để lái: trình duyệt không được hiểu thành cuộn trang hay chọn chữ. */
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.boat-pips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  font-weight: 900;
+}
+.boat-pips span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid #c8ccb4;
+  border-radius: 50%;
+  font-size: 13px;
+}
+.boat-pips [data-pass='clear'] {
+  background: #dceacb;
+  border-color: #7d946b;
+}
+.boat-pips [data-pass='bump'] {
+  background: #f6d9cc;
+  border-color: #a75a24;
+}
+.boat-photo {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin: 0;
+  text-align: center;
+}
+.boat-photo img {
+  width: 100%;
+  border-radius: 14px;
+  box-shadow: 0 4px 14px #51443c33;
+}

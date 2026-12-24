@@ -7,22 +7,31 @@ export interface PhotoRenderer {
   camera: Camera;
 }
 
-export async function renderPhoto({
-  gl,
-  scene,
-  camera,
-  filterCss,
-  frame,
-  lines,
-  attribution,
-}: PhotoRenderer & {
+interface PhotoStyle {
   filterCss: string;
   frame: PhotoFrame;
   lines: { title: string; subtitle: string };
   attribution: string;
-}): Promise<{ blob: Blob; width: number; height: number }> {
+}
+
+export async function renderPhoto({
+  gl,
+  scene,
+  camera,
+  ...style
+}: PhotoRenderer & PhotoStyle): Promise<{ blob: Blob; width: number; height: number }> {
+  // The WebGL buffer may be discarded as soon as this tick ends, so draw it right before use.
+  return composePhoto(gl.domElement, style, () => gl.render(scene, camera));
+}
+
+/** Frames and captions an already drawn picture. */
+export async function composePhoto(
+  source: HTMLCanvasElement,
+  { filterCss, frame, lines, attribution }: PhotoStyle,
+  redraw?: () => void,
+): Promise<{ blob: Blob; width: number; height: number }> {
   await document.fonts.ready;
-  const { width, height } = gl.domElement;
+  const { width, height } = source;
   if (width < 1 || height < 1 || width > 8192 || height > 8192)
     throw new RangeError('Photo drawing buffer must be between 1 and 8192 pixels');
   const canvas = document.createElement('canvas');
@@ -38,9 +47,8 @@ export async function renderPhoto({
       // Older canvas implementations may expose filter without supporting assignment.
     }
   }
-  // The WebGL buffer may be discarded as soon as this tick ends.
-  gl.render(scene, camera);
-  ctx.drawImage(gl.domElement, 0, 0);
+  redraw?.();
+  ctx.drawImage(source, 0, 0);
   ctx.restore();
 
   const unit = Math.min(width, height);

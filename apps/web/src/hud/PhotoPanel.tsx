@@ -4,7 +4,7 @@ import { photoOptions } from '@phuot/content';
 import type { PhotoLabel } from '@phuot/shared';
 import { t, type MessageKey } from '../i18n';
 import { getLocale } from '../i18n/locale-store';
-import { photoTitle } from '../photo/photo-title';
+import { photoSubtitle, photoTitle } from '../photo/photo-title';
 import { useGameStore } from '../state/game-store';
 import {
   usePhotoStore,
@@ -20,15 +20,6 @@ import {
 import { currentGroupPhoto } from '../net/room-client';
 import type { AlbumPhoto } from '../lib/album-db';
 
-const days: MessageKey[] = [
-  'hud.sun',
-  'hud.mon',
-  'hud.tue',
-  'hud.wed',
-  'hud.thu',
-  'hud.fri',
-  'hud.sat',
-];
 const names: Record<string, MessageKey> = {
   'ngoi-xe': 'photo.ngoi-xe',
   'vay-tay': 'photo.vay-tay',
@@ -49,7 +40,7 @@ const names: Record<string, MessageKey> = {
 function format(label: PhotoLabel) {
   return {
     title: photoTitle(label, getLocale()),
-    subtitle: `${t('photo.day')} ${label.day} · ${String(label.hour).padStart(2, '0')}:${String(label.minute).padStart(2, '0')} · ${t(days[label.weekday]!)}`,
+    subtitle: photoSubtitle(label),
   };
 }
 function AlbumImage({

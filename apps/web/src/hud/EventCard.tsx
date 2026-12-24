@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
+import { HERD_EVENT_ID } from '@phuot/content';
 import { availableChoices } from '@phuot/shared';
 import { t } from '../i18n';
 import type { MessageKey } from '../i18n';
 import { useGameStore } from '../state/game-store';
 import { CornMiniGame, type CornGame } from '../minigame/CornMiniGame';
+import { HerdMiniGame } from '../minigame/HerdMiniGame';
 import { PatchMiniGame } from '../minigame/PatchMiniGame';
 import type { EventGame } from '../minigame/useEventMiniGame';
 import { money } from './StopMenu';
@@ -19,6 +21,7 @@ const emoji: Record<string, string> = {
   'tea-invite': '🍵',
   'photo-kids': '📸',
   'lost-way': '🗺',
+  [HERD_EVENT_ID]: '🐐',
 };
 export function EventCard() {
   const s = useGameStore();
@@ -26,7 +29,7 @@ export function EventCard() {
   const dialog = useRef<HTMLDivElement>(null);
   const [toast, setToast] = useState<string>();
   const [game, setGame] = useState<
-    ({ kind: 'corn' } & CornGame) | ({ kind: 'patch' } & EventGame)
+    ({ kind: 'corn' } & CornGame) | ({ kind: 'patch' | 'herd' } & EventGame)
   >();
   const settled = useRef(false);
   // A round belongs to one session and, until settled, to one event.
@@ -55,6 +58,16 @@ export function EventCard() {
     <>
       {game?.kind === 'patch' && (
         <PatchMiniGame
+          game={game}
+          settled={settled}
+          onClose={(message) => {
+            setGame(undefined);
+            setToast(message);
+          }}
+        />
+      )}
+      {game?.kind === 'herd' && (
+        <HerdMiniGame
           game={game}
           settled={settled}
           onClose={(message) => {
@@ -149,6 +162,19 @@ export function EventCard() {
                 }}
               >
                 🛞 {t('minigame.patch.play')}
+              </button>
+            )}
+            {s.session.herdMiniGamePlaceId !== undefined && (
+              <button
+                type="button"
+                className="poi-button"
+                onClick={() => {
+                  settled.current = false;
+                  setToast(undefined);
+                  setGame({ kind: 'herd', session: s.session, event });
+                }}
+              >
+                🐐 {t('minigame.herd.play')}
               </button>
             )}
           </div>

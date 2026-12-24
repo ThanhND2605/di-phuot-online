@@ -10,7 +10,8 @@ import {
   type AlbumPhoto,
 } from '../lib/album-db';
 import { useGameStore } from '../state/game-store';
-import { downloadBlob, renderPhoto, type PhotoRenderer } from './capture';
+import { photoSubtitle } from './photo-title';
+import { composePhoto, downloadBlob, renderPhoto, type PhotoRenderer } from './capture';
 
 interface PhotoState {
   groupCapturePending: boolean;
@@ -220,4 +221,61 @@ export async function takePhoto(
   } finally {
     usePhotoStore.setState({ status: 'idle' });
   }
+}
+
+export interface ScenePhotoResult {
+  blob: Blob;
+  /** 'temporary': chỉ giữ tới khi tải lại trang; 'full': album đủ 60 ảnh nên không cất được. */
+  album: 'saved' | 'temporary' | 'full' | 'failed';
+}
+
+/** Ảnh kỷ niệm chụp từ cảnh riêng của một trò, không qua chế độ chụp ảnh. */
+export async function saveScenePhoto(
+  shot: HTMLCanvasElement,
+  options: { title: string; poseId: string; attribution: string },
+): Promise<ScenePhotoResult> {
+  const game = useGameStore.getState();
+  const frame = photoOptions.frames.find((entry) => entry.style === 'postcard');
+  if (!game || !frame || !defaultFilter) throw new Error('Scene photo unavailable');
+  const { session, sim } = game;
+  const distM = game.km * 1000;
+  const label = photoLabel({
+    stops: session.route.stops,
+    distM,
+    clockMin: sim.clockMin,
+    startWeekday: sim.startWeekday,
+  });
+  const { blob, width, height } = await composePhoto(shot, {
+    filterCss: defaultFilter.css,
+    frame,
+    lines: { title: options.title, subtitle: photoSubtitle(label) },
+    attribution: options.attribution,
+  });
+  const meta: PhotoMeta = {
+    id: uniqueId(),
+    tripId: albumTripId(session),
+    createdAt: Date.now(),
+    clockMin: sim.clockMin,
+    distM,
+    stopId: label.stopId,
+    poseId: options.poseId,
+    filterId: defaultFilter.id,
+    frameId: frame.id,
+    width,
+    height,
+  };
+  let album: ScenePhotoResult['album'] = 'failed';
+  try {
+    await initAlbum();
+    await enqueue(async () => {
+      const result = await savePhoto(usePhotoStore.getState().album, meta, blob);
+      if (result.ok) {
+        usePhotoStore.setState({ album: result.photos, persisted: result.persisted });
+        album = result.persisted ? 'saved' : 'temporary';
+      } else if (result.reason === 'full') album = 'full';
+    });
+  } catch {
+    // Album hỏng thì người chơi vẫn còn tấm ảnh để tải về.
+  }
+  return { blob, album };
 }
