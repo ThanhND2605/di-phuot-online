@@ -37,7 +37,7 @@ export class RoomTransportError extends Error {
     this.name = 'RoomTransportError';
   }
 }
-export type SignalKind = 'chat' | 'photo' | 'pose' | 'tandem' | 'horn';
+export type SignalKind = 'chat' | 'photo' | 'pose' | 'tandem' | 'horn' | 'duo';
 export interface RoomSignal {
   kind: SignalKind;
   data: unknown;
@@ -50,7 +50,8 @@ export function isRoomSignal(value: unknown): value is RoomSignal {
       envelope.kind === 'photo' ||
       envelope.kind === 'pose' ||
       envelope.kind === 'tandem' ||
-      envelope.kind === 'horn') &&
+      envelope.kind === 'horn' ||
+      envelope.kind === 'duo') &&
     Object.hasOwn(envelope, 'data')
   );
 }
