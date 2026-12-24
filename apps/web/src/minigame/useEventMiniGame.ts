@@ -3,6 +3,7 @@ import type { RefObject } from 'react';
 import {
   advanceRound,
   createRound,
+  finishRound,
   skipRound,
   startRound,
   type EventDef,
@@ -29,6 +30,8 @@ interface Options<Board> {
   settled: RefObject<boolean>;
   createBoard(easy: boolean): Board;
   scoreBoard(board: Board): number;
+  /** Ends the round at once instead of waiting for the deadline. */
+  isComplete?(board: Board): boolean;
   /** Where the reward is claimed; undefined means the round cannot start. */
   placeId(): string | undefined;
   settle(outcome: RoundOutcome): { status: SettleStatus; rewarded: boolean };
@@ -56,6 +59,7 @@ export function useEventMiniGame<Board>({
   settled,
   createBoard,
   scoreBoard,
+  isComplete,
   placeId,
   settle,
   closeMessage,
@@ -153,6 +157,13 @@ export function useEventMiniGame<Board>({
     if (!playing) return;
     const elapsedMs = elapsed();
     board.current = change(board.current as Board, elapsedMs);
+    // A late action is left to the frame loop, so the deadline always wins.
+    if (round.current && elapsedMs < round.current.limitMs && isComplete?.(board.current)) {
+      const step = finishRound(round.current, scoreBoard(board.current));
+      round.current = step.state;
+      if (step.emitted) finish(step.emitted);
+      return;
+    }
     show(elapsedMs);
   }
 

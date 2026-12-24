@@ -4,6 +4,8 @@ import { t } from '../i18n';
 import type { MessageKey } from '../i18n';
 import { useGameStore } from '../state/game-store';
 import { CornMiniGame, type CornGame } from '../minigame/CornMiniGame';
+import { PatchMiniGame } from '../minigame/PatchMiniGame';
+import type { EventGame } from '../minigame/useEventMiniGame';
 import { money } from './StopMenu';
 
 const emoji: Record<string, string> = {
@@ -23,7 +25,9 @@ export function EventCard() {
   const event = s?.event;
   const dialog = useRef<HTMLDivElement>(null);
   const [toast, setToast] = useState<string>();
-  const [game, setGame] = useState<CornGame>();
+  const [game, setGame] = useState<
+    ({ kind: 'corn' } & CornGame) | ({ kind: 'patch' } & EventGame)
+  >();
   const settled = useRef(false);
   // A round belongs to one session and, until settled, to one event.
   useEffect(() => {
@@ -49,7 +53,17 @@ export function EventCard() {
   }, [toast]);
   return (
     <>
-      {game && (
+      {game?.kind === 'patch' && (
+        <PatchMiniGame
+          game={game}
+          settled={settled}
+          onClose={(message) => {
+            setGame(undefined);
+            setToast(message);
+          }}
+        />
+      )}
+      {game?.kind === 'corn' && (
         <CornMiniGame
           game={game}
           settled={settled}
@@ -118,10 +132,23 @@ export function EventCard() {
                 onClick={() => {
                   settled.current = false;
                   setToast(undefined);
-                  setGame({ session: s.session, event, price: cornPrice });
+                  setGame({ kind: 'corn', session: s.session, event, price: cornPrice });
                 }}
               >
                 🌽 {t('minigame.corn.play')} · {cornPrice}
+              </button>
+            )}
+            {event.id === 'flat-tyre' && s.session.canPlayPatchMiniGame && (
+              <button
+                type="button"
+                className="poi-button"
+                onClick={() => {
+                  settled.current = false;
+                  setToast(undefined);
+                  setGame({ kind: 'patch', session: s.session, event });
+                }}
+              >
+                🛞 {t('minigame.patch.play')}
               </button>
             )}
           </div>
