@@ -35,8 +35,24 @@ interface AudioOptions {
 }
 
 const UPDATE_MS = 100;
+// Khèn solo: lên nhanh để nốt trúng nghe rõ, xuống chậm hơn cho êm, tắt hẳn thì nhanh hơn thế.
+const SOLO_ATTACK_S = 0.04;
+const SOLO_RELEASE_S = 0.25;
+const SOLO_CUT_S = 0.06;
 const FADE_S = 0.08;
 const GESTURES = ['pointerdown', 'keydown', 'pointerup', 'touchend', 'click'] as const;
+
+// Trò khèn nằm trong HUD, không giữ được đối tượng của World; chỉ một WorldAudio sống tại một lúc.
+let activeAudio: WorldAudio | undefined;
+
+/** Nâng độ lớn của khèn nền khi chơi trò Thổi khèn; null trả về trạng thái nền. Không bao giờ ném lỗi. */
+export function setKhenSolo(level: number | null): void {
+  activeAudio?.setKhenSolo(level);
+}
+
+function claimActive(audio: WorldAudio): void {
+  activeAudio = audio;
+}
 
 export class WorldAudio {
   private context: AudioContext | undefined;
@@ -54,6 +70,9 @@ export class WorldAudio {
   private readonly random: () => number;
   private readonly channels: Channel[] = [];
   private disposed = false;
+  private solo: number | null = null;
+  private soloLevel = 0;
+  private soloVoice: BufferVoice | undefined;
   private unlocked = false;
   private activation = 0;
   private lastUpdateMs = -Infinity;
@@ -75,6 +94,7 @@ export class WorldAudio {
     this.listenForGesture();
     this.visibility.addEventListener('visibilitychange', this.onVisibility);
     this.unsubscribe = this.settings.subscribe(this.applySettings);
+    claimActive(this);
   }
 
   private listenForGesture(): void {
@@ -311,8 +331,13 @@ export class WorldAudio {
     this.nextCall.set(name, time + minimum + this.random() * span);
   }
 
-  private startVoice(buffer: AudioBuffer, bus: GainNode, mix?: PlaceCall, level = 1): void {
-    if (this.voices.size >= 8 || !this.context) return;
+  private startVoice(
+    buffer: AudioBuffer,
+    bus: GainNode,
+    mix?: PlaceCall,
+    level = 1,
+  ): BufferVoice | undefined {
+    if (this.voices.size >= 8 || !this.context) return undefined;
     const voice = this.bufferVoice(this.context, buffer, bus, mix, level);
     this.voices.add(voice);
     voice.source.onended = () => this.releaseVoice(voice);
@@ -320,10 +345,72 @@ export class WorldAudio {
       voice.source.start();
     } catch {
       this.releaseVoice(voice);
+      return undefined;
+    }
+    return voice;
+  }
+
+  setKhenSolo(level: number | null): void {
+    try {
+      this.solo =
+        level === null || !Number.isFinite(level) ? null : Math.min(1, Math.max(0, level));
+      this.syncSolo();
+    } catch {
+      // Âm thanh chỉ là phần thêm: lỗi ở đây không được làm hỏng ván chơi.
+    }
+  }
+
+  // Dùng lại buffer khen.mp3 đã nạp cho lớp nền; giọng solo không theo worldMix vì khi mở
+  // menu/trò chơi cảnh âm thanh là null và mọi lớp nền đã về 0.
+  private syncSolo(): void {
+    const context = this.context;
+    const ready =
+      this.solo !== null &&
+      !this.disposed &&
+      this.unlocked &&
+      !this.visibility.hidden &&
+      context !== undefined &&
+      context.state === 'running';
+    if (!ready) {
+      this.fadeOutSolo();
+      return;
+    }
+    let voice = this.soloVoice;
+    if (!voice) {
+      const buffer = this.buffers.get('khen');
+      // Chưa nạp xong thì update() sẽ thử lại.
+      if (!buffer || !this.world) return;
+      voice = this.startVoice(buffer, this.world, undefined, 0);
+      if (!voice) return;
+      voice.source.loop = true;
+      this.soloVoice = voice;
+      this.soloLevel = 0;
+    }
+    const target = this.solo!;
+    if (target === this.soloLevel) return;
+    const constant =
+      target === 0 ? SOLO_CUT_S : target > this.soloLevel ? SOLO_ATTACK_S : SOLO_RELEASE_S;
+    voice.gain.gain.setTargetAtTime(target, context!.currentTime, constant);
+    this.soloLevel = target;
+  }
+
+  private fadeOutSolo(): void {
+    const voice = this.soloVoice;
+    this.soloVoice = undefined;
+    this.soloLevel = 0;
+    const context = this.context;
+    if (!voice || !context) return;
+    // Giảm về 0 rồi mới dừng để không bị tiếng "tách"; onended sẽ giải phóng giọng.
+    voice.gain.gain.setTargetAtTime(0, context.currentTime, SOLO_CUT_S);
+    try {
+      voice.source.stop(context.currentTime + SOLO_CUT_S * 6);
+    } catch {
+      this.stopVoice(voice);
     }
   }
 
   private releaseVoice(voice: BufferVoice): void {
+    if (voice === this.soloVoice) this.soloVoice = undefined;
     this.voices.delete(voice);
     voice.source.onended = null;
     voice.source.disconnect();
@@ -372,14 +459,10 @@ export class WorldAudio {
 
   update(nowMs = performance.now()): void {
     const context = this.context;
-    if (
-      this.disposed ||
-      !this.unlocked ||
-      !context ||
-      this.visibility.hidden ||
-      nowMs - this.lastUpdateMs < UPDATE_MS
-    )
-      return;
+    if (this.disposed || !this.unlocked || !context || this.visibility.hidden) return;
+    // Chạy trước nhịp 10 Hz: giọng solo phải bắt đầu ngay khi buffer nạp xong hoặc tab hiện lại.
+    this.syncSolo();
+    if (nowMs - this.lastUpdateMs < UPDATE_MS) return;
     this.lastUpdateMs = nowMs;
     let mix: WorldMix | undefined;
     try {
@@ -457,6 +540,7 @@ export class WorldAudio {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    if (activeAudio === this) activeAudio = undefined;
     ++this.activation;
     this.loading.abort();
     this.removeGestures();

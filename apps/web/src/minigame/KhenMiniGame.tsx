@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import {
   advanceRhythm,
   countHits,
@@ -11,6 +11,7 @@ import {
   rhythmDone,
   type RhythmJudgement,
 } from '@phuot/shared';
+import { setKhenSolo } from '../audio/world-audio';
 import { t } from '../i18n';
 import { MiniGameDialog } from './MiniGameDialog';
 import {
@@ -42,6 +43,11 @@ const codes = [
   ['KeyJ', 'ArrowUp', 'Digit3', 'Numpad3'],
   ['KeyK', 'ArrowRight', 'Digit4', 'Numpad4'],
 ];
+
+// Khèn nền nghe nhỏ trong ván, trúng nốt thì rõ lên khoảng một nhịp rồi lắng xuống.
+const SOLO_BED = 0.25;
+const SOLO_HIT = 0.9;
+const SOLO_BEAT_MS = 500;
 
 const khenLanes = (): readonly RhythmLane[] =>
   shapes.map((shape, index) => ({
@@ -140,6 +146,27 @@ export function KhenMiniGame({ game, onClose }: Props) {
     onClose,
   });
   const lanes = khenLanes();
+  const playing = view.phase === 'playing';
+  const verdictCount = view.phase === 'playing' ? view.board.judged.length : 0;
+  const lastVerdict = view.phase === 'playing' ? view.board.judged.at(-1) : undefined;
+
+  // Ra khỏi ván hoặc unmount thì trả khèn về trạng thái nền.
+  useEffect(() => {
+    if (!playing) return;
+    setKhenSolo(SOLO_BED);
+    return () => setKhenSolo(null);
+  }, [playing]);
+
+  useEffect(() => {
+    if (!playing || verdictCount === 0) return;
+    if (lastVerdict !== 'hit') {
+      setKhenSolo(0);
+      return;
+    }
+    setKhenSolo(SOLO_HIT);
+    const timer = setTimeout(() => setKhenSolo(SOLO_BED), SOLO_BEAT_MS);
+    return () => clearTimeout(timer);
+  }, [playing, verdictCount, lastVerdict]);
 
   function play(lane: number) {
     update((board, elapsedMs) => {
