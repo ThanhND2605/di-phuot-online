@@ -1,5 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { keepsakes, miniGameKeepsakes, WEAVE_KEEPSAKE_ID } from '@phuot/content';
+import {
+  keepsakes,
+  miniGameKeepsakes,
+  THROW_CON_KEEPSAKE_ID,
+  WEAVE_KEEPSAKE_ID,
+} from '@phuot/content';
 import { t, type MessageKey } from '../i18n';
 import { useLocale } from '../i18n/locale-store';
 import { useKeepsakeStore } from '../state/keepsake-store';
@@ -7,6 +12,15 @@ import { useCharacterStore } from '../state/character-store';
 import { CharacterPreview } from '../prep/CharacterPreview';
 import { cabinetGroups } from './keepsake-cabinet';
 import './keepsake-cabinet.css';
+
+// Each mini game reward carries its own name and source text; new items need an entry here.
+const miniGameLabels: Record<string, { name: MessageKey; source: MessageKey }> = {
+  [WEAVE_KEEPSAKE_ID]: { name: 'minigame.weave.scarf', source: 'minigame.weave.source' },
+  [THROW_CON_KEEPSAKE_ID]: {
+    name: 'minigame.throwCon.keepsake',
+    source: 'minigame.throwCon.source',
+  },
+};
 
 function Illustration({ id }: { id: string }) {
   return (
@@ -75,6 +89,15 @@ function Illustration({ id }: { id: string }) {
               />
             ))}
             <circle cx="60" cy="44" r="9" fill="#e69b79" />
+          </>
+        ) : id === THROW_CON_KEEPSAKE_ID ? (
+          <>
+            <circle cx="60" cy="18" r="10" fill="none" stroke="#d8c58f" />
+            <path d="M60 28v9" stroke="#d8c58f" />
+            <path d="m60 35 22 20-22 20-22-20Z" fill="#c97f6b" />
+            <path d="M50 73v11" stroke="#7fa89b" />
+            <path d="M60 73v11" stroke="#d8c58f" />
+            <path d="M70 73v11" stroke="#9c86a6" />
           </>
         ) : (
           <>
@@ -172,9 +195,11 @@ export function KeepsakeCabinet({ preview = false }: { preview?: boolean }) {
             <section data-testid="cabinet-mini-games">
               <h3>{t('cabinet.miniGames')}</h3>
               <div className="cabinet-grid">
-                {miniGameItems.map((item) => {
+                {miniGameItems.flatMap((item) => {
+                  const label = miniGameLabels[item.id];
+                  if (!label) return [];
                   const isWorn = worn.includes(item.id);
-                  const name = t('minigame.weave.scarf');
+                  const name = t(label.name);
                   const action = t(isWorn ? 'cabinet.takeOff' : 'cabinet.wear');
                   return (
                     <article
@@ -187,7 +212,7 @@ export function KeepsakeCabinet({ preview = false }: { preview?: boolean }) {
                       </div>
                       <div>
                         <h4>{name}</h4>
-                        <p>{t('minigame.weave.source')}</p>
+                        <p>{t(label.source)}</p>
                         <button
                           className="poi-button"
                           aria-label={`${action} ${name}`}

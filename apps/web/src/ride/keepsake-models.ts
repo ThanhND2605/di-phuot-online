@@ -1,4 +1,4 @@
-import { allKeepsakes, WEAVE_KEEPSAKE_ID } from '@phuot/content';
+import { allKeepsakes, THROW_CON_KEEPSAKE_ID, WEAVE_KEEPSAKE_ID } from '@phuot/content';
 import { sanitizeWorn } from '@phuot/shared';
 import {
   BoxGeometry,
@@ -56,15 +56,20 @@ export function createKeepsakeModels(ids: readonly string[]) {
         box('#ffe3a0', 0.025, 0.06, 0.019, 0.1, 0.065, 0.012);
         box('#ffe3a0', 0, -0.085, 0.019, 0.12, 0.025, 0.012);
       }
-    } else if (id === 'moc-khoa-qua-con') {
+    } else if (id === 'moc-khoa-qua-con' || id === THROW_CON_KEEPSAKE_ID) {
+      // Same charm shape; muted ochre palette keeps the two bag charms apart.
+      const du = id === THROW_CON_KEEPSAKE_ID;
       const tether = new BoxGeometry(0.17, 0.012, 0.012);
       tether.rotateY(-0.3);
-      add(tether, '#ffe3a0', -0.08, -0.03, -0.025);
-      add(new TorusGeometry(0.035, 0.008, 4, 8), '#ffe3a0', 0, -0.03);
-      add(new SphereGeometry(0.09, 4, 3), '#e48d9b', 0, -0.17);
-      for (const [i, c] of ['#87c9bf', '#ffe3a0', '#be9bca'].entries())
+      add(tether, du ? '#d8c58f' : '#ffe3a0', -0.08, -0.03, -0.025);
+      add(new TorusGeometry(0.035, 0.008, 4, 8), du ? '#d8c58f' : '#ffe3a0', 0, -0.03);
+      add(new SphereGeometry(0.09, 4, 3), du ? '#c97f6b' : '#e48d9b', 0, -0.17);
+      for (const [i, c] of (du
+        ? ['#7fa89b', '#d8c58f', '#9c86a6']
+        : ['#87c9bf', '#ffe3a0', '#be9bca']
+      ).entries())
         box(c, (i - 1) * 0.045, -0.31, 0, 0.025, 0.17, 0.025);
-      box('#ffe3a0', 0, -0.09, 0, 0.012, 0.08, 0.012);
+      box(du ? '#d8c58f' : '#ffe3a0', 0, -0.09, 0, 0.012, 0.08, 0.012);
     } else if (id === 'vong-tay-chi-mau') {
       for (const [i, c] of ['#e48d9b', '#ffe3a0', '#87c9bf'].entries()) {
         const ring = new TorusGeometry(0.097, 0.014, 4, 12);
@@ -110,9 +115,11 @@ export function createKeepsakeModels(ids: readonly string[]) {
   return {
     items,
     animate(timeS: number, speed: number) {
-      const charm = items.get('moc-khoa-qua-con');
-      if (charm)
-        charm.rotation.z = Math.sin(timeS * 3.4) * (0.06 + Math.min(Math.abs(speed), 12) * 0.009);
+      const swing = Math.sin(timeS * 3.4) * (0.06 + Math.min(Math.abs(speed), 12) * 0.009);
+      for (const id of ['moc-khoa-qua-con', THROW_CON_KEEPSAKE_ID]) {
+        const charm = items.get(id);
+        if (charm) charm.rotation.z = swing;
+      }
     },
     dispose() {
       for (const root of items.values()) {
@@ -152,7 +159,8 @@ export function attachKeepsakes(
         root.rotation.y = sticker === 1 ? Math.PI / 2 : -Math.PI / 2;
       }
       sticker++;
-    } else if (id === 'moc-khoa-qua-con') root.position.set(0.34, 1.55, 0.54);
+    } else if (id === 'moc-khoa-qua-con' || id === THROW_CON_KEEPSAKE_ID)
+      root.position.set(0.34, 1.55, 0.54);
     else if (id === 'khan-tho-cam' || id === WEAVE_KEEPSAKE_ID) root.position.set(0, 1.69, 0.04);
     else if (id === 'vong-tay-chi-mau') {
       wrist.add(root);
