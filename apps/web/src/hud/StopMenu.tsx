@@ -1,6 +1,6 @@
 import { StopQuests } from './StopQuests';
 import { QuestNotice } from './QuestNotice';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { hasQuestCargo, nextStop, SIM_CONSTANTS } from '@phuot/shared';
 import { t } from '../i18n';
 import type { MessageKey } from '../i18n';
@@ -13,7 +13,9 @@ import { PackingMiniGame } from '../minigame/PackingMiniGame';
 import { KhenMiniGame } from '../minigame/KhenMiniGame';
 import { PoundCakeMiniGame } from '../minigame/PoundCakeMiniGame';
 import { ShuttlecockMiniGame } from '../minigame/ShuttlecockMiniGame';
-import type { StopGame } from '../minigame/useEventMiniGame';
+import { DuoInvites } from '../minigame/DuoLobby';
+import type { RhythmStopGame } from '../minigame/useRhythmGame';
+import { getDuoClient } from '../net/duo-client';
 
 export const money = (value: number) =>
   `${new Intl.NumberFormat('vi-VN').format(value)} ${t('poi.currency')}`;
@@ -48,9 +50,7 @@ const buttonGames = {
 type ButtonGameKind = keyof typeof buttonGames;
 type StopGameKind = ButtonGameKind | 'packing';
 // One object per round: the mini game's HUD overlay follows its identity.
-type OpenGame = StopGame & { round: number } & (
-    { kind: ButtonGameKind } | { kind: 'packing'; questId: string }
-  );
+type OpenGame = RhythmStopGame & ({ kind: ButtonGameKind } | { kind: 'packing'; questId: string });
 
 export function StopMenu() {
   // Menus must also update while the simulation is paused and emits no snapshots.
@@ -59,6 +59,7 @@ export function StopMenu() {
   const [toast, setToast] = useState<{ text: string }>();
   const dialog = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const focusMenu = useCallback(() => dialog.current?.focus(), []);
   const menu = snapshot?.menu;
   const [game, setGame] = useState<OpenGame>();
   const playing = game && game.session === snapshot?.session && game.menu === menu;
@@ -230,7 +231,7 @@ export function StopMenu() {
             tabIndex={-1}
             ref={dialog}
           >
-            <QuestNotice inMenu focusMenu={() => dialog.current?.focus()} />
+            <QuestNotice inMenu focusMenu={focusMenu} />
             <div className="poi-heading">
               <h2 id="poi-title">{placeName(menu, locale)}</h2>
               <button
@@ -246,8 +247,26 @@ export function StopMenu() {
             <p>
               {t('poi.wallet')}: {money(sim.moneyVnd)}
             </p>
+            <DuoInvites
+              session={session}
+              focusMenu={focusMenu}
+              onJoin={({ roundId, offer }) => {
+                if (!getDuoClient().accept(roundId)) {
+                  setToast({ text: t('minigame.duo.gone') });
+                  return;
+                }
+                setToast(undefined);
+                setGame({
+                  session,
+                  menu,
+                  kind: offer.gameId,
+                  round: ++rounds.current,
+                  duoRoundId: roundId,
+                });
+              }}
+            />
             <StopQuests
-              focusMenu={() => dialog.current?.focus()}
+              focusMenu={focusMenu}
               onPack={(questId) => {
                 setToast(undefined);
                 setGame({ session, menu, kind: 'packing', questId, round: ++rounds.current });

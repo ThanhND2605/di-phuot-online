@@ -25,6 +25,8 @@ interface Props {
   lanes: readonly RhythmLane[];
   press: RhythmPress | undefined;
   onPress(lane: number): void;
+  /** Nốt của bạn chơi đôi: chỉ để xem, nên không được trông như nốt cần bấm. */
+  partner?: { name: string; owns(index: number): boolean };
   scene: ReactNode;
   score: ReactNode;
 }
@@ -73,11 +75,16 @@ export function RhythmBoard({
   lanes,
   press,
   onPress,
+  partner,
   scene,
   score,
 }: Props) {
   const reduced = useReducedMotion();
-  const latest = verdicts.reduce<RhythmJudgement | null>((last, entry) => entry ?? last, null);
+  const latest = verdicts.reduce<RhythmJudgement | null>(
+    // Dòng phản hồi nói về cú bấm của mình; kết quả của bạn chơi hiện trên nốt của họ.
+    (last, entry, index) => (partner?.owns(index) ? last : (entry ?? last)),
+    null,
+  );
   const pressed = press && elapsedMs - press.atMs < PRESS_SHOWN_MS ? press.lane : undefined;
   const laneWidth = 100 / lanes.length;
 
@@ -119,10 +126,12 @@ export function RhythmBoard({
           {notes.map((note, index) => {
             const leftMs = note.atMs - elapsedMs;
             const verdict = verdicts[index] ?? null;
-            const lingerMs = verdict === 'hit' ? windowMs + HIT_LINGER_MS : LEAD_MS / 2;
+            const theirs = partner?.owns(index) ?? false;
+            const lingerMs = verdict === 'hit' && !theirs ? windowMs + HIT_LINGER_MS : LEAD_MS / 2;
             if (leftMs > LEAD_MS * 1.1 || leftMs < -lingerMs) return null;
             const offsetMs =
-              verdict === 'hit' ? 0 : reduced ? steppedOffset(leftMs, windowMs) : leftMs;
+              // Kết quả của bạn tới trễ theo mạng: để nốt trôi tiếp thay vì giật ngược về vạch.
+              verdict === 'hit' && !theirs ? 0 : reduced ? steppedOffset(leftMs, windowMs) : leftMs;
             return (
               <div
                 key={index}
@@ -131,7 +140,8 @@ export function RhythmBoard({
                 data-index={index}
                 data-lane={note.lane}
                 data-verdict={verdict ?? 'none'}
-                data-now={verdict === null && Math.abs(leftMs) <= windowMs}
+                data-partner={theirs || undefined}
+                data-now={!theirs && verdict === null && Math.abs(leftMs) <= windowMs}
                 style={{
                   left: `${(note.lane + 0.5) * laneWidth}%`,
                   top: `${LINE_PERCENT - offsetMs * PERCENT_PER_MS}%`,
@@ -139,6 +149,7 @@ export function RhythmBoard({
                 }}
               >
                 {verdict === null ? lanes[note.lane]?.mark : verdict === 'hit' ? '✓' : '✗'}
+                {theirs && <span className="rhythm-owner">{partner?.name}</span>}
               </div>
             );
           })}

@@ -165,7 +165,8 @@ export function useEventMiniGame<Board>({
     return () => cancelAnimationFrame(id);
   }, [playing]);
 
-  function start() {
+  /** Ván đôi theo chế độ đã ghi trong lời mời, không theo ô đang chọn trên máy này. */
+  function startWith(easy: boolean) {
     if (round.current) return;
     if (!originIsCurrent(game)) {
       onClose();
@@ -185,6 +186,8 @@ export function useEventMiniGame<Board>({
     hiddenAt.current = document.visibilityState === 'hidden' ? startedAt.current : undefined;
     setView({ phase: 'playing', board: first, elapsedMs: 0, limitMs: ready.limitMs });
   }
+
+  const start = () => startWith(easy);
 
   function skip() {
     const step = skipRound(round.current ?? createRound(config, { easy }));
@@ -208,5 +211,5 @@ export function useEventMiniGame<Board>({
     show(elapsedMs);
   }
 
-  return { view, easy, setEasy, start, skip, update };
+  return { view, easy, setEasy, start, startWith, skip, update };
 }

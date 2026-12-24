@@ -1,29 +1,20 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { useState } from 'react';
 import {
-  advanceRhythm,
   countHits,
-  createRhythm,
   POUND_CAKE_CONFIG,
   poundCakeNotes,
   poundCakeScore,
   poundCakeTiming,
-  pressRhythm,
-  rhythmDone,
   type RhythmJudgement,
 } from '@phuot/shared';
 import { t } from '../i18n';
+import { finalJudged, partnerQuit, verdictsOf } from './duo-round';
 import { MiniGameDialog } from './MiniGameDialog';
-import {
-  PRESS_SHOWN_MS,
-  pressedLane,
-  RhythmBoard,
-  type RhythmLane,
-  type RhythmPress,
-} from './RhythmBoard';
-import { useEventMiniGame, type StopGame } from './useEventMiniGame';
+import { PRESS_SHOWN_MS, RhythmBoard, type RhythmLane } from './RhythmBoard';
+import { useRhythmGame, type RhythmStopGame } from './useRhythmGame';
 
 interface Props {
-  game: StopGame & { round: number };
+  game: RhythmStopGame;
   onClose(message?: string): void;
 }
 
@@ -119,40 +110,27 @@ function MortarScene({ down, progress, verdict }: SceneProps) {
 }
 
 export function PoundCakeMiniGame({ game, onClose }: Props) {
-  const settled = useRef(false);
-  const [press, setPress] = useState<RhythmPress>();
   const [cake, setCake] = useState<'packed' | 'eaten' | null>(null);
-  const { view, easy, setEasy, start, skip, update } = useEventMiniGame({
+  const lanes = cakeLanes();
+  const rhythm = useRhythmGame({
     game,
+    gameId: 'pound-cake',
     config: POUND_CAKE_CONFIG,
-    settled,
-    createBoard: (easy) => createRhythm({ notes: poundCakeNotes(easy), ...poundCakeTiming(easy) }),
-    advanceBoard: advanceRhythm,
-    scoreBoard: (board) => poundCakeScore(board.judged),
-    isComplete: rhythmDone,
+    lanes,
+    // Nhịp giã cố định, không cần hạt giống.
+    notes: (_seed, easy) => poundCakeNotes(easy),
+    timing: poundCakeTiming,
+    score: poundCakeScore,
     placeId: () => game.session.poundCakeMiniGamePlaceId,
     settle: (outcome) => {
       const result = game.session.settlePoundCakeMiniGame(outcome);
       setCake(result.cake);
       return result;
     },
-    // Bỏ qua thì quay lại menu trong im lặng, không có gì để báo.
-    closeMessage: (status) => (status === 'success' ? '' : t('minigame.poundCake.failed')),
+    failed: t('minigame.poundCake.failed'),
     onClose,
   });
-  const lanes = cakeLanes();
-
-  function play(lane: number) {
-    update((board, elapsedMs) => {
-      setPress({ lane, atMs: elapsedMs });
-      return pressRhythm(board, lane, elapsedMs);
-    });
-  }
-
-  function onBoardKeyDown(event: KeyboardEvent<HTMLElement>) {
-    const lane = pressedLane(event, lanes);
-    if (lane !== undefined) play(lane);
-  }
+  const { view, press } = rhythm;
 
   const frameProps = { title: t('minigame.poundCake.title'), icon: '🍡' };
   const instructions = t('minigame.poundCake.instructions').replace(
@@ -176,6 +154,7 @@ export function PoundCakeMiniGame({ game, onClose }: Props) {
         }
         phase="result"
         grade={view.grade}
+        companion={rhythm.companion}
         reward={
           view.rewarded
             ? t(cake === 'packed' ? 'minigame.poundCake.packed' : 'minigame.poundCake.eaten')
@@ -184,45 +163,61 @@ export function PoundCakeMiniGame({ game, onClose }: Props) {
         onContinue={() => onClose()}
       />
     );
+  if (rhythm.waiting)
+    return (
+      <MiniGameDialog
+        {...frameProps}
+        instructions={instructions}
+        phase="waiting"
+        {...rhythm.waiting}
+      />
+    );
   if (view.phase === 'intro')
     return (
       <MiniGameDialog
         {...frameProps}
         instructions={instructions}
         phase="intro"
-        easy={easy}
-        onEasyChange={setEasy}
-        onStart={start}
-        onSkip={skip}
+        {...rhythm.intro}
+        onInvite={rhythm.onInvite}
       />
     );
 
   const { board, elapsedMs } = view;
-  const hits = countHits(board.judged);
+  const { mine, partner } = board;
+  const hits = countHits(finalJudged(board));
 
   return (
     <MiniGameDialog
       {...frameProps}
-      instructions={instructions}
+      instructions={
+        partner ? t('minigame.duo.hint').replaceAll('{name}', () => partner.name) : instructions
+      }
       phase="playing"
+      notice={
+        partner && partnerQuit(board)
+          ? t('minigame.duo.left').replace('{name}', () => partner.name)
+          : undefined
+      }
       limitMs={view.limitMs}
       remainingMs={view.limitMs - elapsedMs}
-      onSkip={skip}
-      onBoardKeyDown={onBoardKeyDown}
+      onSkip={rhythm.skip}
+      onBoardKeyDown={rhythm.onBoardKeyDown}
       board={
         <RhythmBoard
           notes={board.notes}
-          verdicts={board.judged}
-          windowMs={board.windowMs}
+          verdicts={verdictsOf(board)}
+          windowMs={mine.windowMs}
           elapsedMs={elapsedMs}
           lanes={lanes}
           press={press}
-          onPress={play}
+          onPress={rhythm.play}
+          partner={partner && { name: partner.name, owns: (index) => index % 2 !== partner.role }}
           scene={
             <MortarScene
               down={press !== undefined && elapsedMs - press.atMs < PRESS_SHOWN_MS}
               progress={hits / board.notes.length}
-              verdict={board.judged.at(-1)}
+              verdict={mine.judged.at(-1)}
             />
           }
           score={t('minigame.rhythm.score')

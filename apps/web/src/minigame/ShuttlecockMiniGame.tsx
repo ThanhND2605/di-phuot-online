@@ -1,10 +1,5 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
 import {
-  advanceRhythm,
   bestStreak,
-  createRhythm,
-  pressRhythm,
-  rhythmDone,
   SHUTTLECOCK_CONFIG,
   shuttlecockNotes,
   shuttlecockScore,
@@ -13,20 +8,19 @@ import {
   type RhythmNote,
 } from '@phuot/shared';
 import { t } from '../i18n';
+import { confirmedJudged, partnerQuit, upcomingIndex, verdictsOf } from './duo-round';
 import { MiniGameDialog } from './MiniGameDialog';
 import {
   PRESS_SHOWN_MS,
-  pressedLane,
   RhythmBoard,
   useReducedMotion,
   type RhythmLane,
   type RhythmPress,
 } from './RhythmBoard';
-import { roundSeed } from './seed';
-import { useEventMiniGame, type StopGame } from './useEventMiniGame';
+import { useRhythmGame, type RhythmStopGame } from './useRhythmGame';
 
 interface Props {
-  game: StopGame & { round: number };
+  game: RhythmStopGame;
   onClose(message?: string): void;
 }
 
@@ -77,24 +71,26 @@ function Shuttle({ x, y, scale }: { x: number; y: number; scale: number }) {
 }
 
 interface SceneProps {
-  notes: readonly RhythmNote[];
-  judged: readonly RhythmJudgement[];
+  /** Quả sắp tới của bất kỳ ai. */
+  next: RhythmNote | undefined;
+  /** Quả tới là của mình; quả của bạn chơi thì không sáng ô để khỏi bấm nhầm. */
+  yours: boolean;
+  /** Quả mình vừa đỡ được, để cầu bật ngược lại theo cú vung. */
+  returned: RhythmNote | undefined;
   elapsedMs: number;
   press: RhythmPress | undefined;
   reduced: boolean;
 }
 
 /** Cầu bay tới từ tay bạn chơi, trúng thì bật ngược lại; mọi vị trí tính từ đồng hồ ván. */
-function ShuttleScene({ notes, judged, elapsedMs, press, reduced }: SceneProps) {
+function ShuttleScene({ next, yours, returned, elapsedMs, press, reduced }: SceneProps) {
   const swinging = press !== undefined && elapsedMs - press.atMs < PRESS_SHOWN_MS;
   const paddleX = LANE_X[press?.lane ?? 1] ?? LANE_X[1];
-  const next = notes[judged.length];
-  const last = notes[judged.length - 1];
   const returning =
-    judged.at(-1) === 'hit' && last && press && elapsedMs - press.atMs < RETURN_MS
+    returned && press && elapsedMs - press.atMs < RETURN_MS
       ? (elapsedMs - press.atMs) / RETURN_MS
       : undefined;
-  const target = returning === undefined ? next : last;
+  const target = returning === undefined ? next : returned;
   const coming = next ? 1 - (next.atMs - elapsedMs) / FLIGHT_MS : -1;
   const raw = returning === undefined ? Math.min(1, coming) : 1 - returning;
   // Giảm chuyển động: chỉ hiện cầu ở đích sắp tới, không cho bay.
@@ -126,7 +122,7 @@ function ShuttleScene({ notes, judged, elapsedMs, press, reduced }: SceneProps) 
           cy="100"
           rx="26"
           ry="6"
-          fill={next?.lane === index && coming >= 0 ? '#ffe08a' : '#c5d3b3'}
+          fill={yours && next?.lane === index && coming >= 0 ? '#ffe08a' : '#c5d3b3'}
           stroke={colors[index]}
           strokeWidth="2"
         />
@@ -150,37 +146,22 @@ function currentStreak(judged: readonly RhythmJudgement[]) {
 }
 
 export function ShuttlecockMiniGame({ game, onClose }: Props) {
-  const settled = useRef(false);
-  const [press, setPress] = useState<RhythmPress>();
   const reduced = useReducedMotion();
-  const { view, easy, setEasy, start, skip, update } = useEventMiniGame({
+  const lanes = shuttleLanes();
+  const rhythm = useRhythmGame({
     game,
+    gameId: 'shuttlecock',
     config: SHUTTLECOCK_CONFIG,
-    settled,
-    createBoard: (easy) =>
-      createRhythm({ notes: shuttlecockNotes(roundSeed(game), easy), ...shuttlecockTiming(easy) }),
-    advanceBoard: advanceRhythm,
-    scoreBoard: (board) => shuttlecockScore(board.judged),
-    isComplete: rhythmDone,
+    lanes,
+    notes: shuttlecockNotes,
+    timing: shuttlecockTiming,
+    score: shuttlecockScore,
     placeId: () => game.session.shuttlecockMiniGamePlaceId,
     settle: (outcome) => game.session.settleShuttlecockMiniGame(outcome),
-    // Bỏ qua thì quay lại menu trong im lặng, không có gì để báo.
-    closeMessage: (status) => (status === 'success' ? '' : t('minigame.shuttlecock.failed')),
+    failed: t('minigame.shuttlecock.failed'),
     onClose,
   });
-  const lanes = shuttleLanes();
-
-  function play(lane: number) {
-    update((board, elapsedMs) => {
-      setPress({ lane, atMs: elapsedMs });
-      return pressRhythm(board, lane, elapsedMs);
-    });
-  }
-
-  function onBoardKeyDown(event: KeyboardEvent<HTMLElement>) {
-    const lane = pressedLane(event, lanes);
-    if (lane !== undefined) play(lane);
-  }
+  const { view, press } = rhythm;
 
   const frameProps = { title: t('minigame.shuttlecock.title'), icon: '🏸' };
   const instructions = t('minigame.shuttlecock.instructions').replace(
@@ -204,6 +185,7 @@ export function ShuttlecockMiniGame({ game, onClose }: Props) {
         }
         phase="result"
         grade={view.grade}
+        companion={rhythm.companion}
         reward={
           view.rewarded
             ? t('minigame.shuttlecock.reward').replace('{title}', t('minigame.shuttlecock.ace'))
@@ -212,51 +194,72 @@ export function ShuttlecockMiniGame({ game, onClose }: Props) {
         onContinue={() => onClose()}
       />
     );
+  if (rhythm.waiting)
+    return (
+      <MiniGameDialog
+        {...frameProps}
+        instructions={instructions}
+        phase="waiting"
+        {...rhythm.waiting}
+      />
+    );
   if (view.phase === 'intro')
     return (
       <MiniGameDialog
         {...frameProps}
         instructions={instructions}
         phase="intro"
-        easy={easy}
-        onEasyChange={setEasy}
-        onStart={start}
-        onSkip={skip}
+        {...rhythm.intro}
+        onInvite={rhythm.onInvite}
       />
     );
 
   const { board, elapsedMs } = view;
+  const { mine, partner } = board;
+  const next = upcomingIndex(board, elapsedMs);
+  const confirmed = confirmedJudged(board);
 
   return (
     <MiniGameDialog
       {...frameProps}
-      instructions={instructions}
+      instructions={
+        partner ? t('minigame.duo.hint').replaceAll('{name}', () => partner.name) : instructions
+      }
       phase="playing"
+      notice={
+        partner && partnerQuit(board)
+          ? t('minigame.duo.left').replace('{name}', () => partner.name)
+          : undefined
+      }
       limitMs={view.limitMs}
       remainingMs={view.limitMs - elapsedMs}
-      onSkip={skip}
-      onBoardKeyDown={onBoardKeyDown}
+      onSkip={rhythm.skip}
+      onBoardKeyDown={rhythm.onBoardKeyDown}
       board={
         <RhythmBoard
           notes={board.notes}
-          verdicts={board.judged}
-          windowMs={board.windowMs}
+          verdicts={verdictsOf(board)}
+          windowMs={mine.windowMs}
           elapsedMs={elapsedMs}
           lanes={lanes}
           press={press}
-          onPress={play}
+          onPress={rhythm.play}
+          partner={partner && { name: partner.name, owns: (index) => index % 2 !== partner.role }}
           scene={
             <ShuttleScene
-              notes={board.notes}
-              judged={board.judged}
+              next={board.notes[next]}
+              yours={!partner || next % 2 === partner.role}
+              returned={
+                mine.judged.at(-1) === 'hit' ? mine.notes[mine.judged.length - 1] : undefined
+              }
               elapsedMs={elapsedMs}
               press={press}
               reduced={reduced}
             />
           }
           score={t('minigame.shuttlecock.streak')
-            .replace('{current}', String(currentStreak(board.judged)))
-            .replace('{best}', String(bestStreak(board.judged)))}
+            .replace('{current}', String(currentStreak(confirmed)))
+            .replace('{best}', String(bestStreak(confirmed)))}
         />
       }
     />
