@@ -25,4 +25,10 @@ export { poiBuildingCatalog } from './poi-buildings.ts';
 export { stopLandmarks, stopLandmarkSites } from './stop-landmarks.ts';
 
 export { quests, keepsakes } from './quests.ts';
+export {
+  WEAVE_PLACE_ID,
+  WEAVE_KEEPSAKE_ID,
+  miniGameKeepsakes,
+  allKeepsakes,
+} from './minigame-keepsakes.ts';
 export { haGiangSoundZones } from './sound-zones.ts';

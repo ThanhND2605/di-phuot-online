@@ -13,6 +13,7 @@ import {
   ROUTE_CHUNK_LENGTH_M,
   CORN_CONFIG,
   PATCH_CONFIG,
+  WEAVE_CONFIG,
   eat,
 } from '@phuot/shared';
 import {
@@ -31,7 +32,7 @@ import {
   type ApplyChoiceResult,
 } from '@phuot/shared';
 import { loadKeepsakes, addKeepsakes } from '../lib/keepsake-storage';
-import { quests } from '@phuot/content';
+import { quests, WEAVE_KEEPSAKE_ID, WEAVE_PLACE_ID } from '@phuot/content';
 import type { QuestAcceptReason, QuestPlace, QuestReward } from '@phuot/shared';
 import type { StorageResult } from '../lib/passport-storage';
 
@@ -687,6 +688,44 @@ export class SimSession {
         : undefined,
     );
     return { status, rewarded };
+  }
+  get weaveMiniGamePlaceId(): string | undefined {
+    // POI có thể trùng id với điểm dừng, nên phải loại theo loại địa điểm.
+    if (!this.menu || 'osmId' in this.menu || this.menu.id !== WEAVE_PLACE_ID) return undefined;
+    return WEAVE_PLACE_ID;
+  }
+  settleWeaveMiniGame(outcome: RoundOutcome): {
+    status: 'success' | 'unavailable' | 'storageUnavailable';
+    rewarded: boolean;
+  } {
+    const placeId = this.weaveMiniGamePlaceId;
+    if (
+      placeId === undefined ||
+      outcome.gameId !== WEAVE_CONFIG.gameId ||
+      (outcome.type === 'result' &&
+        (outcome.placeId !== placeId || outcome.day !== timeOfDay(this.state.clockMin).day))
+    )
+      return { status: 'unavailable', rewarded: false };
+    if (!this.decideMiniGameReward(outcome)) return { status: 'success', rewarded: false };
+    const failed = { status: 'storageUnavailable', rewarded: false } as const;
+    if (!this.groupPersistent) return failed;
+    try {
+      const owned = (this.storage.loadKeepsakes ?? loadKeepsakes)();
+      // Kho hỏng vẫn ghi lại được; chỉ khi không đọc được mới không đoán quyền sở hữu.
+      if (!owned.ok && owned.reason === 'unavailable') return failed;
+      if (owned.ok && owned.value.includes(WEAVE_KEEPSAKE_ID))
+        return { status: 'success', rewarded: false };
+    } catch {
+      return failed;
+    }
+    if (!this.saveKeepsakes([WEAVE_KEEPSAKE_ID])) {
+      // Đã báo không thưởng thì không giữ nợ, kẻo autosave sau cấp khăn mà không có sổ.
+      this.pendingKeepsakes.delete(WEAVE_KEEPSAKE_ID);
+      return failed;
+    }
+    this.tryClaimMiniGameReward(outcome);
+    this.saveNow();
+    return { status: 'success', rewarded: true };
   }
   private chooseEvent(
     id: string,
