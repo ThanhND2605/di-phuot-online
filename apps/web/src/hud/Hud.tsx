@@ -773,7 +773,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   const photo = useGameStore((s) => Boolean(s?.session.photo));
   const canPhoto = useGameStore((s) => Boolean(s && !s.session.pausedExceptHudOverlay));
   const preparing = useGameStore((s) => s?.preparing);
-  const paused = useGameStore(
+  const pausedExceptMiniGame = useGameStore(
     (s) =>
       s?.session.busChoice ||
       s?.preparing ||
@@ -781,11 +781,13 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
       Boolean(s?.event) ||
       Boolean(s?.session.photo) ||
       Boolean(s?.session.activeCrash) ||
-      Boolean(s?.session.activeRescue) ||
-      Boolean(s?.session.miniGameOpen),
+      Boolean(s?.session.activeRescue),
   );
   // Settling clears the event while the result is still up, so the game gates the HUD itself.
   const miniGame = useGameStore((s) => Boolean(s?.session.miniGameOpen));
+  const paused = pausedExceptMiniGame || miniGame;
+  // A game opened from a stop menu lives inside StopMenu, which therefore has to stay mounted.
+  const eventMiniGame = useGameStore((s) => Boolean(s?.session.miniGameOpen && !s.menu));
   return (
     <div className="hud">
       <p className="brush-hint hud-panel" role="status">
@@ -830,7 +832,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
             </>
           )}
         </div>
-        {!fly && !paused && <StopMenu />}
+        {!fly && !pausedExceptMiniGame && !eventMiniGame && <StopMenu />}
         {room && !preparing && !paused && <TandemHud />}
         {!fly && !preparing && !photo && !cutscene && !miniGame && (
           <div className="hud-pinbar" ref={setPinHost}>

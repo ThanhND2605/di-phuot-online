@@ -7,6 +7,8 @@ import type { MessageKey } from '../i18n';
 import { useLocale } from '../i18n/locale-store';
 import { placeName } from '../i18n/place-name';
 import { useGameStore } from '../state/game-store';
+import { WeaveMiniGame } from '../minigame/WeaveMiniGame';
+import type { StopGame } from '../minigame/useEventMiniGame';
 
 export const money = (value: number) =>
   `${new Intl.NumberFormat('vi-VN').format(value)} ${t('poi.currency')}`;
@@ -38,12 +40,24 @@ export function StopMenu() {
   const dialog = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const menu = snapshot?.menu;
+  const [game, setGame] = useState<StopGame>();
+  const playing = game && game.session === snapshot?.session && game.menu === menu;
+  const weaveButton = useRef<HTMLButtonElement>(null);
+  const returning = useRef(false);
   useEffect(() => {
     if (!menu) return;
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialog.current?.focus();
     return () => opener.current?.focus();
   }, [menu]);
+  // A round belongs to one session and one stop menu; drop it before it can come back.
+  if (game && !playing) setGame(undefined);
+  // The menu is rebuilt after a round, so the button that opened the game is a new node.
+  useEffect(() => {
+    if (game || !returning.current) return;
+    returning.current = false;
+    (weaveButton.current ?? dialog.current)?.focus();
+  }, [game]);
   useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(undefined), 3500);
@@ -52,7 +66,8 @@ export function StopMenu() {
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       const s = useGameStore.getState();
-      if (!s || event.repeat) return;
+      // The mini game owns the keyboard even if focus slipped out of its dialog.
+      if (!s || event.repeat || s.session.miniGameOpen) return;
       if (event.code === 'Escape' && s.menu) {
         event.preventDefault();
         s.session.dismissQuestNotice();
@@ -146,7 +161,17 @@ export function StopMenu() {
           )}
         </div>
       )}
-      {menu && (
+      {playing && (
+        <WeaveMiniGame
+          game={game}
+          onClose={(message) => {
+            returning.current = true;
+            setGame(undefined);
+            if (message) setToast({ text: message });
+          }}
+        />
+      )}
+      {menu && !playing && (
         <div className="poi-backdrop">
           <div
             className="hud-panel poi-menu"
@@ -240,6 +265,23 @@ export function StopMenu() {
                 >
                   {t('poi.rest')} · {economy.scenicRestMinutes} {t('poi.minutes')}
                 </button>
+                {session.weaveMiniGamePlaceId !== undefined && (
+                  <button
+                    type="button"
+                    className="poi-button"
+                    ref={weaveButton}
+                    // Enter still held from "continue" must not reopen the game.
+                    onKeyDown={(event) => {
+                      if (event.repeat && event.key === 'Enter') event.preventDefault();
+                    }}
+                    onClick={() => {
+                      setToast(undefined);
+                      setGame({ session, menu });
+                    }}
+                  >
+                    🧵 {t('minigame.weave.play')}
+                  </button>
+                )}
                 {menu.id === 'ma-pi-leng' && (
                   <button
                     className="poi-button"

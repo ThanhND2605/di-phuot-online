@@ -20,15 +20,30 @@ export interface EventGame {
   event: EventDef;
 }
 
-type SettleStatus = ReturnType<SimSession['settleCornMiniGame']>['status'];
+export interface StopGame {
+  session: SimSession;
+  menu: NonNullable<SimSession['menu']>;
+}
+
+type SettleStatus =
+  | ReturnType<SimSession['settleCornMiniGame']>['status']
+  | ReturnType<SimSession['settleWeaveMiniGame']>['status'];
+
+// A replaced session, event or stop menu must not start, buy, reward or publish over the ride.
+function originIsCurrent(game: EventGame | StopGame) {
+  if (useGameStore.getState()?.session !== game.session) return false;
+  return 'event' in game ? game.session.event === game.event : game.session.menu === game.menu;
+}
 
 interface Options<Board> {
   /** Must keep its identity for the whole round: the HUD overlay follows it. */
-  game: EventGame;
+  game: EventGame | StopGame;
   config: MiniGameConfig;
   /** Set before settling: the event disappears then, but the result screen must stay. */
   settled: RefObject<boolean>;
   createBoard(easy: boolean): Board;
+  /** Time-driven board changes, applied before every frame and player action. */
+  advanceBoard?(board: Board, elapsedMs: number): Board;
   scoreBoard(board: Board): number;
   /** Ends the round at once instead of waiting for the deadline. */
   isComplete?(board: Board): boolean;
@@ -58,6 +73,7 @@ export function useEventMiniGame<Board>({
   config,
   settled,
   createBoard,
+  advanceBoard,
   scoreBoard,
   isComplete,
   placeId,
@@ -87,8 +103,7 @@ export function useEventMiniGame<Board>({
 
   function finish(outcome: RoundOutcome) {
     if (settled.current) return;
-    // A replaced session must not buy, reward or publish itself over the current ride.
-    if (useGameStore.getState()?.session !== game.session || game.session.event !== game.event) {
+    if (!originIsCurrent(game)) {
       onClose();
       return;
     }
@@ -112,6 +127,7 @@ export function useEventMiniGame<Board>({
     frame.current = () => {
       if (!round.current) return;
       const elapsedMs = elapsed();
+      if (advanceBoard) board.current = advanceBoard(board.current as Board, elapsedMs);
       const step = advanceRound(round.current, {
         elapsedMs,
         score: scoreBoard(board.current as Board),
@@ -132,6 +148,10 @@ export function useEventMiniGame<Board>({
 
   function start() {
     if (round.current) return;
+    if (!originIsCurrent(game)) {
+      onClose();
+      return;
+    }
     const place = placeId();
     if (place === undefined) {
       onClose(closeMessage('unavailable'));
@@ -156,7 +176,8 @@ export function useEventMiniGame<Board>({
   function update(change: (board: Board, elapsedMs: number) => Board) {
     if (!playing) return;
     const elapsedMs = elapsed();
-    board.current = change(board.current as Board, elapsedMs);
+    const current = board.current as Board;
+    board.current = change(advanceBoard?.(current, elapsedMs) ?? current, elapsedMs);
     // A late action is left to the frame loop, so the deadline always wins.
     if (round.current && elapsedMs < round.current.limitMs && isComplete?.(board.current)) {
       const step = finishRound(round.current, scoreBoard(board.current));
