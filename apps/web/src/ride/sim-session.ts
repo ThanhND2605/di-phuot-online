@@ -23,6 +23,8 @@ import {
   POUND_CAKE_CONFIG,
   SHUTTLECOCK_CONFIG,
   miniGameTitles,
+  HERD_CONFIG,
+  BOAT_CONFIG,
 } from '@phuot/shared';
 import {
   acceptQuest as acceptQuestLog,
@@ -53,6 +55,9 @@ import {
   POUND_CAKE_PLACE_IDS,
   SHUTTLECOCK_PLACE_IDS,
   SHUTTLECOCK_SEASON_ID,
+  HERD_EVENT_ID,
+  HERD_KEEPSAKE_ID,
+  BOAT_PLACE_ID,
 } from '@phuot/content';
 import type { QuestAcceptReason, QuestPlace, QuestReward } from '@phuot/shared';
 import type { StorageResult } from '../lib/passport-storage';
@@ -235,6 +240,9 @@ const PASSPORT_DEV_PARAMS = [
   'crash',
   'speed',
 ] as const;
+
+// Sự kiện dọc đường có trò chơi nhỏ đi kèm; chỉ những sự kiện này cần chốt ô đường.
+const MINI_GAME_EVENT_IDS: readonly string[] = ['corn-seller', 'flat-tyre', HERD_EVENT_ID];
 
 // Ba trò nhịp không đụng kho nên không có 'storageUnavailable'.
 interface RhythmSettlement {
@@ -620,9 +628,7 @@ export class SimSession {
     this.event = this.pendingEvents.shift();
     // Ô được chốt đúng lúc sự kiện mở; xe đi tiếp không được kéo ô sang chỗ khác.
     this.miniGameAnchorPlaceId =
-      this.event?.id === 'corn-seller' || this.event?.id === 'flat-tyre'
-        ? this.roadCellAtRide()
-        : undefined;
+      this.event && MINI_GAME_EVENT_IDS.includes(this.event.id) ? this.roadCellAtRide() : undefined;
     this.ride.speedMps = 0;
   }
   setForecast(forecast: Forecast | null, status: 'used' | 'fallback') {
@@ -859,6 +865,47 @@ export class SimSession {
     if (!this.tryClaimMiniGameReward(outcome)) return { status: 'success', rewarded: false };
     this.saveNow();
     return { status: 'success', rewarded: true };
+  }
+  get herdMiniGamePlaceId(): string | undefined {
+    return this.event?.id === HERD_EVENT_ID ? this.miniGameAnchorPlaceId : undefined;
+  }
+  settleHerdMiniGame(outcome: RoundOutcome): RhythmSettlement & { keepsake: boolean } {
+    const placeId = this.herdMiniGamePlaceId;
+    if (!this.outcomeFits(outcome, placeId, HERD_CONFIG.gameId))
+      return { status: 'unavailable', rewarded: false, keepsake: false };
+    let rewarded = false;
+    let keepsake = false;
+    const status = this.chooseEvent('cho', (waited) => {
+      rewarded = this.tryClaimMiniGameReward(outcome);
+      if (!rewarded) return waited;
+      // Bát nước mời luôn có; kho kỷ vật lỗi chỉ làm mất chiếc chuông chứ không mất cả lượt.
+      keepsake = this.grantKeepsake(HERD_KEEPSAKE_ID) === 'granted';
+      return eat(waited, { satiety: 0, hydration: 15, stamina: 0, specialty: false });
+    });
+    return { status: status === 'success' ? 'success' : 'unavailable', rewarded, keepsake };
+  }
+  get boatMiniGamePlaceId(): string | undefined {
+    return this.stopMenuIn([BOAT_PLACE_ID]);
+  }
+  get canPlayBoatMiniGame(): boolean {
+    return (
+      this.boatMiniGamePlaceId !== undefined &&
+      this.state.moneyVnd >= this.content.economy.nhoQueBoatVnd
+    );
+  }
+  // Tự chèo vẫn là một chuyến thuyền: bỏ qua hay chơi dở đều đi trọn chuyến như bấm nút thường.
+  settleBoatMiniGame(outcome: RoundOutcome): {
+    status: 'success' | 'unavailable' | 'insufficientFunds';
+    rewarded: boolean;
+  } {
+    const placeId = this.boatMiniGamePlaceId;
+    if (!this.outcomeFits(outcome, placeId, BOAT_CONFIG.gameId))
+      return { status: 'unavailable', rewarded: false };
+    if (!this.canPlayBoatMiniGame) return { status: 'insufficientFunds', rewarded: false };
+    if (this.boat() !== 'success') return { status: 'unavailable', rewarded: false };
+    const rewarded = this.tryClaimMiniGameReward(outcome);
+    this.saveNow();
+    return { status: 'success', rewarded };
   }
   get tripTitles(): readonly string[] {
     return miniGameTitles(this.miniGameClaims);

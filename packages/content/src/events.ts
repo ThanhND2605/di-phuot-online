@@ -219,6 +219,24 @@ export const eventDefs = parseEventDefs([
     ],
   },
   {
+    id: 'dan-de-qua-duong',
+    // tại sao: mùa nước đổ đã có trâu qua đường, thêm dê nữa thì hai sự kiện giống hệt nhau.
+    seasons: ['hoa-dao', 'he-lua-xanh', 'lua-chin', 'tam-giac-mach', 'hoa-cai'],
+    trigger: { kind: 'random' },
+    weight: 2,
+    maxPerTrip: 2,
+    choices: [
+      { id: 'cho', effects: [{ type: 'wait', minutes: 10, activity: 'resting' }] },
+      {
+        id: 'dat-xe',
+        effects: [
+          { type: 'wait', minutes: 5, activity: 'idle' },
+          { type: 'stamina', delta: -5 },
+        ],
+      },
+    ],
+  },
+  {
     id: 'sat-lo-nho',
     seasons: ['he-lua-xanh'],
     trigger: { kind: 'random' },

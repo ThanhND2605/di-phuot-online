@@ -1,5 +1,5 @@
 import { parseKeepsakes } from '@phuot/shared';
-import { KHEN_KEEPSAKE_ID } from './minigame-places.ts';
+import { HERD_KEEPSAKE_ID, KHEN_KEEPSAKE_ID } from './minigame-places.ts';
 import { keepsakes } from './quests.ts';
 
 export const WEAVE_PLACE_ID = 'cong-troi-quan-ba';
@@ -13,6 +13,7 @@ export const miniGameKeepsakes = parseKeepsakes([
   { id: WEAVE_KEEPSAKE_ID, kind: 'neck' },
   { id: THROW_CON_KEEPSAKE_ID, kind: 'bag-charm' },
   { id: KHEN_KEEPSAKE_ID, kind: 'bag-charm' },
+  { id: HERD_KEEPSAKE_ID, kind: 'bag-charm' },
 ]);
 
 // Danh mục tổng cho tủ và đồ đeo; parse lại để ID trùng giữa hai nguồn bị chặn ngay.
