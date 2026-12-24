@@ -1,7 +1,8 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { haGiangNetwork, haGiangPois, haGiangRoute } from '@phuot/content';
 import { poiSegmentId, type SeasonId } from '@phuot/shared';
 import { vi } from '../src/i18n/vi';
+import { freezeClock } from './freeze-clock';
 
 const storePath = '/src/state/game-store.ts';
 
@@ -167,3 +168,122 @@ export async function expectFitsPhone(page: Page) {
 
 /** Mỗi ca chơi nhịp mất vài trăm bước đồng hồ trên máy render phần mềm, nên cần hạn dài. */
 export const slowCase = () => test.setTimeout(240_000);
+
+const duoPath = '/src/net/duo-client.ts';
+const PAIRED_STEP_MS = 50;
+
+/** Đóng băng đồng hồ cả hai trang trước khi ván bắt đầu, để giờ ván chỉ chạy khi test cho chạy. */
+export const freezeClocks = (pages: Page[]) => Promise.all(pages.map((page) => freezeClock(page)));
+
+/** Trả đồng hồ về chạy thật để các bước sau ván (đóng hộp thoại, mở lại menu) không bị kẹt. */
+export const resumeClocks = (pages: Page[]) =>
+  Promise.all(pages.map((page) => page.clock.resume()));
+
+export interface PairedOptions {
+  /** Số lần bấm tối đa của từng trang (cùng thứ tự với pages); thiếu là bấm hết ván. */
+  limits?: number[];
+}
+
+/**
+ * Chơi ván đôi bằng hai đồng hồ đóng băng, mỗi bước tiến cả hai một lượng nhỏ rồi bấm nốt đang "đúng lúc"
+ * ở trang có nốt của mình. Bấm xong phải chờ kết quả hiện ra, và bạn nhận được kết quả đó, rồi mới tiến
+ * tiếp: tin giữa hai tab đi qua BroadcastChannel thật nên không có gì ép nó tới kịp theo FPS.
+ * Dừng khi mọi trang đã hiện kết quả, hoặc ngay khi một trang có giới hạn bấm đủ số lần.
+ * Trả về số lần bấm của từng trang.
+ */
+export async function playPaired(pages: Page[], { limits = [] }: PairedOptions = {}) {
+  const pressed = pages.map(() => 0);
+  const hits = pages.map(() => 0);
+  const done = pages.map(() => false);
+  for (let elapsed = 0; elapsed < 120_000; elapsed += PAIRED_STEP_MS) {
+    await Promise.all(pages.map((page) => page.clock.runFor(PAIRED_STEP_MS)));
+    for (const [seat, page] of pages.entries()) {
+      if (done[seat]) continue;
+      const board = await page.evaluate(() => {
+        if (document.querySelector('.minigame-result')) return { result: true as const };
+        const note = document.querySelector<HTMLElement>(
+          '[data-testid=rhythm-note][data-now=true]',
+        );
+        const rhythm = document.querySelector<HTMLElement>('.rhythm');
+        if (!note || !rhythm) return { result: false as const };
+        return {
+          result: false as const,
+          index: note.dataset.index!,
+          lane: Number(note.dataset.lane),
+          lanes: Number(rhythm.dataset.lanes),
+        };
+      });
+      if (board.result) {
+        done[seat] = true;
+        continue;
+      }
+      if (board.index === undefined || pressed[seat]! >= (limits[seat] ?? Infinity)) continue;
+      const code = laneKeys[board.lanes === 1 ? 'poundCake' : 'shuttlecock'][board.lane]!;
+      await page.evaluate((code) => {
+        document
+          .querySelector('.minigame-board')!
+          .dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true }));
+      }, code);
+      pressed[seat]!++;
+      const verdict = await pollVerdict(page, board.index);
+      if (verdict === 'hit') hits[seat]!++;
+      // Kết quả của mình phải tới máy bạn trước khi đồng hồ tiến tiếp, kẻo bạn chấm nốt này là trượt.
+      if (verdict === 'hit' && pages.length > 1)
+        for (const other of pages.filter((_, index) => index !== seat))
+          await expect
+            .poll(
+              () =>
+                other.evaluate(async (path) => {
+                  const { getDuoClient }: typeof import('../src/net/duo-client') = await import(
+                    path
+                  );
+                  const phase = getDuoClient().getState()?.phase;
+                  return phase?.kind === 'playing'
+                    ? phase.theirs.filter((entry) => entry === 'hit').length
+                    : -1;
+                }, duoPath),
+              { timeout: 30_000 },
+            )
+            .toBeGreaterThanOrEqual(hits[seat]!);
+      if (pressed[seat]! >= (limits[seat] ?? Infinity)) return pressed;
+    }
+    if (done.every(Boolean)) return pressed;
+  }
+  throw new Error('Ván đôi không kết thúc sau 120 giây giờ ván');
+}
+
+async function pollVerdict(page: Page, index: string) {
+  let verdict = 'none';
+  await expect
+    .poll(
+      async () => {
+        verdict = await page.evaluate(
+          (index) =>
+            // Nốt cuối làm bảng đóng ngay trong lúc bấm, nên không còn nốt nào để đọc: coi như đã xong.
+
+            document.querySelector<HTMLElement>(`[data-testid=rhythm-note][data-index="${index}"]`)
+              ?.dataset.verdict ?? (document.querySelector('.rhythm') ? 'none' : 'closed'),
+          index,
+        );
+        return verdict;
+      },
+      { timeout: 30_000 },
+    )
+    .not.toBe('none');
+  return verdict;
+}
+
+/**
+ * Đồng hồ đóng băng thì bảng không vẽ lại, nên thay đổi do tin của bạn (rời ván) chỉ hiện sau một khung hình.
+ * Tiến từng khung nhỏ cho tới khi phần tử xuất hiện, thay vì chờ giờ thật.
+ */
+export const showAfterFrames = (page: Page, target: Locator) =>
+  expect
+    .poll(
+      async () => {
+        await page.clock.runFor(16);
+        return target.count();
+      },
+      { timeout: 15_000 },
+    )
+    .toBeGreaterThan(0);

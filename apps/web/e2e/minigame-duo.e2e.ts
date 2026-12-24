@@ -3,7 +3,11 @@ import { POUND_CAKE_PLACE_IDS, SHUTTLECOCK_PLACE_IDS } from '@phuot/content';
 import { vi } from '../src/i18n/vi';
 import {
   expectNoErrors,
+  freezeClocks,
   openPlace,
+  playPaired,
+  resumeClocks,
+  showAfterFrames,
   startTrip,
   stubExternal,
   watchErrors,
@@ -20,12 +24,14 @@ test.beforeEach(() => test.setTimeout(300_000));
 /**
  * Hai tab cùng một cửa sổ: ?net=local nối chúng bằng BroadcastChannel, không cần Supabase.
  */
-async function startGroup(host: Page, context: BrowserContext) {
+async function startGroup(host: Page, context: BrowserContext, fakeClock = false) {
   await stubExternal(context);
   const guest = await context.newPage();
   for (const page of [host, guest]) {
     watchErrors(page);
     await page.setViewportSize({ width: 1280, height: 720 });
+    // Ca chơi nhịp tự lái đồng hồ nên cần bản giả từ đầu; các ca khác dùng giờ thật.
+    if (fakeClock) await page.clock.install();
     await page.goto('/?net=local');
     await page.getByRole('button', { name: vi['group.entry'] }).click();
   }
@@ -54,39 +60,6 @@ async function startGroup(host: Page, context: BrowserContext) {
   return guest;
 }
 
-/**
- * Người chơi tự động chạy trong trang: qua CDP thì độ trễ lớn hơn cả cửa sổ chấm.
- * Vẫn chỉ bấm khi nốt hiện "đúng lúc" trong DOM, nên không phụ thuộc hạt giống hay đồng hồ.
- */
-async function autoplay(page: Page, limit = Infinity) {
-  await page.evaluate((limit) => {
-    const w = window as unknown as { __presses: number; __timer: number };
-    window.clearInterval(w.__timer);
-    w.__presses = 0;
-    const seen = new Set<string>();
-    const codes: Record<number, string[]> = { 1: ['Space'], 3: ['KeyA', 'KeyS', 'KeyD'] };
-    w.__timer = window.setInterval(() => {
-      const note = document.querySelector<HTMLElement>('[data-testid=rhythm-note][data-now=true]');
-      const board = document.querySelector('.minigame-board');
-      const rhythm = document.querySelector<HTMLElement>('.rhythm');
-      if (!note || !board || !rhythm || seen.has(note.dataset.index!) || w.__presses >= limit)
-        return;
-      seen.add(note.dataset.index!);
-      w.__presses++;
-      board.dispatchEvent(
-        new KeyboardEvent('keydown', {
-          code: codes[Number(rhythm.dataset.lanes)]![Number(note.dataset.lane)],
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
-    }, 5);
-  }, limit);
-}
-
-const presses = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __presses?: number }).__presses ?? 0);
-
 const inviteCard = (page: Page) => page.getByTestId('duo-invite');
 const named = (page: Page, key: 'minigame.duo.invite' | 'minigame.duo.cancel') =>
   page.getByRole('button', { name: vi[key] });
@@ -110,7 +83,7 @@ test('pound cake: invite, cancel, accept, both win and play again', async ({
   page: host,
   context,
 }) => {
-  const guest = await startGroup(host, context);
+  const guest = await startGroup(host, context, true);
   const place = POUND_CAKE_PLACE_IDS[0]!;
   for (const page of [host, guest]) await openPlace(page, place);
 
@@ -126,11 +99,12 @@ test('pound cake: invite, cancel, accept, both win and play again', async ({
 
   await named(host, 'minigame.duo.invite').click();
   await expect(inviteCard(guest)).toBeVisible();
-  await autoplay(host);
-  await autoplay(guest);
+  // Đóng băng trước khi nhận lời để ván bắt đầu ở giờ 0, không phụ thuộc máy render nhanh hay chậm.
+  await freezeClocks([host, guest]);
   await inviteCard(guest).getByRole('button', { name: vi['minigame.duo.join'] }).click();
   for (const page of [host, guest]) await expect(page.locator('.rhythm')).toBeVisible();
   await expect(guest.getByRole('dialog')).toHaveAccessibleName(vi['minigame.poundCake.title']);
+  const played = await playPaired([host, guest]);
 
   for (const [page, friend] of [
     [host, GUEST],
@@ -142,11 +116,9 @@ test('pound cake: invite, cancel, accept, both win and play again', async ({
     await expect(result).toContainText(vi['minigame.duo.together'].replace('{name}', friend));
     await expect(result).toContainText(vi['minigame.poundCake.packed']);
   }
-  // Mỗi người đã bấm đúng nốt của mình và chỉ nốt của mình (nốt chẵn/lẻ).
-  // Máy render chậm có thể lỡ một hai nốt; "Khéo quá!" ở trên đã đòi ít nhất 16 nốt trúng.
-  const total = (await presses(host)) + (await presses(guest));
-  expect(total).toBeGreaterThanOrEqual(16);
-  expect(total).toBeLessThanOrEqual(20);
+  // Mỗi người bấm đúng nốt của mình và chỉ nốt của mình (nốt chẵn/lẻ): đồng hồ giả không lỡ nốt nào.
+  expect(played[0]! + played[1]!).toBe(20);
+  await resumeClocks([host, guest]);
 
   for (const page of [host, guest])
     await page.getByRole('button', { name: vi['minigame.continue'] }).click();
@@ -161,7 +133,7 @@ test('shuttlecock: a friend leaving mid-round lets the other finish alone', asyn
   page: host,
   context,
 }) => {
-  const guest = await startGroup(host, context);
+  const guest = await startGroup(host, context, true);
   const place = SHUTTLECOCK_PLACE_IDS[0]!;
   for (const page of [host, guest]) await openPlace(page, place);
 
@@ -170,19 +142,15 @@ test('shuttlecock: a friend leaving mid-round lets the other finish alone', asyn
   await expect(inviteCard(guest)).toContainText(
     vi['minigame.duo.offer.shuttlecock'].replace('{name}', HOST),
   );
-  await autoplay(host);
-  await autoplay(guest, 2);
+  await freezeClocks([host, guest]);
   await inviteCard(guest).getByRole('button', { name: vi['minigame.duo.join'] }).click();
   for (const page of [host, guest]) await expect(page.locator('.rhythm')).toBeVisible();
 
-  // Chờ tới khi máy chủ ván thật sự thấy kết quả nốt của bạn rồi mới rời: lúc đó mới là "giữa ván".
-  await expect.poll(() => presses(guest), { timeout: 60_000 }).toBe(2);
-  await expect(
-    host
-      .locator('[data-testid=rhythm-note][data-partner][data-verdict]:not([data-verdict=none])')
-      .first(),
-  ).toBeVisible({ timeout: 30_000 });
+  // Chơi tới khi khách đã bấm 2 nốt và máy chủ ván nhận được kết quả của họ (playPaired chờ việc đó): lúc đó mới là "giữa ván".
+  const [, guestPressed] = await playPaired([host, guest], { limits: [Infinity, 2] });
+  expect(guestPressed).toBe(2);
   await guest.getByRole('button', { name: vi['minigame.skip'] }).click();
+  await showAfterFrames(host, host.locator('.minigame-notice'));
   await expect(host.locator('.minigame-notice')).toContainText(
     vi['minigame.duo.left'].replace('{name}', GUEST),
   );
@@ -195,7 +163,9 @@ test('shuttlecock: a friend leaving mid-round lets the other finish alone', asyn
 
   // Người ở lại nhận luôn các quả còn lại của bạn nên vẫn đủ chuỗi để có danh hiệu.
   await expect(partnerNotes(host)).toHaveCount(0);
-  await expect(host.locator('.minigame-result')).toBeVisible({ timeout: 90_000 });
+  await playPaired([host]);
+  await resumeClocks([host, guest]);
+  await expect(host.locator('.minigame-result')).toBeVisible();
   await expect(host.locator('.minigame-result')).toContainText(vi['minigame.grade.good']);
   await host.getByRole('button', { name: vi['minigame.continue'] }).click();
   await expect(host.getByRole('dialog')).not.toHaveAccessibleName(vi['minigame.shuttlecock.title']);
@@ -267,29 +237,33 @@ test('shuttlecock: the guest takes over when the host leaves, plays every note a
   page: host,
   context,
 }) => {
-  const guest = await startGroup(host, context);
+  const guest = await startGroup(host, context, true);
   const place = SHUTTLECOCK_PLACE_IDS[0]!;
   for (const page of [host, guest]) await openPlace(page, place);
 
   await openIntro(host, 'shuttlecock');
   await named(host, 'minigame.duo.invite').click();
-  await autoplay(host, 2);
-  await autoplay(guest);
+  await expect(inviteCard(guest)).toBeVisible();
+  await freezeClocks([host, guest]);
   await inviteCard(guest).getByRole('button', { name: vi['minigame.duo.join'] }).click();
   for (const page of [host, guest]) await expect(page.locator('.rhythm')).toBeVisible();
 
-  await expect.poll(() => presses(host), { timeout: 60_000 }).toBe(2);
+  const [hostPressed] = await playPaired([host, guest], { limits: [2, Infinity] });
+  expect(hostPressed).toBe(2);
   await host.getByRole('button', { name: vi['minigame.skip'] }).click();
+  await showAfterFrames(guest, guest.locator('.minigame-notice'));
   await expect(guest.locator('.minigame-notice')).toContainText(
     vi['minigame.duo.left'].replace('{name}', HOST),
   );
   await expect(partnerNotes(guest)).toHaveCount(0);
 
+  const guestPressed = (await playPaired([guest]))[0]!;
+  await resumeClocks([host, guest]);
   const result = guest.locator('.minigame-result');
-  await expect(result).toBeVisible({ timeout: 90_000 });
+  await expect(result).toBeVisible();
   await expect(result).toContainText(vi['minigame.grade.good']);
   await expect(result).toContainText(vi['minigame.shuttlecock.ace']);
   // Riêng phần của mình chỉ có 10 nốt: bấm nhiều hơn thế nghĩa là đã đánh thay thật.
-  expect(await presses(guest)).toBeGreaterThan(10);
+  expect(guestPressed).toBeGreaterThan(10);
   for (const page of [host, guest]) expectNoErrors(page);
 });
