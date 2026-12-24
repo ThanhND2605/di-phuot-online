@@ -9,6 +9,7 @@ import { placeName } from '../i18n/place-name';
 import { useGameStore } from '../state/game-store';
 import { WeaveMiniGame } from '../minigame/WeaveMiniGame';
 import { ThrowConMiniGame } from '../minigame/ThrowConMiniGame';
+import { PackingMiniGame } from '../minigame/PackingMiniGame';
 import type { StopGame } from '../minigame/useEventMiniGame';
 
 export const money = (value: number) =>
@@ -33,9 +34,11 @@ const results: Record<string, MessageKey> = {
   unavailable: 'poi.unavailable',
   backward: 'poi.unavailable',
 };
-type StopGameKind = 'weave' | 'throw-con';
+type StopGameKind = 'weave' | 'throw-con' | 'packing';
 // One object per round: the mini game's HUD overlay follows its identity.
-type OpenGame = StopGame & { kind: StopGameKind };
+type OpenGame = StopGame & { round: number } & (
+    { kind: 'weave' | 'throw-con' } | { kind: 'packing'; questId: string }
+  );
 
 export function StopMenu() {
   // Menus must also update while the simulation is paused and emits no snapshots.
@@ -49,6 +52,8 @@ export function StopMenu() {
   const playing = game && game.session === snapshot?.session && game.menu === menu;
   const gameButtons = useRef<Partial<Record<StopGameKind, HTMLButtonElement | null>>>({});
   const returning = useRef<StopGameKind>(undefined);
+  // The clock stands still in a menu, so only a round counter makes each game a fresh puzzle.
+  const rounds = useRef(0);
   useEffect(() => {
     if (!menu) return;
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -175,6 +180,12 @@ export function StopMenu() {
       {playing &&
         (game.kind === 'weave' ? (
           <WeaveMiniGame game={game} onClose={(message) => closeGame(game.kind, message)} />
+        ) : game.kind === 'packing' ? (
+          <PackingMiniGame
+            game={game}
+            questId={game.questId}
+            onClose={(message) => closeGame(game.kind, message)}
+          />
         ) : (
           <ThrowConMiniGame game={game} onClose={(message) => closeGame(game.kind, message)} />
         ))}
@@ -204,7 +215,13 @@ export function StopMenu() {
             <p>
               {t('poi.wallet')}: {money(sim.moneyVnd)}
             </p>
-            <StopQuests focusMenu={() => dialog.current?.focus()} />
+            <StopQuests
+              focusMenu={() => dialog.current?.focus()}
+              onPack={(questId) => {
+                setToast(undefined);
+                setGame({ session, menu, kind: 'packing', questId, round: ++rounds.current });
+              }}
+            />
             {'osmId' in menu ? (
               <>
                 {ownsBike && menu.kind === 'fuel' && (
@@ -293,7 +310,7 @@ export function StopMenu() {
                         }}
                         onClick={() => {
                           setToast(undefined);
-                          setGame({ session, menu, kind });
+                          setGame({ session, menu, kind, round: ++rounds.current });
                         }}
                       >
                         {icon} {t(label)}

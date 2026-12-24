@@ -891,4 +891,33 @@ export const en: Record<keyof typeof vi, string> = {
   'minigame.throwCon.noReward': 'Tossing finished, with no new reward this time.',
   'minigame.throwCon.saveFailed': 'The con ball could not be saved. Please try again.',
   'minigame.throwCon.failed': 'Con tossing is not available right now',
+  'minigame.packing.title': 'Pack the bike',
+  'minigame.packing.instructions':
+    'Stack each item on the rear rack so both sides balance: ← → (A/D) move, ↑ (W) rotate, Space to place. Skipping still accepts the quest as usual, just without the packing bonus.',
+  'minigame.packing.round': 'Item {current}/{total}',
+  'minigame.packing.left': 'Left',
+  'minigame.packing.right': 'Right',
+  'minigame.packing.rotate': 'Rotate',
+  'minigame.packing.place': 'Place',
+  'minigame.packing.view': 'Seen from behind the bike',
+  'minigame.packing.landing': 'It will land here',
+  'minigame.packing.tooHigh': 'Too tall here, so this item would be left behind.',
+  'minigame.packing.dropped': 'Left behind, too tall: {names}',
+  'minigame.packing.size.small': 'Small',
+  'minigame.packing.size.bulky': 'Bulky',
+  'minigame.packing.balance.none': 'Nothing placed yet',
+  'minigame.packing.balance.balanced': 'Balanced',
+  'minigame.packing.balance.slight.left': 'Slightly left',
+  'minigame.packing.balance.slight.right': 'Slightly right',
+  'minigame.packing.balance.heavy.left': 'Far too far left',
+  'minigame.packing.balance.heavy.right': 'Far too far right',
+  'minigame.packing.acceptedBonus':
+    'You accepted the quest. The pay and the packing bonus come when you deliver the cargo.',
+  'minigame.packing.acceptedPlain':
+    'You accepted the quest. No packing bonus this time; the pay comes when you deliver the cargo.',
+  'minigame.packing.reward': 'An extra {amount} on the pay, paid on delivery',
+  'questUi.packing': 'Pack the bike myself',
+  'questUi.packingHint':
+    'Pack it well for a chance at an extra {amount} on delivery (once per place per day).',
+  'questUi.packingBonus': 'Includes {amount} for neat packing.',
 };

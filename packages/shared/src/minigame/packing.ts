@@ -146,7 +146,8 @@ export function dropPacking(state: PackingState, elapsedMs: number): PackingStat
   };
 }
 
-export function packingImbalance(state: PackingState): number | null {
+/** Độ lệch trọng tâm so với giữa giá, tính theo cột: âm là nặng bên trái. */
+export function packingOffset(state: PackingState): number | null {
   if (state.placed.length === 0) return null;
   let kg = 0;
   let moment = 0;
@@ -155,7 +156,12 @@ export function packingImbalance(state: PackingState): number | null {
     moment += weightKg * (column + width / 2);
   }
   // Trừ trước khi chia để biên dung sai không lệch vì làm tròn.
-  return Math.abs(moment - MIDDLE * kg) / kg;
+  return (moment - MIDDLE * kg) / kg;
+}
+
+export function packingImbalance(state: PackingState): number | null {
+  const offset = packingOffset(state);
+  return offset === null ? null : Math.abs(offset);
 }
 
 export function packingScore(state: PackingState): number {

@@ -11,11 +11,11 @@ import {
 } from '@phuot/shared';
 import { t } from '../i18n';
 import { MiniGameDialog } from './MiniGameDialog';
-import { seedFor } from './seed';
+import { roundSeed } from './seed';
 import { useEventMiniGame, type StopGame } from './useEventMiniGame';
 
 interface Props {
-  game: StopGame;
+  game: StopGame & { round: number };
   onClose(message?: string): void;
 }
 
@@ -44,11 +44,7 @@ export function WeaveMiniGame({ game, onClose }: Props) {
     createBoard: (easy) =>
       createWeave({
         easy,
-        patterns: weavePatterns(
-          seedFor(
-            `${game.session.seed}:${game.menu.id}:${Math.floor(game.session.state.clockMin)}`,
-          ),
-        ),
+        patterns: weavePatterns(roundSeed(game)),
       }),
     advanceBoard: advanceWeave,
     scoreBoard: weaveScore,

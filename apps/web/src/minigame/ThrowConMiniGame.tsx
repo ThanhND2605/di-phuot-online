@@ -12,11 +12,11 @@ import {
 } from '@phuot/shared';
 import { t } from '../i18n';
 import { MiniGameDialog } from './MiniGameDialog';
-import { seedFor } from './seed';
+import { roundSeed } from './seed';
 import { useEventMiniGame, type StopGame } from './useEventMiniGame';
 
 interface Props {
-  game: StopGame;
+  game: StopGame & { round: number };
   onClose(message?: string): void;
 }
 
@@ -75,11 +75,7 @@ export function ThrowConMiniGame({ game, onClose }: Props) {
     createBoard: (easy) =>
       createThrowCon({
         easy,
-        throws: throwConThrows(
-          seedFor(
-            `${game.session.seed}:${game.menu.id}:${Math.floor(game.session.state.clockMin)}`,
-          ),
-        ),
+        throws: throwConThrows(roundSeed(game)),
       }),
     scoreBoard: throwConScore,
     isComplete: (board) => board.phase === 'done',

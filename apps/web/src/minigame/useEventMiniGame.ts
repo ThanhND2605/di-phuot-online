@@ -27,7 +27,8 @@ export interface StopGame {
 
 type SettleStatus =
   | ReturnType<SimSession['settleCornMiniGame']>['status']
-  | ReturnType<SimSession['settleWeaveMiniGame']>['status'];
+  | ReturnType<SimSession['settleWeaveMiniGame']>['status']
+  | ReturnType<SimSession['settlePackingMiniGame']>['status'];
 
 // A replaced session, event or stop menu must not start, buy, reward or publish over the ride.
 function originIsCurrent(game: EventGame | StopGame) {
@@ -98,8 +99,23 @@ export function useEventMiniGame<Board>({
     };
   }, [game]);
 
+  // A hidden tab stops RAF but not performance.now(), so the round clock is frozen while hidden.
+  const hiddenAt = useRef<number>(undefined);
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt.current ??= performance.now();
+      } else if (hiddenAt.current !== undefined) {
+        startedAt.current += performance.now() - hiddenAt.current;
+        hiddenAt.current = undefined;
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
   // Monotonic time since the start; the RAF timestamp can predate it.
-  const elapsed = () => Math.max(0, performance.now() - startedAt.current);
+  const elapsed = () => Math.max(0, (hiddenAt.current ?? performance.now()) - startedAt.current);
 
   function finish(outcome: RoundOutcome) {
     if (settled.current) return;
@@ -163,6 +179,7 @@ export function useEventMiniGame<Board>({
     const first = createBoard(easy);
     board.current = first;
     startedAt.current = performance.now();
+    hiddenAt.current = document.visibilityState === 'hidden' ? startedAt.current : undefined;
     setView({ phase: 'playing', board: first, elapsedMs: 0, limitMs: ready.limitMs });
   }
 

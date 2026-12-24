@@ -878,4 +878,33 @@ export const vi = {
   'minigame.throwCon.noReward': 'Đã ném xong, lần này không có thêm phần thưởng.',
   'minigame.throwCon.saveFailed': 'Máy không lưu được quả còn. Bạn hãy thử lại.',
   'minigame.throwCon.failed': 'Chưa ném còn được lúc này',
+  'minigame.packing.title': 'Chằng hàng lên xe',
+  'minigame.packing.instructions':
+    'Xếp từng món lên giá sau xe cho hai bên cân nhau: ← → (A/D) dịch, ↑ (W) xoay, Space đặt. Bỏ qua cũng là nhận việc như thường, chỉ không có thưởng xếp hàng.',
+  'minigame.packing.round': 'Món {current}/{total}',
+  'minigame.packing.left': 'Trái',
+  'minigame.packing.right': 'Phải',
+  'minigame.packing.rotate': 'Xoay',
+  'minigame.packing.place': 'Đặt',
+  'minigame.packing.view': 'Nhìn từ phía sau xe',
+  'minigame.packing.landing': 'Sẽ rơi xuống đây',
+  'minigame.packing.tooHigh': 'Chỗ này quá cao, món này sẽ bị bỏ lại.',
+  'minigame.packing.dropped': 'Bỏ lại vì quá cao: {names}',
+  'minigame.packing.size.small': 'Nhỏ',
+  'minigame.packing.size.bulky': 'Cồng kềnh',
+  'minigame.packing.balance.none': 'Chưa xếp món nào',
+  'minigame.packing.balance.balanced': 'Cân',
+  'minigame.packing.balance.slight.left': 'Hơi lệch trái',
+  'minigame.packing.balance.slight.right': 'Hơi lệch phải',
+  'minigame.packing.balance.heavy.left': 'Lệch nhiều sang trái',
+  'minigame.packing.balance.heavy.right': 'Lệch nhiều sang phải',
+  'minigame.packing.acceptedBonus':
+    'Bạn đã nhận việc. Tiền công cùng thưởng xếp hàng được trả khi giao xong hàng.',
+  'minigame.packing.acceptedPlain':
+    'Bạn đã nhận việc. Lần này không có thưởng xếp hàng; tiền công trả khi giao xong hàng.',
+  'minigame.packing.reward': 'Thêm {amount} tiền công, trả khi giao xong hàng',
+  'questUi.packing': 'Tự tay chằng hàng',
+  'questUi.packingHint':
+    'Xếp khéo có thể được thêm {amount} khi giao xong (mỗi nơi một lần mỗi ngày).',
+  'questUi.packingBonus': 'Đã gồm {amount} thưởng xếp hàng khéo.',
 } as const;
