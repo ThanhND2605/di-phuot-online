@@ -294,7 +294,7 @@ Làm theo thứ tự này để trò nào cũng có sẵn thứ nó cần. Mỗi
   - [x] MG10 Đánh yến: Sà Phìn, Lũng Cú mùa `hoa-dao`; đỡ liền 10 quả được danh hiệu ở tổng kết chuyến. [Checklist MG10](docs/playtest-t38-mg10.md)
   - [x] Chơi đôi cho MG5 và MG10 qua phòng nhóm: mỗi người một nốt chẵn/lẻ, thưởng riêng; bạn rời thì người ở lại chơi tiếp. Mới thử hai tab cục bộ, chưa thử Supabase thật. [Checklist chơi đôi](docs/playtest-t38-duo.md)
 - [x] **Đợt C, có cảnh 3D riêng trong hộp thoại** (Claude: test và review `opus`):
-  - [x] MG6 Lùa dê: mở từ sự kiện mới `dan-de-qua-duong`, đưa 7/8 con qua được 15 nước, lần đầu được chuông dê. Claude chọn làm tách khỏi T36, người dùng chưa xác nhận; khi T36 có đàn dê trên đường thì cho đàn dê đó mở trò này. [Checklist MG6](docs/playtest-t38-mg6.md)
+  - [x] MG6 Lùa dê: mở từ sự kiện mới `dan-de-qua-duong`, đưa 7/8 con qua được 15 nước, lần đầu được chuông dê. Làm tách khỏi T36 (người dùng chốt 2026-12-25, cùng các mức thưởng và ngưỡng thắng của MG6, MG9); khi T36 có đàn dê trên đường thì cho đàn dê đó mở trò này. [Checklist MG6](docs/playtest-t38-mg6.md)
   - [x] MG9 Chèo thuyền Nho Quế: Mã Pí Lèng, giá và thời gian bằng chuyến thuyền thường; qua êm 10/12 cụm đá được ảnh bưu thiếp trong album. [Checklist MG9](docs/playtest-t38-mg9.md)
 - [ ] **P4:** sau mỗi đợt: review đối kháng, chơi thử; trò nào chưa vui thì chỉnh trước khi sang đợt sau. Đợt A: đã review và sửa (đề mới mỗi ván, đồng hồ dừng khi ẩn tab), mutation 94,8%; còn chờ người dùng chơi thử. Đợt B: review đối kháng tìm 7 lỗi chơi đôi, đã sửa; mutation 94,8%; còn chờ người dùng chơi thử. Đợt C: review đối kháng nêu 8 điểm, đã sửa; mutation 97,5%; còn chờ người dùng chơi thử.
 
