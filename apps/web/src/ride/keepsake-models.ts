@@ -1,4 +1,4 @@
-import { keepsakes } from '@phuot/content';
+import { allKeepsakes, WEAVE_KEEPSAKE_ID } from '@phuot/content';
 import { sanitizeWorn } from '@phuot/shared';
 import {
   BoxGeometry,
@@ -17,7 +17,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const EMPTY_KEEPSAKES: readonly string[] = [];
 
-export const cleanKeepsakes = (ids: readonly string[]) => sanitizeWorn(ids, keepsakes);
+export const cleanKeepsakes = (ids: readonly string[]) => sanitizeWorn(ids, allKeepsakes);
 
 /** One coloured mesh per item. All GPU resources belong to this attachment set. */
 export function createKeepsakeModels(ids: readonly string[]) {
@@ -71,12 +71,15 @@ export function createKeepsakeModels(ids: readonly string[]) {
         ring.rotateX(Math.PI / 2);
         add(ring, c, 0, (i - 1) * 0.026);
       }
-    } else if (id === 'khan-tho-cam') {
+    } else if (id === 'khan-tho-cam' || id === WEAVE_KEEPSAKE_ID) {
+      const indigo = id === WEAVE_KEEPSAKE_ID;
+      const cloth = indigo ? '#34477f' : '#bc9bcc';
+      const stripe = indigo ? '#dce9ff' : '#ffe3a0';
       const ring = new TorusGeometry(0.22, 0.055, 4, 12);
       ring.rotateX(Math.PI / 2);
-      add(ring, '#bc9bcc');
-      box('#bc9bcc', 0.13, -0.14, -0.22, 0.12, 0.28, 0.045);
-      for (const y of [-0.07, -0.15, -0.23]) box('#ffe3a0', 0.13, y, -0.247, 0.12, 0.018, 0.012);
+      add(ring, cloth);
+      box(cloth, 0.13, -0.14, -0.22, 0.12, 0.28, 0.045);
+      for (const y of [-0.07, -0.15, -0.23]) box(stripe, 0.13, y, -0.247, 0.12, 0.018, 0.012);
     } else if (id === 'non-la') {
       add(new ConeGeometry(0.61, 0.32, 16, 1, true), '#ead3a0');
       const rim = new TorusGeometry(0.61, 0.018, 4, 16);
@@ -150,7 +153,7 @@ export function attachKeepsakes(
       }
       sticker++;
     } else if (id === 'moc-khoa-qua-con') root.position.set(0.34, 1.55, 0.54);
-    else if (id === 'khan-tho-cam') root.position.set(0, 1.69, 0.04);
+    else if (id === 'khan-tho-cam' || id === WEAVE_KEEPSAKE_ID) root.position.set(0, 1.69, 0.04);
     else if (id === 'vong-tay-chi-mau') {
       wrist.add(root);
       root.position.set(

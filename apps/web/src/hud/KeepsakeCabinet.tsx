@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { keepsakes } from '@phuot/content';
+import { keepsakes, miniGameKeepsakes, WEAVE_KEEPSAKE_ID } from '@phuot/content';
 import { t, type MessageKey } from '../i18n';
 import { useLocale } from '../i18n/locale-store';
 import { useKeepsakeStore } from '../state/keepsake-store';
@@ -43,13 +43,16 @@ function Illustration({ id }: { id: string }) {
             <path d="M15 59 60 15 105 59Q60 83 15 59Z" fill="#ead3a0" />
             <path d="m60 15-25 50m25-50 25 50M35 67q25 30 50 0" fill="none" />
           </>
-        ) : id === 'khan-tho-cam' ? (
+        ) : id === 'khan-tho-cam' || id === WEAVE_KEEPSAKE_ID ? (
           <>
-            <path d="m30 15 30 8 30-8-8 53-22-8-22 8Z" fill="#bc9bcc" />
+            <path
+              d="m30 15 30 8 30-8-8 53-22-8-22 8Z"
+              fill={id === WEAVE_KEEPSAKE_ID ? '#34477f' : '#bc9bcc'}
+            />
             <path
               d="m34 34 13 8 13-8 13 8 13-8M38 53l9 5 13-8 13 8 9-5"
               fill="none"
-              stroke="#ffe3a0"
+              stroke={id === WEAVE_KEEPSAKE_ID ? '#dce9ff' : '#ffe3a0'}
             />
           </>
         ) : id === 'vong-tay-chi-mau' ? (
@@ -95,6 +98,7 @@ export function KeepsakeCabinet({ preview = false }: { preview?: boolean }) {
   useEffect(() => refresh(), [refresh]);
   const groups = cabinetGroups(owned, worn);
   const count = groups.flatMap((group) => group.items).filter((item) => item.owned).length;
+  const miniGameItems = miniGameKeepsakes.filter((item) => owned.includes(item.id));
   return (
     <section
       className="keepsake-cabinet"
@@ -106,7 +110,7 @@ export function KeepsakeCabinet({ preview = false }: { preview?: boolean }) {
           .replace('{count}', String(count))
           .replace('{total}', String(keepsakes.length))}
       </p>
-      {!count && <p className="cabinet-empty">{t('cabinet.empty')}</p>}
+      {!count && !miniGameItems.length && <p className="cabinet-empty">{t('cabinet.empty')}</p>}
       <div className={preview ? 'cabinet-layout' : ''}>
         {preview && (
           <aside className="cabinet-preview" aria-label={t('character.preview')}>
@@ -164,6 +168,40 @@ export function KeepsakeCabinet({ preview = false }: { preview?: boolean }) {
               </div>
             </section>
           ))}
+          {miniGameItems.length > 0 && (
+            <section data-testid="cabinet-mini-games">
+              <h3>{t('cabinet.miniGames')}</h3>
+              <div className="cabinet-grid">
+                {miniGameItems.map((item) => {
+                  const isWorn = worn.includes(item.id);
+                  const name = t('minigame.weave.scarf');
+                  const action = t(isWorn ? 'cabinet.takeOff' : 'cabinet.wear');
+                  return (
+                    <article
+                      key={item.id}
+                      className="cabinet-item"
+                      data-testid={`cabinet-${item.id}`}
+                    >
+                      <div className="cabinet-art">
+                        <Illustration id={item.id} />
+                      </div>
+                      <div>
+                        <h4>{name}</h4>
+                        <p>{t('minigame.weave.source')}</p>
+                        <button
+                          className="poi-button"
+                          aria-label={`${action} ${name}`}
+                          onClick={() => (isWorn ? takeOff(item.id) : wear(item.id))}
+                        >
+                          {action}
+                        </button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </div>
       </div>
     </section>
