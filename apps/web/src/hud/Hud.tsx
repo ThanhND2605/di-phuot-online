@@ -1,4 +1,5 @@
 import { HornButton } from './HornButton';
+import { WaveButton } from './WaveButton';
 import { QuestLogPanel } from './QuestLogPanel';
 import { QuestNotice } from './QuestNotice';
 import { TandemHud } from './TandemHud';
@@ -59,6 +60,7 @@ export function SimTelemetry({
             : 'clear',
         autopilot: s.autopilotOn ? '1' : '0',
         autopilotReason: s.autopilotOffReason ?? '',
+        autopilotWaiting: s.autopilotWaiting,
         simSatiety: String(s.sim.satiety),
         simHydration: String(s.sim.hydration),
         simMoney: String(s.sim.moneyVnd),
@@ -331,7 +333,14 @@ function AutopilotNotice() {
       clearTimeout(timer);
     };
   }, []);
-  if (!toast) return null;
+  // Unlike the other notices this one stays: the rider must not stand there without a word.
+  const waiting = useGameStore((state) => state?.autopilotWaiting);
+  if (!toast)
+    return waiting ? (
+      <div className="hud-toast" data-testid="autopilot-waiting">
+        {t(`hud.autopilot.waiting.${waiting}`, locale)}
+      </div>
+    ) : null;
   let text: string;
   if (typeof toast === 'object') {
     const session = useGameStore.getState()?.session;
@@ -842,6 +851,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
             />
             <BackpackPanel />
             <HornButton />
+            <WaveButton />
             {actions
               .filter(
                 (action) =>

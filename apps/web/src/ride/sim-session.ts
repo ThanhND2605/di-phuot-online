@@ -87,7 +87,7 @@ import {
   type TandemSave,
 } from '@phuot/shared';
 import { rentalPoints } from '@phuot/content';
-import { SupportRide, type TandemBinding } from './tandem-session';
+import { SupportRide, type SurroundingsLookup, type TandemBinding } from './tandem-session';
 export type { TandemBinding } from './tandem-session';
 import {
   autopilotCommand,
@@ -197,7 +197,12 @@ import type {
 import { useKeepsakeStore } from '../state/keepsake-store';
 import { useCharacterStore } from '../state/character-store';
 import { useGameStore } from '../state/game-store';
-import type { AutopilotNotice, AutopilotOffReason, TimedSimEvent } from '../state/game-store';
+import type {
+  AutopilotNotice,
+  AutopilotOffReason,
+  AutopilotWaiting,
+  TimedSimEvent,
+} from '../state/game-store';
 import { writeSave } from '../lib/save-storage';
 import { writeGroupSave } from '../lib/group-save-storage';
 import { fetchWeather } from '../lib/weather';
@@ -255,7 +260,17 @@ interface MiniGameSettlement {
   rewarded: boolean;
 }
 
+/** What the rider ran into; vehicles move, so they are not among the obstacles of the map. */
+export type CrashHit = ObstacleKind | 'vehicle';
+
 export class SimSession {
+  /** Herds and vehicles around a place, supplied by the 3D world. */
+  surroundings?: SurroundingsLookup | undefined;
+  /** What an automatic ride stands or crawls behind right now. */
+  private waitingFor: AutopilotWaiting = '';
+  get autopilotWaiting(): AutopilotWaiting {
+    return this.paused ? '' : this.waitingFor;
+  }
   onSound?: (effect: SoundEffect) => void;
   private emitSound(effect: SoundEffect): void {
     try {
@@ -479,6 +494,7 @@ export class SimSession {
   private stopAutopilot(reason: Exclude<AutopilotOffReason, null>) {
     if (!this.autopilotOn) return;
     this.autopilotOn = false;
+    this.waitingFor = '';
     this.autopilotOffReason = reason;
   }
 
@@ -979,10 +995,10 @@ export class SimSession {
         tier: CrashTier;
         newFault: FaultId | null;
         startedAtMs: number;
-        hit: ObstacleKind | null;
+        hit: CrashHit | null;
       }
     | undefined;
-  crash(impactKmh: number, hit?: ObstacleKind): boolean {
+  crash(impactKmh: number, hit?: CrashHit): boolean {
     if (this.paused || !Number.isFinite(impactKmh) || impactKmh < 0) return false;
     const result = applyCrash(this.state, impactKmh, this.difficulty);
     this.questLog = recordQuestCrash(this.questLog, this.content.quests, result.tier);
@@ -2020,6 +2036,7 @@ export class SimSession {
   steering(input: RideInput): RideInput {
     const tandem = this.tandem?.state();
     this.refreshParams();
+    this.waitingFor = '';
     if (tandem?.kind === 'stranded' && tandem.status === 'waiting-support') {
       Object.assign(this.input, { throttle: 0, brake: 1, steer: 0 });
       this.autopilotStep = true;
@@ -2036,7 +2053,11 @@ export class SimSession {
           this.placeRide({ ...this.ride, dir: this.support.plan.dir });
           this.support.started = true;
         }
-        Object.assign(this.input, this.support.steering(network, this.ride, this.params));
+        Object.assign(
+          this.input,
+          this.support.steering(network, this.ride, this.params, this.surroundings),
+        );
+        this.waitingFor = this.support.waitingFor;
       } else Object.assign(this.input, { throttle: 0, brake: 1, steer: 0 });
       this.autopilotStep = true;
       return this.input;
@@ -2076,7 +2097,9 @@ export class SimSession {
         stops: this.currentStops,
         skipStopIds: this.skipStopIds,
         laneOffsetM: this.laneOffsetM,
+        ...this.surroundings?.(pose),
       });
+      this.waitingFor = command.waitingFor?.cause ?? '';
       input = { ...command.input, steer: manualSteer !== 0 ? input.steer : command.input.steer };
       if (command.arrived !== null) {
         this.arrivalBrakeHeld = true;
@@ -2306,6 +2329,7 @@ export class SimSession {
         autopilotOn: this.autopilotOn,
         autopilotNotice: this.autopilotNotice,
         autopilotOffReason: this.autopilotOffReason,
+        autopilotWaiting: this.autopilotWaiting,
         event: this.event,
         weather: this.weather,
         weatherStatus: this.weatherStatus,

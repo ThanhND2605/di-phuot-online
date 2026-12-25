@@ -8,6 +8,11 @@ import { TandemRuntime } from '../net/tandem-runtime';
 import { useCharacterStore } from '../state/character-store';
 import { seasonById } from '@phuot/content';
 import { FlowerLayer } from './FlowerLayer';
+import { LifeLayer } from './LifeLayer';
+import { TrafficLayer } from './TrafficLayer';
+import type { ActiveVehicle } from './TrafficLayer';
+import { ContactWatch, resolveHit } from './vehicle-contact';
+import { getWaveClient } from '../ride/wave-client';
 import { CutsceneStage } from '../cutscene/CutsceneStage';
 import type { GroupRideSync } from '../net/group-ride-sync';
 import type { PhotoSession } from '../net/group-photo';
@@ -18,6 +23,7 @@ import type { RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  autopilotSurroundings,
   frameSteps,
   createLocalProjection,
   placePoiBuildings,
@@ -35,10 +41,14 @@ import {
   tripProgressM,
   rescueToRoad,
   OFFROAD_MAX_M,
+  standUpSpot,
+  STEER_SHOULDER_M,
+  VEHICLE_KINDS,
 } from '@phuot/shared';
 import type {
   DifficultyId,
   DifficultyParams,
+  HerdSpawn,
   MotorbikeParams,
   SteerRideContext,
   NetPos,
@@ -105,6 +115,16 @@ type Stats = WorldStats & {
   landmarks: string;
   lookYawDeg: number;
   rideHeadingDeg: number;
+  lifePeople: number;
+  lifeAnimals: number;
+  lifeWaving: number;
+  lifeDodging: number;
+  lifeGreeting: string;
+  herdPhase: string;
+  traffic: number;
+  trafficKinds: string;
+  trafficNearestM: string;
+  trafficFlashing: number;
 };
 type Data = Awaited<ReturnType<typeof loadWorld>> & {
   content: Pick<
@@ -193,6 +213,9 @@ class RideSession {
     }
   };
   state: SteerRideState;
+  private readonly contacts = new ContactWatch();
+  /** Where the ride of this frame began; undefined while the bike has only been put somewhere. */
+  riddenFrom: { x: number; y: number } | undefined;
   private projectedSegment = '';
   private projectedDist = NaN;
   private projectedLateral = NaN;
@@ -384,6 +407,13 @@ class RideSession {
     this.projectedDir = this.state.dir;
   }
 
+  /** Everything around must not take this for a ride across the ground in between. */
+  private putDown() {
+    this.contacts.jump();
+    this.riddenFrom = undefined;
+    this.rememberProjection();
+  }
+
   private syncPose() {
     // Save loading and fast travel mutate the simulation's shared ride object.
     if (
@@ -395,7 +425,7 @@ class RideSession {
       this.drawnElevM = undefined;
       this.settlingGround = false;
       Object.assign(this.state, initSteerRide(this.context.network, this.state));
-      this.rememberProjection();
+      this.putDown();
     }
   }
 
@@ -497,6 +527,7 @@ class RideSession {
   }
 
   commit(next: SteerRideState) {
+    const from = this.state;
     this.sim.commit(this.state, next, this.context.dtS, this.grade, this.keyboard.input.brake);
     if (this.sim.tandemRole === 'passenger') {
       // Even a passenger eating at a POI follows the moving bike while locally paused.
@@ -504,9 +535,44 @@ class RideSession {
       this.drawnElevM = undefined;
     }
     this.state = next;
+    this.riddenFrom ??= { x: from.x, y: from.y };
+    this.contacts.record(from, next);
     if (this.impact?.kind === 'wall') this.sim.crash(this.impact.speedMps * 3.6, this.impact.hit);
     else if (this.impact?.kind === 'fall') this.cliffFall();
     this.rememberProjection();
+  }
+
+  meetVehicles(traffic: TrafficLayer) {
+    const hit = this.contacts.check(traffic.vehicles);
+    if (!hit) return;
+    const { halts } = resolveHit(this.sim, this.state, this.context.network, hit);
+    if (halts) traffic.halt(hit.vehicle.id);
+    this.rememberProjection();
+  }
+
+  /** After running into a vehicle the rider goes on from their own lane, clear of everybody. */
+  standUp(vehicles: readonly ActiveVehicle[], herds: readonly HerdSpawn[]) {
+    const { network } = this.context;
+    const bodies = vehicles.map(({ pose, profile }) => ({ ...profile, pose }));
+    const spot = standUpSpot(network, this.state, bodies, herds);
+    Object.assign(
+      this.state,
+      initSteerRide(network, { ...this.state, ...spot, speedMps: 0, leanRad: 0 }),
+    );
+    this.putDown();
+    this.drawnElevM = undefined;
+    this.settlingGround = false;
+    this.surface = 'road';
+    this.hazard = null;
+  }
+
+  /** Debug: fast up the wrong side of the road. */
+  ramApproach() {
+    Object.assign(
+      this.state,
+      initSteerRide(this.context.network, { ...this.state, lateralM: -1.6, speedMps: 12 }),
+    );
+    this.putDown();
   }
 
   wallApproach() {
@@ -525,7 +591,25 @@ class RideSession {
       }),
     );
     this.state.headingRad += (span.side * Math.PI) / 4;
-    this.rememberProjection();
+    this.putDown();
+  }
+
+  herdApproach(life: LifeLayer): void {
+    const segment = this.segments.get(this.state.segmentId)!;
+    const herdM = life.forceHerd(this.state, segment.lengthM);
+    if (herdM === undefined) return;
+    Object.assign(
+      this.state,
+      initSteerRide(this.context.network, {
+        ...this.state,
+        distM: Math.max(0, herdM - 45),
+        lateralM: 0,
+        dir: 1,
+        speedMps: 0,
+        leanRad: 0,
+      }),
+    );
+    this.putDown();
   }
 
   treeApproach(scenery: SceneryLayer): boolean {
@@ -557,7 +641,7 @@ class RideSession {
       if (sweepObstacles(near, approach.x, approach.y, tree.x, tree.y)?.obstacle !== tree) continue;
       approach.headingRad = Math.atan2(tree.x - approach.x, tree.y - approach.y);
       Object.assign(this.state, approach);
-      this.rememberProjection();
+      this.putDown();
       return true;
     }
     return false;
@@ -572,7 +656,7 @@ class RideSession {
       this.state,
       rescueToRoad(this.state, this.context.network, this.context.roadHalfWidthM),
     );
-    this.rememberProjection();
+    this.putDown();
     this.drawnElevM = undefined;
     this.settlingGround = false;
     this.surface = 'road';
@@ -787,6 +871,8 @@ class RideSession {
 class WorldRuntime {
   readonly scenery: SceneryLayer;
   readonly flowers = new FlowerLayer();
+  readonly life: LifeLayer | undefined;
+  readonly traffic: TrafficLayer | undefined;
   readonly water: WaterLayer;
   readonly guardRails: GuardRailLayer;
   readonly landmarks: LandmarkLayer;
@@ -814,6 +900,13 @@ class WorldRuntime {
   private debugTree = new URLSearchParams(window.location.search).get('tree') === '1';
   private nextTreeAttemptMs = 0;
   private debugWall = new URLSearchParams(window.location.search).get('wall') === '1';
+  private debugHerd = new URLSearchParams(window.location.search).get('herd') === '1';
+  private debugTraffic = VEHICLE_KINDS.find(
+    (kind) => kind === new URLSearchParams(window.location.search).get('traffic'),
+  );
+  private debugRam = VEHICLE_KINDS.find(
+    (kind) => kind === new URLSearchParams(window.location.search).get('ram'),
+  );
   private debugCrash = new URLSearchParams(window.location.search).get('crash');
   private debugCliff = (() => {
     const value = new URLSearchParams(window.location.search).get('cliff') ?? '';
@@ -822,6 +915,9 @@ class WorldRuntime {
   private debugCutscene = new URLSearchParams(window.location.search).get('cutscene');
   private readonly audio: WorldAudio;
   private readonly detachHorn: () => void;
+  private readonly detachWave: () => void;
+  private lifeSignature = '';
+  private readonly holds: HerdSpawn[] = [];
 
   constructor(data: Data, scene: ThreeScene, canvas: HTMLElement) {
     this.route = data.route;
@@ -908,12 +1004,29 @@ class WorldRuntime {
       data.route.id,
     );
     scene.add(this.flowers.group);
+    if (this.ride) {
+      this.life = new LifeLayer(this.network, Number.isSafeInteger(seed) ? seed : 1, {
+        buildings: this.buildings.placements,
+        landmarks: landmarks.map((l) => ({ x: l.x, y: l.y, radiusM: l.exclusionM })),
+        signs: this.markers.standaloneSigns,
+      });
+      scene.add(this.life.group);
+      this.traffic = new TrafficLayer(this.network, Number.isSafeInteger(seed) ? seed : 1);
+      scene.add(this.traffic.group);
+      const { life, traffic } = this;
+      this.ride.sim.surroundings = (from, choose) =>
+        autopilotSurroundings(this.network, from, life.herdsToCross, traffic.vehicles, choose);
+    }
     scene.add(this.roads.group, this.terrain.group, this.scenery.group, this.landmarks.group);
     this.audio = new WorldAudio(() => (this.areaReady ? (this.ride?.soundScene() ?? null) : null));
     if (this.ride) this.ride.sim.onSound = (effect) => this.audio.playEffect(effect);
     this.detachHorn = getHornClient().attach({
       enabled: () => hornRideEnabled(this.ride?.sim, Boolean(this.fly)),
-      play: (gain) => this.audio.playEffect('horn', gain),
+      play: (gain) => {
+        // Also runs for a friend's horn, but only when it is near enough to be heard.
+        this.life?.greet(true);
+        this.audio.playEffect('horn', gain);
+      },
       distanceTo: (userId) => {
         const ride = this.ride;
         const room = getRoomStore()?.getState();
@@ -928,6 +1041,62 @@ class WorldRuntime {
         );
       },
     });
+    this.detachWave = getWaveClient().attach({
+      enabled: () => hornRideEnabled(this.ride?.sim, Boolean(this.fly)),
+      wave: () => {
+        this.ride?.model.wave(performance.now() / 1000);
+        this.life?.greet(false);
+      },
+    });
+  }
+
+  private around(ride: RideSession, dtS: number) {
+    const { sim } = ride;
+    // While the ride waits for missing ground nobody else may drive on into the frozen bike.
+    const waits = !this.areaReady && !ride.riddenFrom;
+    return {
+      dtS: sim.paused || waits ? 0 : dtS,
+      rider: ride.state,
+      scene: {
+        clockMin: sim.state.clockMin,
+        raining: sim.weather.raining,
+        seasonId: sim.seasonId,
+      },
+      hidden: Boolean(sim.cutscene),
+    };
+  }
+
+  /** Before the ride is drawn, so that nobody sees the bike inside a vehicle. */
+  private moveTraffic(dtS: number) {
+    const { life, traffic, ride, holds } = this;
+    if (!life || !traffic || !ride) return;
+    // Continuing a saved trip changes sim.seed after the world was constructed.
+    traffic.setSeed(ride.sim.seed);
+    holds.length = 0;
+    if (traffic.count > 0) for (const herd of life.blockingHerds()) holds.push(herd.spawn);
+    const { lateralM } = ride.state;
+    const onRoad = Math.abs(lateralM) <= RIDE_ROAD_HALF_WIDTH_M + STEER_SHOULDER_M;
+    traffic.move({
+      ...this.around(ride, dtS),
+      riderLateralM: onRoad ? lateralM : undefined,
+      holds,
+      roads: this.roads,
+    });
+    ride.meetVehicles(traffic);
+  }
+
+  private updateLife(dtS: number, camera: Camera) {
+    const { life, traffic, ride } = this;
+    if (!life || !traffic || !ride) return;
+    life.setSeed(ride.sim.seed);
+    life.update({
+      ...this.around(ride, dtS),
+      riddenFrom: ride.riddenFrom,
+      camera,
+      detail: this.scenery.detail.level,
+      terrain: this.terrain,
+    });
+    traffic.show(camera);
   }
 
   recordRender(): void {
@@ -939,6 +1108,19 @@ class WorldRuntime {
     if (this.debugCutscene && this.areaReady && this.ride && !this.ride.sim.paused) {
       this.ride.sim.playCutscene(this.debugCutscene);
       this.debugCutscene = null;
+    }
+    if (this.debugHerd && this.areaReady && this.ride && this.life && !this.ride.sim.paused) {
+      this.ride.herdApproach(this.life);
+      this.debugHerd = false;
+    }
+    if (this.debugTraffic && this.areaReady && this.ride && !this.ride.sim.paused) {
+      this.traffic?.force(this.debugTraffic, this.ride.state);
+      this.debugTraffic = undefined;
+    }
+    if (this.debugRam && this.areaReady && this.ride && !this.ride.sim.paused) {
+      this.traffic?.force(this.debugRam, this.ride.state);
+      this.ride.ramApproach();
+      this.debugRam = undefined;
     }
     if (this.debugWall && this.areaReady && this.ride && !this.ride.sim.paused) {
       this.ride.wallApproach();
@@ -964,14 +1146,18 @@ class WorldRuntime {
       this.debugCliff--;
     }
     const crash = this.ride?.sim.activeCrash;
-    if (crash && performance.now() - crash.startedAtMs >= CRASH_RECOVERY_MS[crash.tier])
+    if (crash && performance.now() - crash.startedAtMs >= CRASH_RECOVERY_MS[crash.tier]) {
+      if (crash.hit === 'vehicle')
+        this.ride?.standUp(this.traffic?.vehicles ?? [], this.life?.herdsToCross ?? []);
       this.ride?.sim.endCrash();
+    }
     if (this.debugCrash !== null && this.areaReady && this.ride && !this.ride.sim.paused) {
       const kmh = Number(this.debugCrash);
       if (this.debugCrash.trim() !== '' && Number.isFinite(kmh) && kmh >= 0)
         this.ride.sim.crash(kmh);
       this.debugCrash = null;
     }
+    if (this.ride) this.ride.riddenFrom = undefined;
     const steps = frameSteps(dt);
     const frameDt = steps.reduce((sum, step) => sum + step, 0);
     const wasReady = this.areaReady;
@@ -1018,6 +1204,7 @@ class WorldRuntime {
     this.audio.update();
     this.water.update(this.terrain);
     this.guardRails.update(this.terrain);
+    this.moveTraffic(frameDt);
     if (this.ride) this.ride.draw(camera, frameDt, this.terrain);
     else this.fly?.update(camera, frameDt, false);
     if (this.ride?.sim.group) {
@@ -1073,6 +1260,7 @@ class WorldRuntime {
     this.flowers.group.visible = !this.ride?.sim.cutscene;
     if (this.flowers.group.visible)
       this.flowers.update(this.terrain, this.scenery, season, this.ride?.sim.seed ?? 1, camera);
+    this.updateLife(frameDt, camera);
     this.landmarks.update(camera, this.terrain.group);
     this.buildings.update(
       this.ride?.state ?? { x: camera.position.x, y: -camera.position.z },
@@ -1085,8 +1273,14 @@ class WorldRuntime {
     const poiMarkersVisible = !this.ride?.sim.cutscene;
     const markersChanged = this.markers.group.visible !== poiMarkersVisible;
     this.markers.group.visible = poiMarkersVisible;
+    // A wave or a greeting lasts a few seconds, so it is reported when it starts and ends.
+    const life = this.life;
+    const { traffic } = this;
+    const lifeSignature = `${life && life.waving > 0}:${life && life.dodging > 0}:${life?.greeting}:${life?.herdPhase}:${traffic?.count}:${traffic?.flashing}`;
+    const lifeChanged = lifeSignature !== this.lifeSignature;
+    this.lifeSignature = lifeSignature;
     this.elapsed += dt;
-    if (this.elapsed >= 1 || changed || markersChanged) {
+    if (this.elapsed >= 1 || changed || markersChanged || lifeChanged) {
       report({
         friends: this.remoteRiders?.count ?? 0,
         friendKm: this.remoteRiders?.friendKm ?? '',
@@ -1107,6 +1301,16 @@ class WorldRuntime {
         poiBuildings: this.buildings.count,
         poiMarkersVisible,
         drawCalls,
+        lifePeople: life?.people ?? 0,
+        lifeAnimals: life?.animals ?? 0,
+        lifeWaving: life?.waving ?? 0,
+        lifeDodging: life?.dodging ?? 0,
+        lifeGreeting: life?.greeting ?? '',
+        herdPhase: life?.herdPhase ?? 'none',
+        traffic: traffic?.count ?? 0,
+        trafficKinds: traffic?.kinds ?? '',
+        trafficNearestM: traffic?.nearestM?.toFixed(1) ?? '',
+        trafficFlashing: traffic?.flashing ?? 0,
         fps: Math.round(this.frames / this.elapsed),
         km: (this.ride?.state.distM ?? this.fly?.distM ?? 0) / 1000,
         speedKmh: Math.round((this.ride?.state.speedMps ?? 0) * 3.6),
@@ -1130,7 +1334,11 @@ class WorldRuntime {
 
   dispose(scene: ThreeScene) {
     this.detachHorn();
-    if (this.ride) this.ride.sim.onSound = undefined;
+    this.detachWave();
+    if (this.ride) {
+      this.ride.sim.onSound = undefined;
+      this.ride.sim.surroundings = undefined;
+    }
     this.audio.dispose();
     this.clearRemoteRiders();
     if (this.fly) window.removeEventListener('keydown', this.fly.key);
@@ -1146,6 +1354,10 @@ class WorldRuntime {
     this.guardRails.dispose();
     scene.remove(this.flowers.group);
     this.flowers.dispose();
+    if (this.life) scene.remove(this.life.group);
+    this.life?.dispose();
+    if (this.traffic) scene.remove(this.traffic.group);
+    this.traffic?.dispose();
     this.scenery.dispose();
     this.landmarks.dispose();
     scene.remove(this.markers.group);
@@ -1330,6 +1542,16 @@ export function World({ passport }: { passport?: PassportSink }) {
     poiBuildings: 0,
     poiMarkersVisible: true,
     drawCalls: 0,
+    lifePeople: 0,
+    lifeAnimals: 0,
+    lifeWaving: 0,
+    lifeDodging: 0,
+    lifeGreeting: '',
+    herdPhase: 'none',
+    traffic: 0,
+    trafficKinds: '',
+    trafficNearestM: '',
+    trafficFlashing: 0,
     initialized: false,
     fps: 0,
     km: 0,
@@ -1388,6 +1610,16 @@ export function World({ passport }: { passport?: PassportSink }) {
       data-guard-near={stats.guardNear}
       data-landmarks-visible={stats.landmarks}
       data-look-yaw={stats.lookYawDeg}
+      data-life-people={stats.lifePeople}
+      data-life-animals={stats.lifeAnimals}
+      data-life-waving={stats.lifeWaving}
+      data-life-dodging={stats.lifeDodging}
+      data-life-greeting={stats.lifeGreeting}
+      data-herd-phase={stats.herdPhase}
+      data-traffic={stats.traffic}
+      data-traffic-kinds={stats.trafficKinds}
+      data-traffic-nearest-m={stats.trafficNearestM}
+      data-traffic-flashing={stats.trafficFlashing}
       ref={worldRef}
     >
       {/* The test id marks only the 3D canvas; the mini-map draws its own canvas beside it. */}

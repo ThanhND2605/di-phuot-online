@@ -1,9 +1,16 @@
 import { clamp } from '../math/clamp.ts';
-import { advance, junctionAhead, type NetPos } from '../network/position.ts';
+import {
+  advance,
+  junctionAhead,
+  type ChooseExit,
+  type Dir,
+  type NetPos,
+} from '../network/position.ts';
 import { directedSampleAt } from '../world/route-frame.ts';
 import { SPEED_SCALE } from './motorbike.ts';
 import { preferSameSegment } from './network-ride.ts';
 import { minTurnRadiusM } from './steer-ride.ts';
+import { requireRange } from '../sim/validate.ts';
 import type { NetworkSegment, RoadNetwork } from '../network/schema.ts';
 import type { MotorbikeParams, RideInput } from './motorbike.ts';
 import type { SteerRideState } from './steer-ride.ts';
@@ -17,6 +24,33 @@ export const AUTOPILOT_DOWNHILL_GAIN = 3;
 export const AUTOPILOT_DOWNHILL_MIN = 0.6;
 export const AUTOPILOT_STOP_WINDOW_M = 40;
 export const AUTOPILOT_ARRIVE_SPEED_MPS = 0.5;
+
+/** Lane for meeting others: near the edge, because long vehicles swing out in bends. */
+export const AUTOPILOT_KEEP_RIGHT_M = 2.1;
+
+const ONCOMING_NEAR_M = 120;
+/** Bends are cut at touring speed; slower, the bike stays in its half while others pass. */
+const MEETING_TURN_MARGIN = 0.35;
+const MEETING_MIN_MPS = 2.5;
+/** Aims this far short of a line, which leaves room for the lag of the brakes. */
+const HOLD_SPARE_M = 1;
+/** A line this far behind has been crossed for good. */
+const HOLD_PAST_M = 8;
+const HOLD_REGAIN_PER_S = 0.5;
+/** Held below this speed the rider is waiting rather than riding. */
+const WAITING_MPS = 4;
+const DEAD_END_M = 15;
+
+/** A line nobody may cross for now. */
+export interface AutopilotHold {
+  segmentId: string;
+  distM: number;
+  /** How fast the line itself moves away, in real road metres per second. */
+  speedMps: number;
+  cause?: 'herd' | 'vehicle';
+  /** It stands at the end of the road and will never clear. */
+  parked?: boolean;
+}
 
 export interface AutopilotStop {
   id: string;
@@ -32,12 +66,19 @@ export interface AutopilotContext {
   stops: readonly AutopilotStop[];
   skipStopIds: ReadonlySet<string>;
   laneOffsetM: number;
+  holds?: readonly AutopilotHold[];
+  /** Road metres to the nearest oncoming vehicle. */
+  oncomingM?: number;
+  /** Way through junctions when looking for holds; by default the road goes on. */
+  chooseExit?: ChooseExit;
 }
 
 export interface AutopilotCommand {
   input: RideInput;
   targetSpeedMps: number;
   arrived: { kind: 'stop'; stopId: string } | { kind: 'deadEnd' } | null;
+  /** What the rider is waiting for right now. */
+  waitingFor: AutopilotHold | null;
 }
 
 function roadFor(ctx: AutopilotContext, segmentId: string): NetworkSegment {
@@ -65,6 +106,91 @@ function validate(state: SteerRideState, ctx: AutopilotContext): void {
     throw new RangeError('Invalid autopilot pose or lane offset');
   }
   roadFor(ctx, state.segmentId);
+  if (ctx.oncomingM !== undefined) requireRange('oncomingM', ctx.oncomingM);
+  for (const hold of ctx.holds ?? []) {
+    requireRange('hold.distM', hold.distM, -Infinity);
+    requireRange('hold.speedMps', hold.speedMps);
+  }
+}
+
+export interface PathPoint {
+  /** Metres to ride; negative once passed. */
+  distanceM: number;
+  /** Direction of travel there. */
+  dir: Dir;
+  /** Metres since the last junction, or Infinity on the road the rider is on. */
+  onRoadM: number;
+}
+
+/** Follows the road ahead, through junctions, to a place on it; null when it is not on the way. */
+export function pathAhead(
+  network: RoadNetwork,
+  from: NetPos,
+  to: { segmentId: string; distM: number },
+  { reachM, pastM, choose }: { reachM: number; pastM: number; choose?: ChooseExit | undefined },
+): PathPoint | null {
+  let pos: NetPos = { segmentId: from.segmentId, distM: from.distM, dir: from.dir };
+  let riddenM = 0;
+  for (let first = true; ; first = false) {
+    const junction = junctionAhead(network, pos, reachM - riddenM);
+    if (pos.segmentId === to.segmentId) {
+      const alongM = (to.distM - pos.distM) * pos.dir;
+      const lastM = junction?.distanceM ?? reachM - riddenM;
+      if (alongM >= (first ? -pastM : 0) && alongM <= lastM)
+        return {
+          distanceM: riddenM + alongM,
+          dir: pos.dir,
+          onRoadM: first ? Infinity : alongM,
+        };
+    }
+    if (!junction) return null;
+    const exit = (choose ?? preferSameSegment(pos.segmentId))(junction.exits);
+    if (!exit) return null;
+    riddenM += junction.distanceM;
+    pos = { segmentId: exit.segmentId, distM: exit.distM, dir: exit.dir };
+  }
+}
+
+interface Held {
+  hold: AutopilotHold;
+  distanceM: number;
+  limitMps: number;
+}
+
+function heldBy(state: SteerRideState, ctx: AutopilotContext): Held | null {
+  let held: Held | null = null;
+  for (const hold of ctx.holds ?? []) {
+    const path = pathAhead(ctx.network, state, hold, {
+      reachM: AUTOPILOT_LOOKAHEAD_M,
+      pastM: HOLD_PAST_M,
+      choose: ctx.chooseExit,
+    });
+    if (!path) continue;
+    const roomM = path.distanceM - HOLD_SPARE_M;
+    const lineMps = hold.speedMps / SPEED_SCALE;
+    const limitMps =
+      roomM >= 0
+        ? Math.sqrt(lineMps ** 2 + (2 * AUTOPILOT_DECEL_MPS2 * roomM) / SPEED_SCALE)
+        : Math.max(0, lineMps + HOLD_REGAIN_PER_S * roomM);
+    if (!held || limitMps < held.limitMps)
+      held = {
+        hold,
+        distanceM: path.distanceM,
+        limitMps: hold.speedMps === 0 && roomM < 0 ? 0 : limitMps,
+      };
+  }
+  return held;
+}
+
+const isMeeting = ({ oncomingM }: Pick<AutopilotContext, 'oncomingM'>): boolean =>
+  oncomingM !== undefined && oncomingM <= ONCOMING_NEAR_M;
+
+/** Lane to steer for: the chosen one, or the right half while somebody comes the other way. */
+export function autopilotLaneM(
+  ctx: Pick<AutopilotContext, 'laneOffsetM' | 'roadHalfWidthM' | 'oncomingM'>,
+): number {
+  if (!isMeeting(ctx)) return ctx.laneOffsetM;
+  return Math.max(ctx.laneOffsetM, Math.min(AUTOPILOT_KEEP_RIGHT_M, ctx.roadHalfWidthM - 0.6));
 }
 
 function nearestStop(state: SteerRideState, ctx: AutopilotContext) {
@@ -86,7 +212,11 @@ function nearestStop(state: SteerRideState, ctx: AutopilotContext) {
  * Sampling uses advance and binary-search route callbacks, never a polyline scan.
  */
 export function autopilotTargetSpeed(state: SteerRideState, ctx: AutopilotContext): number {
-  validate(state, ctx);
+  return targetSpeed(state, ctx, null);
+}
+
+function targetSpeed(state: SteerRideState, ctx: AutopilotContext, known: Held | null): number {
+  if (!known) validate(state, ctx);
   const cruise = Math.min(AUTOPILOT_CRUISE_MPS, ctx.params.maxSpeedMps);
   let targetSquared = cruise ** 2;
   const brakingBound = (limit: number, distanceM: number): void => {
@@ -99,6 +229,9 @@ export function autopilotTargetSpeed(state: SteerRideState, ctx: AutopilotContex
   // This keeps the planner tied to the bike's actual lean/radius budget.
   const baseRadius = minTurnRadiusM(0, ctx.params);
   const radiusPerSpeedSquared = minTurnRadiusM(1, ctx.params) - baseRadius;
+  const meeting = isMeeting(ctx);
+  const turnMargin = meeting ? MEETING_TURN_MARGIN : AUTOPILOT_TURN_MARGIN;
+  const slowestMps = meeting ? MEETING_MIN_MPS : 0;
   let pos = { segmentId: state.segmentId, distM: state.distM, dir: state.dir };
   for (let d = 0; d <= AUTOPILOT_LOOKAHEAD_M; d += AUTOPILOT_SAMPLE_M) {
     if (d > 0) {
@@ -124,7 +257,10 @@ export function autopilotTargetSpeed(state: SteerRideState, ctx: AutopilotContex
       curvature === 0
         ? cruise
         : Math.sqrt(
-            Math.max(0, (AUTOPILOT_TURN_MARGIN / curvature - baseRadius) / radiusPerSpeedSquared),
+            Math.max(
+              slowestMps ** 2,
+              (turnMargin / curvature - baseRadius) / radiusPerSpeedSquared,
+            ),
           );
     const gradeSpeed =
       cruise *
@@ -145,7 +281,8 @@ export function autopilotTargetSpeed(state: SteerRideState, ctx: AutopilotContex
       brakingBound(0, distanceM);
     }
   }
-  return Math.sqrt(targetSquared);
+  const held = known ?? heldBy(state, ctx);
+  return Math.min(Math.sqrt(targetSquared), held?.limitMps ?? Infinity);
 }
 
 /**
@@ -155,25 +292,47 @@ export function autopilotTargetSpeed(state: SteerRideState, ctx: AutopilotContex
  * one pedal. Arrival holds the brakes rather than creeping past the landmark.
  */
 export function autopilotCommand(state: SteerRideState, ctx: AutopilotContext): AutopilotCommand {
-  const targetSpeedMps = autopilotTargetSpeed(state, ctx);
+  validate(state, ctx);
+  const held = heldBy(state, ctx);
+  const targetSpeedMps = targetSpeed(state, ctx, held);
+  const waitingFor =
+    held && held.limitMps <= targetSpeedMps && held.limitMps < WAITING_MPS ? held.hold : null;
   const stop = nearestStop(state, ctx);
-  const ahead = advance(ctx.network, state, 15, preferSameSegment(state.segmentId));
+  const ahead = advance(ctx.network, state, DEAD_END_M, preferSameSegment(state.segmentId));
+  const heldAtM = held?.distanceM ?? Infinity;
+  // As far as anybody gets: the road ends right behind the parked vehicle.
+  const roadTaken = held?.hold.parked === true && heldAtM <= DEAD_END_M;
   let arrived: AutopilotCommand['arrived'] = null;
   if (state.speedMps < AUTOPILOT_ARRIVE_SPEED_MPS) {
-    if (stop !== undefined && Math.abs(stop.distanceM) <= AUTOPILOT_STOP_WINDOW_M) {
+    // Standing behind somebody is not arriving at what lies beyond them.
+    if (
+      stop !== undefined &&
+      Math.abs(stop.distanceM) <= AUTOPILOT_STOP_WINDOW_M &&
+      (stop.distanceM <= heldAtM || roadTaken)
+    ) {
       arrived = { kind: 'stop', stopId: stop.stop.id };
-    } else if (ahead.blocked || atDeadEnd(ahead.pos, ctx)) {
+    } else if (
+      roadTaken ||
+      (heldAtM > DEAD_END_M && (ahead.blocked || atDeadEnd(ahead.pos, ctx)))
+    ) {
       arrived = { kind: 'deadEnd' };
     }
   }
   if (arrived !== null) {
-    return { input: { throttle: 0, brake: 1, steer: 0 }, targetSpeedMps: 0, arrived };
+    return {
+      input: { throttle: 0, brake: 1, steer: 0 },
+      targetSpeedMps: 0,
+      arrived,
+      waitingFor: null,
+    };
   }
-  const lookM = 4 + 0.5 * state.speedMps;
+  const laneM = autopilotLaneM(ctx);
+  // A shorter aim cuts bends less.
+  const lookM = isMeeting(ctx) ? 3 + 0.3 * state.speedMps : 4 + 0.5 * state.speedMps;
   const aim = advance(ctx.network, state, lookM, preferSameSegment(state.segmentId)).pos;
   const point = directedSampleAt(roadFor(ctx, aim.segmentId).points, aim.distM, aim.dir);
-  const dx = point.x + ctx.laneOffsetM * Math.cos(point.headingRad) - state.x;
-  const dy = point.y - ctx.laneOffsetM * Math.sin(point.headingRad) - state.y;
+  const dx = point.x + laneM * Math.cos(point.headingRad) - state.x;
+  const dy = point.y - laneM * Math.sin(point.headingRad) - state.y;
   const right = dx * Math.cos(state.headingRad) - dy * Math.sin(state.headingRad);
   const curvature = (2 * right) / Math.max(1, dx * dx + dy * dy);
   const steer = clamp(curvature * minTurnRadiusM(state.speedMps, ctx.params), -1, 1);
@@ -187,5 +346,10 @@ export function autopilotCommand(state: SteerRideState, ctx: AutopilotContext): 
     1,
   );
   const brake = throttle > 0 ? 0 : clamp(-effort / ctx.params.brakeDecelMps2, 0, 1);
-  return { input: { throttle, brake, steer }, targetSpeedMps, arrived };
+  // The servo would creep over a line it only just reached.
+  const input =
+    waitingFor && targetSpeedMps === 0
+      ? { throttle: 0, brake: 1, steer }
+      : { throttle, brake, steer };
+  return { input, targetSpeedMps, arrived, waitingFor };
 }

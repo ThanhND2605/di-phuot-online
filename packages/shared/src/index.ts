@@ -416,6 +416,7 @@ export {
   isSolidObstacle,
   sweepObstacles,
   insideObstacle,
+  obstacleDistanceM,
 } from './ride/obstacles.ts';
 export type { ObstacleKind, Obstacle } from './ride/obstacles.ts';
 
@@ -467,6 +468,11 @@ export * from './season/season.ts';
 
 export { placeFlowers, type FlowerPatch } from './scenery/flowers.ts';
 export * from './ride/autopilot.ts';
+export {
+  autopilotSurroundings,
+  type AutopilotSurroundings,
+  type NearVehicle,
+} from './ride/surroundings.ts';
 export * from './music/schema.ts';
 export * from './music/youtube.ts';
 export * from './music/queue.ts';
@@ -627,3 +633,82 @@ export type {
   RoundState,
   RoundStep,
 } from './minigame/session.ts';
+
+export {
+  LIFE_KINDS,
+  VEHICLE_KINDS,
+  LifeRulesSchema,
+  parseLifeRules,
+  type LifeKind,
+  type VehicleKind,
+  type LifeProfile,
+  type VehicleProfile,
+  type LifeMarket,
+  type LifeRules,
+} from './life/schema.ts';
+export { isMarketDay, lifeDensity, trafficDensity, type LifeScene } from './life/density.ts';
+export { LIFE_CHUNK_M, LIFE_ROAD_CLEAR_M } from './life/limits.ts';
+export {
+  createRoadsideLife,
+  isLifeActive,
+  type LifeSpawn,
+  type HerdSpawn,
+  type LifeStall,
+  type RoadsideLife,
+  type RoadsideLifeInput,
+} from './life/placement.ts';
+export { besideRoad, lifePoseAt, type LifePose } from './life/pose.ts';
+export {
+  GREETING_LINES,
+  HAIL_AHEAD_M,
+  HAIL_BEHIND_M,
+  createReactions,
+  greetingAt,
+  hail,
+  isWaving,
+  type Greeting,
+  type GreetingPool,
+  type HailInput,
+  type HailPerson,
+  type LifePersonKind,
+  type ReactionState,
+} from './life/reaction.ts';
+export { DODGE_NOTICE_S, NO_DODGE, stepDodge, type Dodge, type DodgeInput } from './life/dodge.ts';
+export { standUpSpot, type StandingVehicle } from './life/stand-up.ts';
+export {
+  RIDER_BODY_RADIUS_M,
+  vehicleContact,
+  type VehicleContact,
+  type VehicleContactInput,
+} from './life/contact.ts';
+export {
+  CROSSING_NOTICE_M,
+  CROSSING_ROAD_HALF_M,
+  createCrossing,
+  stepCrossing,
+  crossingAnimals,
+  crossingBlocks,
+  type CrossingState,
+  type CrossingInput,
+} from './life/crossing.ts';
+export {
+  TRAFFIC_MAX_VEHICLES,
+  TRAFFIC_SPAWN_AHEAD_M,
+  TRAFFIC_DESPAWN_M,
+  createTraffic,
+  haltVehicle,
+  moveOverM,
+  stepTraffic,
+  vehiclePose,
+  type Vehicle,
+  type VehiclePose,
+  type TrafficState,
+  type TrafficContext,
+} from './life/traffic.ts';
+export {
+  followVehicle,
+  roadAheadM,
+  vehicleStance,
+  type VehicleStance,
+  type VehicleTrack,
+} from './life/track.ts';

@@ -36,6 +36,8 @@ export const TAXI_LOOK: CharacterLook = {
   helmetColor: 'teal',
 };
 
+const WAVE_S = 1.6;
+
 let swapStartedAt = -Infinity;
 
 /** Called only for an accepted handover between an existing pair. */
@@ -76,6 +78,7 @@ export class RiderModel {
   private ownerKeepsakes: readonly string[] = EMPTY_KEEPSAKES;
   private partnerKeepsakes: readonly string[] = EMPTY_KEEPSAKES;
   private decorations?: ReturnType<typeof createKeepsakeModels>;
+  private wavedAt = -Infinity;
   private rearPassenger = false;
   private tandemFront = false;
 
@@ -364,7 +367,28 @@ export class RiderModel {
     }
   }
 
+  /** Lifts the left hand off the bars for a moment; the right one keeps the throttle. */
+  wave(timeS: number) {
+    this.wavedAt = timeS;
+  }
+
+  private animateWave(timeS: number) {
+    const elapsed = timeS - this.wavedAt;
+    if (elapsed > WAVE_S + 1) return;
+    const up = Math.max(0, Math.min(1, elapsed / 0.25, (WAVE_S - elapsed) / 0.3));
+    const lift = up * up * (3 - 2 * up);
+    const swing = Math.sin(elapsed * 10) * 0.22;
+    if (this.travelPose === 'passenger' || this.travelPose === 'support-ride') {
+      // The local player sits behind, with arms that hang from the shoulder.
+      const arm = this.pillion?.standingArms[0];
+      if (arm) arm.rotation.z = lift * (-2.5 + swing);
+    } else {
+      this.arms[0]!.rotation.set(lift * 1.75, lift * (0.35 + swing), 0);
+    }
+  }
+
   animateTravel(speedMps: number, timeS: number) {
+    this.animateWave(timeS);
     this.decorations?.animate(timeS, speedMps);
     this.pillion?.decorations?.animate(timeS, speedMps);
     const elapsed = timeS - this.swapAt;

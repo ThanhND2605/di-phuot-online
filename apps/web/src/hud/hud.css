@@ -479,7 +479,8 @@
     margin-top: 202px;
   }
   .hud-alerts {
-    top: 190px;
+    /* Below both rows of buttons, which would cover the text. */
+    top: 292px;
     left: 20px;
     right: 20px;
   }
@@ -3149,10 +3150,10 @@
   }
 }
 
-.horn-entry:disabled {
+.signal-entry:disabled {
   opacity: 0.45;
 }
-.horn-entry.horn-pressed {
+.signal-entry.signal-pressed {
   background: #dceacb;
   transform: scale(0.94);
 }

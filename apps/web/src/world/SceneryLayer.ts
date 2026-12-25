@@ -105,6 +105,15 @@ export function createSurfaceSampler(mesh: Mesh) {
   };
 }
 
+const samplers = new WeakMap<BufferGeometry, ReturnType<typeof createSurfaceSampler>>();
+/** One sampler per terrain mesh, shared by every layer that stands things on the ground. */
+export function surfaceSamplerOf(mesh: Mesh): ReturnType<typeof createSurfaceSampler> {
+  let sample = samplers.get(mesh.geometry);
+  if (!sample) samplers.set(mesh.geometry, (sample = createSurfaceSampler(mesh)));
+  return sample;
+}
+export const hasSurfaceSampler = (mesh: Mesh): boolean => samplers.has(mesh.geometry);
+
 type RoadSource = { points: Route['points']; cells: Map<string, number[]> };
 
 type Work = { spawn: ScenerySpawn; piece: SceneryPiece };
@@ -152,7 +161,6 @@ export class SceneryLayer {
   private blocks = new Map<string, Block>();
   private pending: { block: Block; key: string; spawns: Work[] } | undefined;
   private transform = new Object3D();
-  private surfaces = new WeakMap<BufferGeometry, ReturnType<typeof createSurfaceSampler>>();
   private frustum = new Frustum();
   private viewMatrix = new Matrix4();
   private bounds = new Sphere(new Vector3(), 24);
@@ -327,11 +335,7 @@ export class SceneryLayer {
         const minZ = tile.coord.iy * TERRAIN_TILE_SIZE_M;
         const maxX = minX + TERRAIN_TILE_SIZE_M;
         const maxZ = minZ + TERRAIN_TILE_SIZE_M;
-        let sample = this.surfaces.get(mesh.geometry);
-        if (!sample) {
-          sample = createSurfaceSampler(mesh);
-          this.surfaces.set(mesh.geometry, sample);
-        }
+        const sample = surfaceSamplerOf(mesh);
         // Only the owning mesh is stable across load orders; neighbours may never load.
         // Clamp footprint samples in placement's x/y coordinates before converting y to -z.
         const surface = (x: number, z: number) =>

@@ -53,16 +53,17 @@ function sweepCircle(x: number, y: number, dx: number, dy: number, radius: numbe
   return { t, normalX: nx / norm, normalY: ny / norm };
 }
 
-function sweepBox(
-  obstacle: Extract<Obstacle, { shape: 'box' }>,
+/** In the box's own frame, x across and y along; null when it starts within reach. */
+export function sweepBox(
+  box: { halfWidthM: number; halfLengthM: number },
   x: number,
   y: number,
   dx: number,
   dy: number,
+  r = BIKE_RADIUS_M,
 ): Contact | null {
-  const w = obstacle.halfWidthM;
-  const l = obstacle.halfLengthM;
-  const r = BIKE_RADIUS_M;
+  const w = box.halfWidthM;
+  const l = box.halfLengthM;
   if (Math.hypot(Math.max(Math.abs(x) - w, 0), Math.max(Math.abs(y) - l, 0)) <= r) {
     return null;
   }
@@ -150,5 +151,22 @@ export function insideObstacle(obstacle: Obstacle, x: number, y: number): boolea
   return (
     Math.abs(dx * c - dy * s) <= obstacle.halfWidthM &&
     Math.abs(dx * s + dy * c) <= obstacle.halfLengthM
+  );
+}
+
+/** Distance from a point to the footprint; 0 anywhere inside it. */
+export function obstacleDistanceM(obstacle: Obstacle, x: number, y: number): number {
+  validateObstacle(obstacle);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    throw new RangeError('Invalid footprint coordinates');
+  }
+  const dx = x - obstacle.x;
+  const dy = y - obstacle.y;
+  if (obstacle.shape === 'circle') return Math.max(0, Math.hypot(dx, dy) - obstacle.radiusM);
+  const c = Math.cos(obstacle.headingRad);
+  const s = Math.sin(obstacle.headingRad);
+  return Math.hypot(
+    Math.max(0, Math.abs(dx * c - dy * s) - obstacle.halfWidthM),
+    Math.max(0, Math.abs(dx * s + dy * c) - obstacle.halfLengthM),
   );
 }

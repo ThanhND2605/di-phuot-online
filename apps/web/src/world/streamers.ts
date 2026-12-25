@@ -66,6 +66,10 @@ export class RoadStreamer extends MeshStream {
     super(new MeshLambertMaterial({ color: '#a59b8f' }));
     this.render = new NetworkRender(network, TERRAIN_CARVE.halfWidthM);
   }
+  /** Drawn height of a junction, which is a flat patch and not the surveyed line. */
+  junctionHeightAt(x: number, y: number): number | undefined {
+    return this.render.junctionHeightAt(x, y);
+  }
   update(segmentId: string, distM: number, dir: number) {
     const segment = this.render.segments.get(segmentId);
     if (!segment) return false;

@@ -12,9 +12,9 @@
 |---|---|---|
 | **T34** | Nhiệm vụ giúp người dân (mục 7) | Đang làm: N1–N6 xong (luật, 12 nhiệm vụ, giao diện, kỷ vật trên nhân vật và tủ kỷ vật), N7 đã review và sửa, còn chờ người dùng chơi thử (`docs/playtest-t34.md`) |
 | **T35** | Âm thanh thế giới và còi xe (mục 8.1) | S1–S3 xong, đã review và sửa; còn chờ người dùng chơi thử (`docs/playtest-t35.md`) |
-| **T36** | Đường có sự sống: người, vật nuôi, xe ngược chiều (mục 8.2) | Duyệt 2026-12-22, đã chốt luật va chạm |
+| **T36** | Đường có sự sống: người, vật nuôi, xe ngược chiều (mục 8.2) | L1 đến L4 xong trên nhánh `feat/t36-living-road`; chờ người dùng chơi thử rồi merge |
 | **T37** | Khoảnh khắc hiếm: biển mây, cầu vồng... (mục 8.3) | Duyệt ý tưởng 2026-12-22 |
-| **T38** | 10 mini game MG1–MG10 (mục 9) | Đợt A đã merge; đợt B (MG4, MG5, MG10, chơi đôi) xong trên nhánh `feat/t38-batch-b`; đợt C (MG6, MG9) xong trên nhánh `feat/t38-batch-c`; chờ chơi thử cả ba đợt |
+| **T38** | 10 mini game MG1–MG10 (mục 9) | Cả ba đợt A, B, C đã merge (PR #52–#54); còn chờ người dùng chơi thử |
 | **T33** | Làm đẹp thế giới 3D rồi tới giao diện (mục 10) | Đã duyệt, chưa lập kế hoạch chi tiết |
 | **T30 H2** | Hoạt cảnh tại điểm hộ chiếu (mục 10) | Làm được rồi (T32 đã xong) |
 | **T25** | Nhạc nhóm (mục 10) | Dở dang trên nhánh `feat/group-music` |
@@ -220,10 +220,12 @@ Không cần thư viện hay bảng dữ liệu mới. Đồng bộ kỷ vật t
 - Chơi nhóm: người và vật nuôi đứng yên giống nhau nhờ seed. Xe và vật đang chạy do từng máy tự tính nên có thể khác nhau; không gửi qua mạng để giữ hạn mức miễn phí.
 - Tự lái (`L`) phải biết giảm tốc và chờ.
 
-- [ ] **L1 (M2, test trước):** luật xuất hiện và di chuyển: mật độ theo nơi/giờ/mùa, đi đúng làn, không chồng lên nhau hay công trình.
-- [ ] **L2 (M3):** model và hoạt ảnh người, vật nuôi; vẫy lại khi có còi; ảnh chụp e2e, đo fps.
-- [ ] **L3 (M3):** xe ngược chiều.
-- [ ] **L4 (M2, test trước):** va chạm và tự lái.
+- [x] **L1 (Claude `opus`, test trước):** luật xuất hiện và di chuyển: mật độ theo nơi/giờ/mùa, đi đúng làn, không chồng lên nhau hay công trình. Code ở `packages/shared/src/life`, số liệu ở `packages/content/src/life.ts`. Khi nối vào game (L2), truyền công trình thật của game vào `haGiangLifeInput(seed, sites)`, vì vị trí mặc định chỉ gần đúng.
+  - Số do Claude đề xuất, chưa chốt: đường vắng 7 giờ sáng khoảng 7 nhóm/km, thị trấn khoảng 42; xe ngược chiều 7–10 m/s (không nhân 3 như xe người chơi); chợ phiên 6–7 ngày một lần, so le giữa các thị trấn; đàn vật nuôi tự qua đường dưới 25 giây, bấm còi thì nhanh hơn.
+- [x] **L2 (Claude `opus`):** model và hoạt ảnh người, vật nuôi; vẫy lại khi có còi hoặc phím vẫy (`V`); câu chào nổi trên đầu; ảnh chụp e2e, đo fps. Xem thử đàn dê bằng `?herd=1`.
+  - Số do Claude đề xuất, chưa chốt: người trong khoảng 70 m phía trước và 15 m phía sau vẫy 2,8 giây; khoảng nửa số người có câu chào, mỗi người một lần; máy yếu hiện 60% hoặc 35% số người, đàn vật qua đường không bị giảm.
+- [x] **L3 (Claude `opus`, test trước cho phần rẽ ngã ba):** xe máy, xe tải, xe khách ngược chiều; rẽ mượt qua ngã ba, dừng chờ đàn vật nuôi, bật đèn khi tối, nháy đèn vàng ở cua khuất. Xem thử bằng `?traffic=truck` (hoặc `motorbike`, `coach`). L4 lấy xe đang chạy từ `TrafficLayer.vehicles`.
+- [x] **L4 (Claude `opus`, test trước):** đâm xe thì ngã theo 3 mức có sẵn; người và vật luôn tự né, không ai bị thương; tự lái (`L`) chờ đàn vật, nhường xe ở ngã ba và bám sau xe chậm, có dòng báo đang chờ gì. Xe ngược chiều nép lề tối đa 0,7 m khi người chơi đi gần giữa đường (nếu không, chỉ giữ `W` là đâm xe đầu tiên). Xem thử va chạm bằng `?ram=truck`.
 
 **Luật va chạm (người dùng chốt 2026-12-22):** người và vật nuôi **luôn kịp tránh**, không ai bị thương; đâm xe ngược chiều thì ngã theo 3 mức đang có.
 

@@ -375,6 +375,35 @@ export class NetworkRender {
     output.sort(compareChunks);
   }
 
+  /** Drawn height of the flat patches that replace the ribbons in junctions; undefined outside. */
+  junctionHeightAt(x: number, y: number): number | undefined {
+    for (const { mesh } of this.patches) {
+      const { anchor, positions, indices } = mesh;
+      const px = x - anchor.x;
+      const pz = -y - anchor.z;
+      // No patch reaches further than its 50 m cuts on both sides.
+      if (Math.abs(px) > 110 || Math.abs(pz) > 110) continue;
+      for (let i = 0; i < indices.length; i += 3) {
+        const a = indices[i]! * 3;
+        const b = indices[i + 1]! * 3;
+        const c = indices[i + 2]! * 3;
+        const cx = positions[c]!;
+        const cz = positions[c + 2]!;
+        const ax = positions[a]! - cx;
+        const az = positions[a + 2]! - cz;
+        const bx = positions[b]! - cx;
+        const bz = positions[b + 2]! - cz;
+        const area = ax * bz - bx * az;
+        const u = ((px - cx) * bz - bx * (pz - cz)) / area;
+        const v = (ax * (pz - cz) - (px - cx) * az) / area;
+        if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
+        const cy = positions[c + 1]!;
+        return anchor.y + cy + u * (positions[a + 1]! - cy) + v * (positions[b + 1]! - cy);
+      }
+    }
+    return undefined;
+  }
+
   build(chunk: NetworkChunk): MeshData {
     const segment = this.segments.get(chunk.segmentId)!;
     const first = sampleRouteAt(segment.points, chunk.fromDistM);

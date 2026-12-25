@@ -5,6 +5,7 @@ import {
   RIDE_ROAD_HALF_WIDTH_M,
   atRentalPoint,
   autopilotCommand,
+  autopilotLaneM,
   exitToward,
   initSteerRide,
   junctionAhead,
@@ -12,14 +13,23 @@ import {
   planSupportRide,
   routeFrameAt,
   supportWaitMin,
+  type AutopilotSurroundings,
   type BikeShare,
+  type ChooseExit,
   type JunctionExit,
   type MotorbikeParams,
+  type NetPos,
   type NetRideState,
   type RoadNetwork,
   type TandemState,
   type TandemSave,
 } from '@phuot/shared';
+
+/** Lines to stop at and the gap to oncoming traffic on the way from a place. */
+export type SurroundingsLookup = (from: NetPos, choose?: ChooseExit) => AutopilotSurroundings;
+
+/** The taxi keeps to the middle of an empty road. */
+const TAXI_LANE_M = 0;
 
 export interface TandemBinding {
   state(): TandemState;
@@ -33,6 +43,8 @@ export class SupportRide {
   readonly waitMin: number;
   readonly readyAtClockMin: number;
   started = false;
+  /** What the taxi stands or crawls behind right now. */
+  waitingFor: '' | 'herd' | 'vehicle' = '';
   private readonly exits = new Map<string, JunctionExit | undefined>();
 
   constructor(
@@ -55,7 +67,13 @@ export class SupportRide {
     return this.plan !== null && atRentalPoint(ride, [this.plan.rental]) !== undefined;
   }
 
-  steering(network: RoadNetwork, ride: NetRideState, params: MotorbikeParams) {
+  steering(
+    network: RoadNetwork,
+    ride: NetRideState,
+    params: MotorbikeParams,
+    surroundings?: SurroundingsLookup,
+  ) {
+    this.waitingFor = '';
     const target = this.plan?.rental;
     if (!target || this.arrived(ride)) return { throttle: 0, brake: 1, steer: 0 };
     const pose =
@@ -67,29 +85,34 @@ export class SupportRide {
       typeof ride.headingRad === 'number'
         ? { ...ride, x: ride.x, y: ride.y, headingRad: ride.headingRad }
         : initSteerRide(network, ride);
-    const command = autopilotCommand(pose, {
+    // Steering runs every frame. Road-distance searches belong only to a nearby
+    // junction's first approach; cache its exit for the duration of this booking.
+    const chooseExit: ChooseExit = (exits) => {
+      const id = exits[0]?.junctionId;
+      if (id === undefined) return undefined;
+      if (!this.exits.has(id))
+        this.exits.set(id, exitToward(network, exits, { ...target, dir: 1 }));
+      return this.exits.get(id);
+    };
+    const around = surroundings?.(pose, chooseExit);
+    const lane = { laneOffsetM: TAXI_LANE_M, roadHalfWidthM: RIDE_ROAD_HALF_WIDTH_M, ...around };
+    const planned = autopilotCommand(pose, {
       network,
       params,
-      roadHalfWidthM: RIDE_ROAD_HALF_WIDTH_M,
       gradeAt: (road, dist) => routeFrameAt(road.points, dist).grade,
       curvatureAt: (road, dist) => routeFrameAt(road.points, dist).curvaturePerM,
       stops: ride.segmentId === target.segmentId ? [target] : [],
       skipStopIds: new Set<string>(),
-      laneOffsetM: 0,
-    }).input;
+      chooseExit,
+      ...lane,
+    });
+    this.waitingFor = planned.waitingFor?.cause ?? '';
+    const command = planned.input;
     const junction = junctionAhead(network, ride, AUTOPILOT_LOOKAHEAD_M);
-    // Steering runs every frame. Road-distance searches belong only to a nearby
-    // junction's first approach; cache its exit for the duration of this booking.
     if (junction) {
-      if (!this.exits.has(junction.junctionId)) {
-        this.exits.set(
-          junction.junctionId,
-          exitToward(network, junction.exits, { ...target, dir: 1 }),
-        );
-      }
-      const exit = this.exits.get(junction.junctionId);
+      const exit = chooseExit(junction.exits);
       const aim = advance(network, ride, 4 + 0.5 * ride.speedMps, () => exit).pos;
-      const point = initSteerRide(network, { ...ride, ...aim, lateralM: 0 });
+      const point = initSteerRide(network, { ...ride, ...aim, lateralM: autopilotLaneM(lane) });
       const dx = point.x - pose.x;
       const dy = point.y - pose.y;
       const right = dx * Math.cos(pose.headingRad) - dy * Math.sin(pose.headingRad);

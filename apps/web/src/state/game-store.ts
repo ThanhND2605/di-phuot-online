@@ -23,12 +23,15 @@ export type AutopilotOffReason =
   | 'paused'
   | 'finished';
 
+export type AutopilotWaiting = '' | 'herd' | 'vehicle';
+
 export interface GameSnapshot {
   questLog: QuestLog;
   questNotice: QuestNotice | null;
   autopilotOn: boolean;
   autopilotNotice: AutopilotNotice;
   autopilotOffReason: AutopilotOffReason;
+  autopilotWaiting: AutopilotWaiting;
   session: SimSession;
   event: EventDef | undefined;
   weather: Weather;
