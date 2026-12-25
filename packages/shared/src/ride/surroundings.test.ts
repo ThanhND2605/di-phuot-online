@@ -42,6 +42,19 @@ describe('autopilotSurroundings', () => {
     expect(oncomingM).toBeUndefined();
   });
 
+  it('knows a vehicle parked at the end of the road from one that only stands', () => {
+    const ahead = (distM: number, speedMps: number) =>
+      autopilotSurroundings(
+        straight,
+        { ...rider, distM: 2900 },
+        [],
+        [vehicle(distM, 1, { speedMps })],
+      ).holds.map(({ parked }) => parked);
+    expect(ahead(2997, 0)).toEqual([true]);
+    expect(ahead(2997, 5)).toEqual([undefined]);
+    expect(ahead(2940, 0)).toEqual([undefined]);
+  });
+
   it('measures to the nearest oncoming nose until the tail has passed', () => {
     const nearest = (...distsM: number[]) =>
       autopilotSurroundings(

@@ -1052,8 +1052,10 @@ class WorldRuntime {
 
   private around(ride: RideSession, dtS: number) {
     const { sim } = ride;
+    // While the ride waits for missing ground nobody else may drive on into the frozen bike.
+    const waits = !this.areaReady && !ride.riddenFrom;
     return {
-      dtS: sim.paused ? 0 : dtS,
+      dtS: sim.paused || waits ? 0 : dtS,
       rider: ride.state,
       scene: {
         clockMin: sim.state.clockMin,

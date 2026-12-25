@@ -103,10 +103,12 @@ test('rides from km 0 to km 10 and waits for missing terrain without losing spee
     const stoppedKm = await page.getByTestId('km').textContent();
     const stoppedSpeed = await world.getAttribute('data-ride-speed');
     expect(Number(stoppedSpeed)).toBeGreaterThan(20);
+    const nearestM = await world.getAttribute('data-traffic-nearest-m');
     // Hold over several reports: rendering and keyboard sampling must not advance a rejected step.
     await page.waitForTimeout(3100);
     await expect(page.getByTestId('km')).toHaveText(stoppedKm ?? '');
     await expect(world).toHaveAttribute('data-ride-speed', stoppedSpeed ?? '');
+    await expect(world).toHaveAttribute('data-traffic-nearest-m', nearestM ?? '');
     await expect(world).toHaveAttribute('data-world-ready', 'false');
     release();
     await expect(world).toHaveAttribute('data-world-ready', 'true', { timeout: 30_000 });
@@ -114,10 +116,15 @@ test('rides from km 0 to km 10 and waits for missing terrain without losing spee
       .poll(async () => Number(await page.getByTestId('km').textContent()), { timeout: 15_000 })
       .toBeGreaterThan(Number(stoppedKm));
     await expect
-      .poll(async () => Number(await page.getByTestId('km').textContent()), {
-        timeout: 360_000,
-        intervals: [1000],
-      })
+      .poll(
+        async () => {
+          // Running into a vehicle lets go of the throttle; a real keyboard repeats a held key.
+          if ((await world.getAttribute('data-ride-speed')) === '0')
+            await page.keyboard.down('KeyW');
+          return Number(await page.getByTestId('km').textContent());
+        },
+        { timeout: 360_000, intervals: [1000] },
+      )
       .toBeGreaterThanOrEqual(10);
     await page.keyboard.up('KeyW');
     expect(errors).toEqual([]);
