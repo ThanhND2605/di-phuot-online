@@ -57,10 +57,10 @@ File thực tế có thể chênh một chút; phải đọc lại code trước
 | 0.3 | `hud/StopMenu.tsx`, `hud/Hud.tsx`, `hud/hud.css` | Có thể có hai thanh cùng lúc (điểm dừng và quán) |
 | 1.1 | `hud/hud.css`, `styles/*` | Giữ đúng thứ tự luật CSS. So CSS sau khi build và ảnh trước/sau. Được phép chạm hơn 5 file vì chỉ chuyển chỗ |
 | 1.2–1.4 | `ui/*`, `styles/tokens.css`, `index.css`, `index.html`, `App.tsx` | `?ui=1` làm giống `?characters=1` đang có |
-| 2.1, 2.3 | `title/*`, `App.tsx`, `i18n/*` | `World` hiện tải ngay cùng `PrepScreen`; cần cho cảnh SVG hiện trước |
-| 2.2 | `packages/shared/src/prep`, `packages/content` | Dùng lại `finalizePrep`; thử đủ độ khó × xe |
-| 2.4 | `prep/PrepScreen.tsx`, `Pack.tsx`, `CharacterPicker.tsx`, `CharacterPreview.tsx` | Dọc và ngang điện thoại đều bấm được hết |
-| 2.5 | `apps/web/e2e/*` | Test cũ bị sửa nên `check:integrity` sẽ báo; Claude đọc từng chỗ rồi ghi `.integrity-allow`. Đường `?skipPrep=1` và các tham số chơi thử giữ nguyên |
+| 2.2, 2.4 | `title/*`, `App.tsx`, `i18n/*` | `World` hiện tải ngay cùng `PrepScreen`; cần cho cảnh SVG hiện trước |
+| 2.3 | `packages/shared/src/prep`, `packages/content` | Dùng lại `finalizePrep`; thử đủ độ khó × xe |
+| 2.5 | `prep/PrepScreen.tsx`, `Pack.tsx`, `CharacterPicker.tsx`, `CharacterPreview.tsx` | Dọc và ngang điện thoại đều bấm được hết |
+| 2.1 | `apps/web/e2e/*` | Chạm hơn 5 file vì chỉ đổi đường vào. Test cũ bị sửa nên `check:integrity` sẽ báo; Claude đọc từng chỗ rồi ghi `.integrity-allow`. Đường `?skipPrep=1` và các tham số chơi thử giữ nguyên |
 | 3.1–3.2 | `ride/input.ts`, `ride/look-around.ts`, `World.tsx`, `ride/TouchControls.tsx` (mới) | `RideKeyboard` chỉ có bàn phím; `look-around` đã bắt `pointerdown` nên phải chia vùng |
 | 3.4 | `hud/WaveButton.tsx`, `HornButton.tsx`, `SignalButton.tsx` | Tránh vùng tai thỏ và thanh vuốt của máy (`safe-area-inset`) |
 | 4.1–4.4 | `hud/Hud.tsx`, `hud-status.ts`, `hud-prefs.ts`, `HudMenu.tsx`, `TandemHud.tsx` | Trên máy tính không hiện nút Ga và bệ lái, chỉ giữ vòng tốc độ |
@@ -84,10 +84,10 @@ Mọi file giao diện hiện có đều phải nằm trong bảng này.
 
 | Việc | File |
 |---|---|
-| 2.4 | `PrepScreen`, `Pack`, `CharacterPicker`, `CharacterPreview` |
+| 2.5 | `PrepScreen`, `Pack`, `CharacterPicker`, `CharacterPreview` |
 | 3.4 | `HornButton`, `WaveButton`, `SignalButton` |
 | 4.2–4.4 | `Hud`, `HudMenu`, `TandemHud`, `FpsMeter` |
-| 5.1 | `StopMenu`, `EventCard`, `RentalPanel`, `BusChoice` |
+| 5.1 | `StopMenu`, `StopQuests`, `EventCard`, `RentalPanel`, `BusChoice` |
 | 5.2 | `BackpackPanel`, `QuestLogPanel`, `QuestNotice`, `KeepsakeCabinet` |
 | 5.3 | `PassportScreen`, `AccountForm` |
 | 5.4 | `BigMap`, `MiniMap`, `PhotoPanel`, `GroupPhotoHud`, `world/PoiMarkers.ts`, `hud/quest-map-marks.ts` |
@@ -96,8 +96,7 @@ Mọi file giao diện hiện có đều phải nằm trong bảng này.
 | 5.7 | `MiniGameDialog`, `MiniScene`, `RhythmBoard`, `CornMiniGame` |
 | 5.8 | `PatchMiniGame`, `PackingMiniGame`, `KhenMiniGame`, `PoundCakeMiniGame` |
 | 5.9 | `BoatMiniGame`, `HerdMiniGame`, `ThrowConMiniGame`, `WeaveMiniGame`, `ShuttlecockMiniGame` |
-| 6.3–6.5 | `TripSummary` |
-| 8.3 | `StopQuests` |
+| 6.3–6.5 | `TripSummary` (thay hẳn bằng nhật ký) |
 
 `PassportProvider`, `SkyWeather`, `World`, `App`, `main` không có giao diện riêng để vẽ lại.
 

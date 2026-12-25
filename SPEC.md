@@ -20,9 +20,7 @@
 | **T30 H2** | Hoạt cảnh tại điểm hộ chiếu (mục 10) | Làm được rồi (T32 đã xong) |
 | **T25** | Nhạc nhóm (mục 10) | Dở dang trên nhánh `feat/group-music` |
 
-**Thứ tự mới (2026-12-25):** merge T36 → người dùng chơi thử T34, T35, T36, T38 → **T39** theo thứ tự giai đoạn ở mục 11.2.
-
-**Đề xuất, chưa chốt:** T30 H2 làm ngay sau T39 GĐ 8 (dùng chung máy quay và con dấu); T33 phần 3D rồi T37 làm sau T39; T25 làm sau GĐ 5.5 vì cùng sửa bảng nhạc.
+**Thứ tự Claude đề xuất 2026-12-25 (chờ người dùng chốt):** người dùng chơi thử T34, T35, T36, T38 → merge T36 → **T39** theo thứ tự giai đoạn ở mục 11.2. T30 H2 làm ngay sau T39 GĐ 8 (dùng chung máy quay và con dấu); T33 phần 3D rồi T37 làm sau T39; T25 làm sau GĐ 5.5 vì cùng sửa bảng nhạc.
 
 **Đã có trong game:** cung Hà Giang → Mèo Vạc, nhánh Lũng Cú, vòng Du Già · mô phỏng xăng/thể lực/đói/khát/hỏng xe, 3 độ khó · ngã xe, vực, cứu hộ · 6 mùa, 16 sự kiện · 11 điểm hộ chiếu, tài khoản · nhân vật tuỳ biến, hoạt cảnh, công trình ở điểm dừng · chụp ảnh, album · chơi nhóm ≤ 10 người, chat, ảnh nhóm, đi đôi · tự lái, radio và YouTube · tiếng Việt/Anh.
 
@@ -348,7 +346,7 @@ Cỡ: S nhỏ, M vừa, L lớn. "Cần" là việc phải xong trước.
 | **12** | Chặng ngắn: từ con dấu, đố bạn, ảnh thật cạnh ảnh chibi | L | GĐ 2, 5.3; 12.4 cần GĐ 7 | [ ] |
 | **13** | Ảnh đoàn cùng nhảy | M | GĐ 5.4 | [ ] |
 
-Người dùng thấy giao diện đổi rõ từ GĐ 2, và toàn bộ giao diện cũ biến mất khi xong GĐ 5.
+Người dùng thấy giao diện đổi rõ từ GĐ 2, và mọi màn cũ được thay khi xong GĐ 5, trừ màn tổng kết chuyến: màn này được thay hẳn bằng nhật ký ở GĐ 6.
 
 ### 11.3 Chi tiết từng giai đoạn
 
@@ -369,11 +367,11 @@ Người dùng thấy giao diện đổi rõ từ GĐ 2, và toàn bộ giao di�
 
 **GĐ 2: Mở game là thấy núi**
 
-- [ ] 2.1 Cảnh Hà Giang vẽ bằng SVG: 6 mùa đổi màu thung lũng, thanh giờ đổi màu trời. Cảnh nhẹ nên hiện trước khi phần 3D tải xong.
-- [ ] 2.2 (test trước) Luật "đi ngay": xe, đồ và độ khó chọn sẵn, đủ tiền, đủ chỗ trong balo; người đã chơi thì lấy lựa chọn lần trước.
-- [ ] 2.3 Màn mở đầu: Lên đường, Rủ bạn đi cùng, Hộ chiếu của tôi, chọn mùa, chọn giờ. Có chuyến dở thì nút lớn là "Đi tiếp". Thêm lối nhỏ "Chuẩn bị kỹ".
-- [ ] 2.4 Màn chuẩn bị 4 bước và chọn nhân vật đổi sang giao diện mới, mở từ "Chuẩn bị kỹ".
-- [ ] 2.5 Các test e2e đi qua màn chuẩn bị dùng chung một hàm vào game mới. Chỉ đổi đường vào, không bớt phép kiểm tra nào.
+- [ ] 2.1 Gom đường vào game của khoảng 30 file test e2e vào một hàm chung, làm trên màn chuẩn bị hiện tại và test vẫn xanh. Nhờ vậy khi có màn mở đầu chỉ sửa một chỗ. Không bớt phép kiểm tra nào.
+- [ ] 2.2 Cảnh Hà Giang vẽ bằng SVG: 6 mùa đổi màu thung lũng, thanh giờ đổi màu trời. Cảnh nhẹ nên hiện trước khi phần 3D tải xong.
+- [ ] 2.3 (test trước) Luật "đi ngay": xe, đồ và độ khó chọn sẵn, đủ tiền, đủ chỗ trong balo; người đã chơi thì lấy lựa chọn lần trước.
+- [ ] 2.4 Màn mở đầu: Lên đường, Rủ bạn đi cùng, Hộ chiếu của tôi, chọn mùa, chọn giờ. Có chuyến dở thì nút lớn là "Đi tiếp". Thêm lối nhỏ "Chuẩn bị kỹ".
+- [ ] 2.5 Màn chuẩn bị 4 bước và chọn nhân vật đổi sang giao diện mới, mở từ "Chuẩn bị kỹ".
 - *Xong khi:* từ lúc mở trang tới lúc xe lăn bánh chỉ cần một lần bấm; đổi mùa thì cả màn mở đầu và thế giới 3D cùng mùa; chuyến đang dở không bị mất.
 
 **GĐ 3: Lái trên điện thoại**
@@ -387,14 +385,14 @@ Người dùng thấy giao diện đổi rõ từ GĐ 2, và toàn bộ giao di�
 **GĐ 4: Màn hình lái thoáng**
 
 - [ ] 4.1 (test trước) Luật lúc nào hiện gì: xăng, sức, đói, khát chỉ hiện khi vừa tụt mức hoặc thấp; cảnh báo nguy hiểm luôn hiện.
-- [ ] 4.2 Cụm mới theo bản vẽ: tốc độ, biển điểm sắp tới, dải độ cao, thẻ "Xăng còn 38%".
+- [ ] 4.2 Vẽ thử màn lái trên **máy tính** (bản vẽ hiện chỉ có điện thoại ngang), người dùng xem, rồi làm cụm mới: tốc độ, biển điểm sắp tới, dải độ cao, thẻ "Xăng còn 38%".
 - [ ] 4.3 Cài đặt có mục "Luôn hiện đủ đồng hồ". Các nút đã ghim ở T28 vẫn giữ.
 - [ ] 4.4 Menu, cài đặt, thông báo và cụm đi đôi theo giao diện mới; đủ ba cỡ màn hình.
 - *Xong khi:* chạy đều thì không ô nào che người lái ở cả ba cỡ; xăng thấp thì thấy cảnh báo ngay.
 
 **GĐ 5: Thay giao diện mọi màn còn lại**
 
-- [ ] 5.1 Ở điểm dừng: menu điểm dừng, thẻ sự kiện, thuê xe, chọn xe khách.
+- [ ] 5.1 Ở điểm dừng: menu điểm dừng, phần nhận nhiệm vụ, thẻ sự kiện, thuê xe, chọn xe khách.
 - [ ] 5.2 Đồ và nhiệm vụ: balo, sổ nhiệm vụ, thông báo nhiệm vụ, tủ kỷ vật.
 - [ ] 5.3 Hộ chiếu và tài khoản; vẽ 11 con dấu khác nhau, mỗi địa danh một hình.
 - [ ] 5.4 Bản đồ lớn, bản đồ nhỏ, dấu trên đường; chụp ảnh và chụp nhóm.
@@ -403,7 +401,7 @@ Người dùng thấy giao diện đổi rõ từ GĐ 2, và toàn bộ giao di�
 - [ ] 5.7 Khung mini game và bảng nhịp, kèm MG1 làm mẫu.
 - [ ] 5.8 MG2, MG3, MG4, MG5 theo mẫu.
 - [ ] 5.9 MG6, MG7, MG8, MG9, MG10 theo mẫu.
-- [ ] 5.10 Rà lại: không còn màu, nút kiểu cũ hay emoji trong giao diện (trừ biểu cảm người chơi gửi trong trò chuyện); xoá CSS không dùng.
+- [ ] 5.10 Rà lại: không còn màu, nút kiểu cũ hay emoji trong giao diện (trừ biểu cảm người chơi gửi trong trò chuyện và màn tổng kết chờ GĐ 6); xoá CSS không dùng.
 - *Xong khi:* chụp đủ mọi màn trong bảng ở `docs/ui-v2-design.md`, đặt cạnh nhau trông như một game.
 
 **GĐ 6: Nhật ký chuyến đi**
@@ -492,6 +490,7 @@ Chưa cần trả lời ngay. Mỗi câu chỉ chặn giai đoạn của nó; c�
 
 | Trước GĐ | Câu hỏi và đề xuất | Trạng thái |
 |---|---|---|
+| 0 | Ai viết code? Đề xuất **các agent Claude** như T36 và đợt B, C của T38, không dùng Codex | [ ] |
 | 2 | "Lên đường" lần đầu dùng độ khó nào? Đề xuất **Thư giãn** vì xe tự ôm cua | [ ] |
 | 2 | Có giữ thanh chọn giờ xuất phát? Đề xuất **giữ**, mặc định giờ hiện tại của game | [ ] |
 | 3 | Trên điện thoại ở độ khó Phượt thủ có hỗ trợ ôm cua nhẹ không? Đề xuất **có**, còn "Thật" thì không | [ ] |
