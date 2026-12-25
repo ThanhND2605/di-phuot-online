@@ -3,6 +3,7 @@ import { Group, InstancedMesh, MeshLambertMaterial, Object3D, Raycaster, Vector3
 import { createObstacleIndex } from './scenery-obstacles';
 import { buildingModels, createBuildingModel, type BuildingModel } from './buildings/models';
 import { buildingMaterial, foundationGeometry, buildingPalette } from './buildings/style';
+import { ToonMaterial } from '../look/toon';
 
 // Match stop landmarks' terrain standard: taller exposed retaining walls look
 // artificial on steep hillsides. Keep the POI sign when its building cannot fit.
@@ -78,7 +79,7 @@ export class PoiBuildingLayer {
     }
     this.foundation = new InstancedMesh(
       foundationGeometry(),
-      new MeshLambertMaterial({ color: buildingPalette.stone }),
+      new ToonMaterial({ color: buildingPalette.stone }),
       this.placements.length,
     );
     this.group.add(this.foundation);

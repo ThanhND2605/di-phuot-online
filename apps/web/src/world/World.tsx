@@ -1626,6 +1626,8 @@ export function World({ passport }: { passport?: PassportSink }) {
       <Canvas
         data-testid="game-canvas"
         shadows
+        // The toon colours are final; filmic tone mapping would wash them out.
+        flat
         dpr={[1, 1.5]}
         camera={{ near: 0.5, far: 2500, fov: 65 }}
         gl={{ antialias: true }}

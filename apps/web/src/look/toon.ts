@@ -1,0 +1,113 @@
+import { Color, MeshLambertMaterial, ShaderChunk } from 'three';
+import type { MeshLambertMaterialParameters, WebGLProgramParametersWithUniforms } from 'three';
+
+/** Shared by every toon material: one write per frame reaches the whole world. */
+export const toonUniforms = {
+  /** 0 by day, 1 at night: lamps and lit windows follow it. */
+  uNight: { value: 0 },
+  /** Colour far things fade into, as display values because it is mixed after the colour encoding. */
+  uHaze: { value: new Color() },
+  uHazeStrength: { value: 0 },
+};
+
+/** A three.js update that renames an anchor must fail loudly instead of silently losing the look. */
+export function patchShader(source: string, anchor: string, next: string): string {
+  if (!source.includes(anchor)) throw new Error(`Shader anchor missing: ${anchor}`);
+  return source.replace(anchor, () => next);
+}
+
+// Two flat tones with one crisp border, like the drawing. Hills and roads take the soft ramp:
+// a hard border would trace every triangle of a coarse surface.
+// A soft surface may still ask for the crisp border in places, through `toonEdge`.
+const RAMP = `
+float toonRamp( float facing ) {
+	float x = facing * 0.5 + 0.5;
+	float crisp = 0.86 * smoothstep( 0.515, 0.56, x ) + 0.14 * smoothstep( 0.72, 0.8, x );
+	#ifdef TOON_SOFT
+		return mix( 0.7 * smoothstep( 0.45, 0.66, x ) + 0.3 * smoothstep( 0.6, 0.95, x ), crisp, toonEdge );
+	#else
+		return crisp;
+	#endif
+}
+`;
+const LAMBERT_LIGHT = patchShader(
+  ShaderChunk.lights_lambert_pars_fragment,
+  'saturate( dot( geometryNormal, directLight.direction ) )',
+  'toonRamp( dot( geometryNormal, directLight.direction ) )',
+);
+
+// Shade keeps its colour instead of turning grey, like the light and dark pairs of the drawing.
+// glow > 0: lamps that brighten at night. glow < 0: skin, which stays warm on its shaded side.
+const SHADE = `{
+	float peak = max( max( diffuseColor.r, diffuseColor.g ), max( diffuseColor.b, 0.001 ) );
+	outgoingLight -= reflectedLight.indirectDiffuse * ( 1.0 - pow( diffuseColor.rgb / peak, vec3( 0.16 ) ) );
+	if ( vGlow < 0.0 ) outgoingLight = max( outgoingLight, reflectedLight.indirectDiffuse * ( 1.0 - 0.42 * vGlow ) );
+	else outgoingLight += diffuseColor.rgb * vGlow * mix( 0.12, 0.95, uNight );
+}
+#include <opaque_fragment>`;
+
+const HAZE = `#ifdef USE_FOG
+	gl_FragColor.rgb = mix( gl_FragColor.rgb, uHaze, uHazeStrength * ( 1.0 - exp( - max( vFogDepth - 45.0, 0.0 ) / 520.0 ) ) );
+#endif
+#include <fog_fragment>`;
+
+export interface ShaderPatch {
+  /** Names the patch: two layers with the same key would share one compiled program. */
+  readonly key: string;
+  apply(shader: WebGLProgramParametersWithUniforms): void;
+}
+
+export interface ToonOptions {
+  soft?: boolean;
+  patch?: ShaderPatch;
+}
+
+/** The one lit material of the game. */
+export class ToonMaterial extends MeshLambertMaterial {
+  /** Read by the renderer for every material, although the type only lists it on some. */
+  defines: Record<string, string> | undefined;
+  private options: ToonOptions;
+
+  constructor(parameters: MeshLambertMaterialParameters = {}, options: ToonOptions = {}) {
+    super(parameters);
+    this.options = options;
+    if (options.soft) this.defines = { TOON_SOFT: '' };
+  }
+
+  override onBeforeCompile(shader: WebGLProgramParametersWithUniforms): void {
+    Object.assign(shader.uniforms, toonUniforms);
+    shader.vertexShader = patchShader(
+      patchShader(
+        shader.vertexShader,
+        '#include <common>',
+        '#include <common>\nattribute float glow;\nvarying float vGlow;',
+      ),
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nvGlow = glow;',
+    );
+    let fragment = patchShader(
+      shader.fragmentShader,
+      '#include <common>',
+      '#include <common>\nuniform float uNight;\nuniform vec3 uHaze;\nuniform float uHazeStrength;\nvarying float vGlow;\n#ifdef TOON_SOFT\nfloat toonEdge = 0.0;\n#endif',
+    );
+    fragment = patchShader(
+      fragment,
+      '#include <lights_lambert_pars_fragment>',
+      RAMP + LAMBERT_LIGHT,
+    );
+    fragment = patchShader(fragment, '#include <opaque_fragment>', SHADE);
+    shader.fragmentShader = patchShader(fragment, '#include <fog_fragment>', HAZE);
+    this.options.patch?.apply(shader);
+  }
+
+  override customProgramCacheKey(): string {
+    return `toon:${this.options.patch?.key ?? ''}`;
+  }
+
+  override copy(source: this): this {
+    super.copy(source);
+    this.options = source.options;
+    this.defines = source.defines && { ...source.defines };
+    return this;
+  }
+}

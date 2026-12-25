@@ -199,6 +199,8 @@ export {
   weatherVisual,
 } from './scenery/sky.ts';
 export type { SkyKeyframe, SkyState, WeatherVisual } from './scenery/sky.ts';
+export { mixSkyLook, overcastLook, SKY_LOOK_KEYS, skyLookAt } from './scenery/sky-look.ts';
+export type { SkyLook, SkyLookKey } from './scenery/sky-look.ts';
 export { parseWaterFile, WaterFileSchema } from './water/schema.ts';
 export type { WaterPoint, River, WaterFile } from './water/schema.ts';
 export { createRiverLookup } from './water/river-distance.ts';

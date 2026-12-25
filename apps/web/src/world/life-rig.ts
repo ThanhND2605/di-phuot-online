@@ -9,6 +9,8 @@ import {
   RGBADepthPacking,
   type BufferGeometry,
 } from 'three';
+import { ToonMaterial } from '../look/toon';
+import type { ShaderPatch } from '../look/toon';
 
 /**
  * Which part of a body a vertex moves with. One mesh per kind keeps a whole street to a handful
@@ -117,31 +119,35 @@ else if (aRig.w > 1.5 && aRig.w < 2.5) transformed.y += iLegs.w;
 if (aLook.y > 0.5 && abs(aLook.y - iHead.z) > 0.5) transformed = vec3(0.0);
 `;
 
+const LIMBS: ShaderPatch = {
+  key: 'limbs',
+  apply(shader) {
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>\n${DECLARATIONS}attribute vec3 iCloth;\nattribute vec3 iAccent;`,
+      )
+      .replace(
+        '#include <color_vertex>',
+        `#include <color_vertex>
+if (aLook.x > 1.5) vColor.rgb *= iAccent;
+else if (aLook.x > 0.5) vColor.rgb *= iCloth;`,
+      )
+      .replace(
+        '#include <beginnormal_vertex>',
+        '#include <beginnormal_vertex>\nobjectNormal = lifeTurn(objectNormal);',
+      )
+      .replace('#include <begin_vertex>', POSITION);
+  },
+};
+
 /** Materials shared by every kind, so all of them use one shader program. */
 export class LifeMaterials {
-  readonly body = new MeshLambertMaterial({ vertexColors: true });
+  readonly body = new ToonMaterial({ vertexColors: true }, { patch: LIMBS });
   // Without its own depth material a waving arm would cast the shadow of a hanging one.
   readonly depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
 
   constructor() {
-    this.body.onBeforeCompile = (shader) => {
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          '#include <common>',
-          `#include <common>\n${DECLARATIONS}attribute vec3 iCloth;\nattribute vec3 iAccent;`,
-        )
-        .replace(
-          '#include <color_vertex>',
-          `#include <color_vertex>
-if (aLook.x > 1.5) vColor.rgb *= iAccent;
-else if (aLook.x > 0.5) vColor.rgb *= iCloth;`,
-        )
-        .replace(
-          '#include <beginnormal_vertex>',
-          '#include <beginnormal_vertex>\nobjectNormal = lifeTurn(objectNormal);',
-        )
-        .replace('#include <begin_vertex>', POSITION);
-    };
     this.depth.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>\n${DECLARATIONS}`)

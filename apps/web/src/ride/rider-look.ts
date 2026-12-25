@@ -1,5 +1,6 @@
 import { characterColorHex, HAIR_STYLES, type CharacterLook } from '@phuot/shared';
-import { BoxGeometry, Group, Mesh, MeshLambertMaterial, SphereGeometry } from 'three';
+import { BoxGeometry, Group, Mesh, SphereGeometry } from 'three';
+import { ToonMaterial } from '../look/toon';
 
 /** Local origin is the head centre; ownership stays here so walkers can reuse this safely. */
 export function createRiderHead(look: CharacterLook) {
@@ -24,7 +25,7 @@ export function createRiderHead(look: CharacterLook) {
     '#fff7df',
     '#303a50',
     '#f09da9',
-  ].map((color) => new MeshLambertMaterial({ color }));
+  ].map((color) => new ToonMaterial({ color }));
   const add = (
     parent: Group,
     shape: typeof ball | typeof box,

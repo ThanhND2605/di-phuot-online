@@ -7,13 +7,14 @@ import {
   type Group,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ToonMaterial } from '../look/toon';
 
 /**
  * Gộp các khối con trực tiếp của mỗi nhóm thành một mesh mang màu theo đỉnh.
  * Một con dê ghép từ hơn hai chục khối: để rời thì cả đàn tốn hàng trăm lượt vẽ mỗi khung hình.
  */
 export class Baker {
-  private readonly material = new MeshLambertMaterial({ vertexColors: true });
+  private readonly material = new ToonMaterial({ vertexColors: true });
   private readonly geometries: BufferGeometry[] = [];
 
   bake(group: Group): void {

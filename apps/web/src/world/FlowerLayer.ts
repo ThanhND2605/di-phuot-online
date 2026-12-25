@@ -8,11 +8,11 @@ import {
   Color,
   Group,
   InstancedMesh,
-  MeshLambertMaterial,
   Object3D,
 } from 'three';
 import type { TerrainStreamer } from './streamers';
 import { createSurfaceSampler, type SceneryLayer } from './SceneryLayer';
+import { ToonMaterial } from '../look/toon';
 
 // Một instance là bảy bông sáu cánh thấp: 42 tam giác, không texture và không bóng đổ.
 // Cụm đủ rộng để mảng vẫn liền ở detail thấp, thay vì chỉ còn vài chấm đơn lẻ.
@@ -51,7 +51,7 @@ export class FlowerLayer {
   readonly group = new Group();
   private tiles = new Map<string, FlowerTile>();
   private geometry = flowerTuft();
-  private material = new MeshLambertMaterial({ color: '#ffffff', flatShading: true });
+  private material = new ToonMaterial({ color: '#ffffff', flatShading: true });
   // Cache theo mesh đất: LOD đổi không cần phân bucket tam giác và đặt mảng lại.
   private surfaces = new WeakMap<Mesh, ReturnType<typeof createSurfaceSampler>>();
   private patches = new WeakMap<Mesh, ReturnType<typeof placeFlowers>>();

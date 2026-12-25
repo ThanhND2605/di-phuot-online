@@ -16,7 +16,10 @@ import type {
   TerrainTile,
   SeasonParams,
 } from '@phuot/shared';
-import { BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshLambertMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Group, Mesh } from 'three';
+import type { MeshLambertMaterial } from 'three';
+import { ToonMaterial } from '../look/toon';
+import { createTerrainMaterial } from './terrain-material';
 import { TERRAIN_CARVE } from './terrain-config';
 import { TerrainCache } from './loader';
 
@@ -63,7 +66,7 @@ export class RoadStreamer extends MeshStream {
   private wanted: NetworkChunk[] = [];
   private keys = new Set<string>();
   constructor(network: RoadNetwork) {
-    super(new MeshLambertMaterial({ color: '#a59b8f' }));
+    super(new ToonMaterial({ color: '#6d6c80' }, { soft: true }));
     this.render = new NetworkRender(network, TERRAIN_CARVE.halfWidthM);
   }
   /** Drawn height of a junction, which is a flat patch and not the surveyed line. */
@@ -92,27 +95,6 @@ export class RoadStreamer extends MeshStream {
   }
 }
 
-// Hà Giang slopes are grass up to roughly 40° and bare grey limestone beyond; tinting by the
-// surface normal shows that without a texture download or extra geometry.
-function createTerrainMaterial() {
-  const material = new MeshLambertMaterial({ color: '#b6ca92' });
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vUpness;')
-      .replace(
-        '#include <beginnormal_vertex>',
-        '#include <beginnormal_vertex>\nvUpness = objectNormal.y;',
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vUpness;')
-      .replace(
-        '#include <color_fragment>',
-        '#include <color_fragment>\ndiffuseColor.rgb = mix(vec3(0.56, 0.57, 0.54), diffuseColor.rgb, smoothstep(0.64, 0.8, vUpness));',
-      );
-  };
-  return material;
-}
-
 export class TerrainStreamer extends MeshStream {
   readonly tiles = new Map<string, TerrainTile>();
   private cache = new TerrainCache();
@@ -122,8 +104,11 @@ export class TerrainStreamer extends MeshStream {
   private completed = new Map<string, MeshData>();
   private workerError: unknown;
   private readonly legacyRoute: Route | undefined;
+  private readonly setGround: (season: SeasonParams) => void;
   constructor(network: RoadNetwork | Route, index: TerrainIndex) {
-    super(createTerrainMaterial());
+    const { material, setSeason } = createTerrainMaterial();
+    super(material);
+    this.setGround = setSeason;
     this.legacyRoute = 'segments' in network ? undefined : network;
     this.blocks = new Set(index.blocks);
     // Carving/refinement runs off the render thread to keep streaming frames responsive.
@@ -149,8 +134,7 @@ export class TerrainStreamer extends MeshStream {
   setSeason(season: SeasonParams) {
     if (this.seasonId === season.id) return;
     this.seasonId = season.id;
-    // Pha nhẹ với nền cỏ chibi gốc; phần đá dốc trong shader vẫn giữ màu trung tính.
-    this.material.color.set('#b6ca92').lerp(new Color(season.palette.ground), 0.55);
+    this.setGround(season);
   }
   get error() {
     return this.cache.error || this.workerError;

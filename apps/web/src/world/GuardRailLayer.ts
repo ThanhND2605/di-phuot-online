@@ -7,18 +7,12 @@ import {
   type GuardRailFile,
   type RoadNetwork,
 } from '@phuot/shared';
-import {
-  Group,
-  InstancedMesh,
-  MeshLambertMaterial,
-  Object3D,
-  Color,
-  type BufferGeometry,
-} from 'three';
+import { Group, InstancedMesh, Object3D, Color, type BufferGeometry } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { guardRailPieces, type GuardRailPiece } from './guard-rail-pieces';
 import { createSurfaceSampler } from './SceneryLayer';
 import type { TerrainStreamer } from './streamers';
+import { ToonMaterial } from '../look/toon';
 
 const STONE_COLORS = [new Color('#999286'), new Color('#aaa193')];
 const POST_COLOR = new Color('#f4eee1');
@@ -27,7 +21,7 @@ const CAP_COLOR = new Color('#c74b40');
 export class GuardRailLayer {
   readonly group = new Group();
   private readonly geometry = new RoundedBoxGeometry(1, 1, 1, 1, 0.07);
-  private readonly material = new MeshLambertMaterial();
+  private readonly material = new ToonMaterial();
   private readonly walls: InstancedMesh;
   private readonly posts: InstancedMesh;
   private readonly caps: InstancedMesh;

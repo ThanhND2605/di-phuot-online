@@ -11,6 +11,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildingPalette as c } from '../buildings/style';
+import { ToonMaterial } from '../../look/toon';
 
 // A single vertex-colour mesh per stop; +Z is the public entrance. Negative Y
 // belongs exclusively to the retaining plinth, extended by LandmarkLayer.
@@ -98,10 +99,7 @@ class Builder {
     this.parts.forEach((p) => p.dispose());
     if (!geometry) throw new Error(`Cannot merge ${id}`);
     geometry.computeBoundingSphere();
-    const mesh = new Mesh(
-      geometry,
-      new MeshLambertMaterial({ vertexColors: true, flatShading: true }),
-    );
+    const mesh = new Mesh(geometry, new ToonMaterial({ vertexColors: true, flatShading: true }));
     mesh.name = id;
     return mesh;
   }

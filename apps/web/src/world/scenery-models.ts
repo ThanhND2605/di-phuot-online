@@ -8,10 +8,10 @@ import {
   CylinderGeometry,
   IcosahedronGeometry,
   InstancedBufferAttribute,
-  MeshLambertMaterial,
-  MeshPhongMaterial,
 } from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { patchShader, ToonMaterial } from '../look/toon';
+import type { ShaderPatch } from '../look/toon';
 
 export const sceneryKinds: readonly SceneryKind[] = ['karst', 'terrace', 'corn', 'house', 'tree'];
 
@@ -63,6 +63,74 @@ export function expandScenerySpawn(spawn: ScenerySpawn): SceneryPiece[] {
       sz: spawn.kind === 'terrace' ? 1 : size * (count === 1 ? 1 : 0.7 + random() * 0.5),
     };
   });
+}
+
+/** Only the crowns of whole trees blossom; shrubs, trunks and rocks never use this shader. */
+function blossomPatch(color: string): ShaderPatch {
+  return {
+    key: 'blossom',
+    apply(shader) {
+      shader.uniforms.blossom = { value: new Color(color) };
+      shader.vertexShader =
+        'uniform vec3 blossom;\nattribute float blossomStyle;\nattribute float canopyMask;\n' +
+        patchShader(
+          shader.vertexShader,
+          '#include <color_vertex>',
+          `
+#include <color_vertex>
+#ifdef USE_INSTANCING
+float flowerHash = blossomStyle / 10.0;
+if (canopyMask > 0.5 && flowerHash < 0.55) vColor.rgb = mix(blossom, vec3(0.95,0.92,0.88), step(0.32, flowerHash));
+#endif
+`,
+        );
+    },
+  };
+}
+
+/** Bends the straight treads of a terrace along the height lines of the ground under it. */
+function contourPatch(water: boolean): ShaderPatch {
+  return {
+    key: water ? 'terrace-water' : 'terrace',
+    apply(shader) {
+      shader.vertexShader =
+        `
+attribute vec3 terrain0;
+attribute vec3 terrain1;
+attribute vec3 terrain2;
+float terrainHeight(vec2 p) {
+  vec2 t = clamp((p + 16.0) / 16.0, 0.0, 2.0);
+  vec3 rows = t.x <= 1.0 ? mix(vec3(terrain0.x, terrain1.x, terrain2.x), vec3(terrain0.y, terrain1.y, terrain2.y), t.x) : mix(vec3(terrain0.y, terrain1.y, terrain2.y), vec3(terrain0.z, terrain1.z, terrain2.z), t.x - 1.0);
+  return t.y <= 1.0 ? mix(rows.x, rows.y, t.y) : mix(rows.y, rows.z, t.y - 1.0);
+}
+` +
+        patchShader(
+          shader.vertexShader,
+          '#include <begin_vertex>',
+          `
+#include <begin_vertex>
+float referenceZ = -position.y;
+float level = terrainHeight(vec2(0.0, referenceZ));
+float contourZ = referenceZ;
+for (int iteration = 0; iteration < 3; iteration++) {
+  float grade = (terrainHeight(vec2(position.x, contourZ + 0.5)) - terrainHeight(vec2(position.x, contourZ - 0.5)));
+  if (abs(grade) > 0.03) contourZ = clamp(contourZ - (terrainHeight(vec2(position.x, contourZ)) - level) / grade, -17.0, 17.0);
+}
+transformed.z += contourZ - referenceZ;
+transformed.y = level + 0.06;
+`,
+        );
+      // Flooded treads mirror the pale sky the flatter one looks along them.
+      if (water)
+        shader.fragmentShader = patchShader(
+          shader.fragmentShader,
+          '#include <aomap_fragment>',
+          `#include <aomap_fragment>
+	float sheen = pow( 1.0 - abs( dot( normal, normalize( vViewPosition ) ) ), 2.0 );
+	reflectedLight.indirectDiffuse += vec3( 0.52, 0.6, 0.66 ) * sheen * ( 1.0 - 0.7 * uNight );`,
+        );
+    },
+  };
 }
 
 // Vertex colours keep all parts of a model in a single draw call.
@@ -230,68 +298,16 @@ export function createSceneryModel(kind: SceneryModel, season?: SeasonParams) {
   merged.dispose();
   for (const p of parts) p.dispose();
   geometry.computeVertexNormals();
-  // Ánh bạc dùng Phong rẻ, không tạo pass phản chiếu hay texture động.
-  const material =
-    kind === 'terrace' && season?.terraceWater
-      ? new MeshPhongMaterial({
-          vertexColors: true,
-          shininess: 65,
-          specular: '#c4e6ff',
-          flatShading: true,
-        })
-      : new MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  if (kind === 'tree' && season?.palette.blossom) {
-    // Chỉ tán tree có mask mới nhận hoa; shrub đa diện, thân và đá không dùng shader này.
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.blossom = { value: new Color(season.palette.blossom) };
-      shader.vertexShader =
-        'uniform vec3 blossom;\nattribute float blossomStyle;\nattribute float canopyMask;\n' +
-        shader.vertexShader;
-      shader.vertexShader = shader.vertexShader.replace(
-        '#include <color_vertex>',
-        `
-#include <color_vertex>
-#ifdef USE_INSTANCING
-float flowerHash = blossomStyle / 10.0;
-if (canopyMask > 0.5 && flowerHash < 0.55) vColor.rgb = mix(blossom, vec3(0.95,0.92,0.88), step(0.32, flowerHash));
-#endif
-`,
-      );
-    };
-  }
-  if (kind === 'terrace') {
+  const patch =
+    kind === 'terrace'
+      ? contourPatch(Boolean(season?.terraceWater))
+      : kind === 'tree' && season?.palette.blossom
+        ? blossomPatch(season.palette.blossom)
+        : undefined;
+  const material = new ToonMaterial({ vertexColors: true, flatShading: true }, { patch });
+  if (kind === 'terrace')
     for (let row = 0; row < 3; row++)
       geometry.setAttribute(`terrain${row}`, new InstancedBufferAttribute(new Float32Array(0), 3));
-    material.onBeforeCompile = (shader) => {
-      shader.vertexShader =
-        `
-attribute vec3 terrain0;
-attribute vec3 terrain1;
-attribute vec3 terrain2;
-float terrainHeight(vec2 p) {
-  vec2 t = clamp((p + 16.0) / 16.0, 0.0, 2.0);
-  vec3 rows = t.x <= 1.0 ? mix(vec3(terrain0.x, terrain1.x, terrain2.x), vec3(terrain0.y, terrain1.y, terrain2.y), t.x) : mix(vec3(terrain0.y, terrain1.y, terrain2.y), vec3(terrain0.z, terrain1.z, terrain2.z), t.x - 1.0);
-  return t.y <= 1.0 ? mix(rows.x, rows.y, t.y) : mix(rows.y, rows.z, t.y - 1.0);
-}
-` + shader.vertexShader;
-      shader.vertexShader = shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        `
-#include <begin_vertex>
-float referenceZ = -position.y;
-float level = terrainHeight(vec2(0.0, referenceZ));
-float contourZ = referenceZ;
-for (int iteration = 0; iteration < 3; iteration++) {
-  float grade = (terrainHeight(vec2(position.x, contourZ + 0.5)) - terrainHeight(vec2(position.x, contourZ - 0.5)));
-  if (abs(grade) > 0.03) contourZ = clamp(contourZ - (terrainHeight(vec2(position.x, contourZ)) - level) / grade, -17.0, 17.0);
-}
-transformed.z += contourZ - referenceZ;
-transformed.y = level + 0.06;
-`,
-      );
-    };
-    material.customProgramCacheKey = () => 'contour-terrace-v2';
-  }
   geometry.computeBoundingSphere();
   // Include shader-deformed contours and elevations in CPU frustum bounds.
   if (kind === 'terrace' && geometry.boundingSphere) {

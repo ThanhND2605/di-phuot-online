@@ -20,6 +20,7 @@ import {
   Vector3,
 } from 'three';
 import type { BufferGeometry } from 'three';
+import { ToonMaterial } from '../look/toon';
 
 export type Action = Actor['keyframes'][number]['action'];
 export interface StageModel {
@@ -30,7 +31,7 @@ export interface StageModel {
 
 /** Stage-owned resources: removing one NPC must not dispose geometry used by its neighbours. */
 export class ActorResources {
-  readonly steam = new MeshLambertMaterial({
+  readonly steam = new ToonMaterial({
     color: '#fff7e9',
     transparent: true,
     opacity: 0.26,
@@ -76,7 +77,7 @@ export class ActorResources {
     const key = `${color}:${glow}`;
     let material = this.materials.get(key);
     if (!material) {
-      material = new MeshLambertMaterial({
+      material = new ToonMaterial({
         color,
         emissive: glow ? '#ff9d42' : '#000000',
         emissiveIntensity: glow ? 1.4 : 0,

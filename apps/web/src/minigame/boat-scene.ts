@@ -31,6 +31,7 @@ import {
 } from '@phuot/shared';
 import { ActorResources, VillagerModel } from '../cutscene/actor-models';
 import type { MiniSceneModel } from './MiniScene';
+import { ToonMaterial } from '../look/toon';
 
 export interface BoatFrame {
   board: BoatState;
@@ -116,7 +117,7 @@ export class BoatScene implements MiniSceneModel<BoatFrame> {
   private readonly resources = new ActorResources();
   private readonly stone = new DodecahedronGeometry(1, 0);
   private readonly plane = new PlaneGeometry(1, 1);
-  private readonly solid = new MeshLambertMaterial({ flatShading: true });
+  private readonly solid = new ToonMaterial({ flatShading: true });
   private readonly foam = new MeshBasicMaterial({
     color: '#dff7ef',
     transparent: true,

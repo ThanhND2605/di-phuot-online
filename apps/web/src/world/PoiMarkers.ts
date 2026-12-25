@@ -21,6 +21,7 @@ import { placeName } from '../i18n/place-name';
 import type { PoiBuildingPlacement } from '@phuot/shared';
 import { buildingSign } from './PoiBuildingLayer';
 import { TERRAIN_CARVE } from './terrain-config';
+import { ToonMaterial } from '../look/toon';
 
 const colors: Record<PoiKind, string> = {
   food: '#ffc49e',
@@ -190,7 +191,7 @@ export class PoiMarkers {
       .map(({ x, z }) => ({ x, y: -z }));
     this.posts = new InstancedMesh(
       new CapsuleGeometry(0.16, 2.7, 4, 8),
-      new MeshLambertMaterial({ color: '#bd9470' }),
+      new ToonMaterial({ color: '#bd9470' }),
       this.markers.length,
     );
     this.posts.count = 0;

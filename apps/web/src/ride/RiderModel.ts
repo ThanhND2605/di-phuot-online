@@ -18,6 +18,7 @@ import {
   SphereGeometry,
   TorusGeometry,
 } from 'three';
+import { ToonMaterial } from '../look/toon';
 
 export interface RiderPalette {
   coral: string;
@@ -252,7 +253,7 @@ export class RiderModel {
   }
 
   private material(color: string) {
-    const material = new MeshLambertMaterial({ color });
+    const material = new ToonMaterial({ color });
     this.materials.add(material);
     return material;
   }

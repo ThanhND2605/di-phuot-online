@@ -16,11 +16,11 @@ import {
   Float32BufferAttribute,
   Group,
   Mesh,
-  MeshLambertMaterial,
   SphereGeometry,
   TorusGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ToonMaterial } from '../look/toon';
 
 export const EMPTY_KEEPSAKES: readonly string[] = [];
 
@@ -37,7 +37,7 @@ export const cleanKeepsakes = (ids: readonly string[]) => sanitizeWorn(ids, allK
 /** One coloured mesh per item. All GPU resources belong to this attachment set. */
 export function createKeepsakeModels(ids: readonly string[]) {
   const items = new Map<string, Group>();
-  const material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+  const material = new ToonMaterial({ vertexColors: true, side: DoubleSide });
   const geometries: BufferGeometry[] = [];
   for (const id of cleanKeepsakes(ids)) {
     const root = new Group();

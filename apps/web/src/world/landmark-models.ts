@@ -10,6 +10,7 @@ import {
   MeshLambertMaterial,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ToonMaterial } from '../look/toon';
 
 // Reference silhouettes: Quan Ba summit pavilion (Tuan Nguyen Travel), Vuong
 // courtyard photograph (qdnd.vn, 11 July 2017). No photographs are shipped.
@@ -225,10 +226,7 @@ export function createLandmarkModel(id: string): Mesh<BufferGeometry, MeshLamber
   geometry.computeBoundingSphere();
   const triangles = geometry.getAttribute('position').count / 3;
   if (triangles > 3000) throw new Error(`Landmark ${id} exceeds triangle budget: ${triangles}`);
-  const mesh = new Mesh(
-    geometry,
-    new MeshLambertMaterial({ vertexColors: true, flatShading: true }),
-  );
+  const mesh = new Mesh(geometry, new ToonMaterial({ vertexColors: true, flatShading: true }));
   mesh.name = id;
   return mesh;
 }

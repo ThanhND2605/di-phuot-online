@@ -6,11 +6,11 @@ import {
   InstancedMesh,
   Matrix4,
   Mesh,
-  MeshLambertMaterial,
   type BufferGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ActorResources, createProp } from '../../cutscene/actor-models';
+import { ToonMaterial } from '../../look/toon';
 
 export const buildingPalette = {
   cream: '#fff0cf',
@@ -87,5 +87,5 @@ export class BuildingStyle {
     this.resources.dispose();
   }
 }
-export const buildingMaterial = () => new MeshLambertMaterial({ vertexColors: true });
+export const buildingMaterial = () => new ToonMaterial({ vertexColors: true });
 export const foundationGeometry = () => new BoxGeometry(1, 1, 1);
