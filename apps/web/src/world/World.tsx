@@ -9,6 +9,7 @@ import { useCharacterStore } from '../state/character-store';
 import { seasonById } from '@phuot/content';
 import { FlowerLayer } from './FlowerLayer';
 import { LifeLayer } from './LifeLayer';
+import { TrafficLayer } from './TrafficLayer';
 import { getWaveClient } from '../ride/wave-client';
 import { CutsceneStage } from '../cutscene/CutsceneStage';
 import type { GroupRideSync } from '../net/group-ride-sync';
@@ -37,10 +38,12 @@ import {
   tripProgressM,
   rescueToRoad,
   OFFROAD_MAX_M,
+  VEHICLE_KINDS,
 } from '@phuot/shared';
 import type {
   DifficultyId,
   DifficultyParams,
+  HerdSpawn,
   MotorbikeParams,
   SteerRideContext,
   NetPos,
@@ -112,6 +115,10 @@ type Stats = WorldStats & {
   lifeWaving: number;
   lifeGreeting: string;
   herdPhase: string;
+  traffic: number;
+  trafficKinds: string;
+  trafficNearestM: string;
+  trafficFlashing: number;
 };
 type Data = Awaited<ReturnType<typeof loadWorld>> & {
   content: Pick<
@@ -813,6 +820,7 @@ class WorldRuntime {
   readonly scenery: SceneryLayer;
   readonly flowers = new FlowerLayer();
   readonly life: LifeLayer | undefined;
+  readonly traffic: TrafficLayer | undefined;
   readonly water: WaterLayer;
   readonly guardRails: GuardRailLayer;
   readonly landmarks: LandmarkLayer;
@@ -841,6 +849,9 @@ class WorldRuntime {
   private nextTreeAttemptMs = 0;
   private debugWall = new URLSearchParams(window.location.search).get('wall') === '1';
   private debugHerd = new URLSearchParams(window.location.search).get('herd') === '1';
+  private debugTraffic = VEHICLE_KINDS.find(
+    (kind) => kind === new URLSearchParams(window.location.search).get('traffic'),
+  );
   private debugCrash = new URLSearchParams(window.location.search).get('crash');
   private debugCliff = (() => {
     const value = new URLSearchParams(window.location.search).get('cliff') ?? '';
@@ -851,6 +862,7 @@ class WorldRuntime {
   private readonly detachHorn: () => void;
   private readonly detachWave: () => void;
   private lifeSignature = '';
+  private readonly holds: HerdSpawn[] = [];
 
   constructor(data: Data, scene: ThreeScene, canvas: HTMLElement) {
     this.route = data.route;
@@ -944,6 +956,8 @@ class WorldRuntime {
         signs: this.markers.standaloneSigns,
       });
       scene.add(this.life.group);
+      this.traffic = new TrafficLayer(this.network, Number.isSafeInteger(seed) ? seed : 1);
+      scene.add(this.traffic.group);
     }
     scene.add(this.roads.group, this.terrain.group, this.scenery.group, this.landmarks.group);
     this.audio = new WorldAudio(() => (this.areaReady ? (this.ride?.soundScene() ?? null) : null));
@@ -979,12 +993,13 @@ class WorldRuntime {
   }
 
   private updateLife(dtS: number, camera: Camera) {
-    const { life, ride } = this;
-    if (!life || !ride) return;
+    const { life, traffic, ride, holds } = this;
+    if (!life || !traffic || !ride) return;
     const { sim } = ride;
     // Continuing a saved trip changes sim.seed after the world was constructed.
     life.setSeed(sim.seed);
-    life.update({
+    traffic.setSeed(sim.seed);
+    const shared = {
       dtS: sim.paused ? 0 : dtS,
       rider: ride.state,
       scene: {
@@ -992,11 +1007,13 @@ class WorldRuntime {
         raining: sim.weather.raining,
         seasonId: sim.seasonId,
       },
-      detail: this.scenery.detail.level,
       camera,
-      terrain: this.terrain,
       hidden: Boolean(sim.cutscene),
-    });
+    };
+    life.update({ ...shared, detail: this.scenery.detail.level, terrain: this.terrain });
+    holds.length = 0;
+    if (traffic.count > 0) for (const herd of life.blockingHerds()) holds.push(herd.spawn);
+    traffic.update({ ...shared, holds, roads: this.roads });
   }
 
   recordRender(): void {
@@ -1012,6 +1029,10 @@ class WorldRuntime {
     if (this.debugHerd && this.areaReady && this.ride && this.life && !this.ride.sim.paused) {
       this.ride.herdApproach(this.life);
       this.debugHerd = false;
+    }
+    if (this.debugTraffic && this.areaReady && this.ride && !this.ride.sim.paused) {
+      this.traffic?.force(this.debugTraffic, this.ride.state);
+      this.debugTraffic = undefined;
     }
     if (this.debugWall && this.areaReady && this.ride && !this.ride.sim.paused) {
       this.ride.wallApproach();
@@ -1161,7 +1182,8 @@ class WorldRuntime {
     this.markers.group.visible = poiMarkersVisible;
     // A wave or a greeting lasts a few seconds, so it is reported when it starts and ends.
     const life = this.life;
-    const lifeSignature = `${life && life.waving > 0}:${life?.greeting}:${life?.herdPhase}`;
+    const { traffic } = this;
+    const lifeSignature = `${life && life.waving > 0}:${life?.greeting}:${life?.herdPhase}:${traffic?.count}:${traffic?.flashing}`;
     const lifeChanged = lifeSignature !== this.lifeSignature;
     this.lifeSignature = lifeSignature;
     this.elapsed += dt;
@@ -1191,6 +1213,10 @@ class WorldRuntime {
         lifeWaving: life?.waving ?? 0,
         lifeGreeting: life?.greeting ?? '',
         herdPhase: life?.herdPhase ?? 'none',
+        traffic: traffic?.count ?? 0,
+        trafficKinds: traffic?.kinds ?? '',
+        trafficNearestM: traffic?.nearestM?.toFixed(1) ?? '',
+        trafficFlashing: traffic?.flashing ?? 0,
         fps: Math.round(this.frames / this.elapsed),
         km: (this.ride?.state.distM ?? this.fly?.distM ?? 0) / 1000,
         speedKmh: Math.round((this.ride?.state.speedMps ?? 0) * 3.6),
@@ -1233,6 +1259,8 @@ class WorldRuntime {
     this.flowers.dispose();
     if (this.life) scene.remove(this.life.group);
     this.life?.dispose();
+    if (this.traffic) scene.remove(this.traffic.group);
+    this.traffic?.dispose();
     this.scenery.dispose();
     this.landmarks.dispose();
     scene.remove(this.markers.group);
@@ -1422,6 +1450,10 @@ export function World({ passport }: { passport?: PassportSink }) {
     lifeWaving: 0,
     lifeGreeting: '',
     herdPhase: 'none',
+    traffic: 0,
+    trafficKinds: '',
+    trafficNearestM: '',
+    trafficFlashing: 0,
     initialized: false,
     fps: 0,
     km: 0,
@@ -1485,6 +1517,10 @@ export function World({ passport }: { passport?: PassportSink }) {
       data-life-waving={stats.lifeWaving}
       data-life-greeting={stats.lifeGreeting}
       data-herd-phase={stats.herdPhase}
+      data-traffic={stats.traffic}
+      data-traffic-kinds={stats.trafficKinds}
+      data-traffic-nearest-m={stats.trafficNearestM}
+      data-traffic-flashing={stats.trafficFlashing}
       ref={worldRef}
     >
       {/* The test id marks only the 3D canvas; the mini-map draws its own canvas beside it. */}

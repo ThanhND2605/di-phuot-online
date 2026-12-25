@@ -144,7 +144,7 @@ describe('followVehicle', () => {
   it('starts from the plain pose for another vehicle or after a jump, and never edits its input', () => {
     const profile = profileFor(truck());
     const track = followVehicle(fork, undefined, truck({ distM: 5 }), profile);
-    const copy = structuredClone(track);
+    const copy: unknown = JSON.parse(JSON.stringify(track));
     const far = truck({ segmentId: 'chinh', distM: 300 });
     for (const next of [{ ...far, id: 2 }, far]) {
       const { pose } = followVehicle(fork, track, next, profile);

@@ -690,3 +690,10 @@ export {
   type TrafficState,
   type TrafficContext,
 } from './life/traffic.ts';
+export {
+  followVehicle,
+  roadAheadM,
+  vehicleStance,
+  type VehicleStance,
+  type VehicleTrack,
+} from './life/track.ts';

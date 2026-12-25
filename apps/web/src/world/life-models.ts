@@ -28,17 +28,17 @@ const corn = '#ffd25e';
 const coral = '#ff795e';
 const white = '#ffffff';
 
-type Triple = readonly [number, number, number];
+export type Triple = readonly [number, number, number];
 interface PartStyle {
   color: string;
   tint?: Tint;
-  /** Only drawn for bodies wearing this outfit (1 or 2). */
-  option?: 1 | 2;
+  /** Only drawn for bodies wearing this outfit; people and animals have two, vehicles three. */
+  option?: 1 | 2 | 3;
   rotation?: Triple;
 }
 
 /** Merges coloured primitives into one geometry carrying joint and outfit data per vertex. */
-class Sculpture {
+export class Sculpture {
   private readonly ball = new SphereGeometry(1, 10, 6);
   private readonly bead = new SphereGeometry(1, 6, 3);
   private readonly dome = new SphereGeometry(1, 10, 3, 0, Math.PI * 2, 0, Math.PI / 2);
@@ -128,7 +128,7 @@ export const HEAD_PIVOT_M = 1.36;
 const SHOULDER_Y = 1.24;
 const HIP_Y = 0.72;
 
-function face(s: Sculpture, y: number, z: number, size: number) {
+export function face(s: Sculpture, y: number, z: number, size: number) {
   s.round([0, y, z], [0.33 * size, 0.34 * size, 0.3 * size], { color: skin });
   for (const side of [-1, 1]) {
     s.small([side * 0.125 * size, y - 0.01, z - 0.285 * size], [0.036, 0.052, 0.022], {
