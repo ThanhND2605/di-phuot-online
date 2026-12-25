@@ -6,9 +6,10 @@ import { hornDistanceTo } from '../net/horn-distance';
 import { hornRideEnabled } from '../ride/horn-input';
 import { TandemRuntime } from '../net/tandem-runtime';
 import { useCharacterStore } from '../state/character-store';
-import { seasonById } from '@phuot/content';
+import { haGiangRoadside, seasonById } from '@phuot/content';
 import { FlowerLayer } from './FlowerLayer';
 import { LifeLayer } from './LifeLayer';
+import { RoadsideLayer } from './RoadsideLayer';
 import { TrafficLayer } from './TrafficLayer';
 import type { ActiveVehicle } from './TrafficLayer';
 import { ContactWatch, resolveHit } from './vehicle-contact';
@@ -871,6 +872,7 @@ class RideSession {
 class WorldRuntime {
   readonly scenery: SceneryLayer;
   readonly flowers = new FlowerLayer();
+  readonly roadside: RoadsideLayer;
   readonly life: LifeLayer | undefined;
   readonly traffic: TrafficLayer | undefined;
   readonly water: WaterLayer;
@@ -981,7 +983,12 @@ class WorldRuntime {
             x,
             y,
             radiusM,
-            this.buildings.obstaclesNear(x, y, radiusM, this.scenery.obstaclesNear(x, y, radiusM)),
+            this.buildings.obstaclesNear(
+              x,
+              y,
+              radiusM,
+              this.roadside.obstaclesNear(x, y, radiusM, this.scenery.obstaclesNear(x, y, radiusM)),
+            ),
           ),
       );
       scene.add(this.ride.model.group);
@@ -1004,12 +1011,16 @@ class WorldRuntime {
       data.route.id,
     );
     scene.add(this.flowers.group);
+    // One object for both layers: people walk around exactly the stones that are drawn.
+    const sites = {
+      buildings: this.buildings.placements,
+      landmarks: landmarks.map((l) => ({ x: l.x, y: l.y, radiusM: l.exclusionM })),
+      signs: this.markers.standaloneSigns,
+    };
+    this.roadside = new RoadsideLayer(this.network, haGiangRoadside(sites));
+    scene.add(this.roadside.group);
     if (this.ride) {
-      this.life = new LifeLayer(this.network, Number.isSafeInteger(seed) ? seed : 1, {
-        buildings: this.buildings.placements,
-        landmarks: landmarks.map((l) => ({ x: l.x, y: l.y, radiusM: l.exclusionM })),
-        signs: this.markers.standaloneSigns,
-      });
+      this.life = new LifeLayer(this.network, Number.isSafeInteger(seed) ? seed : 1, sites);
       scene.add(this.life.group);
       this.traffic = new TrafficLayer(this.network, Number.isSafeInteger(seed) ? seed : 1);
       scene.add(this.traffic.group);
@@ -1260,6 +1271,13 @@ class WorldRuntime {
     this.flowers.group.visible = !this.ride?.sim.cutscene;
     if (this.flowers.group.visible)
       this.flowers.update(this.terrain, this.scenery, season, this.ride?.sim.seed ?? 1, camera);
+    this.roadside.update({
+      dtS: this.ride?.sim.paused ? 0 : frameDt,
+      camera,
+      terrain: this.terrain,
+      season,
+      detail: this.scenery.detail.level,
+    });
     this.updateLife(frameDt, camera);
     this.landmarks.update(camera, this.terrain.group);
     this.buildings.update(
@@ -1354,6 +1372,8 @@ class WorldRuntime {
     this.guardRails.dispose();
     scene.remove(this.flowers.group);
     this.flowers.dispose();
+    scene.remove(this.roadside.group);
+    this.roadside.dispose();
     if (this.life) scene.remove(this.life.group);
     this.life?.dispose();
     if (this.traffic) scene.remove(this.traffic.group);

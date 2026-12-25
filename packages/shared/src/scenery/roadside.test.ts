@@ -205,7 +205,7 @@ describe('marker posts', () => {
         .map((post, i) => Math.hypot(post.x - middle[i]!.x, post.y - middle[i]!.y));
     };
     expect(Math.max(...gaps(22))).toBeLessThan(4.2);
-    expect(Math.min(...gaps(50))).toBeGreaterThan(5.5);
+    expect(Math.min(...gaps(90))).toBeGreaterThan(5.5);
   });
 
   it('are the same in the other riding direction', () => {

@@ -72,8 +72,8 @@ export const PLANT_BAND_M = { minM: 4.35, maxM: 13 } as const;
 const POST_LATERAL_M = 4.5;
 /** Posts stand twice as close where the bend is tight. */
 const POST_STEP_M = 3;
-const POST_CURVATURE_PER_M = 1 / 75;
-const TIGHT_CURVATURE_PER_M = 1 / 35;
+const POST_CURVATURE_PER_M = 1 / 130;
+const TIGHT_CURVATURE_PER_M = 1 / 60;
 const STONE_LATERAL_M = 5.3;
 const STONE_TRIES_M = [0, 9, -9, 18, -18, 30, -30] as const;
 const JUNCTION_CLEAR_M = 32;

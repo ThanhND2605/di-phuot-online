@@ -8,6 +8,8 @@ export const toonUniforms = {
   /** Colour far things fade into, as display values because it is mixed after the colour encoding. */
   uHaze: { value: new Color() },
   uHazeStrength: { value: 0 },
+  /** Seconds of play, for everything that sways in the wind. */
+  uTime: { value: 0 },
 };
 
 /** A three.js update that renames an anchor must fail loudly instead of silently losing the look. */
