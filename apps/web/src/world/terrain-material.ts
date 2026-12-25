@@ -1,4 +1,5 @@
 import { Color } from 'three';
+import { ROAD_PROXIMITY_REACH_M } from '@phuot/shared';
 import type { SeasonParams } from '@phuot/shared';
 import { patchShader, ToonMaterial } from '../look/toon';
 
@@ -15,6 +16,8 @@ export function createTerrainMaterial() {
   const uniforms = {
     uGrassDeep: { value: new Color() },
     uGrassDark: { value: new Color() },
+    uEarth: { value: new Color('#b5a377') },
+    uEarthDark: { value: new Color('#a08f63') },
     uRockNear: { value: new Color('#a49fb0') },
     uRockFar: { value: new Color('#5a66ab') },
   };
@@ -29,7 +32,7 @@ export function createTerrainMaterial() {
           let vertex = patchShader(
             shader.vertexShader,
             '#include <common>',
-            '#include <common>\nvarying float vUpness;\nvarying vec3 vGround;',
+            '#include <common>\nattribute float nearRoad;\nvarying float vUpness, vNearRoad;\nvarying vec3 vGround;',
           );
           vertex = patchShader(
             vertex,
@@ -39,12 +42,12 @@ export function createTerrainMaterial() {
           shader.vertexShader = patchShader(
             vertex,
             '#include <begin_vertex>',
-            '#include <begin_vertex>\nvGround = ( modelMatrix * vec4( position, 1.0 ) ).xyz;',
+            '#include <begin_vertex>\nvNearRoad = nearRoad;\nvGround = ( modelMatrix * vec4( position, 1.0 ) ).xyz;',
           );
           let fragment = patchShader(
             shader.fragmentShader,
             '#include <common>',
-            '#include <common>\nvarying float vUpness;\nvarying vec3 vGround;\nuniform vec3 uGrassDeep, uGrassDark, uRockNear, uRockFar;\nfloat rocky = 0.0;\nfloat far = 0.0;',
+            '#include <common>\nvarying float vUpness, vNearRoad;\nvarying vec3 vGround;\nuniform vec3 uEarth, uEarthDark, uGrassDeep, uGrassDark, uRockNear, uRockFar;\nfloat rocky = 0.0;\nfloat far = 0.0;',
           );
           fragment = patchShader(
             fragment,
@@ -54,11 +57,16 @@ export function createTerrainMaterial() {
 	float broad = sin( vGround.x * 0.021 + 0.4 ) * cos( vGround.z * 0.017 + 1.1 );
 	diffuseColor.rgb = mix( diffuseColor.rgb, uGrassDeep, clamp( 0.42 + 0.4 * patchy, 0.0, 1.0 ) * 0.8 );
 	diffuseColor.rgb = mix( diffuseColor.rgb, uGrassDark, clamp( 0.1 + 0.55 * broad, 0.0, 0.55 ) );
+	// Trodden earth beside the road, ragged where the grass takes over.
+	float roadM = ( 1.0 - vNearRoad ) * ${ROAD_PROXIMITY_REACH_M.toFixed(1)};
+	float ragged = 0.35 * patchy + 0.22 * sin( vGround.x * 1.9 + vGround.z * 0.7 ) * sin( vGround.z * 2.3 - vGround.x * 0.6 );
+	float trodden = 1.0 - smoothstep( 5.35, 5.6, roadM + ragged );
+	diffuseColor.rgb = mix( diffuseColor.rgb, mix( uEarth, uEarthDark, 0.5 + 0.5 * sin( vGround.x * 0.53 ) * sin( vGround.z * 0.61 ) ), trodden );
 	// A painted edge between grass and stone, ragged and only as soft as one pixel needs.
 	float steep = 0.70 - vUpness + 0.035 * patchy + 0.02 * sin( vGround.x * 0.9 ) * sin( vGround.z * 0.8 );
 	far = smoothstep( 350.0, 1000.0, length( vViewPosition ) );
 	float seam = max( fwidth( steep ), mix( 0.012, 0.06, far ) );
-	rocky = smoothstep( -seam, seam, steep );
+	rocky = smoothstep( -seam, seam, steep ) * ( 1.0 - trodden );
 	vec3 rock = mix( uRockNear, uRockFar, smoothstep( 60.0, 620.0, length( vViewPosition ) ) );
 	diffuseColor.rgb = mix( diffuseColor.rgb, rock * ( 1.0 + 0.05 * patchy ), rocky );
 	toonEdge = rocky;`,

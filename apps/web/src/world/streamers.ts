@@ -11,22 +11,29 @@ import type {
   MeshData,
   NetworkChunk,
   RoadNetwork,
+  RoadSurfaceData,
   Route,
   TerrainIndex,
+  TerrainMeshData,
   TerrainTile,
   SeasonParams,
 } from '@phuot/shared';
 import { BufferAttribute, BufferGeometry, Group, Mesh } from 'three';
 import type { MeshLambertMaterial } from 'three';
-import { ToonMaterial } from '../look/toon';
+import { createRoadMaterial } from './road-material';
 import { createTerrainMaterial } from './terrain-material';
 import { TERRAIN_CARVE } from './terrain-config';
 import { TerrainCache } from './loader';
 
-function createMesh(data: MeshData, material: MeshLambertMaterial) {
+type Surface = Pick<MeshData, 'anchor' | 'positions' | 'normals' | 'indices'> &
+  Partial<Pick<TerrainMeshData, 'nearRoad'> & Pick<RoadSurfaceData, 'marks'>>;
+
+function createMesh(data: Surface, material: MeshLambertMaterial) {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(data.positions, 3));
   geometry.setAttribute('normal', new BufferAttribute(data.normals, 3));
+  if (data.nearRoad) geometry.setAttribute('nearRoad', new BufferAttribute(data.nearRoad, 1));
+  if (data.marks) geometry.setAttribute('marks', new BufferAttribute(data.marks, 4));
   geometry.setIndex(new BufferAttribute(data.indices, 1));
   const mesh = new Mesh(geometry, material);
   mesh.receiveShadow = true;
@@ -50,7 +57,7 @@ class MeshStream {
       this.meshes.delete(key);
     }
   }
-  add(key: string, data: MeshData) {
+  add(key: string, data: Surface) {
     const mesh = createMesh(data, this.material);
     this.meshes.set(key, mesh);
     this.group.add(mesh);
@@ -66,7 +73,7 @@ export class RoadStreamer extends MeshStream {
   private wanted: NetworkChunk[] = [];
   private keys = new Set<string>();
   constructor(network: RoadNetwork) {
-    super(new ToonMaterial({ color: '#6d6c80' }, { soft: true }));
+    super(createRoadMaterial());
     this.render = new NetworkRender(network, TERRAIN_CARVE.halfWidthM);
   }
   /** Drawn height of a junction, which is a flat patch and not the surveyed line. */
@@ -85,7 +92,7 @@ export class RoadStreamer extends MeshStream {
     let ready = true;
     for (const chunk of this.wanted) {
       if (!this.meshes.has(chunk.key) && budget > 0) {
-        this.add(chunk.key, this.render.build(chunk));
+        this.add(chunk.key, this.render.buildSurface(chunk));
         budget--;
       }
       if ((chunk.priority === 0 || chunk.distance < 400) && !this.meshes.has(chunk.key))

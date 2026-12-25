@@ -81,8 +81,8 @@ export {
   TERRAIN_CARVE,
   RIDE_ROAD_HALF_WIDTH_M,
 } from './terrain/ground-sampler.ts';
-export { buildRefinedTerrainTileMesh } from './world/terrain-refine.ts';
-export type { RefineOptions } from './world/terrain-refine.ts';
+export { buildRefinedTerrainTileMesh, ROAD_PROXIMITY_REACH_M } from './world/terrain-refine.ts';
+export type { RefineOptions, TerrainMeshData } from './world/terrain-refine.ts';
 export { stepRide, SPEED_SCALE, MAX_STEP_S } from './ride/motorbike.ts';
 export { frameSteps, MAX_FRAME_CATCHUP_S } from './ride/frame-steps.ts';
 export type { RideState, RideInput, RideContext, MotorbikeParams } from './ride/motorbike.ts';
@@ -369,6 +369,8 @@ export type {
 
 export { NetworkRender } from './world/network-render.ts';
 export type { NetworkChunk } from './world/network-render.ts';
+export { CENTRE_DASH_PERIOD_M, createRoadCentreline } from './world/road-surface.ts';
+export type { RoadCentreline, RoadStation, RoadSurfaceData } from './world/road-surface.ts';
 export {
   LocalSchema,
   ActorSchema,

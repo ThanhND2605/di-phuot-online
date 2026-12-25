@@ -38,11 +38,13 @@ const LAMBERT_LIGHT = patchShader(
 
 // Shade keeps its colour instead of turning grey, like the light and dark pairs of the drawing.
 // glow > 0: lamps that brighten at night. glow < 0: skin, which stays warm on its shaded side.
+// A patch that paints details in the shader adds to it through `toonGlow`.
 const SHADE = `{
 	float peak = max( max( diffuseColor.r, diffuseColor.g ), max( diffuseColor.b, 0.001 ) );
 	outgoingLight -= reflectedLight.indirectDiffuse * ( 1.0 - pow( diffuseColor.rgb / peak, vec3( 0.16 ) ) );
-	if ( vGlow < 0.0 ) outgoingLight = max( outgoingLight, reflectedLight.indirectDiffuse * ( 1.0 - 0.42 * vGlow ) );
-	else outgoingLight += diffuseColor.rgb * vGlow * mix( 0.12, 0.95, uNight );
+	float glowing = vGlow + toonGlow;
+	if ( glowing < 0.0 ) outgoingLight = max( outgoingLight, reflectedLight.indirectDiffuse * ( 1.0 - 0.42 * glowing ) );
+	else outgoingLight += diffuseColor.rgb * glowing * mix( 0.12, 0.95, uNight );
 }
 #include <opaque_fragment>`;
 
@@ -88,7 +90,7 @@ export class ToonMaterial extends MeshLambertMaterial {
     let fragment = patchShader(
       shader.fragmentShader,
       '#include <common>',
-      '#include <common>\nuniform float uNight;\nuniform vec3 uHaze;\nuniform float uHazeStrength;\nvarying float vGlow;\n#ifdef TOON_SOFT\nfloat toonEdge = 0.0;\n#endif',
+      '#include <common>\nuniform float uNight;\nuniform vec3 uHaze;\nuniform float uHazeStrength;\nvarying float vGlow;\nfloat toonGlow = 0.0;\n#ifdef TOON_SOFT\nfloat toonEdge = 0.0;\n#endif',
     );
     fragment = patchShader(
       fragment,

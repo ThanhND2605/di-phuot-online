@@ -40,11 +40,14 @@ export function createTerrainCarver(
   if (single !== undefined) {
     return {
       near: single.near,
+      distance: single.distance,
       height: (x: number, y: number, raw: number) => single.height(x, y, raw) ?? raw,
     };
   }
   return {
     near: (x: number, y: number, limit: number) => carvers.some((c) => c.near(x, y, limit)),
+    distance: (x: number, y: number, limit: number) =>
+      carvers.reduce((nearest, c) => c.distance(x, y, nearest), limit),
     height: (x: number, y: number, raw: number) => {
       let result: number | undefined;
       for (const carver of carvers) {
@@ -199,6 +202,9 @@ function createPolylineCarver(
     return { bestSquared, roadHeight, surfaceHeight };
   };
   return {
+    /** Metres to this road's centre line, or `limit` when it is further away than that. */
+    distance: (x: number, y: number, limit: number) =>
+      limit > 0 ? Math.sqrt(nearest(x, y, limit).bestSquared) : 0,
     near: (x: number, y: number, limit: number) => {
       for (const { a, dx, dy, lengthSquared } of candidates(x, y)) {
         const t =
