@@ -652,7 +652,22 @@ export {
   type RoadsideLife,
   type RoadsideLifeInput,
 } from './life/placement.ts';
-export { lifePoseAt, type LifePose } from './life/pose.ts';
+export { besideRoad, lifePoseAt, type LifePose } from './life/pose.ts';
+export {
+  GREETING_LINES,
+  HAIL_AHEAD_M,
+  HAIL_BEHIND_M,
+  createReactions,
+  greetingAt,
+  hail,
+  isWaving,
+  type Greeting,
+  type GreetingPool,
+  type HailInput,
+  type HailPerson,
+  type LifePersonKind,
+  type ReactionState,
+} from './life/reaction.ts';
 export {
   CROSSING_NOTICE_M,
   CROSSING_ROAD_HALF_M,

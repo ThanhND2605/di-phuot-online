@@ -1,4 +1,5 @@
 import { HornButton } from './HornButton';
+import { WaveButton } from './WaveButton';
 import { QuestLogPanel } from './QuestLogPanel';
 import { QuestNotice } from './QuestNotice';
 import { TandemHud } from './TandemHud';
@@ -842,6 +843,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
             />
             <BackpackPanel />
             <HornButton />
+            <WaveButton />
             {actions
               .filter(
                 (action) =>

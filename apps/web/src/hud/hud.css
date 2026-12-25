@@ -3149,10 +3149,10 @@
   }
 }
 
-.horn-entry:disabled {
+.signal-entry:disabled {
   opacity: 0.45;
 }
-.horn-entry.horn-pressed {
+.signal-entry.signal-pressed {
   background: #dceacb;
   transform: scale(0.94);
 }

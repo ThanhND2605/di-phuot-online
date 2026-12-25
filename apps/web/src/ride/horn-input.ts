@@ -23,8 +23,13 @@ export function hornRideEnabled(sim: HornRide | undefined, fly = false): boolean
 }
 
 export function hornKeyAllowed(event: KeyboardEvent): boolean {
+  return signalKeyAllowed(event, 'KeyH');
+}
+
+/** Horn and wave: a plain key press that is not typing and not a browser shortcut. */
+export function signalKeyAllowed(event: KeyboardEvent, code: string): boolean {
   return (
-    event.code === 'KeyH' &&
+    event.code === code &&
     !event.repeat &&
     !event.defaultPrevented &&
     !event.ctrlKey &&

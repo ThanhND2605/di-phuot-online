@@ -12,7 +12,7 @@
 |---|---|---|
 | **T34** | Nhiệm vụ giúp người dân (mục 7) | Đang làm: N1–N6 xong (luật, 12 nhiệm vụ, giao diện, kỷ vật trên nhân vật và tủ kỷ vật), N7 đã review và sửa, còn chờ người dùng chơi thử (`docs/playtest-t34.md`) |
 | **T35** | Âm thanh thế giới và còi xe (mục 8.1) | S1–S3 xong, đã review và sửa; còn chờ người dùng chơi thử (`docs/playtest-t35.md`) |
-| **T36** | Đường có sự sống: người, vật nuôi, xe ngược chiều (mục 8.2) | Đang làm trên nhánh `feat/t36-living-road`: L1 xong (luật thuần, chưa hiện trong game); tiếp theo L2 |
+| **T36** | Đường có sự sống: người, vật nuôi, xe ngược chiều (mục 8.2) | Đang làm trên nhánh `feat/t36-living-road`: L1, L2 xong; tiếp theo L3. Chưa merge trước L4, vì xe còn đi xuyên đàn vật nuôi |
 | **T37** | Khoảnh khắc hiếm: biển mây, cầu vồng... (mục 8.3) | Duyệt ý tưởng 2026-12-22 |
 | **T38** | 10 mini game MG1–MG10 (mục 9) | Cả ba đợt A, B, C đã merge (PR #52–#54); còn chờ người dùng chơi thử |
 | **T33** | Làm đẹp thế giới 3D rồi tới giao diện (mục 10) | Đã duyệt, chưa lập kế hoạch chi tiết |
@@ -222,7 +222,8 @@ Không cần thư viện hay bảng dữ liệu mới. Đồng bộ kỷ vật t
 
 - [x] **L1 (Claude `opus`, test trước):** luật xuất hiện và di chuyển: mật độ theo nơi/giờ/mùa, đi đúng làn, không chồng lên nhau hay công trình. Code ở `packages/shared/src/life`, số liệu ở `packages/content/src/life.ts`. Khi nối vào game (L2), truyền công trình thật của game vào `haGiangLifeInput(seed, sites)`, vì vị trí mặc định chỉ gần đúng.
   - Số do Claude đề xuất, chưa chốt: đường vắng 7 giờ sáng khoảng 7 nhóm/km, thị trấn khoảng 42; xe ngược chiều 7–10 m/s (không nhân 3 như xe người chơi); chợ phiên 6–7 ngày một lần, so le giữa các thị trấn; đàn vật nuôi tự qua đường dưới 25 giây, bấm còi thì nhanh hơn.
-- [ ] **L2 (M3):** model và hoạt ảnh người, vật nuôi; vẫy lại khi có còi; ảnh chụp e2e, đo fps.
+- [x] **L2 (Claude `opus`):** model và hoạt ảnh người, vật nuôi; vẫy lại khi có còi hoặc phím vẫy (`V`); câu chào nổi trên đầu; ảnh chụp e2e, đo fps. Xem thử đàn dê bằng `?herd=1`.
+  - Số do Claude đề xuất, chưa chốt: người trong khoảng 70 m phía trước và 15 m phía sau vẫy 2,8 giây; khoảng nửa số người có câu chào, mỗi người một lần; máy yếu hiện 60% hoặc 35% số người, đàn vật qua đường không bị giảm.
 - [ ] **L3 (M3):** xe ngược chiều.
 - [ ] **L4 (M2, test trước):** va chạm và tự lái.
 

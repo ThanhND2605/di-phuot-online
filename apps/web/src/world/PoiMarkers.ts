@@ -156,6 +156,8 @@ export class PoiMarkers {
   readonly group = new Group();
   private readonly markers: Marker[];
   private readonly boards = new Map<PoiKind, InstancedMesh<CircleGeometry, MeshBasicMaterial>>();
+  /** Boards standing on their own: a sign in front of a building belongs to that building. */
+  readonly standaloneSigns: readonly { x: number; y: number }[];
   private readonly posts: InstancedMesh<CapsuleGeometry, MeshLambertMaterial>;
   private readonly textures = new Map<PoiKind, CanvasTexture>();
   private readonly stops: readonly RouteStop[];
@@ -182,6 +184,10 @@ export class PoiMarkers {
     this.stops = network.segments.flatMap((segment) => segment.stops);
     this.segments = new Map(network.segments.map((segment) => [segment.id, segment]));
     this.markers = buildPoiMarkers(network, poiSegmentId, pois, placements);
+    const built = new Set(placements.map((placement) => placement.poiId));
+    this.standaloneSigns = this.markers
+      .filter((marker) => marker.large || !built.has(marker.id))
+      .map(({ x, z }) => ({ x, y: -z }));
     this.posts = new InstancedMesh(
       new CapsuleGeometry(0.16, 2.7, 4, 8),
       new MeshLambertMaterial({ color: '#bd9470' }),

@@ -8,6 +8,8 @@ import { TandemRuntime } from '../net/tandem-runtime';
 import { useCharacterStore } from '../state/character-store';
 import { seasonById } from '@phuot/content';
 import { FlowerLayer } from './FlowerLayer';
+import { LifeLayer } from './LifeLayer';
+import { getWaveClient } from '../ride/wave-client';
 import { CutsceneStage } from '../cutscene/CutsceneStage';
 import type { GroupRideSync } from '../net/group-ride-sync';
 import type { PhotoSession } from '../net/group-photo';
@@ -105,6 +107,11 @@ type Stats = WorldStats & {
   landmarks: string;
   lookYawDeg: number;
   rideHeadingDeg: number;
+  lifePeople: number;
+  lifeAnimals: number;
+  lifeWaving: number;
+  lifeGreeting: string;
+  herdPhase: string;
 };
 type Data = Awaited<ReturnType<typeof loadWorld>> & {
   content: Pick<
@@ -528,6 +535,24 @@ class RideSession {
     this.rememberProjection();
   }
 
+  herdApproach(life: LifeLayer): void {
+    const segment = this.segments.get(this.state.segmentId)!;
+    const herdM = life.forceHerd(this.state, segment.lengthM);
+    if (herdM === undefined) return;
+    Object.assign(
+      this.state,
+      initSteerRide(this.context.network, {
+        ...this.state,
+        distM: Math.max(0, herdM - 45),
+        lateralM: 0,
+        dir: 1,
+        speedMps: 0,
+        leanRad: 0,
+      }),
+    );
+    this.rememberProjection();
+  }
+
   treeApproach(scenery: SceneryLayer): boolean {
     const near = scenery.obstaclesNear(this.state.x, this.state.y, 150);
     const distanceSquared = (tree: (typeof near)[number]) =>
@@ -787,6 +812,7 @@ class RideSession {
 class WorldRuntime {
   readonly scenery: SceneryLayer;
   readonly flowers = new FlowerLayer();
+  readonly life: LifeLayer | undefined;
   readonly water: WaterLayer;
   readonly guardRails: GuardRailLayer;
   readonly landmarks: LandmarkLayer;
@@ -814,6 +840,7 @@ class WorldRuntime {
   private debugTree = new URLSearchParams(window.location.search).get('tree') === '1';
   private nextTreeAttemptMs = 0;
   private debugWall = new URLSearchParams(window.location.search).get('wall') === '1';
+  private debugHerd = new URLSearchParams(window.location.search).get('herd') === '1';
   private debugCrash = new URLSearchParams(window.location.search).get('crash');
   private debugCliff = (() => {
     const value = new URLSearchParams(window.location.search).get('cliff') ?? '';
@@ -822,6 +849,8 @@ class WorldRuntime {
   private debugCutscene = new URLSearchParams(window.location.search).get('cutscene');
   private readonly audio: WorldAudio;
   private readonly detachHorn: () => void;
+  private readonly detachWave: () => void;
+  private lifeSignature = '';
 
   constructor(data: Data, scene: ThreeScene, canvas: HTMLElement) {
     this.route = data.route;
@@ -908,12 +937,24 @@ class WorldRuntime {
       data.route.id,
     );
     scene.add(this.flowers.group);
+    if (this.ride) {
+      this.life = new LifeLayer(this.network, Number.isSafeInteger(seed) ? seed : 1, {
+        buildings: this.buildings.placements,
+        landmarks: landmarks.map((l) => ({ x: l.x, y: l.y, radiusM: l.exclusionM })),
+        signs: this.markers.standaloneSigns,
+      });
+      scene.add(this.life.group);
+    }
     scene.add(this.roads.group, this.terrain.group, this.scenery.group, this.landmarks.group);
     this.audio = new WorldAudio(() => (this.areaReady ? (this.ride?.soundScene() ?? null) : null));
     if (this.ride) this.ride.sim.onSound = (effect) => this.audio.playEffect(effect);
     this.detachHorn = getHornClient().attach({
       enabled: () => hornRideEnabled(this.ride?.sim, Boolean(this.fly)),
-      play: (gain) => this.audio.playEffect('horn', gain),
+      play: (gain) => {
+        // Also runs for a friend's horn, but only when it is near enough to be heard.
+        this.life?.greet(true);
+        this.audio.playEffect('horn', gain);
+      },
       distanceTo: (userId) => {
         const ride = this.ride;
         const room = getRoomStore()?.getState();
@@ -928,6 +969,34 @@ class WorldRuntime {
         );
       },
     });
+    this.detachWave = getWaveClient().attach({
+      enabled: () => hornRideEnabled(this.ride?.sim, Boolean(this.fly)),
+      wave: () => {
+        this.ride?.model.wave(performance.now() / 1000);
+        this.life?.greet(false);
+      },
+    });
+  }
+
+  private updateLife(dtS: number, camera: Camera) {
+    const { life, ride } = this;
+    if (!life || !ride) return;
+    const { sim } = ride;
+    // Continuing a saved trip changes sim.seed after the world was constructed.
+    life.setSeed(sim.seed);
+    life.update({
+      dtS: sim.paused ? 0 : dtS,
+      rider: ride.state,
+      scene: {
+        clockMin: sim.state.clockMin,
+        raining: sim.weather.raining,
+        seasonId: sim.seasonId,
+      },
+      detail: this.scenery.detail.level,
+      camera,
+      terrain: this.terrain,
+      hidden: Boolean(sim.cutscene),
+    });
   }
 
   recordRender(): void {
@@ -939,6 +1008,10 @@ class WorldRuntime {
     if (this.debugCutscene && this.areaReady && this.ride && !this.ride.sim.paused) {
       this.ride.sim.playCutscene(this.debugCutscene);
       this.debugCutscene = null;
+    }
+    if (this.debugHerd && this.areaReady && this.ride && this.life && !this.ride.sim.paused) {
+      this.ride.herdApproach(this.life);
+      this.debugHerd = false;
     }
     if (this.debugWall && this.areaReady && this.ride && !this.ride.sim.paused) {
       this.ride.wallApproach();
@@ -1073,6 +1146,7 @@ class WorldRuntime {
     this.flowers.group.visible = !this.ride?.sim.cutscene;
     if (this.flowers.group.visible)
       this.flowers.update(this.terrain, this.scenery, season, this.ride?.sim.seed ?? 1, camera);
+    this.updateLife(frameDt, camera);
     this.landmarks.update(camera, this.terrain.group);
     this.buildings.update(
       this.ride?.state ?? { x: camera.position.x, y: -camera.position.z },
@@ -1085,8 +1159,13 @@ class WorldRuntime {
     const poiMarkersVisible = !this.ride?.sim.cutscene;
     const markersChanged = this.markers.group.visible !== poiMarkersVisible;
     this.markers.group.visible = poiMarkersVisible;
+    // A wave or a greeting lasts a few seconds, so it is reported when it starts and ends.
+    const life = this.life;
+    const lifeSignature = `${life && life.waving > 0}:${life?.greeting}:${life?.herdPhase}`;
+    const lifeChanged = lifeSignature !== this.lifeSignature;
+    this.lifeSignature = lifeSignature;
     this.elapsed += dt;
-    if (this.elapsed >= 1 || changed || markersChanged) {
+    if (this.elapsed >= 1 || changed || markersChanged || lifeChanged) {
       report({
         friends: this.remoteRiders?.count ?? 0,
         friendKm: this.remoteRiders?.friendKm ?? '',
@@ -1107,6 +1186,11 @@ class WorldRuntime {
         poiBuildings: this.buildings.count,
         poiMarkersVisible,
         drawCalls,
+        lifePeople: life?.people ?? 0,
+        lifeAnimals: life?.animals ?? 0,
+        lifeWaving: life?.waving ?? 0,
+        lifeGreeting: life?.greeting ?? '',
+        herdPhase: life?.herdPhase ?? 'none',
         fps: Math.round(this.frames / this.elapsed),
         km: (this.ride?.state.distM ?? this.fly?.distM ?? 0) / 1000,
         speedKmh: Math.round((this.ride?.state.speedMps ?? 0) * 3.6),
@@ -1130,6 +1214,7 @@ class WorldRuntime {
 
   dispose(scene: ThreeScene) {
     this.detachHorn();
+    this.detachWave();
     if (this.ride) this.ride.sim.onSound = undefined;
     this.audio.dispose();
     this.clearRemoteRiders();
@@ -1146,6 +1231,8 @@ class WorldRuntime {
     this.guardRails.dispose();
     scene.remove(this.flowers.group);
     this.flowers.dispose();
+    if (this.life) scene.remove(this.life.group);
+    this.life?.dispose();
     this.scenery.dispose();
     this.landmarks.dispose();
     scene.remove(this.markers.group);
@@ -1330,6 +1417,11 @@ export function World({ passport }: { passport?: PassportSink }) {
     poiBuildings: 0,
     poiMarkersVisible: true,
     drawCalls: 0,
+    lifePeople: 0,
+    lifeAnimals: 0,
+    lifeWaving: 0,
+    lifeGreeting: '',
+    herdPhase: 'none',
     initialized: false,
     fps: 0,
     km: 0,
@@ -1388,6 +1480,11 @@ export function World({ passport }: { passport?: PassportSink }) {
       data-guard-near={stats.guardNear}
       data-landmarks-visible={stats.landmarks}
       data-look-yaw={stats.lookYawDeg}
+      data-life-people={stats.lifePeople}
+      data-life-animals={stats.lifeAnimals}
+      data-life-waving={stats.lifeWaving}
+      data-life-greeting={stats.lifeGreeting}
+      data-herd-phase={stats.herdPhase}
       ref={worldRef}
     >
       {/* The test id marks only the 3D canvas; the mini-map draws its own canvas beside it. */}
