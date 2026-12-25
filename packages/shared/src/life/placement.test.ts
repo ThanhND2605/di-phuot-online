@@ -34,10 +34,15 @@ const segmentOf = (network: RoadNetwork, id: string) => {
   if (!found) throw new Error(`Missing segment ${id}`);
   return found;
 };
-/** Samples the whole stroll, not just the rest position. */
+/** Samples the whole stroll, not just the rest position; each place once, for slow CI machines. */
 function track(network: RoadNetwork, spawn: LifeSpawn): { x: number; y: number }[] {
   const points = segmentOf(network, spawn.segmentId).points;
-  return Array.from({ length: 121 }, (_, i) => lifePoseAt(points, spawn, i * 0.5));
+  const places = new Map<string, { x: number; y: number }>();
+  for (let i = 0; i < 121; i++) {
+    const { x, y } = lifePoseAt(points, spawn, i * 0.5);
+    places.set(`${x} ${y}`, { x, y });
+  }
+  return [...places.values()];
 }
 function edgeDistance(network: RoadNetwork, p: { x: number; y: number }): number {
   let best = Infinity;
