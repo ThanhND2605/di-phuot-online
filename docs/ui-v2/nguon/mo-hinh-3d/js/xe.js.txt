@@ -1,0 +1,208 @@
+// Xe máy. Kích thước và màu đo từ bản vẽ màn mở đầu (translate(884 604), xe nhìn từ bên phải).
+import * as THREE from 'three';
+import { C, P, U, XX, YY, ZZ, Nan, SON, luoi, than, truc, ong, cau, hop, tam, dat, giua, loft, ring, chom, mem, xuyen, tru, chia, doMin } from './kit.js';
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const HAI = [-1, 1];
+const mixGoc = (a, b, t) => ((a + (b - a) * t) * Math.PI) / 180;
+
+/** Bánh xe: tâm ở gốc, trục quay là X. Nan hoa đậm như bản vẽ để không bị rung hạt khi nhìn xa. */
+function banh() {
+  const n = new Nan();
+  const lop = xuyen(0.288, 0.06, 10, 28).rotateY(Math.PI / 2).scale(1.18, 1, 1);
+  n.them(lop, C.lop);
+  // Vành kim loại hai mép, lòng vành tối.
+  const vanh = (r0, r1, w) => new THREE.LatheGeometry([[r1, -w], [r0, -w], [r0 + 0.006, -w * 0.4], [r0 + 0.006, w * 0.4], [r0, w], [r1, w], [r1, -w]].map(([a, b]) => new THREE.Vector2(a, b)), chia(28, 14)).rotateZ(Math.PI / 2);
+  n.them(vanh(0.238, 0.196, 0.05), C.thepSang);
+  n.them(tru(0.2, 0.2, 0.03, 28).rotateZ(Math.PI / 2), C.vanh);
+  for (let i = 0; i < 4; i++) n.them(dat(hop(0.052, 0.4, 0.026, 0.008, 1), { r: [(i * Math.PI) / 4, 0, 0] }), C.thepSang);
+  n.them(tru(0.064, 0.064, 0.15, 18).rotateZ(Math.PI / 2), C.thepSang);
+  n.them(tru(0.03, 0.03, 0.2, 10).rotateZ(Math.PI / 2), C.thep);
+  return n;
+}
+
+let SON_BIEN; // mọi xe dùng chung một ảnh biển số
+function bienSo() {
+  if (SON_BIEN) return SON_BIEN;
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 184;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#FFFAEF'; c.fillRect(0, 0, 256, 184); c.strokeStyle = '#1F2B5B'; c.lineWidth = 8; c.strokeRect(9, 9, 238, 166);
+  c.fillStyle = '#1F2B5B'; c.textAlign = 'center'; c.font = '800 58px "Baloo 2", sans-serif'; c.fillText('23', 128, 70);
+  c.font = '800 62px "Baloo 2", sans-serif'; c.fillText('PHƯỢT', 128, 146);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return (SON_BIEN = new THREE.MeshToonMaterial({ map: t, gradientMap: SON.gradientMap }));
+}
+
+/** Xe số kiểu phổ thông. mau: màu dàn áo. */
+export const xeSo = (o = {}) => doMin(o.min ?? 1, () => dungXeSo(o));
+function dungXeSo({ mau = '#E4573D', mauDam = '#B83C2C' } = {}) {
+  const goc = new THREE.Group(); goc.name = 'xe-so';
+  const lai = new THREE.Group(); // cụm quay theo tay lái
+  const truocTam = P(54, -27), sauTam = P(-50, -27);
+
+  const n = new Nan();
+  // Đuôi và hông xe.
+  n.them(than([
+    { x: -91, t: -68, b: -62, w: 0.05 }, { x: -84, t: -71, b: -57, w: 0.088 }, { x: -70, t: -74, b: -50, w: 0.118 },
+    { x: -50, t: -76, b: -44, w: 0.142 }, { x: -30, t: -76, b: -39, w: 0.152 }, { x: -12, t: -73, b: -38, w: 0.146 },
+    { x: 2, t: -68, b: -44, w: 0.126 }, { x: 9, t: -64, b: -52, w: 0.095 },
+  ], { h0: 0.03, h1: 0.03, seg: 22 }), mau);
+  // Ốp hông dưới, đậm hơn: mảng thứ hai của bản vẽ.
+  n.them(than([
+    { x: -82, t: -58, b: -54, w: 0.082, n: 3 }, { x: -64, t: -56, b: -46, w: 0.124, n: 3 }, { x: -42, t: -53, b: -40, w: 0.152, n: 3 },
+    { x: -20, t: -50, b: -37, w: 0.158, n: 3 }, { x: 0, t: -53, b: -43, w: 0.134, n: 3 },
+  ], { seg: 18 }), mauDam);
+  // Viền kem chạy dọc hông.
+  n.them(than([
+    { x: -76, t: -65.5, b: -63.5, w: 0.108, n: 5 }, { x: -58, t: -64, b: -60, w: 0.139, n: 5 }, { x: -36, t: -62, b: -57.5, w: 0.156, n: 5 }, { x: -14, t: -60, b: -57, w: 0.153, n: 5 },
+  ], { seg: 14, h0: 0.01, h1: 0.01 }), C.kem);
+  // Yên dài chở được hai người.
+  n.them(than([
+    { x: -83, t: -77, b: -68, w: 0.09, n: 2.8 }, { x: -76, t: -82, b: -70, w: 0.132, n: 2.8 }, { x: -60, t: -85.5, b: -72, w: 0.16, n: 2.8 },
+    { x: -40, t: -85, b: -72, w: 0.168, n: 2.8 }, { x: -20, t: -80.5, b: -70, w: 0.156, n: 2.8 }, { x: -4, t: -75, b: -66, w: 0.128, n: 2.8 }, { x: 8, t: -70, b: -62, w: 0.09, n: 2.8 },
+  ], { h0: 0.03, h1: 0.03, seg: 20 }), C.than);
+  // Tay vịn sau yên.
+  n.them(ong([P(-58, -75, 0.17), P(-78, -78, 0.165), P(-92, -80, 0.1), P(-94, -80.5, 0), P(-92, -80, -0.1), P(-78, -78, -0.165), P(-58, -75, -0.17)], 0.016, { seg: 8, doan: 26 }), C.thepSang);
+
+  // Yếm trước: tấm cong ôm chân, hai cánh vuốt về sau.
+  {
+    const st = mem([
+      { x: 33, y: -99, d: 4, w: 0.12 }, { x: 40, y: -86, d: 5.5, w: 0.19 }, { x: 41, y: -70, d: 6.5, w: 0.232 }, { x: 36, y: -55, d: 7, w: 0.236 },
+      { x: 26, y: -42, d: 6.5, w: 0.206 }, { x: 13, y: -32, d: 5.5, w: 0.166 }, { x: 2, y: -28, d: 4.5, w: 0.13 },
+    ], 4);
+    let rings = st.map((s, i) => {
+      const a = P(st[Math.max(0, i - 1)].x, st[Math.max(0, i - 1)].y), b = P(st[Math.min(st.length - 1, i + 1)].x, st[Math.min(st.length - 1, i + 1)].y);
+      const tt = b.clone().sub(a).normalize(), no = V(0, -tt.z, tt.y);
+      const r = ring(P(s.x, s.y), XX, no, s.w, s.d * U, 3.4, 26);
+      for (const p of r) p.z += 0.1 * (p.x / s.w) ** 2 * (s.w / 0.236);
+      return r;
+    });
+    rings = chom(rings, 0.025, 0.02, 3);
+    n.them(loft(rings), mau);
+  }
+  // Sống giữa nối yếm với yên.
+  n.them(than([
+    { x: 2, t: -66, b: -40, w: 0.09 }, { x: 14, t: -56, b: -38, w: 0.084 }, { x: 24, t: -64, b: -42, w: 0.086 }, { x: 34, t: -92, b: -56, w: 0.084 },
+  ], { seg: 14 }), mauDam);
+  // Miếng thổ cẩm hình thoi trên yếm.
+  for (const [r, m, z] of [[0.074, C.nghe, 0], [0.046, C.cham, 0.006], [0.02, C.kem, 0.012]]) {
+    const s = new THREE.Shape([V(0, r * 1.15), V(r, 0), V(0, -r * 1.15), V(-r, 0)].map((p) => new THREE.Vector2(p.x, p.y)));
+    n.them(dat(tam(s, 0.02, 0.004), { p: P(47, -66).add(V(0, 0, -0.004 - z)), r: [0.07, 0, 0] }), m);
+  }
+
+  // Máy: lốc máy, xi lanh ngả trước, hai nắp tròn.
+  n.them(dat(hop(0.235, 0.26, 0.5, 0.07), { p: P(-4, -30) }), C.thep);
+  n.them(dat(hop(0.19, 0.17, 0.22, 0.05), { p: P(22, -35), r: [0.25, 0, 0] }), C.thepSang);
+  for (let i = 0; i < 3; i++) n.them(dat(hop(0.206, 0.186, 0.02, 0.01, 1), { p: P(16 + i * 5, -34 - i * 1.4), r: [0.25, 0, 0] }), C.thep);
+  for (const s of HAI) {
+    n.them(dat(truc([[0, 0.112], [0.022, 0.112], [0.036, 0.096]], { h1: 0.004, seg: 22, k: 2 }), { p: P(-14, -30, s * 0.112), r: [0, 0, -s * Math.PI / 2] }), C.thepSang);
+    n.them(dat(truc([[0, 0.05], [0.014, 0.05]], { h1: 0.01, seg: 14, k: 1 }), { p: P(-14, -30, s * 0.146), r: [0, 0, -s * Math.PI / 2] }), C.thep);
+    n.them(dat(truc([[0, 0.066], [0.02, 0.064]], { h1: 0.008, seg: 16, k: 1 }), { p: P(8, -29, s * 0.112), r: [0, 0, -s * Math.PI / 2] }), C.vanh);
+    // Gác chân người lái và người ngồi sau.
+    n.them(dat(hop(0.17, 0.042, 0.075, 0.018), { p: P(5, -20.5, s * 0.235) }), C.than);
+    n.them(dat(hop(0.13, 0.036, 0.06, 0.016), { p: P(-34, -25, s * 0.2) }), C.than);
+    // Phuộc sau nằm ngoài hông xe như xe số thật: lò xo vàng nghệ, mũ chụp thép.
+    const a = P(-50, -28, s * 0.172), b = P(-43.5, -57, s * 0.178), dai = a.distanceTo(b);
+    n.them(giua(tru(0.017, 0.017, dai, 8).translate(0, dai / 2, 0), a, b), C.thep);
+    n.them(giua(truc([[dai * 0.56, 0.036], [dai * 0.9, 0.034]], { h0: 0.004, h1: 0.012, k: 1, seg: 12 }), a, b), C.thepSang);
+    for (let i = 0; i < 4; i++) n.them(giua(xuyen(0.034, 0.0125, 6, 14).rotateX(Math.PI / 2).translate(0, 0.066 + i * 0.044, 0), a, b), C.nghe);
+    for (const [q, r] of [[a, 0.036], [b, 0.032]]) n.them(dat(cau(0.022, r, r, 10, 8), { p: q.clone().add(V(s * 0.022, 0, 0)) }), C.than);
+    // Gắp sau.
+    n.them(ong([P(-12, -28, s * 0.1), P(-32, -28, s * 0.115), P(-50, -27, s * 0.115)], 0.022, { seg: 8 }), C.thep);
+    // Xi nhan sau.
+    n.them(ong([P(-82, -62, s * 0.06), P(-84, -62, s * 0.155)], 0.01, { seg: 6 }), C.than);
+    n.them(dat(cau(0.036, 0.03, 0.04, 12, 8), { p: P(-85, -62, s * 0.18) }), C.cam, { sang: 0.25 });
+  }
+  // Chắn xích bên trái.
+  n.them(dat(hop(0.03, 0.085, 0.46, 0.014), { p: P(-31, -29, -0.145), r: [0.03, 0, 0] }), mauDam);
+  // Ống xả bên phải, tấm ốp chống bỏng ôm nửa ngoài bầu xả.
+  n.them(ong([P(28, -30, 0.05), P(26, -18, 0.13), P(10, -13.6, 0.18), P(-12, -15.6, 0.222), P(-30, -21.4, 0.262)], 0.027, { seg: 9, doan: 20 }), C.thepSang);
+  n.them(ong([P(-22, -19, 0.248), P(-30, -21.4, 0.262), P(-56, -28.4, 0.27), P(-79, -34.6, 0.272)], [0.033, 0.058, 0.064, 0.055], { seg: 14, doan: 10, h: 0.02 }), C.thepSang);
+  {
+    const a = P(-38, -23.6, 0.265), b = P(-70, -32.2, 0.271), doc = b.clone().sub(a).normalize(), len = V(0, doc.z, -doc.y), rings = [];
+    if (len.y < 0) len.negate();
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8, c = a.clone().lerp(b, t), r = i === 0 || i === 8 ? 0.054 : 0.073, h = [];
+      for (let j = 0; j <= 10; j++) { const g = mixGoc(-72, 86, j / 10), k = j === 0 || j === 10 ? 0.054 : r; h.push(c.clone().addScaledVector(XX, Math.cos(g) * k).addScaledVector(len, Math.sin(g) * k)); }
+      rings.push(h);
+    }
+    n.them(loft(rings, { open: true, center: a.clone().lerp(b, 0.5) }), C.thep);
+    for (let i = 0; i < 3; i++) n.them(dat(hop(0.012, 0.018, 0.075, 0.005, 1), { p: a.clone().lerp(b, 0.24 + i * 0.26).add(V(0.0715, 0.004, 0)), r: [Math.atan2(doc.y, -doc.z) + Math.PI, 0, 0] }), C.than);
+  }
+  n.them(ong([P(-79, -34.6, 0.272), P(-83, -35.7, 0.272)], 0.031, { seg: 10, doan: 2, h: 0.004 }), C.than);
+
+  // Dè sau, đèn hậu, biển số: phần người chơi nhìn thấy nhiều nhất.
+  n.them(than([
+    { x: -92, t: -58, b: -54.5, w: 0.09, n: 3 }, { x: -84, t: -60, b: -54, w: 0.1, n: 3 }, { x: -70, t: -58, b: -50, w: 0.095, n: 3 }, { x: -58, t: -56, b: -48, w: 0.09, n: 3 },
+  ], { seg: 14 }), C.than);
+  {
+    const a = P(-88, -58), b = P(-93.5, -45);
+    n.them(giua(hop(0.13, a.distanceTo(b), 0.03, 0.014, 1).translate(0, a.distanceTo(b) / 2, 0), a, b), C.than);
+  }
+  n.them(dat(hop(0.23, 0.115, 0.1, 0.042, 4), { p: P(-91.5, -66.5) }), C.do);
+  n.them(dat(hop(0.19, 0.078, 0.06, 0.03, 3), { p: P(-95, -66.5) }), C.denDuoi, { sang: 0.9 });
+
+  const thanXe = luoi(n); thanXe.name = 'than-xe'; goc.add(thanXe);
+  const bien = new THREE.Mesh(new THREE.PlaneGeometry(0.27, 0.194), bienSo());
+  bien.position.copy(P(-94.9, -46)); bien.rotation.set(-0.26, 0, 0); bien.name = 'bien-so'; goc.add(bien);
+  { const k = new Nan(); k.them(dat(hop(0.292, 0.215, 0.02, 0.01), { p: P(-93.9, -45.8), r: [-0.26, 0, 0] }), C.cham); goc.add(luoi(k)); }
+
+  // ----- Cụm tay lái -----
+  const l = new Nan();
+  for (const s of HAI) {
+    l.them(giua(tru(0.027, 0.027, P(34, -96).distanceTo(P(48, -48)), 10).translate(0, P(34, -96).distanceTo(P(48, -48)) / 2, 0), P(34, -96, s * 0.088), P(48, -48, s * 0.088)), C.thep);
+    l.them(giua(tru(0.036, 0.034, P(46, -55).distanceTo(P(54, -27)), 10).translate(0, P(46, -55).distanceTo(P(54, -27)) / 2, 0), P(46, -55, s * 0.088), P(54, -27, s * 0.088)), C.thepSang);
+    l.them(dat(cau(0.04, 0.045, 0.045, 12, 8), { p: P(54, -27, s * 0.088) }), C.thep);
+  }
+  // Dè trước ôm bánh.
+  {
+    const rings = [], c = truocTam;
+    const goc0 = 194, goc1 = 45, kk = 20;
+    for (let i = 0; i <= kk; i++) {
+      const t = i / kk, a = ((goc0 + (goc1 - goc0) * t) * Math.PI) / 180, r = 0.392;
+      const w = 0.1 * (0.8 + 0.2 * Math.sin(Math.PI * Math.min(1, t * 1.05)));
+      const dir = V(0, Math.sin(a), -Math.cos(a));
+      rings.push(ring(c.clone().addScaledVector(dir, r), XX, dir, w, 0.056, 2.6, 16, 0.024));
+    }
+    l.them(loft(chom(rings, 0.03, 0.055, 4)), mau);
+  }
+  // Ghi đông, tay nắm, cần thắng.
+  l.them(ong([P(12, -120, 0.47), P(17, -120, 0.36), P(27, -117, 0.2), P(33, -106, 0.07), P(33, -106, -0.07), P(27, -117, -0.2), P(17, -120, -0.36), P(12, -120, -0.47)], 0.021, { seg: 8, doan: 36 }), C.than);
+  for (const s of HAI) {
+    const a = P(18.4, -120, s * 0.33), b = P(12.4, -120, s * 0.475);
+    l.them(giua(truc([[0, 0.034], [0.155, 0.035]], { h0: 0.008, h1: 0.016, k: 1, seg: 12 }), a, b), C.lop);
+    l.them(dat(cau(0.03, 0.03, 0.03, 10, 8), { p: P(11.4, -120, s * 0.5) }), C.thepSang);
+    l.them(ong([P(24, -117, s * 0.27), P(25, -117, s * 0.34), P(20, -117.5, s * 0.46)], 0.011, { seg: 6 }), C.thepSang);
+    // Gương: lưng xanh than, mặt gương sáng quay về người lái.
+    l.them(ong([P(25, -118, s * 0.25), P(30, -125, s * 0.36), P(34, -133, s * 0.485)], 0.0135, { seg: 7 }), C.than);
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, s * 0.42, s * -0.14));
+    l.them(dat(cau(0.12, 0.086, 0.052, 20, 12), { p: P(36, -136.5, s * 0.52), q }), C.than);
+    l.them(dat(cau(0.1, 0.067, 0.016, 20, 8), { p: P(36, -136.5, s * 0.52).add(V(0, 0, 0.042).applyQuaternion(q)), q }), C.guong);
+    // Xi nhan trước.
+    l.them(dat(cau(0.052, 0.04, 0.05, 14, 10), { p: P(43, -88, s * 0.2) }), C.cam, { sang: 0.25 });
+  }
+  // Đầu đèn: chóa đỏ, vành thép, mặt kính kem.
+  l.them(dat(truc([[-0.13, 0.03], [-0.1, 0.1], [-0.03, 0.15], [0.05, 0.166], [0.1, 0.162]], { h0: 0.02, seg: 26 }), { p: P(40, -93), r: [-Math.PI / 2 - 0.06, 0, 0] }), mau);
+  l.them(dat(xuyen(0.147, 0.02, 10, 30), { p: P(47.6, -93.4), r: [-0.06, 0, 0] }), C.thepSang);
+  l.them(dat(cau(0.143, 0.143, 0.062, 26, 14), { p: P(47.4, -93.4), r: [-0.06, 0, 0] }), C.den, { sang: 1 });
+  // Đồng hồ sau đầu đèn, người lái và camera phía sau đều thấy.
+  l.them(dat(hop(0.24, 0.05, 0.13, 0.024), { p: P(34, -107), r: [0.7, 0, 0] }), C.than);
+  l.them(dat(tru(0.052, 0.052, 0.014, 20), { p: P(32.6, -109.4), r: [0.7, 0, 0] }), C.kem, { sang: 0.5 });
+  l.them(dat(hop(0.006, 0.006, 0.04, 0.002, 1), { p: P(32.2, -110.3).add(V(0.012, 0, 0)), r: [0.7, 0.6, 0] }), C.do);
+
+  const lx = luoi(l); lx.name = 'dau-xe';
+  // Cổ lái nghiêng theo càng: quay quanh trục này khi bẻ lái.
+  const coLai = P(34, -96), truc0 = P(34, -96).sub(P(54, -27)).normalize();
+  const bT = luoi(banh()), bS = luoi(banh());
+  bT.position.copy(truocTam); bS.position.copy(sauTam); goc.add(bS);
+  const trong = new THREE.Group(); trong.position.copy(coLai).negate(); trong.add(lx, bT);
+  lai.position.copy(coLai); lai.add(trong); goc.add(lai);
+
+  goc.userData = {
+    banh: [bT, bS],
+    reLai(a) { lai.quaternion.setFromAxisAngle(truc0, a); },
+    lan(m) { for (const b of [bT, bS]) b.rotation.x = -m / 0.348; },
+    tayNam: HAI.map((s) => P(15.6, -120, s * 0.405)), gacChan: HAI.map((s) => P(5, -20.5, s * 0.235)), den: P(49, -93), yen: P(-13, -80),
+  };
+  return goc;
+}

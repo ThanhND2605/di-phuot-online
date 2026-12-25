@@ -1,0 +1,85 @@
+// node ui/build.mjs <file màn .mjs> [tên màn...] : ghép khung, soát lỗi, vẽ PNG bằng đúng bộ chạy của trang thiết kế.
+// Mỗi file trong screens/ xuất `export const MAN = { Ten: { w, h, ten, html: () => '...', css?, js?, props? } }`.
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+const U = path.dirname(fileURLToPath(import.meta.url)) + '/';
+const repo = '<thư mục gốc dự án>/';
+const { FONT, CSS, resetId } = await import('./kit.mjs');
+const [file, ...only] = process.argv.slice(2);
+const { MAN } = await import(pathToFileURL(path.resolve(file)).href);
+const ten = Object.keys(MAN).filter((k) => !only.length || only.includes(k));
+const khung = (k, m) => `<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>${m.ten}</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous">
+<link rel="stylesheet" href="${FONT}">
+<style>
+${CSS}${m.css ? '\n' + m.css : ''}
+</style>
+</helmet>
+<div style="position: relative; width: ${m.w}px; height: ${m.h}px; overflow: hidden; background: ${m.nen || '#1F2B5B'}; font-family: Nunito, 'Segoe UI', sans-serif; color: #FFF6E3">
+${m.html()}
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='${JSON.stringify({ $preview: { width: m.w, height: m.h }, ...(m.props || {}) })}'>
+${m.js || 'class Component extends DCLogic { renderVals() { return {}; } }'}
+</script>
+</body>
+</html>
+`;
+const mauHop = new Set(fs.readFileSync(U + 'kit.mjs', 'utf8').match(/#[0-9A-Fa-f]{6}\b/g).map((s) => s.toUpperCase()));
+const soat = (k, m, s) => {
+  const e = [], than = s.slice(s.indexOf('</helmet>'), s.indexOf('</x-dc>'));
+  if (/\p{Extended_Pictographic}/u.test(than.replace(/[©®™]/g, ''))) e.push('có emoji: ' + [...new Set(than.replace(/[©®™]/g, '').match(/\p{Extended_Pictographic}/gu))].join(' '));
+  if (/—|–/.test(than.replace(/<[^>]*>/g, ' '))) e.push('có gạch dài trong chữ');
+  if (/undefined|NaN|\[object/.test(than)) e.push('có undefined/NaN: ' + than.match(/.{40}(undefined|NaN|\[object).{30}/s)?.[0].replace(/\n/g, ' '));
+  if (/backdrop-filter|data:image|<iframe/.test(than)) e.push('dùng thứ bị cấm');
+  for (const t of than.matchAll(/font-size: ?([\d.]+)px|font: ?\d+ ([\d.]+)px/g)) { const n = +(t[1] || t[2]); if (n < 13) { e.push('chữ nhỏ ' + n + 'px'); break; } }
+  const la = [...new Set((than.replace(/<svg[\s\S]*?<\/svg>/g, '').match(/#[0-9A-Fa-f]{6}\b/g) || []).map((x) => x.toUpperCase()))].filter((x) => !mauHop.has(x)); if (la.length) e.push('màu ngoài bộ: ' + la.join(' '));
+  return e;
+};
+fs.mkdirSync(U + 'project', { recursive: true }); fs.mkdirSync(U + 'png', { recursive: true });
+if (!fs.existsSync(U + 'project/support.js')) fs.copyFileSync(U + '../real/support.js', U + 'project/support.js');
+const loi = {};
+for (const k of ten) { resetId(); const s = khung(k, MAN[k]); fs.writeFileSync(U + 'project/' + k + '.dc.html', s); loi[k] = soat(k, MAN[k], s); }
+const { chromium } = createRequire(repo + 'node_modules/.pnpm/playwright@1.65.0/node_modules/playwright/package.json')('playwright');
+const b = await chromium.launch();
+const mapF = U + 'blob/map.json', map = fs.existsSync(mapF) ? JSON.parse(fs.readFileSync(mapF, 'utf8')) : {}; // tên ảnh -> {file, url}
+const byUrl = Object.fromEntries(Object.values(map).map((v) => [v.url, v.file]));
+const chay = async (k) => {
+  const m = MAN[k], page = await b.newPage({ viewport: { width: m.w, height: m.h }, deviceScaleFactor: process.env.DPR ? +process.env.DPR : 1 }), log = [];
+  page.on('pageerror', (e) => log.push('lỗi trang: ' + e.message.slice(0, 160)));
+  await page.route('**/*', (r) => {
+    const u = r.request().url();
+    const blob = u.match(/\/_blob\/(.+)$/);
+    if (blob) { const n = decodeURIComponent(blob[1]), f = byUrl['/_blob/' + n] || (n.startsWith('local/') ? U + 'blob/' + n.slice(6) : null); if (f && fs.existsSync(f)) return r.fulfill({ path: f }); log.push('thiếu ảnh ' + n); return r.abort(); }
+    if (/^(file:|blob:|https:\/\/fonts\.(googleapis|gstatic)\.com)/.test(u)) return r.continue();
+    log.push('chặn ' + u.slice(0, 90)); return r.abort();
+  });
+  await page.goto('file://' + U + 'project/' + k + '.dc.html'); await page.waitForLoadState('networkidle').catch(() => {}); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(500);
+  const do1 = await page.evaluate(({ W, H }) => {
+    const ra = [], nho = [], de = [], cat = [];
+    const ok = (e) => { const s = getComputedStyle(e); return s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0.05; };
+    for (const e of document.querySelectorAll('button,a[href],input,[role=slider],[role=switch]')) { if (!ok(e)) continue; const r = e.getBoundingClientRect(); if (r.width && (r.width < 43.500 || r.height < 43.500)) nho.push((e.getAttribute('aria-label') || e.textContent || e.id).trim().slice(0, 24) + ` ${Math.round(r.width)}x${Math.round(r.height)}`); }
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; const chuR = [];
+    while ((n = w.nextNode())) { const t = n.textContent.trim(); if (!t || !n.parentElement || n.parentElement.closest('style,script,helmet,title')) continue; const g = document.createRange(); g.selectNodeContents(n); const r = g.getBoundingClientRect(); if (!r.width || !ok(n.parentElement)) continue; if (n.parentElement.closest('[data-tran]')) continue; if (r.left < -1 || r.right > W + 1 || r.top < -1 || r.bottom > H + 1) ra.push(t.slice(0, 30) + ` [${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.right)},${Math.round(r.bottom)}]`); chuR.push([t, r, n.parentElement]);
+      const p = n.parentElement.closest('button,a,[data-hop]'); if (p) { const q = p.getBoundingClientRect(); if (r.left < q.left - 1 || r.right > q.right + 1 || r.top < q.top - 2 || r.bottom > q.bottom + 2) cat.push(t.slice(0, 30)); } }
+    for (let i = 0; i < chuR.length; i += 1) for (let j = i + 1; j < chuR.length; j += 1) { const [a, p, x] = chuR[i], [c, q, y] = chuR[j]; if (x === y || x.contains(y) || y.contains(x)) continue; const ox = Math.min(p.right, q.right) - Math.max(p.left, q.left), oy = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top); if (ox > 3 && oy > Math.min(p.height, q.height) * 0.45) de.push(a.slice(0, 18) + ' × ' + c.slice(0, 18)); }
+    return { ra, nho, de: [...new Set(de)], cat, trong: (document.body.innerText.match(/\{\{[^}]*\}\}/g) || []).length };
+  }, { W: m.w, H: m.h });
+  await page.screenshot({ path: U + 'png/' + k + '.png' }); await page.close();
+  const all = [...loi[k], ...log.filter((v, i, a) => a.indexOf(v) === i), ...(do1.ra.length ? ['chữ ra ngoài khung: ' + do1.ra.slice(0, 4).join(' | ')] : []), ...(do1.nho.length ? ['nút nhỏ hơn 44: ' + do1.nho.slice(0, 5).join(' | ')] : []), ...(do1.de.length ? ['chữ đè nhau: ' + do1.de.slice(0, 4).join(' | ')] : []), ...(do1.cat.length ? ['chữ tràn khỏi nút: ' + do1.cat.slice(0, 4).join(' | ')] : []), ...(do1.trong ? ['chỗ trống chưa điền ' + do1.trong] : [])];
+  console.log(`${k} ${m.w}x${m.h} ${(fs.statSync(U + 'project/' + k + '.dc.html').size / 1024).toFixed(0)}KB ${all.length ? 'CẦN XEM: ' + all.join(' ;; ') : 'sạch'}`);
+};
+for (let i = 0; i < ten.length; i += 3) await Promise.all(ten.slice(i, i + 3).map((k) => chay(k).catch((e) => console.log(k, 'HỎNG', e.message.slice(0, 200)))));
+await b.close();

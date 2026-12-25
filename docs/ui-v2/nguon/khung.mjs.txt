@@ -1,0 +1,53 @@
+// KHUNG CHUNG lấy đúng từ màn mở đầu đã duyệt: tên lớn góc trên trái, một câu, MỘT nút vàng, hai nút chàm, dải vải có hàng thẻ chọn.
+// Mọi màn khi xe dừng (điểm dừng, quán, xăng, sửa xe, ngủ, nói chuyện, sự kiện, sự cố) đều dùng khung này.
+import { C, F, div, at, hang, cotDoc, to, chu, ico, tho, vai, nut, nutHinh, the, thanhTroi, phim, giay } from './kit.mjs';
+import { DAI, gioTroi } from './hud.mjs';
+
+/** cỡ chữ tên theo độ dài, để tên quán 50 ký tự vẫn vừa hai dòng */
+export const coTen = (s) => (s.length <= 13 ? 92 : s.length <= 19 ? 76 : s.length <= 28 ? 56 : 42);
+/**
+ * khối tên + nút ở góc trên trái, đúng vị trí logo của màn mở đầu.
+ * o: { ten, phu, loai: {icon, chu}, cta: {...nut}, phuNut: [{...nut}], sang: true khi trời sáng (chữ chàm), rong, them }
+ */
+export const khoiTen = (o) => at({ l: o.l ?? 64, t: o.t ?? 40, w: o.rong || 640, z: 6 }, cotDoc(22, [
+  cotDoc(4, [
+    o.loai ? hang(8, [ico(o.loai.icon, 26), chu(17, o.loai.chu, o.sang ? C.cham : C.kem, { fontWeight: 800 })], { alignSelf: 'flex-start', height: 40, boxSizing: 'border-box', padding: '0 16px 0 10px', borderRadius: 14, background: o.sang ? C.kem : C.cham, marginBottom: 6 }) : '',
+    to(o.co || coTen(o.ten), o.ten, o.sang ? '#17204D' : C.kem, { letterSpacing: '-1px', lineHeight: 1.08, textShadow: o.sang ? '0 3px 0 rgba(255,255,255,.35)' : '0 4px 0 rgba(20,27,64,.45)' }, 'h1'),
+    o.phu ? chu(20, o.phu, o.sang ? '#17204D' : C.kem, { lineHeight: 1.4, maxWidth: o.rongPhu || 560, textShadow: o.sang ? undefined : '0 1px 0 rgba(20,27,64,.5)' }, 'p') : '',
+  ]),
+  o.than || '',
+  o.cta || o.phuNut ? cotDoc(16, [
+    o.cta ? nut({ kieu: 'nghe', co: 'l', ...o.cta }) : '',
+    o.phuNut ? hang(12, o.phuNut.map((n) => nut({ kieu: 'cham', co: 's', ...n })), { flexWrap: 'wrap' }) : '',
+  ], { alignItems: 'flex-start' }) : '',
+]));
+
+/** dải vải có hàng thẻ chọn bên trái và một khối thông tin bên phải (chỗ thanh giờ của màn mở đầu) */
+export const daiThe = (o) => vai({ cao: DAI.cao, soc: DAI.soc, pad: '0 64px', z: 5, more: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 32 }, trong: [
+  div({ display: 'flex', gap: o.cach ?? 4, marginLeft: o.le ?? -16 }, (o.the || []).map((t) => (typeof t === 'string' ? t : the({ w: 112, h: t.phu ? 76 : 66, coicon: t.phu ? 26 : 30, ...t }))), o.nhom ? `role="group" aria-label="${o.nhom}"` : ''),
+  o.phai || '',
+] });
+
+/** góc trên phải khi dừng: tiền trong ví và giờ */
+export const viGio = (o) => at({ r: 24, t: 24, z: 6 }, hang(12, [
+  ico('vi', 30), to(22, o.tien, C.kem, { whiteSpace: 'nowrap' }),
+  div({ width: 2, height: 28, background: C.cham3, borderRadius: 1 }, ''),
+  ico(o.icon || 'nang', 26), to(22, o.gio, C.kem),
+], { height: 52, boxSizing: 'border-box', padding: '0 18px 0 14px', borderRadius: 18, background: C.cham }));
+
+/** chữ hai dòng canh phải như "6:12 / biển mây sáng sớm" ở màn mở đầu */
+export const haiDong = (lon, nho, o = {}) => cotDoc(2, [to(o.co || 25, lon, C.kem, { lineHeight: 1.1, whiteSpace: 'nowrap' }), chu(16, nho, C.phu, { whiteSpace: 'nowrap', lineHeight: 1.25 })], { alignItems: o.trai ? 'flex-start' : 'flex-end' });
+/** ô nhỏ "được gì mất gì": mui({icon, chu, tot: true|false}) */
+export const mui = (o) => hang(6, [ico(o.icon, o.co || 22), chu(o.cochu || 16, o.chu, o.mau || (o.trenGiay ? C.cham : C.kem), { whiteSpace: 'nowrap', fontWeight: 800 })], o.more);
+/** nút lựa chọn trong sự kiện: tên việc bên trái, được mất bên phải */
+export const luaChon = (o) => {
+  const chinh = o.chinh, bg = o.khoa ? C.cham2 : chinh ? C.nghe : C.cham, fg = o.khoa ? C.phu : chinh ? C.cham : C.kem;
+  return `<button type="button" class="nut"${o.khoa ? ' aria-disabled="true"' : ''} style="display: flex; align-items: center; gap: 14px; width: ${o.w || 520}px; min-height: ${o.cao || 64}px; box-sizing: border-box; padding: 8px 18px 8px 14px; border: 0; border-radius: 18px; background: ${bg}; color: ${fg}; box-shadow: ${chinh && !o.khoa ? `0 6px 0 ${C.ngheDam}` : 'none'}; text-align: left; cursor: ${o.khoa ? 'not-allowed' : 'pointer'}">${ico(o.khoa ? 'khoa' : o.icon, 32)}<span style="flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px"><span style="font: 800 ${chinh ? 21 : 19}px/1.2 ${chinh ? "'Baloo 2', Nunito, sans-serif" : 'Nunito, sans-serif'}">${o.chu}</span>${o.phu ? `<span style="font: 700 15px/1.3 Nunito, sans-serif; color: ${o.khoa ? C.nghe : chinh ? C.cham : C.phu}">${o.phu}</span>` : ''}</span>${o.gia ? `<span style="font: 800 17px/1 Nunito, sans-serif; white-space: nowrap">${o.gia}</span>` : ''}${o.phim ? phim(o.phim, chinh ? C.cham : C.kem) : ''}</button>`;
+};
+/** lớp phủ làm dịu cảnh 3D khi mở đồ mang theo (vẫn thấy cảnh) */
+export const phuToi = (o = {}) => at({ l: 0, t: 0, r: 0, b: 0, z: 1 }, '', { background: o.nen || 'rgba(31,43,91,.5)' });
+/** hàng thẻ của "đồ mang theo": mở bằng thẻ Thêm hoặc phím tắt, đổi qua lại không phải đóng */
+const DO = [['ban-do', 'Bản đồ', 'N', 'BanDo'], ['balo', 'Balo', 'B', 'Balo'], ['so-viec', 'Sổ việc', 'J', 'SoViec'], ['ky-vat', 'Kỷ vật', '', 'KyVat'], ['ho-chieu', 'Hộ chiếu', '', 'HoChieu'], ['nhac', 'Nhạc', 'M', 'Nhac'], ['cai-dat', 'Cài đặt', '', 'CaiDat']];
+export const daiDo = (chon, o = {}) => daiThe({ nhom: 'Đồ mang theo', cach: 2, le: -28, the: [...DO.map(([icon, ten, p, den]) => ({ icon, chu: ten, phim: p || undefined, chon: chon === ten, den: chon === ten ? undefined : den, w: 106, h: 66, coicon: 28, dem: o.dem?.[ten] })), ...(o.nhom ? [{ icon: 'chat', chu: 'Trò chuyện', phim: '', w: 106, h: 66, coicon: 28, den: 'Chat' }] : [])], phai: nut({ chu: 'Đi tiếp', kieu: 'nghe', co: 'm', phim: 'Esc', den: 'Lai' }) });
+/** tờ giấy lớn cho bản đồ, sổ, balo: cùng chỗ, cùng cỡ để chuyển thẻ không nhảy */
+export const toGiay = (inner, o = {}) => at({ l: o.l ?? 64, t: o.t ?? 40, w: o.w || 1152, h: o.h || 548, z: 3 }, giay({ w: o.w || 1152, h: o.h || 548, pad: o.pad ?? 28, more: o.more }, inner));

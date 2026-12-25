@@ -1,0 +1,97 @@
+// Các khối dùng chung khi đang chơi. Mọi màn máy tính dùng MỘT dải vải cao 104 = thổ cẩm 18 + chàm 86, đúng như màn mở đầu.
+import { C, F, h, div, at, hang, cotDoc, to, chu, ico, tho, vai, nut, nutHinh, the, tin, vong, dongHo, thanhTroi, phim, huy, canh } from './kit.mjs';
+import { banDo, doCao } from './maps.mjs';
+export const DAI = { soc: 18, cao: 86, tong: 104 };
+/** ảnh nền đã chụp: anhNen('d-sang') trả về địa chỉ ảnh trên trang thiết kế */
+import fs from 'node:fs';
+const mapF = new URL('./blob/map.json', import.meta.url);
+const MAP = fs.existsSync(mapF) ? JSON.parse(fs.readFileSync(mapF, 'utf8')) : {};
+export const anhNen = (n) => MAP[n]?.url || `/_blob/local/${n}.jpg`;
+export const nen = (n, w = 1280, hh = 630, o = {}) => canh(anhNen(n), w, hh, o);
+
+/** cột cây số nhỏ cắm trên dải vải: chỉ có số km tới điểm dừng lớn kế tiếp */
+export const cotNho = (km, w = 62, o = {}) => `<svg role="img" aria-label="Còn ${km} km" width="${w}" height="${Math.round((w * 112) / 62)}" viewBox="0 0 62 112" style="display: block; flex: none"><path d="M0 34C0 11 13 0 31 0s31 11 31 34v78H0z" fill="${C.kem}"></path><path d="M0 34C0 11 13 0 31 0s31 11 31 34v2H0z" fill="${C.do}"></path><path d="M51 8c7 6 11 14 11 26v78H51z" fill="${C.cham}" opacity=".14"></path><text x="29" y="28" text-anchor="middle" font-family="'Baloo 2', sans-serif" font-weight="800" font-size="15" fill="${C.kem}">QL4C</text><text x="29" y="71" text-anchor="middle" font-family="'Baloo 2', sans-serif" font-weight="800" font-size="${String(km).length > 3 ? 23 : 28}" fill="${C.cham}">${km}</text><text x="29" y="91" text-anchor="middle" font-family="'Baloo 2', sans-serif" font-weight="700" font-size="14" fill="${C.cham}">km</text></svg>`;
+
+/** góc trên phải: giờ, tâm trạng, thanh trời. Cùng cách xếp với thanh giờ ở màn mở đầu */
+export const gioTroi = (o) => at({ r: o.r ?? 24, t: o.t ?? 24, z: 6 }, hang(14, [
+  ico(o.icon || 'nang', 30),
+  cotDoc(1, [to(24, o.gio, C.kem, { lineHeight: 1 }), chu(14, o.loi, C.phu, { lineHeight: 1.25, whiteSpace: 'nowrap' })]),
+  o.thanh === false ? '' : thanhTroi(o.so, o.wthanh || 112),
+], { height: 60, boxSizing: 'border-box', padding: '0 18px 0 14px', borderRadius: 18, background: C.cham }));
+
+/** một ô trong hàng thẻ khi lái */
+export const theLai = (icon, ten, p, o = {}) => the({ icon, chu: ten, phim: p, w: o.w || 62, h: 66, coicon: 28, ...o });
+/** công tắc tự lái nằm ngay dưới số tốc độ. bat: true | false | 'cho' (đang chờ đường trống) */
+export const nutTuLai = (bat) => `<button type="button" class="nut" aria-pressed="${!!bat}" aria-label="Tự lái" style="position: absolute; left: 41px; bottom: 6px; width: 82px; height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center"><span style="display: flex; align-items: center; justify-content: center; gap: 5px; height: 26px; width: 78px; border-radius: 13px; background: ${bat ? C.ngocDam : C.cham2}; color: ${bat ? '#FFFFFF' : C.phu}; font: 800 14px/1 Nunito, sans-serif">Tự lái${bat ? '' : `<span style="font-weight: 800; color: ${C.kem}">L</span>`}</span></button>`;
+export const THE_LAI = () => [theLai('may-anh', 'Ảnh', 'P', { den: 'ChupAnh' }), theLai('coi', 'Còi', 'H'), theLai('vay', 'Vẫy', 'V'), theLai('balo', 'Balo', 'B', { den: 'Balo' }), theLai('menu', 'Thêm', '', { den: 'Them' })];
+
+/** nhãn nhỏ cắm trên dải vải, chỉ vào vòng đang thấp */
+export const nhanVong = (o) => at({ l: o.l, b: DAI.tong + 10, z: 7 }, div({ position: 'relative', padding: '6px 12px 7px', borderRadius: 12, background: o.do ? C.doDam : C.kem, color: o.do ? '#FFFFFF' : C.cham, font: "800 15px/1.25 Nunito, sans-serif", whiteSpace: 'nowrap' }, o.chu + `<svg aria-hidden="true" width="18" height="10" viewBox="0 0 18 10" style="position: absolute; left: ${o.duoi ?? 14}px; bottom: -9px"><path d="M0 0h18L9 10z" fill="${o.do ? C.doDam : C.kem}"></path></svg>`));
+
+const MUC = [['xang', 'Xăng'], ['suc', 'Sức'], ['doi', 'No'], ['khat', 'Nước']];
+/**
+ * dải vải khi lái (máy tính). o: { toc, max, tuLai, muc: [xang, suc, no, nuoc], diem: {ten, km}, chang: {tu, den, o, seg, moc}, km, rong, tabs, nhan }
+ */
+export const vaiLai = (o) => [
+  vai({ cao: DAI.cao, soc: DAI.soc, pad: '0', trong: [
+    at({ l: 208, t: 0, h: DAI.cao }, hang(8, MUC.map(([i, t], j) => (o.so ? cotDoc(3, [vong({ icon: i, ten: t, pct: o.muc[j], d: 44 }), chu(14, o.so[j], C.kem, { lineHeight: 1, fontWeight: 800, textAlign: 'center' })], { width: 48, alignItems: 'center' }) : vong({ icon: i, ten: t, pct: o.muc[j], d: 48 }))), { height: DAI.cao })),
+    at({ l: 452, t: 0, w: 230, h: DAI.cao }, cotDoc(3, [to(17, o.diem.ten, C.kem, { whiteSpace: 'nowrap', lineHeight: 1.2 }), doCao({ ...o.chang, w: 228, h: 38 })], { height: DAI.cao, justifyContent: 'center' })),
+    at({ l: 700, b: 0, z: 7 }, cotNho(o.diem.km, 62)),
+    at({ l: 772, t: 0, h: DAI.cao }, hang(0, o.tabs || THE_LAI(), { height: DAI.cao })),
+  ] }),
+  at({ l: 22, b: 14, z: 6, w: 164, h: 164 }, [dongHo({ toc: o.toc, max: o.max || 70, d: 164 }), o.tuLai === null ? '' : nutTuLai(o.tuLai)]),
+  at({ r: 22, b: 14, z: 6, w: 164, h: 164 }, div({ width: 164, height: 164, boxSizing: 'border-box', borderRadius: '50%', border: `5px solid ${C.kem}`, overflow: 'hidden', background: C.kem }, banDo({ km: o.km, seg: o.chang.seg, w: 154, h: 154, tron: 1, rong: o.rong || 5200 }))),
+  at({ r: 22, b: 188, z: 4 }, chu(13, '© OpenStreetMap contributors', C.kem, { fontWeight: 700, lineHeight: 1.3, padding: '2px 8px', borderRadius: 8, background: 'rgba(31,43,91,.72)' })),
+].join('');
+
+/* ---------- Tin và lời mời khi đang chạy ---------- */
+/** MỘT chỗ hiện tin duy nhất, giữa trên. Thứ tự: nguy hiểm, đang chờ, bạn bè, nơi sắp tới */
+export const tinGiua = (o) => at({ l: 0, r: 0, t: o.t ?? 24, z: 8 }, tin({ cao: 60, bo: 18, cochu: 18, coicon: 32, pad: '8px 22px 8px 14px', ...o }), { display: 'flex', justifyContent: 'center', pointerEvents: 'none' });
+/** nút ghé: nơi gần nhất là nút vàng (E), nơi thứ hai là nút chàm (F). Nằm bên phải xe, sát dải vải, không che người lái */
+export const moiGhe = (ds, o = {}) => at({ l: o.l ?? 716, b: DAI.tong + 18, z: 7 }, cotDoc(12, ds.map((d, i) => `<${d.den ? `a href="${d.den}.dc.html"` : 'button type="button"'} class="nut" style="display: inline-flex; align-items: center; gap: 12px; height: ${i ? 52 : 62}px; box-sizing: border-box; padding: 0 16px 0 10px; border: 0; border-radius: ${i ? 16 : 20}px; background: ${i ? C.cham : C.nghe}; color: ${i ? C.kem : C.cham}; box-shadow: ${i ? 'none' : `0 6px 0 ${C.ngheDam}`}; text-decoration: none; cursor: pointer; max-width: 360px"><span style="display: inline-flex; align-items: center; justify-content: center; width: ${i ? 36 : 44}px; height: ${i ? 36 : 44}px; border-radius: 50%; background: ${i ? C.cham2 : C.kem}; flex: none; position: relative">${ico(d.icon, i ? 24 : 30)}${d.viec ? `<span style="position: absolute; right: -4px; top: -6px">${ico('ngoi-sao', 22)}</span>` : ''}</span><span style="display: flex; flex-direction: column; gap: 1px; min-width: 0"><span style="font: 800 ${i ? 17 : 21}px/1.15 ${i ? 'Nunito, sans-serif' : "'Baloo 2', Nunito, sans-serif"}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">${d.ten}</span><span style="font: 700 14px/1.2 Nunito, sans-serif; color: ${i ? C.phu : C.cham}; white-space: nowrap">${d.phu}</span></span>${phim(i ? 'F' : 'E', i ? C.kem : C.cham)}</${d.den ? 'a' : 'button'}>`), { alignItems: 'flex-start' }));
+/** tên bạn cùng đoàn trên đầu xe, gắn vào cảnh 3D */
+export const tenBan = (x, y, ten, o = {}) => at({ l: x, t: y, z: 3 }, div({ transform: 'translate(-50%, -100%)', display: 'inline-flex', alignItems: 'center', gap: 6, padding: '4px 12px 5px', borderRadius: 12, background: o.mau || C.cham, color: o.chu || C.kem, font: '800 15px/1.2 Nunito, sans-serif', whiteSpace: 'nowrap' }, [o.icon ? ico(o.icon, 18) : '', ten, o.phu ? `<span style="font-weight: 700; opacity: .85">${o.phu}</span>` : '']));
+
+/* ---------- Điện thoại ---------- */
+/** bệ lái: trượt ngón cái trái phải, núm nghệ. lech -1..1 */
+export const beLai = (lech = 0, w = 208, o = {}) => { const hh = o.h || 72, n = hh - 12, x = (w - n) / 2 + ((w - n) / 2 - 6) * lech; return `<div role="slider" aria-label="Lái trái phải" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="${Math.round(lech * 100)}" tabindex="0" style="position: relative; width: ${w}px; height: ${hh}px; border-radius: ${hh / 2}px; background: ${o.nen || C.cham}; flex: none"><span style="position: absolute; left: 14px; top: ${(hh - 24) / 2}px">${ico('trai', 24, { mono: C.phu })}</span><span style="position: absolute; right: 14px; top: ${(hh - 24) / 2}px">${ico('phai', 24, { mono: C.phu })}</span><span style="position: absolute; left: ${x.toFixed(0)}px; top: 6px; width: ${n}px; height: ${n}px; box-sizing: border-box; border-radius: 50%; background: ${C.nghe}; border: 4px solid ${C.kem}; box-shadow: 0 4px 0 ${C.ngheDam}; display: flex; align-items: center; justify-content: center">${ico('ghi-dong', Math.round(n * 0.6), { mono: C.cham })}</span></div>`; };
+/** nút Ga to màu nghệ: nút chính của màn lái trên điện thoại */
+export const nutGa = (co = 108, nhan = false) => `<button type="button" class="nut" aria-label="Ga" style="width: ${co}px; height: ${co}px; padding: 0; border: 0; border-radius: 50%; background: ${C.nghe}; color: ${C.cham}; box-shadow: 0 ${nhan ? 2 : 7}px 0 ${C.ngheDam}${nhan ? '' : ', 0 14px 24px rgba(20,27,64,.3)'}; transform: ${nhan ? 'translateY(5px)' : 'none'}; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: none; cursor: pointer">${ico('len', Math.round(co * 0.3), { mono: C.cham })}<span style="font: 800 ${Math.round(co * 0.24)}px/1 'Baloo 2', Nunito, sans-serif">Ga</span></button>`;
+export const nutPhanh = (co = 76, nen) => `<button type="button" class="nut" aria-label="Phanh" style="width: ${co}px; height: ${co}px; padding: 0; border: 0; border-radius: 50%; background: ${nen || C.cham}; color: ${C.kem}; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; flex: none; cursor: pointer">${ico('phanh', Math.round(co * 0.4))}<span style="font: 800 15px/1 Nunito, sans-serif">Phanh</span></button>`;
+/** nút tròn nhỏ quanh ngón cái */
+export const nutTron = (icon, nhan, co = 52, o = {}) => nutHinh({ icon, nhan, co, tron: 1, coicon: Math.round(co * 0.6), ...o });
+/** máy cầm NGANG: dải vải treo mép trên, hai góc dưới chừa cho hai ngón cái */
+export const vaiTren = (o) => at({ l: 0, r: 0, t: 0, z: 5 }, [
+  div({ height: 50, background: C.cham, display: 'flex', alignItems: 'center', gap: 18, padding: '0 46px', boxSizing: 'border-box' }, [
+    hang(5, [to(34, o.toc, C.kem, { lineHeight: 1, minWidth: 42, textAlign: 'right' }), chu(14, 'km/h', C.phu)]),
+    hang(6, MUC.map(([i, t], j) => vong({ icon: i, ten: t, pct: o.muc[j], d: 36 }))),
+    hang(10, [cotDoc(0, [chu(14, o.diem.ten, C.kem, { whiteSpace: 'nowrap', lineHeight: 1.15, fontWeight: 800 }), doCao({ ...o.chang, w: o.wdo || 150, h: 24 })]), to(20, o.diem.km + ' km', C.kem, { whiteSpace: 'nowrap', lineHeight: 1 })], { flex: '1 1 auto', minWidth: 0 }),
+    hang(8, [ico(o.icon || 'nang', 22), to(20, o.gio, C.kem, { lineHeight: 1 })]),
+    nutHinh({ icon: 'menu', nhan: 'Thêm', co: 44, coicon: 26, kieu: 'chim', den: 'ThemNgang' }),
+  ]),
+  tho(10),
+]);
+export const NGANG = { w: 844, h: 390 };
+/** cụm điều khiển máy cầm ngang */
+export const lamNgang = (o = {}) => [
+  at({ l: 46, b: 24, z: 6 }, beLai(o.lech ?? 0, 212)),
+  at({ l: 46, b: 110, z: 6 }, nut({ chu: 'Tự lái', kieu: o.tuLai ? 'cham' : 'cham', co: 'xs', icon: 'tu-lai', more: o.tuLai ? { background: C.ngocDam, color: '#FFFFFF' } : {} })),
+  at({ r: 40, b: 26, z: 6 }, nutGa(108, o.ga)), at({ r: 162, b: 24, z: 6 }, nutPhanh(78)),
+  at({ r: 176, b: 114, z: 6 }, nutTron('coi', 'Bóp còi')), at({ r: 112, b: 146, z: 6 }, nutTron('vay', 'Vẫy tay')), at({ r: 40, b: 150, z: 6 }, nutTron('may-anh', 'Chụp ảnh', 52, { den: 'ChupAnhNgang' })),
+  o.banDo === false ? '' : at({ l: 46, t: 72, z: 4, w: 88, h: 88 }, div({ width: 88, height: 88, boxSizing: 'border-box', borderRadius: '50%', border: `4px solid ${C.kem}`, overflow: 'hidden', background: C.kem }, banDo({ km: o.km, seg: o.seg, w: 80, h: 80, tron: 1, rong: 4200, xeCo: 0.75, chamR: 2.6, dichR: 5 }))),
+  o.banDo === false ? '' : at({ l: 142, t: 72, z: 4 }, chu(13, '© OpenStreetMap contributors', C.kem, { padding: '2px 8px', borderRadius: 8, background: 'rgba(31,43,91,.72)', lineHeight: 1.3 })),
+].join('');
+/** máy cầm DỌC: dải vải cao, hai đồng hồ hai bên, điều khiển ngay dưới */
+export const DOC = { w: 390, h: 844, canh: 552 };
+export const vaiDoc = (o) => [
+  vai({ cao: 278, soc: 14, pad: '0', trong: [
+    at({ l: 122, r: 122, t: 6 }, cotDoc(5, [chu(14, o.diem.ten, C.kem, { textAlign: 'center', whiteSpace: 'nowrap', lineHeight: 1.1, fontWeight: 800 }), to(21, 'còn ' + o.diem.km + ' km', C.kem, { textAlign: 'center', lineHeight: 1 }), hang(4, MUC.map(([i, t], j) => vong({ icon: i, ten: t, pct: o.muc[j], d: 33 })), { justifyContent: 'center' })])),
+    at({ l: 16, t: 92 }, beLai(o.lech ?? 0, 166, { nen: C.cham2 })), at({ l: 192, t: 90 }, nutPhanh(76, C.cham2)), at({ r: 14, t: 80 }, nutGa(96, o.ga)),
+    at({ l: 6, r: 6, t: 194 }, hang(0, o.tabs || [the({ icon: 'may-anh', chu: 'Ảnh', w: 75, h: 62, coicon: 28, den: 'ChupAnhDoc' }), the({ icon: 'coi', chu: 'Còi', w: 75, h: 62, coicon: 28 }), the({ icon: 'vay', chu: 'Vẫy', w: 75, h: 62, coicon: 28 }), the({ icon: 'balo', chu: 'Balo', w: 75, h: 62, coicon: 28, den: 'BaloDoc' }), the({ icon: 'menu', chu: 'Thêm', w: 75, h: 62, coicon: 28, den: 'ThemDoc' })])),
+  ] }),
+  at({ l: 8, b: 200, z: 6, w: 112, h: 112 }, [dongHo({ toc: o.toc, max: o.max || 60, d: 112 }), o.tuLai === null ? '' : `<button type="button" class="nut" aria-pressed="${!!o.tuLai}" aria-label="Tự lái" style="position: absolute; left: 18px; bottom: -4px; width: 76px; height: 44px; padding: 0; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; cursor: pointer"><span style="display: flex; align-items: center; justify-content: center; width: 70px; height: 26px; border-radius: 13px; background: ${o.tuLai ? C.ngocDam : C.cham3}; color: ${o.tuLai ? '#FFFFFF' : C.kem}; font: 800 14px/1 Nunito, sans-serif">Tự lái</span></button>`]),
+  at({ r: 8, b: 200, z: 6, w: 112, h: 112 }, div({ width: 112, height: 112, boxSizing: 'border-box', borderRadius: '50%', border: `4px solid ${C.kem}`, overflow: 'hidden', background: C.kem }, banDo({ km: o.km, seg: o.chang.seg, w: 104, h: 104, tron: 1, rong: 4600, xeCo: 0.85, chamR: 2.8, dichR: 5 }))),
+  at({ r: 8, b: 318, z: 4 }, chu(13, '© OpenStreetMap contributors', C.kem, { padding: '2px 8px', borderRadius: 8, background: 'rgba(31,43,91,.72)', lineHeight: 1.3 })),
+].join('');
+/** góc giờ gọn cho điện thoại dọc */
+export const gioDoc = (o) => at({ r: 12, t: 12, z: 6 }, hang(8, [ico(o.icon || 'nang', 24), to(20, o.gio, C.kem, { lineHeight: 1 })], { height: 44, padding: '0 14px 0 10px', borderRadius: 15, background: C.cham }));

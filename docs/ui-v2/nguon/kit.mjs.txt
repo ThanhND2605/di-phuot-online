@@ -1,0 +1,212 @@
+// Bộ đồ nghề giao diện Phượt Chibi. Số đo lấy từ màn mở đầu đã duyệt (Main.dc.html).
+// Mọi hàm trả về chuỗi HTML, dùng inline style để sửa được ngay trên trang thiết kế.
+import { ICONS } from './icons.mjs';
+import { mat } from './faces.mjs';
+export { mat };
+export { banDo, doCao, KM } from './maps.mjs';
+
+/* ---------- Màu ---------- */
+export const C = {
+  cham: '#1F2B5B', // vải chàm: dải dưới, thẻ nổi trên cảnh, chữ trên giấy
+  cham2: '#2B3870', // ô chìm trong vải chàm
+  cham3: '#44538F', // viền, nấc chưa sáng
+  chamDam: '#121A3C', // bóng đặc dưới nút chàm
+  kem: '#FFF6E3', // chữ trên chàm, thẻ đang chọn, giấy
+  giay: '#FFFAEF', // trang giấy sáng
+  giay2: '#F5E9D0', // ô chìm trên giấy
+  giay3: '#DCCBA6', // kẻ trên giấy
+  nghe: '#FFC53D', // vàng nghệ: MỘT việc chính mỗi màn
+  ngheDam: '#B5760F',
+  hong: '#D8447A', // hồng tam giác mạch: dải thổ cẩm, điểm nhấn
+  hongDam: '#C93A6C', // hồng dưới chữ trắng nhỏ
+  hongBong: '#8A2350',
+  do: '#D8402F', // đỏ đầu cột cây số, nguy hiểm
+  doDam: '#C23423',
+  doBong: '#84200F',
+  ngoc: '#3FB6A2', // xanh ngọc: đủ, xong, an toàn
+  ngocDam: '#1F7F70',
+  troi: '#8ED0E8', // nước, mưa
+  phu: '#C9D2F0', // chữ phụ trên chàm
+  phuGiay: '#56638A', // chữ phụ trên giấy
+};
+export const F = { to: "'Baloo 2', Nunito, sans-serif", chu: "Nunito, 'Segoe UI', sans-serif", tay: "'Patrick Hand', Nunito, sans-serif" };
+let uid = 0;
+export const id = (p = 'k') => p + (uid += 1);
+export const resetId = () => { uid = 0; };
+const st = (o) => Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== false).map(([k, v]) => k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase()) + ': ' + (typeof v === 'number' && !/^(zIndex|opacity|flex|fontWeight|lineHeight|order|flexGrow|flexShrink)$/.test(k) ? v + 'px' : v)).join('; ');
+/** hộp có style: h('div', {style}, nội dung, thuộc tính thêm) */
+export const h = (tag, style, inner = '', attr = '') => `<${tag}${attr ? ' ' + attr : ''} style="${st(style)}">${Array.isArray(inner) ? inner.join('') : inner}</${tag}>`;
+export const div = (style, inner, attr) => h('div', style, inner, attr);
+/** đặt tuyệt đối theo mép: at({l,t,r,b,w,h,z}, nội dung) */
+export const at = (p, inner, more = {}) => div({ position: 'absolute', left: p.l, top: p.t, right: p.r, bottom: p.b, width: p.w, height: p.h, zIndex: p.z, ...more }, inner);
+export const hang = (gap, inner, more = {}) => div({ display: 'flex', alignItems: 'center', gap, ...more }, inner);
+export const cotDoc = (gap, inner, more = {}) => div({ display: 'flex', flexDirection: 'column', gap, ...more }, inner);
+
+/* ---------- Chữ ---------- */
+export const to = (size, text, color = C.kem, more = {}, tag = 'div') => h(tag, { margin: 0, fontFamily: F.to, fontWeight: 800, fontSize: size, lineHeight: size >= 40 ? 1.05 : 1.15, color, ...more }, text);
+export const chu = (size, text, color = C.kem, more = {}, tag = 'div') => h(tag, { margin: 0, textWrap: 'pretty', fontFamily: F.chu, fontWeight: 700, fontSize: size, lineHeight: 1.35, color, ...more }, text);
+export const tay = (size, text, color = C.cham, more = {}, tag = 'div') => h(tag, { margin: 0, fontFamily: F.tay, fontWeight: 400, fontSize: size, lineHeight: 1.2, color, ...more }, text);
+
+/* ---------- Hình vẽ ---------- */
+/** ico('xang', 30). Hình tô màu phẳng, khung -15..15 như hình mùa ở màn mở đầu. mono: tô một màu. */
+export const ico = (name, size = 30, o = {}) => {
+  const d = ICONS[name];
+  if (!d) throw new Error('Thiếu hình: ' + name);
+  const body = o.mono ? d.replace(/fill="(?!none)[^"]*"/g, `fill="${o.mono}"`).replace(/stroke="(?!none)[^"]*"/g, `stroke="${o.mono}"`) : d;
+  return `<svg ${o.label ? `role="img" aria-label="${o.label}"` : 'aria-hidden="true"'} width="${size}" height="${size}" viewBox="-15 -15 30 30" style="flex: none; display: block${o.style ? '; ' + o.style : ''}">${body}</svg>`;
+};
+
+/* ---------- Dải thổ cẩm ---------- */
+export const tho = (height = 18, o = {}) => {
+  const i = id('tho'), k = height / 18;
+  return `<svg aria-hidden="true" width="100%" height="${height}" style="display: block${o.style ? '; ' + o.style : ''}"><defs><pattern id="${i}" width="${44 * k}" height="${height}" patternUnits="userSpaceOnUse"><g transform="scale(${k})"><path d="M0 0h44v18H0z" fill="${o.nen || C.hong}"></path><path d="M22 1l12 8-12 8-12-8z" fill="#FFC53D"></path><path d="M22 5l6 4-6 4-6-4z" fill="#1F2B5B"></path><path d="M0 2l8 7-8 7zM44 2l-8 7 8 7z" fill="#FFF6E3"></path><path d="M0 5.5l4 3.5-4 3.5zM44 5.5l-4 3.500 4 3.500z" fill="#2F9C8A"></path></g></pattern></defs><rect width="100%" height="${height}" fill="url(#${i})"></rect></svg>`;
+};
+/** dải dọc (cạnh trái/phải của tấm vải kéo từ mép bên) */
+export const thoDoc = (width = 14, height = 390, o = {}) => {
+  const i = id('thd'), k = width / 18;
+  return `<svg aria-hidden="true" width="${width}" height="${height}" style="display: block${o.style ? '; ' + o.style : ''}"><defs><pattern id="${i}" width="${width}" height="${44 * k}" patternUnits="userSpaceOnUse"><g transform="scale(${k}) translate(18 0) rotate(90)"><path d="M0 0h44v18H0z" fill="${C.hong}"></path><path d="M22 1l12 8-12 8-12-8z" fill="#FFC53D"></path><path d="M22 5l6 4-6 4-6-4z" fill="#1F2B5B"></path><path d="M0 2l8 7-8 7zM44 2l-8 7 8 7z" fill="#FFF6E3"></path><path d="M0 5.5l4 3.5-4 3.5zM44 5.5l-4 3.5 4 3.5z" fill="#2F9C8A"></path></g></pattern></defs><rect width="${width}" height="${height}" fill="url(#${i})"></rect></svg>`;
+};
+
+/* ---------- Tấm vải chàm: dải dưới của mọi màn ---------- */
+/** vai({cao, soc, trong, pad}) đặt sát đáy, cao = phần chàm, soc = bề cao dải thổ cẩm */
+export const vai = (o) => at({ l: 0, r: 0, b: 0, z: o.z ?? 5 }, [
+  tho(o.soc ?? 18),
+  div({ height: o.cao, boxSizing: 'border-box', padding: o.pad ?? '0 32px', background: C.cham, position: 'relative', ...o.more }, o.trong),
+], o.ngoai);
+
+/* ---------- Nút ---------- */
+const KIEU = {
+  nghe: { bg: C.nghe, fg: C.cham, bong: C.ngheDam }, // việc chính, chỉ một nút mỗi màn
+  cham: { bg: C.cham, fg: C.kem }, // nút phụ nổi trên cảnh
+  kem: { bg: C.kem, fg: C.cham }, // nút phụ trên vải chàm khi cần nổi
+  chim: { bg: C.cham2, fg: C.kem }, // nút phụ trên vải chàm
+  giay: { bg: C.giay2, fg: C.cham }, // nút phụ trên giấy
+  vien: { bg: 'transparent', fg: C.kem, vien: C.phu },
+  hong: { bg: C.hongDam, fg: '#FFFFFF', bong: C.hongBong },
+  do: { bg: C.doDam, fg: '#FFFFFF', bong: C.doBong },
+};
+const CO = { l: [72, 22, 31, 30, 7], m: [56, 18, 22, 24, 5], s: [48, 16, 17, 20, 4], xs: [44, 14, 15, 14, 4] };
+/** nut({chu, kieu, co, icon, phim, to, w, gia, tat, trangThai}) trangThai: 'chon' | 'nhan' | 'tro' để vẽ trạng thái */
+export const nut = (o) => {
+  const k = KIEU[o.kieu || 'cham'], [cao, bo, cochu, pad, day] = CO[o.co || 's'];
+  const lon = (o.co || 's') === 'l' || o.co === 'm';
+  const nhan = o.trangThai === 'nhan';
+  const style = {
+    display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: lon ? 14 : 9, height: o.cao || cao, width: o.w, minWidth: 44, boxSizing: 'border-box', padding: `0 ${o.pad ?? pad}px`, border: k.vien ? `2px solid ${k.vien}` : 0,
+    borderRadius: bo, background: o.tat ? (o.trenGiay ? C.giay2 : C.cham2) : k.bg, color: o.tat ? (o.trenGiay ? C.phuGiay : C.phu) : k.fg,
+    boxShadow: k.bong && !o.tat ? `0 ${nhan ? 2 : day}px 0 ${k.bong}${lon && !nhan ? ', 0 16px 30px rgba(20,27,64,.3)' : ''}` : undefined,
+    transform: nhan ? `translateY(${day - 2}px)` : undefined, outline: o.trangThai === 'tro' ? `3px solid ${o.trenGiay ? C.cham : C.kem}` : undefined, outlineOffset: o.trangThai === 'tro' ? 3 : undefined,
+    fontFamily: lon ? F.to : F.chu, fontWeight: 800, fontSize: o.cochu || cochu, lineHeight: 1, whiteSpace: 'nowrap', textDecoration: 'none', cursor: o.tat ? 'not-allowed' : 'pointer', flex: o.flex, ...o.more,
+  };
+  // trên nút vàng hình phải tô một màu chàm (như tam giác của nút Lên đường) hoặc nằm trong vòng tròn kem
+  const inner = [o.hinh || '', o.icon ? ico(o.icon, o.coicon || (lon ? 28 : 24), o.mono || o.kieu === 'nghe' ? { mono: k.fg } : {}) : '', o.chu ? `<span${o.phu ? ` style="display: flex; flex-direction: column; align-items: flex-start; gap: 3px"` : ''}>${o.chu}${o.phu ? `<span style="font: 700 14px/1.2 Nunito, sans-serif; opacity: .86">${o.phu}</span>` : ''}</span>` : '', o.gia ? h('span', { fontFamily: F.chu, fontWeight: 800, fontSize: lon ? 18 : 15, opacity: 0.92, marginLeft: 2 }, o.gia) : '', o.phim ? phim(o.phim, o.kieu === 'nghe' || o.kieu === 'kem' || o.kieu === 'giay' ? C.cham : C.kem) : ''].join('');
+  const cls = `nut n-${o.kieu || 'cham'}`;
+  return o.den ? `<a class="${cls}" href="${o.den}.dc.html"${o.nhan ? ` aria-label="${o.nhan}"` : ''} style="${st(style)}">${inner}</a>` : `<button type="button" class="${cls}"${o.tat ? ' disabled' : ''}${o.nhan ? ` aria-label="${o.nhan}"` : ''}${o.attr ? ' ' + o.attr : ''} style="${st(style)}">${inner}</button>`;
+};
+/** nút tròn/vuông chỉ có hình */
+export const nutHinh = (o) => {
+  const k = KIEU[o.kieu || 'cham'], c = o.co || 48;
+  const style = { width: c, height: c, boxSizing: 'border-box', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', padding: 0, border: k.vien ? `2px solid ${k.vien}` : 0, borderRadius: o.tron ? '50%' : Math.round(c * 0.33), background: k.bg, color: k.fg, boxShadow: k.bong || o.day ? `0 ${o.day || 5}px 0 ${k.bong || C.chamDam}` : undefined, cursor: 'pointer', position: 'relative', flex: 'none', textDecoration: 'none', ...o.more };
+  const inner = ico(o.icon, o.coicon || Math.round(c * 0.58), o.mono ? { mono: k.fg } : {}) + (o.dem ? huy(o.dem) : '') + (o.phim ? h('span', { position: 'absolute', right: -5, bottom: -5 }, phim(o.phim, C.cham, C.kem)) : '');
+  return o.den ? `<a class="nut n-${o.kieu || 'cham'}" href="${o.den}.dc.html" aria-label="${o.nhan}" style="${st(style)}">${inner}</a>` : `<button type="button" class="nut n-${o.kieu || 'cham'}" aria-label="${o.nhan}" style="${st(style)}">${inner}</button>`;
+};
+/** số đỏ nhỏ ở góc */
+export const huy = (n) => h('span', { position: 'absolute', right: -5, top: -5, minWidth: 22, height: 22, boxSizing: 'border-box', padding: '0 6px', borderRadius: 11, background: C.doDam, color: '#FFFFFF', font: "800 13px/22px Nunito, sans-serif", textAlign: 'center' }, n);
+/** phím tắt, chỉ hiện trên máy có bàn phím */
+export const phim = (k, color = C.kem, bg = 'transparent') => h('span', { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 22, height: 22, boxSizing: 'border-box', padding: '0 6px', borderRadius: 7, border: `2px solid ${color}`, color, background: bg, font: '800 13px/1 Nunito, sans-serif' }, k);
+
+/* ---------- Ô chọn kiểu "mùa" ở màn mở đầu ---------- */
+/** the({icon, chu, phu, chon, w, h, phim, den, tat, dem}) */
+export const the = (o) => {
+  const on = o.chon, giay = o.trenGiay;
+  const style = { width: o.w || 108, height: o.h || 66, flex: o.flex, boxSizing: 'border-box', padding: o.pad || '4px 4px 0', border: 0, borderRadius: 16, background: on ? (giay ? C.cham : C.kem) : o.nen ? (giay ? C.giay2 : C.cham2) : 'transparent', color: on ? (giay ? C.kem : C.cham) : giay ? C.cham : C.kem, opacity: o.tat ? 0.6 : undefined, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 5, font: '700 14px/1.15 Nunito, sans-serif', cursor: 'pointer', textDecoration: 'none', textAlign: 'center', position: 'relative', ...o.more };
+  const chip = o.phim ? h('span', { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 20, height: 20, boxSizing: 'border-box', padding: '0 4px', borderRadius: 6, background: on ? (giay ? C.cham3 : C.giay3) : giay ? C.giay3 : C.cham3, color: on ? (giay ? C.kem : C.cham) : giay ? C.cham : C.kem, font: '800 13px/1 Nunito, sans-serif' }, o.phim) : '';
+  const hinh = o.icon ? ico(o.icon, o.coicon || 30) : o.hinh || '';
+  const inner = [chip ? h('span', { display: 'inline-flex', alignItems: 'center', gap: 4 }, hinh + chip) : hinh, h('span', { whiteSpace: o.xuong ? 'normal' : 'nowrap', fontSize: o.cochu, fontWeight: o.phu ? 800 : undefined }, o.chu), o.phu ? h('span', { fontSize: 13, fontWeight: 700, color: on ? (giay ? C.phu : C.phuGiay) : giay ? C.phuGiay : C.phu, whiteSpace: o.xuong ? 'normal' : 'nowrap', marginTop: -2 }, o.phu) : '', o.dem ? huy(o.dem) : ''].join('');
+  return o.den ? `<a class="the" href="${o.den}.dc.html" style="${st(style)}">${inner}</a>` : `<button type="button" class="the" aria-pressed="${on ? 'true' : 'false'}"${o.tat ? ' disabled' : ''} style="${st(style)}">${inner}</button>`;
+};
+
+/* ---------- Thẻ nổi trên cảnh ---------- */
+const TONE = { cham: [C.cham, C.kem], nghe: [C.nghe, C.cham], do: [C.doDam, '#FFFFFF'], ngoc: [C.ngocDam, '#FFFFFF'], kem: [C.kem, C.cham] };
+/** tin({icon, chu, phu, tone}) thẻ tin nhắn; cả màn chỉ có MỘT chỗ hiện tin */
+export const tin = (o) => {
+  const [bg, fg] = TONE[o.tone || 'cham'];
+  return div({ display: 'inline-flex', alignItems: 'center', gap: 10, minHeight: o.cao || 44, boxSizing: 'border-box', padding: o.pad || '6px 18px 6px 12px', borderRadius: o.bo ?? 16, background: bg, color: fg, font: `800 ${o.cochu || 17}px/1.25 Nunito, sans-serif`, whiteSpace: o.xuong ? 'normal' : 'nowrap', maxWidth: o.max, ...o.more }, [o.icon ? ico(o.icon, o.coicon || 26) : '', `<span>${o.chu}${o.phu ? `<span style="display: block; font-size: 14px; font-weight: 700; opacity: .9">${o.phu}</span>` : ''}</span>`, o.sau || '']);
+};
+
+/* ---------- Cột cây số ---------- */
+/** cot({ten, km, w}) ten có thể có <br>. Cao khoảng 1.56 lần rộng */
+export const cot = (o) => {
+  const w = o.w || 96, k = w / 96, dong = String(o.ten).split('|');
+  const y0 = dong.length > 1 ? 74 : 86;
+  return `<svg role="img" aria-label="${o.nhan || dong.join(' ') + ' ' + o.km + ' km'}" width="${w}" height="${Math.round(150 * k)}" viewBox="0 0 96 150" style="display: block; flex: none; overflow: visible"><path d="M0 52C0 16 22 0 48 0s48 16 48 52v98H0z" fill="${C.giay}"></path><path d="M0 52C0 16 22 0 48 0s48 16 48 52v4H0z" fill="${C.do}"></path><path d="M80 14c10 8 16 21 16 38v98H80z" fill="${C.cham}" opacity=".14"></path><text x="46" y="42" text-anchor="middle" font-family="'Baloo 2', sans-serif" font-weight="800" font-size="22" fill="${C.kem}">${o.duong || 'QL4C'}</text>${dong.map((d, i) => `<text x="44" y="${y0 + i * 17}" text-anchor="middle" font-family="'Baloo 2', sans-serif" font-weight="700" font-size="${o.coten || (d.length > 9 ? 14.5 : 18)}" fill="${C.cham}">${d}</text>`).join('')}<text x="44" y="${dong.length > 1 ? 121 : 120}" text-anchor="middle" font-family="'Baloo 2', sans-serif" font-weight="800" font-size="${String(o.km).length > 4 ? 25 : 30}" fill="${C.cham}">${o.km}</text><text x="44" y="138" text-anchor="middle" font-family="'Baloo 2', sans-serif" font-weight="700" font-size="14" fill="${C.cham}">${o.donvi || 'km'}</text></svg>`;
+};
+
+/* ---------- Đồng hồ thổ cẩm ---------- */
+const cung = (cx, cy, r, a) => [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+/** dongHo({toc, max, d, giua, duoi}) vòng tốc độ xếp bằng hình thoi thổ cẩm, sáng dần theo tốc độ */
+export const dongHo = (o) => {
+  const d = o.d || 156, n = o.n || 19, max = o.max || 80, on = Math.round((o.toc / max) * n), a0 = (140 * Math.PI) / 180, a1 = (400 * Math.PI) / 180;
+  const thoi = Array.from({ length: n }, (_, i) => {
+    const a = a0 + ((a1 - a0) * i) / (n - 1), [x, y] = cung(80, 80, 64, a), sang = i < on, mau = sang ? (i >= n * 0.72 ? '#FF7A5C' : C.nghe) : C.cham3;
+    return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${((a * 180) / Math.PI).toFixed(1)})"><path d="M-8 0L0-5.6 8 0 0 5.6z" fill="${mau}"></path>${sang ? `<path d="M-3.4 0L0-2.400 3.400 0 0 2.400z" fill="${C.cham}"></path>` : ''}</g>`;
+  }).join('');
+  return `<svg role="img" aria-label="${o.toc} km/h" width="${d}" height="${d}" viewBox="0 0 160 160" style="display: block; flex: none"><circle cx="80" cy="80" r="80" fill="${C.kem}"></circle><circle cx="80" cy="80" r="75.500" fill="${C.cham}"></circle>${thoi}<text x="80" y="${o.cao || 88}" text-anchor="middle" font-family="'Baloo 2', sans-serif" font-weight="800" font-size="54" fill="${C.kem}">${o.toc}</text><text x="80" y="107" text-anchor="middle" font-family="Nunito, sans-serif" font-weight="800" font-size="15" fill="${C.phu}">km/h</text></svg>`;
+};
+/** vong({icon, pct, d}) vòng mức xăng, sức, đói, khát. Màu: đủ ngọc, thấp nghệ, cạn đỏ */
+export const vong = (o) => {
+  const d = o.d || 44, r = 19, c = 2 * Math.PI * r, p = Math.max(0, Math.min(100, o.pct)), mau = p <= 15 ? '#FF6B52' : p <= 35 ? C.nghe : C.ngoc;
+  return `<span role="img" aria-label="${o.ten} ${p}%" style="position: relative; display: inline-block; width: ${d}px; height: ${d}px; flex: none"><svg aria-hidden="true" width="${d}" height="${d}" viewBox="0 0 44 44" style="display: block"><circle cx="22" cy="22" r="22" fill="${o.nen || C.cham2}"></circle><circle cx="22" cy="22" r="${r}" fill="none" stroke="${C.cham3}" stroke-width="4"></circle><circle cx="22" cy="22" r="${r}" fill="none" stroke="${mau}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${((c * p) / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 22 22)"></circle><svg x="10" y="10" width="24" height="24" viewBox="-15 -15 30 30">${ICONS[o.icon]}</svg></svg>${p <= 15 ? huy('!') : ''}</span>`;
+};
+/** thanh mức ngang */
+export const thanh = (pct, o = {}) => div({ height: o.cao || 12, borderRadius: 6, background: o.nen || C.cham3, overflow: 'hidden', width: o.w }, div({ width: pct + '%', height: '100%', borderRadius: 6, background: o.mau || C.nghe }, ''));
+/** thanh trời: giờ trong ngày, núm là mặt trời. Chỉ để xem */
+export const thanhTroi = (gio, w = 150, o = {}) => {
+  const p = Math.max(0, Math.min(1, (gio - 5) / 16));
+  return div({ position: 'relative', width: w, height: 24, flex: 'none' }, [
+    div({ position: 'absolute', left: 0, right: 0, top: 7, height: 10, borderRadius: 5, background: 'linear-gradient(90deg,#B7739B,#FFDF9E 9%,#A5DCF0 24%,#86CDF0 46%,#BFD6DA 68%,#F0866C 79%,#6D66AC 88%,#6476BE)' }, ''),
+    div({ position: 'absolute', left: Math.round(p * (w - 24)), top: 0, width: 24, height: 24, boxSizing: 'border-box', borderRadius: '50%', background: gio > 18.4 || gio < 5.4 ? '#DCE6FF' : C.nghe, border: `3px solid ${C.kem}`, ...o.num }, ''),
+  ]);
+};
+
+/* ---------- Giấy và sổ ---------- */
+export const giay = (o, inner) => div({ position: 'relative', boxSizing: 'border-box', width: o.w, height: o.h, padding: o.pad ?? 24, borderRadius: o.bo ?? 22, background: C.giay, color: C.cham, boxShadow: o.phang ? undefined : '0 16px 30px rgba(20,27,64,.3)', ...o.more }, inner);
+/** cuốn sổ mở: bìa hồng, viền thổ cẩm trên dưới, hai trang giấy (như màn nhật ký) */
+export const so = (o) => div({ position: 'relative', width: o.w, height: o.h, boxSizing: 'border-box', borderRadius: 14, background: C.hong, padding: '18px 12px', boxShadow: '0 18px 40px rgba(10,16,48,.4)', ...o.more }, [
+  at({ l: 0, r: 0, t: 0 }, tho(18), { borderRadius: '14px 14px 0 0', overflow: 'hidden' }), at({ l: 0, r: 0, b: 0 }, tho(18), { borderRadius: '0 0 14px 14px', overflow: 'hidden' }),
+  div({ position: 'relative', height: '100%', display: 'flex', background: C.giay, borderRadius: 6 }, [
+    div({ flex: '1 1 0', minWidth: 0, boxSizing: 'border-box', padding: o.pad ?? 28 }, o.trai),
+    div({ width: 28, flex: 'none', background: 'linear-gradient(90deg, rgba(120,98,60,0), rgba(120,98,60,.22) 48%, rgba(120,98,60,.3) 52%, rgba(120,98,60,0))' }, ''),
+    div({ flex: '1 1 0', minWidth: 0, boxSizing: 'border-box', padding: o.pad ?? 28 }, o.phai),
+  ]),
+]);
+/** bong bóng lời nói, đuôi chỉ về phía người nói */
+export const noi = (o) => div({ position: 'relative', boxSizing: 'border-box', width: o.w, padding: o.pad || '16px 22px 18px', borderRadius: 22, background: C.kem, color: C.cham, boxShadow: '0 10px 24px rgba(20,27,64,.28)', ...o.more }, [
+  o.ten ? hang(8, [to(18, o.ten, C.hongDam), o.nghe ? chu(14, o.nghe, C.phuGiay) : ''], { marginBottom: 4 }) : '',
+  chu(o.cochu || 19, o.chu, C.cham, { lineHeight: 1.42 }),
+  o.duoi === false ? '' : `<svg aria-hidden="true" width="34" height="26" viewBox="0 0 34 26" style="position: absolute; ${o.duoi === 'phai' ? 'right' : 'left'}: ${o.duoiX ?? 40}px; bottom: -24px"><path d="${o.duoi === 'phai' ? 'M4 0h28c-2 10-8 19-26 25C12 17 10 8 4 0z' : 'M30 0H2c2 10 8 19 26 25C22 17 24 8 30 0z'}" fill="${C.kem}"></path></svg>`,
+]);
+/** con dấu hộ chiếu tròn chung; từng địa danh có hình riêng trong icons: dau-<id> */
+export const anh = (src, o = {}) => `<img src="${src}" alt="${o.alt || ''}" width="${o.w}" height="${o.h}" style="display: block; width: ${o.w}px; height: ${o.h}px; object-fit: cover${o.pos ? '; object-position: ' + o.pos : ''}${o.style ? '; ' + o.style : ''}">`;
+/** ảnh kiểu polaroid */
+export const polaroid = (o) => div({ background: '#FFFFFF', padding: '10px 10px 0', width: o.w, boxSizing: 'border-box', transform: o.xoay ? `rotate(${o.xoay}deg)` : undefined, boxShadow: '0 8px 20px rgba(20,27,64,.28)', ...o.more }, [anh(o.src, { w: o.w - 20, h: o.h, alt: o.alt || o.chu, pos: o.pos }), tay(o.cochu || 19, o.chu, C.cham, { textAlign: 'center', padding: '8px 0 10px', whiteSpace: 'nowrap', overflow: 'hidden' })]);
+
+/* ---------- Điều khiển ---------- */
+/** cần gạt bật/tắt */
+export const gat = (bat, nhan, o = {}) => `<button type="button" role="switch" aria-checked="${bat}" aria-label="${nhan}" style="${st({ position: 'relative', width: 64, height: 44, border: 0, padding: 0, background: 'transparent', cursor: 'pointer', flex: 'none' })}"><span style="${st({ position: 'absolute', left: 0, right: 0, top: 6, height: 32, borderRadius: 16, background: bat ? C.ngocDam : o.trenGiay ? C.giay3 : C.cham3 })}"></span><span style="${st({ position: 'absolute', left: bat ? 33 : 3, top: 9, width: 26, height: 26, borderRadius: '50%', background: C.kem, boxShadow: '0 2px 5px rgba(10,16,48,.4)' })}"></span></button>`;
+/** thanh trượt kiểu màn mở đầu: núm nghệ viền kem */
+export const truot = (pct, nhan, w = 240, o = {}) => `<span role="slider" aria-label="${nhan}" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100" tabindex="0" style="${st({ position: 'relative', display: 'inline-block', width: w, height: 44, flex: 'none' })}"><span style="${st({ position: 'absolute', left: 0, right: 0, top: 16, height: 12, borderRadius: 6, background: o.nen || (o.trenGiay ? C.giay3 : C.cham3) })}"></span><span style="${st({ position: 'absolute', left: 0, width: `${pct}%`, top: 16, height: 12, borderRadius: 6, background: o.mau || C.nghe })}"></span><span style="${st({ position: 'absolute', left: `calc(${pct}% - 17px)`, top: 5, width: 34, height: 34, boxSizing: 'border-box', borderRadius: '50%', background: C.nghe, border: `4px solid ${C.kem}`, boxShadow: '0 3px 8px rgba(10,16,48,.45)' })}"></span></span>`;
+/** ô nhập chữ */
+export const oNhap = (o) => { const i = id('o'); return div({ display: 'flex', flexDirection: 'column', gap: 6, width: o.w }, [`<label for="${i}" style="font: 800 15px/1.3 Nunito, sans-serif; color: ${o.trenGiay ? C.cham : C.kem}">${o.nhan}</label>`, `<input id="${i}" type="${o.loai || 'text'}" value="${o.gia || ''}" placeholder="${o.goi || ''}" style="${st({ height: 48, boxSizing: 'border-box', width: '100%', padding: '0 16px', borderRadius: 14, border: `2px solid ${o.loi ? C.doDam : o.trenGiay ? C.giay3 : C.kem}`, background: o.trenGiay ? '#FFFFFF' : C.kem, color: C.cham, font: '700 17px/1 Nunito, sans-serif', ...o.more })}">`, o.loi ? hang(6, [ico('canh-bao', 20), chu(14, o.loi, o.trenGiay ? C.doDam : '#FFB9AC')]) : o.phu ? chu(14, o.phu, o.trenGiay ? C.phuGiay : C.phu) : '']); };
+
+/* ---------- Khung một màn ---------- */
+export const FONT = 'https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&amp;family=Nunito:wght@600;700;800&amp;family=Patrick+Hand&amp;display=swap';
+export const CSS = `body{margin:0}
+a{color:#1F2B5B}a:hover{color:#1F2B5B}
+.nut{transition:transform .14s ease,box-shadow .14s ease,filter .14s ease}.nut:hover{filter:brightness(1.06)}.nut:active{transform:translateY(3px)}
+.the{transition:transform .14s ease,background .14s ease}.the:hover{transform:translateY(-3px)}
+.nut:focus-visible,.the:focus-visible,input:focus-visible,[role=slider]:focus-visible,[role=switch]:focus-visible{outline:3px solid #FFC53D;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.nut,.the,.dong{transition:none;animation:none}}`;
+/** nền 3D chụp từ game */
+export const canh = (src, w, hh, o = {}) => at({ l: 0, t: 0, w, h: hh, z: 0 }, `<img src="${src}" alt="${o.alt || 'Cảnh 3D trong game'}" style="display: block; width: ${w}px; height: ${hh}px; object-fit: cover${o.pos ? '; object-position: ' + o.pos : ''}">`);
+export const osm = (o = {}) => at({ r: o.r ?? 12, t: o.t, b: o.b, l: o.l, z: 4 }, chu(13, '© OpenStreetMap', o.mau || C.kem, { fontWeight: 700, padding: '2px 8px', borderRadius: 8, background: 'rgba(31,43,91,.72)' }));

@@ -1,0 +1,40 @@
+// Bản đồ và dải độ cao vẽ từ dữ liệu đường thật của game (© OpenStreetMap contributors, AWS Terrain Tiles).
+import fs from 'node:fs';
+const G = JSON.parse(fs.readFileSync(new URL('./geo.json', import.meta.url), 'utf8'));
+const M = { kem: '#FFF6E3', giay: '#FFFAEF', dat: '#F3E9CC', dat2: '#E6DDB4', cham: '#1F2B5B', cham3: '#44538F', hong: '#D8447A', nghe: '#FFC53D', nuoc: '#6CC7C0', phu: '#8D93B5' };
+let u = 0;
+export const KM = Object.fromEntries(G.stops.map((s) => [s.id, { ten: s.name, seg: s.seg, km: s.d / 1000 }]));
+export const quan = G.pois;
+const tai = (seg, d) => { const P = G.seg[seg]; let i = P.findIndex((p) => p[3] >= d); if (i < 1) i = i === 0 ? 1 : P.length - 1; const a = P[i - 1], b = P[i], k = (d - a[3]) / Math.max(1, b[3] - a[3]); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, Math.atan2(b[0] - a[0], b[1] - a[1])]; };
+export const caoTai = (km, seg = 'ha-giang') => Math.round(tai(seg, km * 1000)[2]);
+
+/** doCao({tu, den, o, w, h, chu}) dải độ cao; phần đã đi tô hồng, chấm vàng là xe */
+export const doCao = (q) => {
+  const { tu, den, o, w, h } = q, seg = q.seg || 'ha-giang', n = Math.round(w / 4), pad = 7;
+  const e = Array.from({ length: n + 1 }, (_, i) => tai(seg, (tu + ((den - tu) * i) / n) * 1000)[2]);
+  const lo = Math.min(...e), hi = Math.max(...e), X = (km) => ((km - tu) / (den - tu)) * w, Y = (v) => h - 3 - ((v - lo) / Math.max(60, hi - lo)) * (h - pad - 5);
+  const pts = e.map((v, i) => `${((w * i) / n).toFixed(1)} ${Y(v).toFixed(1)}`), line = 'M' + pts.join('L'), x0 = X(o), y0 = Y(tai(seg, o * 1000)[2]), id = 'dc' + (u += 1);
+  const di = q.mauDi || M.hong, con = q.mauCon || M.cham3;
+  const moc = (q.moc || []).map((k) => `<circle cx="${X(k.km).toFixed(1)}" cy="${Y(tai(seg, k.km * 1000)[2]).toFixed(1)}" r="4" fill="${q.nenMoc || M.kem}" stroke="${k.km <= o ? di : con}" stroke-width="2.500"></circle>`).join('');
+  return `<svg role="img" aria-label="${q.nhan || 'Độ cao quãng đường'}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display: block; overflow: visible; flex: none"><defs><clipPath id="${id}"><rect x="0" y="-10" width="${x0.toFixed(1)}" height="${h + 20}"></rect></clipPath></defs><path d="${line}L${w} ${h}L0 ${h}Z" fill="${con}" opacity=".55"></path><path d="${line}" fill="none" stroke="${q.vienCon || '#7D8AC4'}" stroke-width="2.500" stroke-linejoin="round"></path><g clip-path="url(#${id})"><path d="${line}L${w} ${h}L0 ${h}Z" fill="${di}" opacity=".85"></path><path d="${line}" fill="none" stroke="#FF9CC0" stroke-width="2.500" stroke-linejoin="round"></path></g>${moc}<circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="8" fill="${M.nghe}" stroke="${M.kem}" stroke-width="3"></circle></svg>`;
+};
+
+const duong = (P, f) => 'M' + P.map(f).join('L');
+/** banDo({km, seg, rong, w, h, tron, dau, chu, quan}) bản đồ giấy quanh một điểm. rong = bề ngang tính bằng mét */
+export const banDo = (q) => {
+  const seg = q.seg || 'ha-giang', { w, h } = q, rong = q.rong || 6000, c = q.tam || tai(seg, (q.km ?? 0) * 1000), k = w / rong, i = 'bd' + (u += 1);
+  const X = (x) => ((x - c[0]) * k + w / 2).toFixed(1), Y = (y) => (h / 2 - (y - c[1]) * k).toFixed(1), F = (p) => `${X(p[0])} ${Y(p[1])}`;
+  const R = (Math.hypot(w, h) / k) * 0.75, gan = (p) => Math.hypot(p[0] - c[0], p[1] - c[1]) < R, buoc = Math.max(1, Math.round(rong / 9000));
+  const cat = (P) => { const o = []; let r = []; for (let j = 0; j < P.length; j += 1) { if (gan(P[j])) { if (!r.length && j) r.push(P[j - 1]); if (j % buoc === 0 || j === P.length - 1) r.push(P[j]); } else if (r.length) { r.push(P[j]); o.push(r); r = []; } } if (r.length > 1) o.push(r); return o; };
+  const song = G.rivers.flatMap((r) => cat(r.p).map((P) => `<path d="${duong(P, F)}" fill="none" stroke="${M.nuoc}" stroke-width="${Math.max(3, r.w * k * 1.6).toFixed(1)}" stroke-linejoin="round" stroke-linecap="round"></path>`)).join('');
+  const dg = Object.entries(G.seg).map(([s, P]) => cat(P).map((r) => ({ s, d: duong(r, F) }))).flat(), bw = q.net || Math.max(4, Math.min(9, w / 30));
+  const dagoi = q.daDi ? cat(G.seg[seg].filter((p) => p[3] <= q.km * 1000)).map((r) => duong(r, F)) : [];
+  // đồi: vài mảng màu nhạt cố định theo toạ độ để bản đồ không phẳng
+  const doi = Array.from({ length: 26 }, (_, j) => { const a = j * 2.399963, rr = Math.sqrt((j + 0.5) / 26) * R * 0.95, x = c[0] + Math.cos(a) * rr, y = c[1] + Math.sin(a) * rr, s = (0.05 + ((j * 37) % 11) / 110) * w; return `<path d="M${(+X(x) - s).toFixed(1)} ${(+Y(y) + s * 0.5).toFixed(1)}L${X(x)} ${(+Y(y) - s * 0.5).toFixed(1)}L${(+X(x) + s).toFixed(1)} ${(+Y(y) + s * 0.5).toFixed(1)}Z" fill="${j % 3 ? M.dat2 : '#DDE0B0'}" opacity=".75"></path>`; }).join('');
+  const cham = q.quan === false ? '' : G.pois.filter((p) => p.s === seg || p.s === 'ha-giang').map((p) => { const t = tai(p.s in G.seg ? p.s : 'ha-giang', p.d); return gan(t) ? `<circle cx="${X(t[0])}" cy="${Y(t[1])}" r="${q.chamR || 3.4}" fill="${{ food: '#FF7A5C', fuel: '#C93A6C', lodging: '#8B7BD8', repair: '#1F7F70' }[p.k]}" stroke="${M.giay}" stroke-width="1.500"></circle>` : ''; }).join('');
+  const dich = G.stops.map((s) => { const t = tai(s.seg, s.d); return gan(t) ? { s, x: +X(t[0]), y: +Y(t[1]) } : null; }).filter(Boolean);
+  const nhan = dich.map(({ s, x, y }) => `<g><circle cx="${x}" cy="${y}" r="${q.dichR || 6}" fill="${M.giay}" stroke="${M.cham}" stroke-width="3"></circle>${q.chu ? `<text x="${x + (q.trai?.includes(s.id) ? -12 : 12)}" y="${y + 5 + (q.doc?.[s.id] || 0)}"${q.trai?.includes(s.id) ? ' text-anchor="end"' : ''} font-family="'Baloo 2', sans-serif" font-weight="700" font-size="${q.cochu || 15}" fill="${M.cham}" stroke="${M.dat}" stroke-width="4" paint-order="stroke" stroke-linejoin="round">${s.name}</text>` : ''}</g>`).join('');
+  const goc = ((c[3] || 0) * 180) / Math.PI;
+  const xe = q.xe === false ? '' : `<g transform="translate(${X(tai(seg, q.km * 1000)[0])} ${Y(tai(seg, q.km * 1000)[1])}) rotate(${goc.toFixed(0)}) scale(${q.xeCo || 1})"><circle r="13" fill="${M.cham}" opacity=".18"></circle><path d="M0-12L9 9 0 4.500-9 9Z" fill="${M.nghe}" stroke="${M.cham}" stroke-width="2.500" stroke-linejoin="round"></path></g>`;
+  return `<svg role="img" aria-label="Bản đồ quanh xe" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display: block; flex: none"><defs><clipPath id="${i}">${q.tron ? `<circle cx="${w / 2}" cy="${h / 2}" r="${w / 2}"></circle>` : `<rect width="${w}" height="${h}" rx="${q.bo ?? 16}"></rect>`}</clipPath></defs><g clip-path="url(#${i})"><rect width="${w}" height="${h}" fill="${M.dat}"></rect>${doi}${song}${dg.map((r) => `<path d="${r.d}" fill="none" stroke="${M.giay}" stroke-width="${bw + 4}" stroke-linejoin="round" stroke-linecap="round"></path>`).join('')}${dg.map((r) => `<path d="${r.d}" fill="none" stroke="${r.s === seg ? M.hong : '#C99AB0'}" stroke-width="${bw}" stroke-linejoin="round" stroke-linecap="round"></path>`).join('')}${dagoi.map((d) => `<path d="${d}" fill="none" stroke="#8A2350" stroke-width="${bw}" stroke-linejoin="round"></path>`).join('')}${cham}${nhan}${q.them ? q.them(X, Y, tai) : ''}${xe}</g></svg>`;
+};

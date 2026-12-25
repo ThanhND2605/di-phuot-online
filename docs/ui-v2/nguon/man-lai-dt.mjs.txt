@@ -1,0 +1,11 @@
+import { C, div, at, hang, cotDoc, to, chu, ico, tin, nut, phim, tho, vong } from '../kit.mjs';
+import { nen, vaiTren, lamNgang, vaiDoc, gioDoc, tinGiua, moiGhe, nhanVong, DOC } from '../hud.mjs';
+const TM = { tu: 108.6, den: 128.9 };
+export const MAN = {
+  LaiNgang: { w: 844, h: 390, ten: 'Đang chạy, cầm ngang', html: () => [
+    nen('n-sang', 844, 390), vaiTren({ toc: 45, muc: [78, 86, 72, 64], gio: '7:12', diem: { ten: 'Dinh thự họ Vương', km: '18,5' }, chang: { ...TM, o: 110.4 } }), lamNgang({ km: 110.4, lech: 0.3, ga: true }),
+  ].join('') },
+  LaiDoc: { w: 390, h: 844, ten: 'Đang chạy, cầm dọc', html: () => [
+    nen('o-sang', 390, 600), gioDoc({ gio: '7:12' }), vaiDoc({ toc: 45, max: 60, tuLai: false, muc: [78, 86, 72, 64], km: 110.4, diem: { ten: 'Dinh thự họ Vương', km: '18,5' }, chang: { ...TM, o: 110.4 } }),
+  ].join('') },
+};

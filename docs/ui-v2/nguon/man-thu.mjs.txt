@@ -1,0 +1,13 @@
+import { C, div, hang, chu, ico, at, to, dongHo, vong, nut, tin, cot, tho } from '../kit.mjs';
+import { ICONS } from '../icons.mjs';
+import { mat, nua, xe } from '../faces.mjs';
+import { banDo, doCao } from '../maps.mjs';
+const names = Object.keys(ICONS);
+export const MAN = {
+  ThuHinh: { w: 1280, h: 900, ten: 'Thử hình', html: () => div({ display: 'flex', flexWrap: 'wrap' }, names.map((n, i) => div({ width: 91, height: 82, background: i % 2 ? C.kem : C.cham, color: i % 2 ? C.cham : C.kem, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4 }, [ico(n, 48), chu(13, n, i % 2 ? C.cham : C.kem)]))) },
+  ThuMat: { w: 1280, h: 720, ten: 'Thử mặt', nen: '#A8CBE0', html: () => at({ l: 20, t: 20 }, hang(12, [
+    mat({ mu: 'cam', ao: 'ngoc', khan: 1, co: 96 }), mat({ mu: 'hong', ao: 'duong', co: 96, cam: 'vui' }), mat({ mu: 'vang', ao: 'hong', co: 96, cam: 'lo' }), mat({ mu: 'duong', ao: 'do', co: 96, cam: 'dau', bang: 1 }), mat({ toc: 'ngan', ao: 'nau', co: 96 }), mat({ toc: 'bui', ao: 'hong', co: 96, cam: 'cuoito' }), mat({ toc: 'dai', ao: 'tim', co: 96 }), mat({ toc: 'ngan', bac: 1, gia: 1, rau: 1, ao: 'la', co: 96, da: 'ngam' }), mat({ toc: 'bui', bac: 1, gia: 1, ao: 'duong', co: 96, kinh: 1 }), mat({ luoitrai: 'do', ao: 'duong', co: 96, da: 'ngam' })])) +
+    at({ l: 20, b: 90 }, hang(20, [nua({ toc: 'ngan', bac: 1, gia: 1, rau: 1, ao: 'la', da: 'ngam', w: 220 }), nua({ mu: 'cam', khan: 1, w: 220, tay: 'vay', cam: 'vui' }), nua({ toc: 'dai', non: 1, ao: 'hong', w: 220 }), xe({ w: 280 })], { alignItems: 'flex-end' })) +
+    at({ l: 0, r: 0, b: 0 }, [tho(18), div({ height: 72, background: C.cham, padding: '0 20px', display: 'flex', gap: 12, alignItems: 'center' }, [vong({ icon: 'xang', pct: 78, ten: 'Xăng' }), vong({ icon: 'suc', pct: 64, ten: 'Sức' }), vong({ icon: 'doi', pct: 30, ten: 'No' }), vong({ icon: 'khat', pct: 12, ten: 'Nước' }), doCao({ tu: 143.1, den: 165.6, o: 149, w: 300, h: 50 }), nut({ chu: 'Ghé', kieu: 'nghe', co: 'm', phim: 'E' }), nut({ chu: 'Bỏ qua', kieu: 'chim' })])]) +
+    at({ r: 20, b: 120 }, banDo({ km: 150, w: 180, h: 180, tron: 1, rong: 5000 })) + at({ r: 220, b: 120 }, dongHo({ toc: 45, d: 170, duoi: 'Tự lái' })) },
+};

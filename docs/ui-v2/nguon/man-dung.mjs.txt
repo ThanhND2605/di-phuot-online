@@ -1,0 +1,39 @@
+import { C, div, at, hang, cotDoc, to, chu, ico, tin, nut, phim, vong, thanhTroi, noi, tho, truot, thanh } from '../kit.mjs';
+import { nen, DAI } from '../hud.mjs';
+import { khoiTen, daiThe, viGio, haiDong, mui, luaChon } from '../khung.mjs';
+import { caoTai } from '../maps.mjs';
+import { nua } from '../faces.mjs';
+export const MAN = {
+  DiemDung: { w: 1280, h: 720, ten: 'Dừng ở điểm lớn', html: () => [
+    nen('d-chieu'),
+    khoiTen({ ten: 'Phố cổ Đồng Văn', phu: `Cây số 143, cao ${caoTai(143.1).toLocaleString('vi-VN')} m. Hai người ở đây đang cần giúp.`, cta: { chu: 'Gặp Bác Thành', icon: 'viec-moi', den: 'NoiChuyen' }, phuNut: [{ chu: 'Gặp Chị Hoa', icon: 'viec-moi' }, { chu: 'Đi tiếp', phim: 'Esc', den: 'Lai' }] }),
+    viGio({ tien: '1.680.000 đ', gio: '17:05' }),
+    daiThe({ nhom: 'Việc làm được ở đây', the: [
+      { icon: 'nguoi', chu: 'Gặp người', chon: 1, dem: 2 }, { icon: 'nghi-chan', chu: 'Nghỉ chân' }, { icon: 'khen', chu: 'Thổi khèn' }, { icon: 'may-anh', chu: 'Chụp ảnh' }, { icon: 'cho-thue-xe', chu: 'Thuê xe' }, { icon: 'tiep', chu: 'Đi nhanh' },
+    ], phai: hang(18, [haiDong('Đèo Mã Pí Lèng', 'điểm tới, còn 11,1 km'), ico('dich', 38)]) }),
+  ].join('') },
+  QuanAn: { w: 1280, h: 720, ten: 'Quán ăn', html: () => [
+    nen('d-lua'),
+    khoiTen({ sang: 1, ten: 'Cơm Cầu Cán Tỷ', phu: 'Cháo ấu tẩu đắng nhẹ, ấm bụng. Rẻ mà đỡ cả ba.', loai: { icon: 'quan', chu: 'Quán ăn' }, cta: { chu: 'Ăn cháo ấu tẩu', gia: '40.000 đ' }, phuNut: [{ chu: 'Đi tiếp', phim: 'Esc', den: 'Lai' }] }),
+    viGio({ tien: '1.680.000 đ', gio: '10:20' }),
+    daiThe({ nhom: 'Chọn món', the: [
+      { icon: 'com', chu: 'Cơm, phở', phu: '50.000 đ' }, { icon: 'lau', chu: 'Thắng cố', phu: '80.000 đ' }, { icon: 'quan', chu: 'Cháo ấu tẩu', phu: '40.000 đ', chon: 1 }, { icon: 'tra', chu: 'Nước, trà', phu: '15.000 đ' },
+    ], phai: hang(20, [mui({ icon: 'doi', chu: 'No 34 → 71' }), mui({ icon: 'khat', chu: 'Nước 42 → 72' }), mui({ icon: 'suc', chu: 'Sức 60 → 75' })]) }),
+  ].join('') },
+  NoiChuyen: { w: 1280, h: 720, ten: 'Nói chuyện, nhận việc', html: () => [
+    nen('d-chieu'),
+    khoiTen({ ten: 'Thư gửi lên cao nguyên', rong: 560, co: 60, phu: 'Mang túi thư tới Cổng trời Quản Bạ, còn 44,5 km.', cta: { chu: 'Nhận việc' }, phuNut: [{ chu: 'Tự tay chằng hàng', icon: 'chang-hang' }, { chu: 'Để sau', phim: 'Esc' }] }),
+    at({ r: 90, b: DAI.tong - 6, z: 4 }, nua({ luoitrai: 'duong', ao: 'duong', da: 'ngam', w: 300, tay: 'vay', nhan: 'Anh Tuấn' })),
+    at({ r: 330, t: 150, z: 6 }, noi({ w: 380, ten: 'Anh Tuấn', nghe: 'bưu tá', chu: 'Xe thư hôm nay hỏng giữa đường rồi. Bạn đi lên Quản Bạ thì mang giúp tôi túi thư này nhé? Có người chờ thư con cả tháng nay.', duoi: 'phai' })),
+    daiThe({ the: [
+      { icon: 'thu', chu: 'Túi thư', phu: '4 lít, 2 kg', nen: 1 }, { icon: 'tien', chu: 'Tiền công', phu: '60.000 đ', nen: 1 }, { icon: 'ky-vat', chu: 'Kỷ vật', phu: 'Sticker Km 0', nen: 1 },
+    ], cach: 10, phai: hang(18, [haiDong('Balo còn 28 lít', 'chở nổi, 11 trên 15 kg'), ico('balo', 40)]) }),
+  ].join('') },
+  SuKien: { w: 1280, h: 720, ten: 'Chuyện bên đường', html: () => [
+    nen('d-ngay'),
+    khoiTen({ sang: 1, ten: 'Gánh ngô nướng bên đường', rong: 700, co: 56, loai: { icon: 'cuoi', chu: 'Gặp bên đường' }, phu: 'Hương ngô nướng thơm bên đường, người bán niềm nở mời bạn ghé. Một món ăn nhỏ có thể tiếp thêm sức cho chặng sau.',
+      than: cotDoc(12, [luaChon({ chinh: 1, icon: 'ngo', chu: 'Mua ngô nướng', phu: 'Ăn liền, no thêm 20', gia: '20.000 đ' }), luaChon({ icon: 'choi', chu: 'Tự tay nướng ngô', phu: 'Trò chơi nhỏ, nướng khéo no thêm 28, sức thêm 5', gia: '20.000 đ' }), luaChon({ icon: 'vay', chu: 'Cảm ơn rồi đi' })]) }),
+    viGio({ tien: '1.680.000 đ', gio: '8:40' }),
+    daiThe({ the: [{ icon: 'xang', chu: 'Xăng', phu: '78%' }, { icon: 'suc', chu: 'Sức', phu: '64%' }, { icon: 'doi', chu: 'No', phu: '41%' }, { icon: 'khat', chu: 'Nước', phu: '52%' }], phai: '' }),
+  ].join('') },
+};

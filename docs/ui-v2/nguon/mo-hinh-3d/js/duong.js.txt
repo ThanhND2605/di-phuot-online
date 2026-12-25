@@ -1,0 +1,186 @@
+// Đường hai chiều, cọc tiêu, cột cây số. Mặt đường rộng 7 m như trong game.
+import * as THREE from 'three';
+import { C, Nan, SON, son, luoi, hop, tam, dat, cau, ong, loft, mem2, hoa, mix, clamp, smooth } from './kit.js';
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+export const MD = {
+  nhua: '#6D6C80', nhuaSang: '#76758A', nhuaDam: '#646377', beTong: '#C3C0CC', beTongDam: '#A9A7B6', le: '#B7AF86', leDam: '#9C9A6C', dat: '#B98A5E', datDam: '#94683F',
+  vachTrang: '#FFF6E3', vachVang: '#FFC53D', coc: '#FFF6E3', do: '#D8402F', muc: '#2A2F55', co: '#8FB26B', coDam: '#6F9655',
+};
+/** Kích thước vạch: xe đi bên phải, mỗi chiều một làn 3,5 m. */
+export const VACH = { nuaDuong: 3.5, mep: 3.2, rongMep: 0.14, rongTim: 0.17, net: 2, ho: 4, cuaLien: 1 / 55 };
+
+const rnd = (s) => { let a = s >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+export { rnd };
+
+/** Tuyến đường: lấy mẫu đều theo mét, có hướng, tay phải, độ cong. diem: danh sách Vector3; kin: đường vòng khép kín. */
+export class Tuyen {
+  constructor(diem, { kin = false, buoc = 0.5 } = {}) {
+    const c = new THREE.CatmullRomCurve3(diem, kin, 'centripetal'); c.arcLengthDivisions = Math.max(400, diem.length * 80);
+    this.kin = kin; this.dai = c.getLength(); this.n = Math.round(this.dai / buoc); this.buoc = this.dai / this.n;
+    const N = this.n + (kin ? 0 : 1); this.N = N; this.p = []; this.g = [];
+    for (let i = 0; i < N; i++) { this.p.push(c.getPointAt(i / this.n)); const t = c.getTangentAt(i / this.n); this.g.push(Math.atan2(-t.x, -t.z)); }
+    const lay = (i) => (kin ? (i + N * 9) % N : clamp(i, 0, N - 1)), gocLech = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+    const k0 = this.p.map((_, i) => gocLech(this.g[lay(i + 1)], this.g[lay(i - 1)]) / (2 * this.buoc));
+    const w = Math.round(4 / this.buoc); this.k = k0.map((_, i) => { let s = 0; for (let j = -w; j <= w; j++) s += k0[lay(i + j)]; return s / (2 * w + 1); });
+    this.doc = this.p.map((_, i) => (this.p[lay(i + 1)].y - this.p[lay(i - 1)].y) / (2 * this.buoc));
+  }
+  /** Vị trí tại mét s: p điểm tim đường, goc hướng chạy, phai vectơ sang phải, k độ cong (dương là cua trái). */
+  tai(s) {
+    if (this.kin) s = ((s % this.dai) + this.dai) % this.dai; else s = clamp(s, 0, this.dai - 1e-6);
+    const f = s / this.buoc, i = Math.floor(f), t = f - i, a = i % this.N, b = this.kin ? (i + 1) % this.N : Math.min(this.N - 1, i + 1);
+    const d = Math.atan2(Math.sin(this.g[b] - this.g[a]), Math.cos(this.g[b] - this.g[a])), goc = this.g[a] + d * t;
+    return { p: this.p[a].clone().lerp(this.p[b], t), goc, phai: V(Math.cos(goc), 0, -Math.sin(goc)), toi: V(-Math.sin(goc), 0, -Math.cos(goc)), k: mix(this.k[a], this.k[b], t), doc: mix(this.doc[a], this.doc[b], t) };
+  }
+  diem(s, x, y = 0) { const q = this.tai(s); return q.p.addScaledVector(q.phai, x).add(V(0, y, 0)); }
+}
+
+/** Kéo một mặt cắt dọc theo đường. cot: [[x, y], …], mau: màu từng đoạn (chuỗi hoặc hàm (s, x) => hex). */
+export function keo(n, t, s0, s1, buoc, cot, mau, o = {}) {
+  const m = Math.max(1, Math.round((s1 - s0) / buoc)), q = Array.from({ length: m + 1 }, (_, i) => t.tai(s0 + ((s1 - s0) * i) / m));
+  if (t.kin && s1 - s0 > t.dai - 1e-3) q[m] = q[0];
+  for (let j = 0; j < cot.length - 1; j++) {
+    const pos = [], idx = [], ss = [], xs = [];
+    q.forEach((a, i) => { for (const e of [0, 1]) { const [x, y] = typeof cot === 'function' ? cot(i / m) : cot[j + e]; const r = o.rong ? o.rong(i / m, s0 + ((s1 - s0) * i) / m) : 1; const xx = o.tam !== undefined ? o.tam + (x - o.tam) * r : x; pos.push(a.p.x + a.phai.x * xx, a.p.y + y, a.p.z + a.phai.z * xx); ss.push(s0 + ((s1 - s0) * i) / m); xs.push(x); } });
+    for (let i = 0; i < m; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const c = mau[j] ?? mau[mau.length - 1]; let k = 0;
+    n.them(g, typeof c === 'string' ? c : () => { const h = c(ss[k], xs[k]); k++; return h; }, o);
+  }
+}
+
+const cong = (x) => 0.05 * (1 - (x / 3.5) ** 2); // mặt đường khum nhẹ
+/** Mặt đường, dải bê tông mép, lề cỏ. */
+export function matDuong(t, { s0 = 0, s1 = t.dai, le = 2.1, buoc = 1, vay = 1.2, hatGiong = 7 } = {}) {
+  const n = new Nan(), r = rnd(hatGiong), va = Array.from({ length: 64 }, () => r());
+  const c0 = new THREE.Color(MD.nhua), c1 = new THREE.Color(MD.nhuaSang), c2 = new THREE.Color(MD.nhuaDam), tmp = new THREE.Color();
+  // Hai vệt bánh xe mỗi làn sáng hơn chút, thỉnh thoảng có mảng vá: nhìn khi chạy sẽ thấy tốc độ.
+  const nhua = (s, x) => { const v = Math.exp(-(((Math.abs(x) - 1.75) / 0.55) ** 2)), q = va[Math.floor(s / 9) & 63]; tmp.copy(c0).lerp(c1, 0.75 * v).lerp(c2, q > 0.78 ? 0.55 : 0); return '#' + tmp.getHexString(); };
+  const xs = [-3.5, -2.9, -2.2, -1.75, -1.3, -0.6, 0, 0.6, 1.3, 1.75, 2.2, 2.9, 3.5];
+  keo(n, t, s0, s1, buoc, xs.map((x) => [x, cong(x)]), [nhua]);
+  for (const s of [-1, 1]) {
+    const mep = [[3.5, 0], [3.52, 0.055], [3.86, 0.055], [3.9, 0.01]].map(([x, y]) => [s * x, y]), le1 = [[3.9, 0.01], [3.9 + le * 0.5, 0.03], [3.9 + le, -0.05]].map(([x, y]) => [s * x, y]), vayX = [[3.9 + le, -0.05], [4.1 + le, -vay]].map(([x, y]) => [s * x, y]);
+    const dao = (a) => (s < 0 ? a.slice().reverse() : a);
+    keo(n, t, s0, s1, buoc, dao(mep), s < 0 ? [MD.beTongDam, MD.beTong, MD.beTongDam] : [MD.beTongDam, MD.beTong, MD.beTongDam]);
+    const co1 = new THREE.Color(MD.le), co2 = new THREE.Color(MD.leDam);
+    const mauLe = (ss, x) => '#' + tmp.copy(co1).lerp(co2, clamp(0.5 + 0.5 * Math.sin(ss * 0.53 + x * 2.1) * Math.sin(ss * 0.19 + 1.3))).getHexString();
+    keo(n, t, s0, s1, buoc, dao(le1), [mauLe]);
+    if (vay) keo(n, t, s0, s1, buoc, dao(vayX), [MD.leDam]);
+  }
+  return n;
+}
+
+/** Vạch kẻ: hai mép trắng liền; tim đường vàng, nét đứt ở đoạn thẳng, nét liền ở khúc cua. */
+export function vachKe(t, { s0 = 0, s1 = t.dai, buoc = 1 } = {}) {
+  const n = new Nan(), v = VACH, y = 0.012;
+  for (const s of [-1, 1]) { const a = s * v.mep - v.rongMep / 2, b = a + v.rongMep; keo(n, t, s0, s1, buoc, [[a, cong(a) + y], [b, cong(b) + y]], [MD.vachTrang], { sang: 0.1 }); }
+  const w = v.rongTim / 2, tim = (a, b) => {
+    const L = b - a, tron = 0.09, dau = [0, 0.25, 0.6, 1].map((k) => k * tron), khuc = Math.max(1, Math.round((L - 2 * tron) / buoc)), moc = [...dau.map((d) => a + d), ...Array.from({ length: khuc - 1 }, (_, i) => a + tron + ((L - 2 * tron) * (i + 1)) / khuc), ...dau.map((d) => b - d).reverse()];
+    const pos = [], idx = [];
+    moc.forEach((s, i) => { const q = t.tai(s), d = Math.min(s - a, b - s), r = d < tron ? Math.sqrt(1 - (1 - d / tron) ** 2) * 0.7 + 0.3 : 1; for (const e of [-1, 1]) pos.push(q.p.x + q.phai.x * e * w * r, q.p.y + cong(0) + y, q.p.z + q.phai.z * e * w * r); if (i) { const k = i * 2 - 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); n.them(g, MD.vachVang, { sang: 0.1 });
+  };
+  // Khúc nào cong hơn ngưỡng (kèm 10 m trước và sau) thì kẻ liền: không được lấn sang làn ngược chiều.
+  const lien = (s) => { for (let d = -10; d <= 10; d += 2) if (Math.abs(t.tai(s + d).k) > v.cuaLien) return true; return false; };
+  const o = v.net + v.ho, m = Math.max(1, Math.round((s1 - s0) / o)), oo = (s1 - s0) / m, co = Array.from({ length: m }, (_, i) => lien(s0 + (i + 0.5) * oo));
+  for (let i = 0; i < m; i++) {
+    const a = s0 + i * oo;
+    if (!co[i]) { tim(a + v.ho / 2, a + v.ho / 2 + v.net); continue; }
+    let j = i; while (j + 1 < m && co[j + 1]) j++;
+    const dau = i > 0 ? a : s0, cuoi = j + 1 < m ? s0 + (j + 1) * oo : s1;
+    tim(dau, cuoi); i = j;
+  }
+  return n;
+}
+export const SON_VACH = son({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+
+/** Cọc tiêu: thân kem, đầu đỏ, vát cạnh. Gốc ở mặt đất. */
+export function cocTieu() {
+  const n = new Nan(), v = (y, r, c = 0.035) => [[r, -r + c], [r, r - c], [r - c, r], [-r + c, r], [-r, r - c], [-r, -r + c], [-r + c, -r], [r - c, -r]].map(([x, z]) => V(x, y, z));
+  const khoi = (vg, m) => n.them(mem2(loft(vg), 30), m);
+  khoi([v(-0.12, 0.1), v(0.55, 0.1)], MD.coc);
+  khoi([v(0.545, 0.1), v(0.555, 0.108), v(0.745, 0.108), v(0.782, 0.078, 0.02)], MD.do);
+  for (const s of [-1, 1]) { const g = new THREE.PlaneGeometry(0.085, 0.085); n.them(dat(g, { p: [0, 0.655, s * 0.1095], r: [0, s < 0 ? Math.PI : 0, Math.PI / 4] }), C.nghe, { sang: 0.5 }); }
+  return n;
+}
+
+function hinhCot(w, h) { // đáy phẳng, đỉnh vòm như bản vẽ
+  const s = new THREE.Shape(), r = w / 2; s.moveTo(-r, 0); s.lineTo(r, 0); s.lineTo(r, h - r * 0.92); s.absellipse(0, h - r * 0.92, r, r * 0.92, 0, Math.PI, false, 0); s.lineTo(-r, 0); return s;
+}
+/** Cột cây số quốc lộ: mũ đỏ ghi số đường, thân kem ghi nơi đến và số km. */
+export function cotKm({ ql = 'QL4C', truoc = ['Mèo Vạc', '166'], sau = ['Hà Giang', '0'], hoaCo = true } = {}) {
+  const g = new THREE.Group(); g.name = 'cot-km';
+  const W = 0.9, H = 1.4, D = 0.34, vat = 0.04, mu = H * (1 - 56 / 150), n = new Nan();
+  // Thân và mũ là hai khối chồng khít, đường nối thành gờ mảnh bắt sáng.
+  const than = new THREE.Shape(); than.moveTo(-W / 2, 0); than.lineTo(W / 2, 0); than.lineTo(W / 2, mu); than.lineTo(-W / 2, mu); than.lineTo(-W / 2, 0);
+  n.them(tam(than, D, vat, { k: 3 }), C.be);
+  const r = W / 2, cao = H - mu, dinh = new THREE.Shape(); dinh.moveTo(-r - 0.012, mu); dinh.lineTo(r + 0.012, mu); dinh.lineTo(r + 0.012, mu + 0.05);
+  for (let i = 0; i <= 24; i++) { const a = (i / 24) * Math.PI, ca = Math.cos(a), sa = Math.sin(a); dinh.lineTo((r + 0.012) * Math.sign(ca) * Math.abs(ca) ** 0.86, mu + 0.05 + (cao - 0.05) * sa ** 0.86); }
+  dinh.lineTo(-r - 0.012, mu);
+  n.them(tam(dinh, D + 0.03, vat, { k: 3 }), MD.do);
+  n.them(dat(hop(W + 0.26, 0.2, D + 0.26, 0.05, 2), { p: [0, 0.02, 0] }), MD.beTong);
+  n.them(dat(cau(1.05, 0.11, 0.72, 22, 8), { p: [0, -0.02, 0] }), MD.leDam);
+  if (hoaCo) { const q = rnd(11); for (let i = 0; i < 15; i++) { const a = (i / 15) * Math.PI * 2 + q() * 0.3, d = 0.72 + q() * 0.22, p = V(Math.cos(a) * d * 1.05, 0.02, Math.sin(a) * d * 0.72); buiCo(n, p, 0.16 + q() * 0.12, q, i % 3 === 0 ? ['#F2A9C6', '#E27FA9', '#FBE6EC'][Math.floor(q() * 3)] : null); } }
+  g.add(luoi(n));
+  // Chữ kẻ tay lên hai mặt.
+  const mat = ([noi, so]) => hoa(576, 896, (c, w, h) => {
+    c.fillStyle = C.be; c.fillRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    const px = w / W, chu = (t, cx, mm, m) => { c.fillStyle = m; c.font = `800 ${cx * px}px "Baloo 2", "Nunito", sans-serif`; const r = Math.min(1, (0.8 * px) / c.measureText(t).width); c.save(); c.translate(w / 2, h - mm * px); c.scale(r, 1); c.fillText(t, 0, 0); c.restore(); };
+    chu(noi, 0.185, 0.64, MD.muc); chu(so, 0.33, 0.345, MD.muc); chu('km', 0.15, 0.205, MD.muc);
+  });
+  const matMu = hoa(576, 384, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = MD.do; c.fillRect(0, 0, w, h); c.fillStyle = C.kem; c.textAlign = 'center'; c.font = `800 ${(0.215 * w) / 0.64}px "Baloo 2", "Nunito", sans-serif`; c.fillText(ql, w / 2, h * 0.72); });
+  const phang = (w, h, map) => { const p = new THREE.PlaneGeometry(w, h), N = p.attributes.position.count; p.setAttribute('color', new THREE.Float32BufferAttribute(new Array(N * 3).fill(1), 3)); p.setAttribute('sang', new THREE.Float32BufferAttribute(new Array(N).fill(0), 1)); const m = new THREE.Mesh(p, son({ map })); m.receiveShadow = true; return m; };
+  for (const [s, chu] of [[1, truoc], [-1, sau]]) {
+    const a = phang(W - 0.02, mu - 0.1, mat(chu)); a.material.map.repeat.set(1, 1); a.position.set(0, 0.1 + (mu - 0.1) / 2, s * (D / 2 + 0.002)); a.rotation.y = s < 0 ? Math.PI : 0;
+    const uv = a.geometry.attributes.uv, tl = (mu - 0.1) / (896 / (576 / W)); for (let i = 0; i < uv.count; i++) uv.setY(i, 0.1 / (896 / (576 / W)) + uv.getY(i) * tl); // giữ đúng tỉ lệ chữ
+    const b = phang(0.64, 0.64 * (384 / 576), matMu); b.position.set(0, mu + 0.215, s * ((D + 0.03) / 2 + 0.002)); b.rotation.y = a.rotation.y;
+    g.add(a, b);
+  }
+  return g;
+}
+
+/** Bụi cỏ vài lá, có thể nở hoa tam giác mạch. */
+export function buiCo(n, p, h, r, hoaMau) {
+  const k = 3 + Math.floor(r() * 2);
+  for (let i = 0; i < k; i++) {
+    const a = r() * 6.28, ng = V(Math.cos(a), 0, Math.sin(a)), hh = h * (0.7 + r() * 0.5), w = 0.028 + r() * 0.014;
+    n.them(ong([p.clone().addScaledVector(ng, 0.02), p.clone().addScaledVector(ng, 0.05).add(V(0, hh * 0.6, 0)), p.clone().addScaledVector(ng, 0.12 * (0.6 + hh)).add(V(0, hh, 0))], [w, w * 0.85, 0.004], { seg: 5, doan: 3, det: 0.45, h: 0.004, tron: 2 }), i % 2 ? MD.co : MD.coDam);
+  }
+  if (hoaMau) for (let i = 0; i < 3; i++) { const a = r() * 6.28, d = p.clone().add(V(Math.cos(a) * 0.07, h * (0.9 + 0.35 * r()), Math.sin(a) * 0.07)); n.them(ong([p, d], 0.006, { seg: 4, doan: 1, tron: 2 }), MD.coDam); n.them(dat(cau(0.045, 0.038, 0.045, 7, 5), { p: d }), hoaMau); }
+}
+
+/** Mảnh đường mẫu cắt rời như sa bàn: đoạn thẳng rồi vào cua trái. */
+export function manhDuong({ coc = true, cot = true, thang = 25, bk = 14, goc = 78 } = {}) {
+  const g = new THREE.Group(), pts = []; g.name = 'manh-duong';
+  for (let i = 0; i <= 5; i++) pts.push(V(0, 0, thang * (1 - i / 5)));
+  for (let i = 1; i <= 10; i++) { const a = ((goc * Math.PI) / 180) * (i / 10); pts.push(V(-bk + bk * Math.cos(a), 0, -bk * Math.sin(a))); }
+  const t = new Tuyen(pts), n = matDuong(t, { le: 2.0, buoc: 0.75, vay: 0 }), r = rnd(5);
+  // Thành đất hai bên và hai đầu cắt lớp.
+  const X = 5.9;
+  for (const s of [-1, 1]) { const c = [[X, -0.05], [X + 0.02, -0.28], [X, -1.0]].map(([x, y]) => [s * x, y]); keo(n, t, 0, t.dai, 0.75, s < 0 ? c.slice().reverse() : c, s < 0 ? [MD.datDam, MD.dat] : [MD.dat, MD.datDam].map((_, i) => (i ? MD.datDam : MD.dat))); }
+  for (const [s, d] of [[0, 1], [t.dai, -1]]) {
+    const lop = (x0, x1, y0, y1, m, e) => { const q = t.tai(s), pos = []; for (const [x, y] of [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]) pos.push(...q.p.clone().addScaledVector(q.phai, x).addScaledVector(q.toi, -d * e).add(V(0, y, 0)).toArray()); const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); b.setIndex(d > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]); b.computeVertexNormals(); n.them(b, m); };
+    lop(-X, X, -1.0, -0.02, MD.datDam, 0); lop(-X, X, -0.34, 0.0, MD.dat, 0.004); lop(-3.88, 3.88, -0.42, 0.01, '#D8CFBC', 0.008); lop(-3.5, 3.5, -0.18, 0.03, '#57566A', 0.012);
+  }
+  for (let i = 0; i < 60; i++) { const s = 0.6 + r() * (t.dai - 1.2), e = r() < 0.5 ? -1 : 1, x = e * (4.35 + r() * 1.35); if (cot && e > 0 && Math.abs(s - 7.2) < 1.3) continue; buiCo(n, t.diem(s, x, 0), 0.13 + r() * 0.13, r, i % 4 === 0 ? ['#F2A9C6', '#E27FA9', '#FBE6EC'][i % 3] : null); }
+  g.add(luoi(n));
+  const v = luoi(vachKe(t, { buoc: 0.5 }), { mat: SON_VACH, bong: false }); v.name = 'vach'; g.add(v);
+  if (coc) { // cọc dày hơn khi vào cua
+    const vt = []; for (let s = 1.2; s < thang + 1; s += 3) vt.push([s, -4.55]); for (let s = thang + 1.6; s < t.dai - 0.5; s += 2.1) vt.push([s, 4.55]);
+    g.add(ranhCoc(t, vt));
+  }
+  if (cot) { const c = cotKm(); const q = t.tai(7.2); c.position.copy(t.diem(7.2, 4.95)); c.rotation.y = q.goc - 0.5; g.add(c); }
+  g.userData = { tuyen: t };
+  return g;
+}
+export function ranhCoc(t, vt) {
+  const m = new THREE.InstancedMesh(cocTieu().hinh(), SON, vt.length), o = new THREE.Object3D();
+  vt.forEach(([s, x], i) => { const q = t.tai(s); o.position.copy(t.diem(s, x)); o.rotation.y = q.goc; o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
+  m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.name = 'coc-tieu'; return m;
+}
+export async function thuManh(o) {
+  const g = new THREE.Group(), m = manhDuong(o); g.add(m);
+  if (o.xe) { const { xeSo } = await import('./xe.js'), { nguoi } = await import('./nguoi.js'); const h = new THREE.Group(), x = xeSo(), n = nguoi({}, { mu: true }); n.userData.dang.lai(x, 0); n.userData.song(0.4, 1); h.add(x, n); const t = m.userData.tuyen, q = t.tai(12); h.position.copy(t.diem(12, 1.75, 0.03)); h.rotation.y = q.goc; g.add(h); }
+  g.position.set(6, 0, 0);
+  return g;
+}
