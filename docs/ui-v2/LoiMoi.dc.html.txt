@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Link mời mở trên điện thoại</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&amp;family=Nunito:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#FFF6E3}a:hover{color:#FFC53D}
+.nut{transition:transform .12s ease}.nut:active{transform:translateY(4px)}
+.nut:focus-visible,.ten:focus-visible,.mu:focus-visible{outline:3px solid #FFC53D;outline-offset:3px}
+@keyframes cho{0%,100%{opacity:1}50%{opacity:.55}}.cho{animation:cho 1.8s ease-in-out infinite}
+@keyframes vay{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-20deg)}}.vay{animation:vay .7s ease-in-out infinite}
+@keyframes nay{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}.nay{animation:nay .42s ease-in-out infinite}
+@keyframes leo{from{transform:translate(-46px,-34px) scale(.7);opacity:0}to{transform:none;opacity:1}}.leo{animation:leo .38s cubic-bezier(.3,1.5,.5,1)}
+@keyframes chay{from{stroke-dashoffset:0}to{stroke-dashoffset:78}}.chay{animation:chay .5s linear infinite}
+@keyframes bay{from{transform:translateY(0);opacity:1}to{transform:translateY(-120px);opacity:0}}
+.tim1{animation:bay 1.3s ease-out both}.tim2{animation:bay 1.6s .12s ease-out both}.tim3{animation:bay 1.5s .26s ease-out both}
+@keyframes loe{from{opacity:.9}to{opacity:0}}.loe{animation:loe .5s ease-out both}
+@media (prefers-reduced-motion:reduce){.nut{transition:none}.cho,.vay,.nay,.leo,.chay,.tim1,.tim2,.tim3{animation:none}.loe{display:none}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #1F2B5B; font-family: Nunito, 'Segoe UI', sans-serif; color: #FFF6E3">
+<svg aria-hidden="true" width="390" height="570" viewBox="0 0 390 570" style="position: absolute; left: 0; top: 0; display: block">
+<defs>
+<linearGradient id="chieu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F7A072"></stop><stop offset=".6" stop-color="#FFD08A"></stop><stop offset="1" stop-color="#FFE7B8"></stop></linearGradient>
+<linearGradient id="suong" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD9A8" stop-opacity="0"></stop><stop offset=".75" stop-color="#FFD9A8" stop-opacity=".62"></stop></linearGradient>
+<radialGradient id="nang"><stop offset="0" stop-color="#FFF4CF" stop-opacity=".9"></stop><stop offset=".3" stop-color="#FFEBB4" stop-opacity=".4"></stop><stop offset=".65" stop-color="#FFEBB4" stop-opacity=".1"></stop><stop offset="1" stop-color="#FFEBB4" stop-opacity="0"></stop></radialGradient>
+</defs>
+<rect width="390" height="420" fill="url(#chieu)"></rect>
+<circle cx="62" cy="214" r="120" fill="url(#nang)"></circle><circle cx="62" cy="214" r="25" fill="#FFF3C6"></circle>
+<path d="M-6 325C-4 324 2 322 6 319C10 316 14 313 18 309C22 306 26 299 30 299C34 299 38 306 42 309C46 312 50 316 54 317C58 318 62 319 66 317C70 315 74 310 78 305C82 299 86 288 90 284C94 281 98 281 102 284C106 287 110 297 114 302C118 307 122 312 126 315C130 319 134 320 138 320C142 321 146 320 150 319C154 317 158 314 162 312C166 309 170 302 174 302C178 301 182 306 186 309C190 311 194 315 198 317C202 319 206 319 210 318C214 317 218 315 222 311C226 307 230 299 234 293C238 286 242 275 246 272C250 270 254 273 258 278C262 282 266 292 270 298C274 304 278 310 282 314C286 317 290 319 294 319C298 319 302 318 306 316C310 314 314 309 318 305C322 302 326 294 330 294C334 293 338 301 342 304C346 308 350 312 354 313C358 314 362 313 366 311C370 308 374 303 378 298C382 293 387 282 390 280C393 278 397 285 398 286V420H-6Z" fill="#C98BA6"></path><path d="M30 299L35 311L32 323L41 334L37 346L47 358L83 330L83 297L75 309L68 316L60 318L53 316L45 311L38 305L30 299ZM96 278L100 298L93 317L111 337L100 357L110 377L149 330L149 319L141 321L134 319L126 316L119 308L111 298L104 286L96 278ZM176 301L188 312L177 323L191 334L182 345L193 357L229 330L229 302L221 312L214 317L206 319L199 317L191 313L184 307L176 301ZM250 269L255 292L253 315L266 339L256 362L269 385L306 330L306 316L298 319L290 318L282 313L274 304L266 291L258 277L250 269ZM330 294L339 307L328 321L344 335L337 349L344 363L383 330L383 291L375 302L368 310L360 313L353 312L345 307L338 300L330 294ZM392 279L395 298L396 318L402 337L399 357L409 376L438 330L438 327L432 325L425 322L419 316L412 309L405 298L399 287L392 279Z" fill="#B07396"></path>
+<path d="M-10 282C-8 281 -3 277 0 279C3 280 7 286 10 290C13 294 17 299 20 304C23 309 27 314 30 319C33 324 37 329 40 333C43 337 47 340 50 343C53 345 57 346 60 346C63 345 67 342 70 339C73 336 77 330 80 328C83 327 87 328 90 330C93 333 97 338 100 342C103 346 107 351 110 354C113 358 117 361 120 364C123 366 127 369 130 371C133 373 137 374 140 375C143 377 147 378 150 379C153 380 157 380 160 381C163 381 167 382 170 382C173 382 177 383 180 383C183 383 188 383 190 383V480H-10Z" fill="#7A5A93"></path><path d="M-4 277L11 313L2 350L21 386L13 423L27 459L86 384L86 326L73 336L60 345L47 341L35 326L22 307L9 288L-4 277ZM84 325L97 345L81 365L97 385L95 405L104 425L143 384L143 377L134 373L126 368L118 362L109 353L101 343L92 333L84 325Z" fill="#674A82"></path>
+<rect y="300" width="390" height="180" fill="url(#suong)"></rect>
+<path d="M150 470C176 400 214 316 262 282C300 256 352 246 400 236V500H140Z" fill="#8FA05A"></path>
+<path d="M262 282C300 256 352 246 400 236V262C352 268 306 280 270 306C230 334 196 402 178 470H150C176 400 214 316 262 282Z" fill="#A5B266"></path>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M396 262C366 262 330 270 322 278C318 284 372 282 378 290C382 298 306 292 298 304C294 314 372 308 376 320" stroke="#6E6480" stroke-width="7"></path>
+<path d="M376 320C380 334 276 322 268 338C264 352 372 344 376 360" stroke="#6E6480" stroke-width="10"></path>
+<path d="M376 360C380 378 246 360 236 382C230 402 362 390 368 412" stroke="#6E6480" stroke-width="14"></path>
+<path d="M368 412C374 440 220 414 200 446C190 470 280 474 330 482" stroke="#6E6480" stroke-width="20"></path>
+<path d="M396 262C366 262 330 270 322 278C318 284 372 282 378 290C382 298 306 292 298 304C294 314 372 308 376 320C380 334 276 322 268 338C264 352 372 344 376 360C380 378 246 360 236 382C230 402 362 390 368 412C374 440 220 414 200 446" stroke="#FFE9BE" stroke-width="1.600" stroke-dasharray="5 7"></path>
+</g>
+<path d="M-10 470C80 456 200 466 400 458V580H-10Z" fill="#A9A05C"></path>
+<path d="M-10 500C100 494 260 500 400 494V580H-10Z" fill="#5F5674"></path><path d="M-10 500C100 494 260 500 400 494v5C260 505 100 499-10 505Z" fill="#8B819D"></path>
+<path class="{{roll}}" d="M-60 540H460" stroke="#FFE3A6" stroke-width="4" stroke-dasharray="44 34" fill="none"></path>
+<g transform="translate(20 414)"><path d="M0 34C0 14 14 0 34 0s34 14 34 34v58H0z" fill="#FFF1DC"></path><path d="M0 34C0 14 14 0 34 0s34 14 34 34v7H0z" fill="#D8402F"></path><text x="34" y="31" text-anchor="middle" font-family="Baloo 2,sans-serif" font-weight="800" font-size="16" fill="#FFF6E3">QL4C</text><text x="34" y="60" text-anchor="middle" font-family="Baloo 2,sans-serif" font-weight="700" font-size="13" fill="#1F2B5B">Thẩm Mã</text><text x="34" y="83" text-anchor="middle" font-family="Baloo 2,sans-serif" font-weight="800" font-size="21" fill="#1F2B5B">109</text></g>
+<g transform="translate(222 532) scale(1.12)"><g class="{{bob}}">
+<ellipse cx="2" cy="2" rx="96" ry="8" fill="#2A2145" opacity=".4"></ellipse>
+<circle cx="-50" cy="-27" r="27" fill="#20263F"></circle><circle cx="-50" cy="-27" r="18" fill="#CDD3E0"></circle><circle cx="-50" cy="-27" r="15" fill="#2D3452"></circle><path d="M-65-27h30M-50-42v30M-60.600-37.600l21.200 21.200M-39.400-37.600l-21.200 21.200" stroke="#CDD3E0" stroke-width="2"></path><circle cx="-50" cy="-27" r="5" fill="#CDD3E0"></circle>
+<circle cx="54" cy="-27" r="27" fill="#20263F"></circle><circle cx="54" cy="-27" r="18" fill="#CDD3E0"></circle><circle cx="54" cy="-27" r="15" fill="#2D3452"></circle><path d="M39-27h30M54-42v30M43.400-37.600l21.200 21.200M64.600-37.600l-21.200 21.200" stroke="#CDD3E0" stroke-width="2"></path><circle cx="54" cy="-27" r="5" fill="#CDD3E0"></circle>
+<path d="M4-22L-74-34" stroke="#CDD3E0" stroke-width="9" stroke-linecap="round"></path><path d="M-46-30l-28-4" stroke="#7B849C" stroke-width="9" stroke-linecap="round"></path>
+<path d="M36-90L54-27" stroke="#7B849C" stroke-width="7" stroke-linecap="round"></path><path d="M27-34a29 29 0 0 1 50-10" stroke="#E4573D" stroke-width="8" stroke-linecap="round" fill="none"></path>
+<path d="M-20-46h40l10 18-10 12h-34l-12-14z" fill="#7B849C"></path><path d="M-8-40h22v5H-8zM-6-31h22v5H-6z" fill="#20263F" opacity=".5"></path>
+<path d="M-82-68C-56-80-24-76 6-66C10-50-2-40-20-38C-44-38-66-46-84-58Z" fill="#E4573D"></path><path d="M-84-58C-66-46-44-38-20-38C-6-39 4-45 7-55C-20-50-56-50-83-62Z" fill="#B83C2C"></path>
+<path d="M32-98C45-88 44-64 33-46C27-34 16-26 4-24L0-34C14-40 21-54 20-70Z" fill="#E4573D"></path><path d="M33-46C27-34 16-26 4-24L0-34C10-38 16-46 19-56Z" fill="#B83C2C"></path>
+<path d="M-84-78C-54-90-18-82 8-70L4-62C-22-72-52-78-84-70Z" fill="#252B47"></path><path d="M-90-68l10-5v12l-8 2z" fill="#FF6B57"></path>
+<path d="M34-98L25-118L12-120" stroke="#252B47" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"></path><path d="M27-116l8-15" stroke="#252B47" stroke-width="3" stroke-linecap="round"></path><ellipse cx="38" cy="-135" rx="8" ry="5.500" fill="#252B47" transform="rotate(-18 38 -135)"></ellipse>
+<ellipse cx="44" cy="-92" rx="10" ry="12" fill="#E4573D"></ellipse><ellipse cx="48" cy="-92" rx="7" ry="9.500" fill="#FFF3C9"></ellipse>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ true }}"><g class="cho"><path d="M-92-84C-100-104-100-124-90-140A33 33 0 1 1-50-140C-44-126-46-104-48-84Z" fill="#FFF6E3" fill-opacity=".4" stroke="#1F2B5B" stroke-width="3.500" stroke-dasharray="8 7" stroke-linecap="round" stroke-linejoin="round"></path><path d="M-70-176v20M-80-166h20" stroke="#1F2B5B" stroke-width="5" stroke-linecap="round"></path></g></sc-if>
+<sc-if value="{{on}}" hint-placeholder-val="{{ false }}"><g class="leo">
+<g class="vay" style="transform-origin: -84px -124px"><path d="M-84-126L-106-146L-108-172" stroke="{{hat.jacketS}}" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"></path><circle cx="-108" cy="-179" r="8" fill="#FFDCBE"></circle></g>
+<path d="M-62-84L-34-72L-38-24" stroke="#4A5A94" stroke-width="18" stroke-linecap="round" stroke-linejoin="round" fill="none"></path><path d="M-48-18c0-6 5-8 10-8h8c8 2 13 6 14 13c0 3-2 4-4 4h-24c-3 0-4-1-4-4z" fill="#252B47"></path>
+<path d="M-82-82C-94-100-96-124-86-138C-74-146-56-144-50-132C-46-116-50-98-52-80Z" fill="{{hat.jacket}}"></path>
+<path d="M-62-126L-44-108L-24-110" stroke="{{hat.jacketS}}" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"></path>
+<circle cx="-70" cy="-172" r="36" fill="{{hat.c}}"></circle><path d="M-105-178A36 36 0 0 0-70-136C-84-144-94-158-94-176C-94-190-88-200-80-207A36 36 0 0 0-105-178Z" fill="{{hat.s}}"></path><path d="M-77-207A36 36 0 0 1-63-207L-65-184H-75Z" fill="#FFF6E3"></path>
+<path d="M-96-168C-92-186-48-186-44-168C-44-150-54-141-70-141C-86-141-96-150-96-168Z" fill="#FFDCBE"></path><path d="M-101-172C-92-192-48-192-39-172L-43-167C-54-180-86-180-97-167Z" fill="#252B47"></path>
+<ellipse cx="-80" cy="-161" rx="3.400" ry="5" fill="#252B47"></ellipse><ellipse cx="-60" cy="-161" rx="3.400" ry="5" fill="#252B47"></ellipse><circle cx="-78.800" cy="-163" r="1.300" fill="#fff"></circle><circle cx="-58.800" cy="-163" r="1.300" fill="#fff"></circle><ellipse cx="-88" cy="-152" rx="4.500" ry="3" fill="#F58A8A" opacity=".7"></ellipse><ellipse cx="-52" cy="-152" rx="4.500" ry="3" fill="#F58A8A" opacity=".7"></ellipse><path d="M-76-151q6 7 12 0" stroke="#252B47" stroke-width="2.600" stroke-linecap="round" fill="none"></path>
+</g></sc-if>
+<path d="M-24-84C-34-100-36-124-26-140C-14-148 4-146 10-134C12-116 6-98 2-82Z" fill="#3FB6A2"></path><path d="M-24-84C-34-100-36-124-26-140C-22-143-18-145-14-145C-22-126-20-102-12-83Z" fill="#2C8F80"></path>
+<path d="M-14-86L14-74L12-20" stroke="#6F8FD0" stroke-width="19" stroke-linecap="round" stroke-linejoin="round" fill="none"></path><path d="M12-46L12-22" stroke="#5676B6" stroke-width="19" stroke-linecap="round"></path>
+<path d="M2-14c0-6 5-9 11-9h8c9 2 16 7 17 15c0 3-2 4-4 4H6c-3 0-4-1-4-4z" fill="#252B47"></path><path d="M2-6h36c0 3-2 4-4 4H6c-3 0-4-1-4-4z" fill="#FFF6E3"></path>
+<path d="M-6-128L10-108L20-118" stroke="#2C8F80" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"></path><circle cx="19" cy="-119" r="7.500" fill="#FFDCBE"></circle>
+<path d="M-22-146C-12-136 12-134 24-144L22-132C10-124-10-126-20-134Z" fill="#D8447A"></path>
+<circle cx="4" cy="-176" r="38" fill="#FF8F72"></circle><path d="M-33-184A38 38 0 0 0 4-138C-10-146-20-162-20-180C-20-196-12-208-2-213A38 38 0 0 0-33-184Z" fill="#DE6A52"></path><path d="M-10-211A38 38 0 0 1 8-214C0-200 0-186 2-176L-10-174C-14-188-14-200-10-211Z" fill="#FFF6E3"></path>
+<path d="M4-184C16-190 34-188 41-182C44-168 38-152 28-146C18-141 6-144 2-154C-1-164 0-176 4-184Z" fill="#FFDCBE"></path><path d="M-2-190C12-202 36-200 48-186L46-179C34-188 14-188 0-180Z" fill="#252B47"></path>
+<ellipse cx="17" cy="-169" rx="3.400" ry="5" fill="#252B47"></ellipse><ellipse cx="33" cy="-169" rx="3" ry="5" fill="#252B47"></ellipse><circle cx="18.200" cy="-171" r="1.300" fill="#fff"></circle><circle cx="34" cy="-171" r="1.200" fill="#fff"></circle><ellipse cx="11" cy="-160" rx="5" ry="3.200" fill="#F58A8A" opacity=".7"></ellipse><ellipse cx="36" cy="-160" rx="3.600" ry="3" fill="#F58A8A" opacity=".7"></ellipse><path d="M20-157q5 5 10 0" stroke="#252B47" stroke-width="2.400" stroke-linecap="round" fill="none"></path>
+</g></g>
+<sc-for list="{{hearts}}" as="h" hint-placeholder-count="0"><g transform="{{h.at}}"><path class="{{h.k}}" d="M0 8C-16-4-12-18-3-16C-1-15.500 0-14 0-12C0-14 1-15.500 3-16C12-18 16-4 0 8Z" fill="#D8447A" stroke="#FFF6E3" stroke-width="2"></path></g></sc-for>
+</svg>
+
+<div style="position: absolute; left: 24px; right: 24px; top: 30px; color: #1F2B5B">
+<h1 style="margin: 0; font: 800 34px/1.1 'Baloo 2', Nunito, sans-serif; letter-spacing: -.4px">{{title}}</h1>
+<p style="margin: 6px 0 0; font-size: 17px; line-height: 1.4; font-weight: 700">{{sub}}</p>
+</div>
+<div style="position: absolute; left: {{tagLeft}}; top: 258px; width: 156px; display: flex; justify-content: center"><span style="padding: 6px 12px; border-radius: 12px; background: #1F2B5B; color: #FFF6E3; font-size: 15px; font-weight: 800; line-height: 1.2; max-width: 132px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{tag}}</span></div>
+<sc-if value="{{say}}" hint-placeholder-val="{{ false }}"><div style="position: absolute; right: 20px; top: 212px; padding: 10px 16px; border-radius: 18px; background: #FFF6E3; color: #1F2B5B; font-size: 17px; font-weight: 800; line-height: 1.25" aria-live="polite">{{say}}<svg aria-hidden="true" width="24" height="16" viewBox="0 0 24 16" style="position: absolute; left: 34px; bottom: -13px; display: block"><path d="M0 0h24C16 4 8 10 4 16C5 9 3 4 0 0z" fill="#FFF6E3"></path></svg></div></sc-if>
+<sc-for list="{{flashes}}" as="f" hint-placeholder-count="0"><div class="{{f.k}}" aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 0; height: 556px; background: #FFFFFF; opacity: 0; pointer-events: none"></div></sc-for>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 288px; background: #1F2B5B">
+<svg aria-hidden="true" width="390" height="14" viewBox="0 0 390 14" style="position: absolute; left: 0; top: -7px; display: block"><defs><pattern id="vien" width="34.200" height="14" patternUnits="userSpaceOnUse" patternTransform="scale(.778)"><path d="M0 0h44v18H0z" fill="#D8447A"></path><path d="M22 1l12 8-12 8-12-8z" fill="#FFC53D"></path><path d="M22 5l6 4-6 4-6-4z" fill="#1F2B5B"></path><path d="M0 2l8 7-8 7zM44 2l-8 7 8 7z" fill="#FFF6E3"></path></pattern></defs><rect width="390" height="14" fill="url(#vien)"></rect></svg>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 24px 24px 0">
+<div style="display: flex; flex-direction: column; gap: 6px"><label for="ten" style="font-size: 16px; font-weight: 800">Tên bạn</label><input id="ten" class="ten" type="text" maxlength="14" autocomplete="off" placeholder="Ví dụ: Lan" value="{{name}}" onInput="{{type}}" style="height: 48px; box-sizing: border-box; padding: 0 16px; border: 0; border-radius: 14px; background: #FFF6E3; color: #1F2B5B; font: 700 18px/1 Nunito, sans-serif"></div>
+<div role="group" aria-label="Màu mũ" style="display: flex; align-items: center; justify-content: space-between"><span aria-hidden="true" style="font-size: 16px; font-weight: 800">Màu mũ</span><div style="display: flex; gap: 11px; padding-right: 6px"><sc-for list="{{hats}}" as="m" hint-placeholder-count="5"><button type="button" class="mu" onClick="{{m.pick}}" aria-label="{{m.label}}" aria-pressed="{{m.on}}" style="width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: {{m.c}}; box-shadow: 0 0 0 3px #1F2B5B, 0 0 0 6px {{m.ring}}; cursor: pointer"></button></sc-for></div></div>
+<button type="button" class="nut" onClick="{{board}}" style="height: 60px; border: 0; border-radius: 20px; background: #FFC53D; box-shadow: 0 6px 0 #B5760F; color: #1F2B5B; font: 800 24px/1 'Baloo 2', Nunito, sans-serif; cursor: pointer">Lên xe Minh</button>
+<p style="margin: 2px 0 0; text-align: center; font-size: 15px; font-weight: 700; color: #C9D2F0">Không cần cài đặt, không cần biết lái</p>
+</div>
+</sc-if>
+<sc-if value="{{on}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 16px; padding: 30px 24px 0">
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+<button type="button" class="nut" onClick="{{love}}" style="height: 112px; border: 0; border-radius: 22px; background: #C93A6C; box-shadow: 0 6px 0 #8E2550; color: #FFFFFF; font: 800 17px/1.2 Nunito, sans-serif; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px"><svg aria-hidden="true" width="40" height="36" viewBox="-20 -19 40 32"><path d="M0 11C-22-5-17-20-6-18C-2-17 0-14 0-11C0-14 2-17 6-18C17-20 22-5 0 11Z" fill="#FFF6E3"></path></svg>Thả tim</button>
+<button type="button" class="nut" onClick="{{guide}}" style="height: 112px; border: 0; border-radius: 22px; background: #FFC53D; box-shadow: 0 6px 0 #B5760F; color: #1F2B5B; font: 800 17px/1.2 Nunito, sans-serif; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px"><svg aria-hidden="true" width="40" height="36" viewBox="0 0 40 36"><path d="M8 32V20C8 13 12 10 18 10H32M24 2l9 8-9 8" fill="none" stroke="#1F2B5B" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path></svg>Chỉ đường</button>
+<button type="button" class="nut" onClick="{{shoot}}" style="height: 112px; border: 0; border-radius: 22px; background: #3FB6A2; box-shadow: 0 6px 0 #237567; color: #1F2B5B; font: 800 17px/1.2 Nunito, sans-serif; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px"><svg aria-hidden="true" width="42" height="36" viewBox="0 0 42 36"><path d="M5 9h7l4-6h10l4 6h7c2 0 4 2 4 4v17c0 2-2 4-4 4H5c-2 0-4-2-4-4V13c0-2 2-4 4-4z" fill="#1F2B5B"></path><circle cx="21" cy="21" r="8" fill="#FFF6E3"></circle></svg>Chụp ảnh</button>
+</div>
+<p style="margin: 4px 0 0; text-align: center; font-size: 16px; line-height: 1.4; font-weight: 700; color: #C9D2F0">Minh lái, bạn ngắm đèo và chỉ đường</p>
+<button type="button" class="nut" onClick="{{leave}}" style="align-self: center; height: 44px; padding: 0 20px; border: 2px solid #C9D2F0; border-radius: 14px; background: transparent; color: #FFF6E3; font: 800 16px/1 Nunito, sans-serif; cursor: pointer">Xuống xe</button>
+</div>
+</sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { name: '', hat: 0, on: false, say: '', loves: 0, shots: 0 };
+    this.list = [
+      { label: 'Mũ vàng', c: '#FFC53D', s: '#D9951B', jacket: '#D8447A', jacketS: '#A92F5C' },
+      { label: 'Mũ hồng', c: '#F279A6', s: '#CC4F7F', jacket: '#4A6FC4', jacketS: '#36539A' },
+      { label: 'Mũ xanh lá', c: '#79BE5B', s: '#55973A', jacket: '#F2B83B', jacketS: '#C98F1C' },
+      { label: 'Mũ xanh dương', c: '#5AA7E0', s: '#3A80B5', jacket: '#E4573D', jacketS: '#B83C2C' },
+      { label: 'Mũ trắng', c: '#FFF6E3', s: '#DCCFB2', jacket: '#7B5BB5', jacketS: '#5C4192' },
+    ];
+  }
+  renderVals() {
+    const { name, hat, on, say, loves, shots } = this.state;
+    const who = name.trim() || 'Bạn';
+    return {
+      name, empty: !on, on, say,
+      title: on ? who + ' lên xe rồi!' : 'Minh rủ bạn lên xe',
+      sub: on ? 'Cả đoàn đang leo Dốc Thẩm Mã, còn 34 km nữa tới Đồng Văn.' : 'Đoàn đang nghỉ dưới chân Dốc Thẩm Mã, sau xe còn trống một chỗ.',
+      tag: on ? who : name.trim() || 'Chỗ của bạn', tagLeft: '66px',
+      hat: this.list[hat],
+      hats: this.list.map((m, i) => ({ ...m, on: i === hat ? 'true' : 'false', ring: i === hat ? '#FFF6E3' : '#1F2B5B', pick: () => this.setState({ hat: i }) })),
+      type: (e) => this.setState({ name: e.target.value }),
+      board: () => this.setState({ on: true, say: 'Ôm chặt vào nhé!', loves: 0, shots: 0 }),
+      leave: () => this.setState({ on: false, say: '', loves: 0, shots: 0 }),
+      love: () => this.setState({ loves: loves + 1, say: '' }),
+      guide: () => this.setState({ say: 'Rẽ phải hả? Nghe bạn!' }),
+      shoot: () => this.setState({ shots: shots + 1, say: 'Cười lên nào!' }),
+      hearts: loves ? [['tim1', 120, 296], ['tim2', 168, 280], ['tim3', 144, 306]].map(([k, x, y]) => ({ k: loves % 2 ? k : k + ' ', at: 'translate(' + x + ' ' + y + ')' })) : [],
+      flashes: shots ? [{ k: 'loe' }] : [],
+      roll: on ? 'chay' : '', bob: on ? 'nay' : '',
+    };
+  }
+}
+</script>
+</body>
+</html>
