@@ -820,6 +820,42 @@
     max-height: calc(100dvh - 66px);
   }
 }
+.prep-scroll {
+  overflow-y: auto;
+  min-height: 0;
+}
+/* Phones held sideways: the fixed rows alone fill the panel, so the whole panel scrolls instead. */
+@media (max-height: 520px) {
+  .prep-backdrop {
+    padding: 8px;
+  }
+  .prep-screen {
+    max-height: calc(100dvh - 16px);
+    padding: 12px 16px;
+    overflow-y: auto;
+  }
+  .prep-screen > *,
+  .prep-screen > div > * {
+    flex-shrink: 0;
+  }
+  .prep-screen .prep-mascot {
+    display: none;
+  }
+  .prep-steps {
+    margin: 8px 0;
+  }
+  .prep-scroll,
+  .prep-body {
+    overflow: visible;
+  }
+  .prep-scroll > footer {
+    position: sticky;
+    bottom: -12px;
+    z-index: 1;
+    padding: 8px 0;
+    background: #fff9eb;
+  }
+}
 
 .event-card {
   text-align: center;
