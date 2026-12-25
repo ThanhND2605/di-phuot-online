@@ -1,5 +1,6 @@
 import {
   BUILDING_ROAD_CLEAR_M,
+  STONE_RADIUS_M,
   TERRAIN_CARVE,
   createGuardRailLookup,
   createLocalProjection,
@@ -17,6 +18,7 @@ import type { LandmarkDef } from './landmarks.ts';
 import { haGiangNetwork } from './network.ts';
 import { poiBuildingCatalog } from './poi-buildings.ts';
 import { haGiangPois } from './pois.ts';
+import { haGiangRoadside } from './roadside.ts';
 import { haGiangSoundZones } from './sound-zones.ts';
 import { stopLandmarkSites, stopLandmarks } from './stop-landmarks.ts';
 
@@ -299,6 +301,7 @@ export function haGiangLifeInput(
       ...sites.buildings.map((building) => building.obstacle),
       ...signs.map(({ x, y }) => circle({ x, y, radiusM: SIGN_RADIUS_M })),
       ...[...landmarkCircles, ...arrivalCircles, ...sites.landmarks].map(circle),
+      ...haGiangRoadside(sites).stones.map(({ x, y }) => circle({ x, y, radiusM: STONE_RADIUS_M })),
     ],
     stalls: sites.buildings
       .filter((building) => building.kind === 'food')

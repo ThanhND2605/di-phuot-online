@@ -200,6 +200,23 @@ export {
 } from './scenery/sky.ts';
 export type { SkyKeyframe, SkyState, WeatherVisual } from './scenery/sky.ts';
 export { mixSkyLook, overcastLook, SKY_LOOK_KEYS, skyLookAt } from './scenery/sky-look.ts';
+export {
+  createRoadside,
+  PLANT_BAND_M,
+  ROADSIDE_CHUNK_M,
+  STONE_RADIUS_M,
+  stoneText,
+} from './scenery/roadside.ts';
+export type {
+  KmStone,
+  PlantKind,
+  Roadside,
+  RoadsideInput,
+  RoadsidePlant,
+  RoadsidePost,
+  RoadSign,
+  StoneText,
+} from './scenery/roadside.ts';
 export type { SkyLook, SkyLookKey } from './scenery/sky-look.ts';
 export { parseWaterFile, WaterFileSchema } from './water/schema.ts';
 export type { WaterPoint, River, WaterFile } from './water/schema.ts';

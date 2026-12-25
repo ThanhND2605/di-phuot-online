@@ -48,3 +48,4 @@ export {
 export { haGiangSoundZones } from './sound-zones.ts';
 export { haGiangLifeRules, haGiangMarketDays, haGiangLifeInput } from './life.ts';
 export type { HaGiangSites } from './life.ts';
+export { haGiangRoadside, haGiangRoadSigns } from './roadside.ts';

@@ -17,7 +17,7 @@ const MAX_SHIFT_M = 0.55;
 const MAX_TRIM_M = 11;
 /** Bends sharper than this, measured over the window, get a line nobody may cross. */
 const SOLID_CURVATURE_PER_M = 1 / 90;
-const SOLID_WINDOW_M = 40;
+const BEND_WINDOW_M = 40;
 const SOLID_REACH_M = 12;
 
 export interface RoadStation {
@@ -32,6 +32,8 @@ export interface RoadCentreline {
   at(distM: number): RoadStation;
   /** Distances strictly between both ends where the surface needs a cross-section. */
   bends(fromDistM: number, toDistM: number): number[];
+  /** Mean curvature around a distance in 1/m, positive where the road turns right. */
+  curvatureAt(distM: number): number;
   /** Whether the whole dash period around this distance has an unbroken centre line. */
   solidAt(distM: number): boolean;
 }
@@ -123,6 +125,12 @@ export function createRoadCentreline(points: readonly RoutePointLike[]): RoadCen
     return result;
   };
 
+  const curvatureAt = (distM: number): number => {
+    const before = edgeAt(Math.max(0, distM - BEND_WINDOW_M / 2));
+    const after = edgeAt(Math.min(lengthM, distM + BEND_WINDOW_M / 2));
+    return (turned[after]! - turned[before]!) / BEND_WINDOW_M;
+  };
+
   const solid = new Map<number, boolean>();
   const solidAt = (distM: number): boolean => {
     const period = Math.floor(distM / CENTRE_DASH_PERIOD_M);
@@ -130,18 +138,14 @@ export function createRoadCentreline(points: readonly RoutePointLike[]): RoadCen
     if (result === undefined) {
       const middle = (period + 0.5) * CENTRE_DASH_PERIOD_M;
       result = false;
-      for (let offset = -SOLID_REACH_M; offset <= SOLID_REACH_M; offset += CENTRE_DASH_PERIOD_M) {
-        const before = edgeAt(Math.max(0, middle + offset - SOLID_WINDOW_M / 2));
-        const after = edgeAt(Math.min(lengthM, middle + offset + SOLID_WINDOW_M / 2));
-        if (Math.abs(turned[after]! - turned[before]!) > SOLID_CURVATURE_PER_M * SOLID_WINDOW_M)
-          result = true;
-      }
+      for (let offset = -SOLID_REACH_M; offset <= SOLID_REACH_M; offset += CENTRE_DASH_PERIOD_M)
+        result ||= Math.abs(curvatureAt(middle + offset)) > SOLID_CURVATURE_PER_M;
       solid.set(period, result);
     }
     return result;
   };
 
-  return { at, bends, solidAt };
+  return { at, bends, curvatureAt, solidAt };
 }
 
 type Row = { station: RoadStation; along: number; grade: number };
