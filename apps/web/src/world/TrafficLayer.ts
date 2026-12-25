@@ -2,6 +2,8 @@ import {
   advance,
   createTraffic,
   followVehicle,
+  haltVehicle,
+  moveOverM,
   roadAheadM,
   skyAt,
   stepTraffic,
@@ -14,6 +16,8 @@ import {
   zoneWeights,
 } from '@phuot/shared';
 import type {
+  NearVehicle,
+  NetPos,
   RoadNetwork,
   SeasonId,
   TrafficContext,
@@ -56,6 +60,9 @@ const LEAN_GAIN = 1.4;
 const MAX_LEAN_RAD = 0.38;
 const LEAN_S = 0.25;
 const GRAVITY = 9.81;
+/** Oncoming drivers pull over for a rider near the middle: from how far away, and how fast. */
+const MOVE_OVER_FROM_M = 90;
+const MOVE_OVER_MPS = 2;
 /** "Nháy đèn": two quick flashes, a pause, and again. */
 const FLASH_CYCLE_S = 1.1;
 const FLASH_ON_S = [
@@ -73,28 +80,35 @@ export interface TrafficFrame {
   scene: { clockMin: number; raining: boolean; seasonId: SeasonId };
   /** Places blocked by a herd. */
   holds: TrafficContext['holds'];
+  /** Set while the rider is on or beside the asphalt. */
+  riderLateralM?: number | undefined;
   roads: Pick<RoadStreamer, 'junctionHeightAt'>;
-  camera: Camera;
   hidden?: boolean;
 }
-/** What L4 needs to brake for or collide with. Positions are those on the screen. */
-export interface ActiveVehicle {
+/** What the rider can brake for or collide with. Positions are those on the screen. */
+export interface ActiveVehicle extends NearVehicle {
   readonly id: number;
   readonly kind: VehicleKind;
   readonly profile: VehicleProfile;
   readonly pose: VehiclePose;
+  /** Where it was drawn in the previous frame. */
+  readonly before: VehiclePose;
   readonly speedMps: number;
   readonly flashing: boolean;
 }
 interface Actor extends ActiveVehicle {
   track: VehicleTrack;
+  at: NetPos;
   pose: VehiclePose;
+  before: VehiclePose;
   speedMps: number;
   flashing: boolean;
   /** Still on the road; otherwise only shrinking out of the picture. */
   present: boolean;
   grown: number;
   awayM: number;
+  /** Pulled over to the verge by this much. */
+  asideM: number;
   elevM: number;
   pitchRad: number;
   leanRad: number;
@@ -190,7 +204,7 @@ export class TrafficLayer {
     return this.active.map((actor) => actor.kind).join(',');
   }
 
-  /** Vehicles on the road where they are drawn, for collisions and the autopilot (L4). */
+  /** Vehicles on the road where they are drawn, for collisions and the autopilot. */
   get vehicles(): readonly ActiveVehicle[] {
     return this.active;
   }
@@ -226,8 +240,20 @@ export class TrafficLayer {
     };
   }
 
-  update(frame: TrafficFrame) {
-    const { dtS, rider, camera, scene } = frame;
+  /** Somebody ran into it. */
+  halt(id: number) {
+    this.state = haltVehicle(this.state, id);
+    for (const actor of this.actors) if (actor.id === id) actor.speedMps = 0;
+  }
+
+  update(frame: TrafficFrame & { camera: Camera }) {
+    this.move(frame);
+    this.show(frame.camera);
+  }
+
+  /** Drives everybody on. Drawing waits until the camera knows where the rider ended up. */
+  move(frame: TrafficFrame) {
+    const { dtS, rider, scene } = frame;
     this.group.visible = !frame.hidden;
     if (frame.hidden) return;
     // The picture was cut, so everybody may be replaced at once.
@@ -247,9 +273,13 @@ export class TrafficLayer {
         density: this.density,
         vehicles: haGiangLifeRules.vehicles,
         holds: frame.holds,
+        ...(frame.riderLateralM === undefined ? {} : { riderLateralM: frame.riderLateralM }),
       });
-    this.follow(dtS, rider, frame.roads);
-    this.draw(camera);
+    this.follow(dtS, rider, frame.riderLateralM, frame.roads);
+  }
+
+  show(camera: Camera) {
+    if (this.group.visible) this.draw(camera);
   }
 
   private decide(rider: LifeRider, { clockMin, raining, seasonId }: TrafficFrame['scene']) {
@@ -294,12 +324,16 @@ export class TrafficLayer {
       kind,
       profile,
       track,
+      at: track.at,
+      halfLengthM: profile.halfLengthM,
       pose: track.pose,
+      before: track.pose,
       speedMps: vehicle.speedMps,
       flashing: false,
       present: true,
       grown: 0,
       awayM: 0,
+      asideM: 0,
       elevM: 0,
       pitchRad: 0,
       leanRad: 0,
@@ -314,7 +348,12 @@ export class TrafficLayer {
   }
 
   /** Moves the drawn vehicles to where the rules say they are now. */
-  private follow(dtS: number, rider: LifeRider, roads: TrafficFrame['roads']) {
+  private follow(
+    dtS: number,
+    rider: LifeRider,
+    riderLateralM: number | undefined,
+    roads: TrafficFrame['roads'],
+  ) {
     for (const actor of this.actors) actor.present = false;
     for (const vehicle of this.state.vehicles) {
       let actor: Actor | undefined;
@@ -330,7 +369,9 @@ export class TrafficLayer {
       const model = vehicleModels[actor.kind];
       const before = actor.pose;
       actor.track = followVehicle(this.network, actor.track, vehicle, actor.profile);
-      const { pose } = actor.track;
+      actor.at = actor.track.at;
+      const pose = this.pullOver(actor, dtS, rider, riderLateralM);
+      actor.before = before;
       actor.pose = pose;
       const movedM = Math.hypot(pose.x - before.x, pose.y - before.y);
       this.stand(actor, roads, fresh ? Infinity : movedM);
@@ -359,6 +400,31 @@ export class TrafficLayer {
     }
     this.actors.length = kept;
     this.report(rider);
+  }
+
+  private pullOver(
+    actor: Actor,
+    dtS: number,
+    rider: LifeRider,
+    riderLateralM: number | undefined,
+  ): VehiclePose {
+    const { track, profile, at } = actor;
+    const { pose } = track;
+    const meets =
+      riderLateralM !== undefined &&
+      at.segmentId === rider.segmentId &&
+      at.dir !== rider.dir &&
+      Math.hypot(pose.x - rider.x, pose.y - rider.y) < MOVE_OVER_FROM_M;
+    const wantedM = meets ? moveOverM(profile, -riderLateralM) : 0;
+    const stepM = MOVE_OVER_MPS * dtS;
+    actor.asideM = Math.max(actor.asideM - stepM, Math.min(actor.asideM + stepM, wantedM));
+    if (actor.asideM === 0) return pose;
+    return {
+      ...pose,
+      x: pose.x + Math.cos(pose.headingRad) * actor.asideM,
+      y: pose.y - Math.sin(pose.headingRad) * actor.asideM,
+      lateralM: pose.lateralM + actor.asideM,
+    };
   }
 
   /** Both axles on the asphalt as drawn, junction patches included. */

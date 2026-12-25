@@ -2,8 +2,10 @@ import { advance, junctionAhead, uTurn } from '../network/position.ts';
 import type { Dir, JunctionExit, NetPos } from '../network/position.ts';
 import type { NetworkSegment, RoadNetwork } from '../network/schema.ts';
 import { requireRange } from '../sim/validate.ts';
+import { TERRAIN_CARVE } from '../terrain/ground-sampler.ts';
 import { routeFrameAt } from '../world/route-frame.ts';
 import { sampleRouteAt } from '../world/route-sampling.ts';
+import { RIDER_BODY_RADIUS_M } from './contact.ts';
 import { besideRoad } from './pose.ts';
 import { pickWeighted, placeRandom } from './random.ts';
 import type { VehicleKind, VehicleProfile } from './schema.ts';
@@ -20,6 +22,7 @@ const HARD_BRAKE_MPS2 = 8;
 const REACTION_S = 0.5;
 const STANDING_GAP_M = 3;
 const HOLD_GAP_M = 8;
+const RIDER_HALF_LENGTH_M = 1;
 const STOPPED_M = 0.2;
 
 const BEND_ACCEL_MPS2 = 2;
@@ -41,6 +44,9 @@ const SPAWN_ROOM_M = 40;
 const SPAWN_MIN_CROW_M = 150;
 const PASSED_M = 250;
 const END_OF_ROAD_CROW_M = 100;
+
+const MOVE_OVER_MAX_M = 0.7;
+const PASSING_GAP_M = 0.45;
 
 const FLASH_M = 120;
 const BLIND_OFFSET_M = 6;
@@ -67,6 +73,8 @@ export interface TrafficContext {
   vehicles: readonly VehicleProfile[];
   /** Places nobody may drive through right now, such as a herd on the road. */
   holds: readonly { segmentId: string; distM: number }[];
+  /** Where on or beside the asphalt the rider is, positive right of their travel. */
+  riderLateralM?: number;
 }
 export interface VehiclePose {
   x: number;
@@ -76,6 +84,22 @@ export interface VehiclePose {
   headingRad: number;
   /** Positive right of travel, as for the rider. */
   lateralM: number;
+}
+
+/**
+ * How far an oncoming driver moves over to the verge for a rider near the middle of the road,
+ * where the lanes alone leave a few centimetres. riderLateralM is seen from the vehicle.
+ */
+export function moveOverM(
+  profile: Pick<VehicleProfile, 'laneOffsetM' | 'halfWidthM'>,
+  riderLateralM: number,
+): number {
+  const { laneOffsetM, halfWidthM } = profile;
+  // Somebody on the driver's own verge is not helped by it.
+  if (riderLateralM > laneOffsetM) return 0;
+  const roomM = Math.min(MOVE_OVER_MAX_M, TERRAIN_CARVE.halfWidthM - laneOffsetM - halfWidthM);
+  const wantedM = riderLateralM + RIDER_BODY_RADIUS_M + PASSING_GAP_M + halfWidthM - laneOffsetM;
+  return Math.max(0, Math.min(roomM, wantedM));
 }
 
 const segmentMaps = new WeakMap<RoadNetwork, Map<string, NetworkSegment>>();
@@ -215,6 +239,20 @@ function speedLimit(plan: Plan, plans: readonly Plan[], context: TrafficContext)
       limit = Math.min(limit, safeSpeed(gapM - profile.halfLengthM - HOLD_GAP_M, 0));
     }
   }
+  if (context.riderLateralM !== undefined) {
+    const { rider, riderLateralM } = context;
+    for (const dir of [1, -1] as const) {
+      const lateralM = riderLateralM * rider.dir * dir;
+      // It waits only for a rider whom moving over does not help.
+      const asideM = dir === rider.dir ? 0 : moveOverM(profile, lateralM);
+      const besideM = lateralM - profile.laneOffsetM - asideM;
+      if (Math.abs(besideM) >= profile.halfWidthM + RIDER_BODY_RADIUS_M) continue;
+      const gapM = pathTo(plan, rider.segmentId, rider.distM, dir);
+      if (gapM === null) continue;
+      const roomM = gapM - profile.halfLengthM - RIDER_HALF_LENGTH_M - STANDING_GAP_M;
+      limit = Math.min(limit, safeSpeed(roomM, 0));
+    }
+  }
   for (const other of plans) {
     if (other === plan) continue;
     const { segmentId, distM, dir, speedMps } = other.vehicle;
@@ -275,10 +313,23 @@ function hiddenByBend(network: RoadNetwork, vehicle: Vehicle, rider: NetPos): bo
   });
 }
 
+/** The vehicle that hit somebody stands still at once; it drives on when its way is free. */
+export function haltVehicle(state: TrafficState, id: number): TrafficState {
+  if (!state.vehicles.some((vehicle) => vehicle.id === id)) return state;
+  return {
+    ...state,
+    vehicles: state.vehicles.map((vehicle) =>
+      vehicle.id === id ? { ...vehicle, speedMps: 0 } : vehicle,
+    ),
+  };
+}
+
 export function stepTraffic(state: TrafficState, context: TrafficContext): TrafficState {
   const { network, rider, density } = context;
   requireRange('dtS', context.dtS);
   requireRange('density', density, 0, 1);
+  if (context.riderLateralM !== undefined)
+    requireRange('riderLateralM', context.riderLateralM, -Infinity);
   const dtS = Math.min(context.dtS, MAX_DT_S);
   const profiles = new Map(context.vehicles.map((profile) => [profile.kind, profile]));
   const here = sampleRouteAt(segmentOf(network, rider.segmentId).points, rider.distM);

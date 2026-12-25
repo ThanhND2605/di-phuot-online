@@ -12,7 +12,7 @@
 |---|---|---|
 | **T34** | Nhiệm vụ giúp người dân (mục 7) | Đang làm: N1–N6 xong (luật, 12 nhiệm vụ, giao diện, kỷ vật trên nhân vật và tủ kỷ vật), N7 đã review và sửa, còn chờ người dùng chơi thử (`docs/playtest-t34.md`) |
 | **T35** | Âm thanh thế giới và còi xe (mục 8.1) | S1–S3 xong, đã review và sửa; còn chờ người dùng chơi thử (`docs/playtest-t35.md`) |
-| **T36** | Đường có sự sống: người, vật nuôi, xe ngược chiều (mục 8.2) | Đang làm trên nhánh `feat/t36-living-road`: L1, L2, L3 xong; tiếp theo L4. Chưa merge trước L4, vì xe còn đi xuyên đàn vật nuôi và xe ngược chiều |
+| **T36** | Đường có sự sống: người, vật nuôi, xe ngược chiều (mục 8.2) | L1 đến L4 xong trên nhánh `feat/t36-living-road`; chờ người dùng chơi thử rồi merge |
 | **T37** | Khoảnh khắc hiếm: biển mây, cầu vồng... (mục 8.3) | Duyệt ý tưởng 2026-12-22 |
 | **T38** | 10 mini game MG1–MG10 (mục 9) | Cả ba đợt A, B, C đã merge (PR #52–#54); còn chờ người dùng chơi thử |
 | **T33** | Làm đẹp thế giới 3D rồi tới giao diện (mục 10) | Đã duyệt, chưa lập kế hoạch chi tiết |
@@ -225,7 +225,7 @@ Không cần thư viện hay bảng dữ liệu mới. Đồng bộ kỷ vật t
 - [x] **L2 (Claude `opus`):** model và hoạt ảnh người, vật nuôi; vẫy lại khi có còi hoặc phím vẫy (`V`); câu chào nổi trên đầu; ảnh chụp e2e, đo fps. Xem thử đàn dê bằng `?herd=1`.
   - Số do Claude đề xuất, chưa chốt: người trong khoảng 70 m phía trước và 15 m phía sau vẫy 2,8 giây; khoảng nửa số người có câu chào, mỗi người một lần; máy yếu hiện 60% hoặc 35% số người, đàn vật qua đường không bị giảm.
 - [x] **L3 (Claude `opus`, test trước cho phần rẽ ngã ba):** xe máy, xe tải, xe khách ngược chiều; rẽ mượt qua ngã ba, dừng chờ đàn vật nuôi, bật đèn khi tối, nháy đèn vàng ở cua khuất. Xem thử bằng `?traffic=truck` (hoặc `motorbike`, `coach`). L4 lấy xe đang chạy từ `TrafficLayer.vehicles`.
-- [ ] **L4 (M2, test trước):** va chạm và tự lái.
+- [x] **L4 (Claude `opus`, test trước):** đâm xe thì ngã theo 3 mức có sẵn; người và vật luôn tự né, không ai bị thương; tự lái (`L`) chờ đàn vật, nhường xe ở ngã ba và bám sau xe chậm, có dòng báo đang chờ gì. Xe ngược chiều nép lề tối đa 0,7 m khi người chơi đi gần giữa đường (nếu không, chỉ giữ `W` là đâm xe đầu tiên). Xem thử va chạm bằng `?ram=truck`.
 
 **Luật va chạm (người dùng chốt 2026-12-22):** người và vật nuôi **luôn kịp tránh**, không ai bị thương; đâm xe ngược chiều thì ngã theo 3 mức đang có.
 

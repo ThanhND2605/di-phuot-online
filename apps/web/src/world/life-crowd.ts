@@ -181,6 +181,11 @@ export class LifeCrowd {
     return [...this.herds()].filter((herd) => herd.wanted && crossingBlocks(herd.crossing));
   }
 
+  /** Herds that are out and still have to cross, including those waiting beside the road. */
+  *herdsToCross(): Generator<Herd> {
+    for (const herd of this.herds()) if (herd.wanted && herd.crossing.phase !== 'done') yield herd;
+  }
+
   /** dtS is 0 while the ride is paused: people freeze, but chunks still load. */
   update(dtS: number, rider: CrowdRider, scene: CrowdScene, detail: number, horn: boolean) {
     const cut =

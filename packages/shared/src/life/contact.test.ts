@@ -51,7 +51,7 @@ describe('vehicleContact', () => {
   });
 
   it('is hit by a vehicle even when standing still', () => {
-    const hit = vehicleContact(meet({ riderMps: 0, riderY: [-5, -5], vehicleY: [0.3, 0] }));
+    const hit = vehicleContact(meet({ riderMps: 0, riderY: [-4.8, -4.8], vehicleY: [0.3, 0] }));
     expect(hit?.impactMps).toBeCloseTo(7);
   });
 

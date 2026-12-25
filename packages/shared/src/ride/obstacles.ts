@@ -53,16 +53,17 @@ function sweepCircle(x: number, y: number, dx: number, dy: number, radius: numbe
   return { t, normalX: nx / norm, normalY: ny / norm };
 }
 
-function sweepBox(
-  obstacle: Extract<Obstacle, { shape: 'box' }>,
+/** In the box's own frame, x across and y along; null when it starts within reach. */
+export function sweepBox(
+  box: { halfWidthM: number; halfLengthM: number },
   x: number,
   y: number,
   dx: number,
   dy: number,
+  r = BIKE_RADIUS_M,
 ): Contact | null {
-  const w = obstacle.halfWidthM;
-  const l = obstacle.halfLengthM;
-  const r = BIKE_RADIUS_M;
+  const w = box.halfWidthM;
+  const l = box.halfLengthM;
   if (Math.hypot(Math.max(Math.abs(x) - w, 0), Math.max(Math.abs(y) - l, 0)) <= r) {
     return null;
   }

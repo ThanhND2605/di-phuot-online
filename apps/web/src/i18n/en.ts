@@ -245,6 +245,8 @@ export const en: Record<keyof typeof vi, string> = {
   'hud.autopilot.controls': 'L: Autopilot',
   'hud.autopilot.unavailableReal': 'Autopilot is unavailable on Real difficulty',
   'hud.autopilot.arrived': 'Arrived at {stop}. Press L to continue',
+  'hud.autopilot.waiting.herd': 'Waiting for the animals to cross',
+  'hud.autopilot.waiting.vehicle': 'Waiting for the vehicle ahead',
   'hud.autopilot.off': 'Autopilot off: {reason}',
   'hud.autopilot.crash': 'crash',
   'hud.autopilot.fuel': 'out of fuel',
@@ -373,6 +375,7 @@ export const en: Record<keyof typeof vi, string> = {
   'hud.crash.hit.rock': 'You hit a rock!',
   'hud.crash.hit.terrace': 'You ran into a terraced field!',
   'hud.crash.hit.corn': 'You ran into a cornfield!',
+  'hud.crash.hit.vehicle': 'You hit a vehicle!',
   'hud.injury': 'Injury',
   'hud.injurySevere': 'Severe injury',
   'hud.injuryHelp':

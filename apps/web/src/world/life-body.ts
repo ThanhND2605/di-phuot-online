@@ -1,5 +1,6 @@
 import { Color } from 'three';
-import type { LifeKind, LifePersonKind } from '@phuot/shared';
+import { NO_DODGE } from '@phuot/shared';
+import type { Dodge, LifeKind, LifePersonKind } from '@phuot/shared';
 import { FARMER_ARM_RAD, SITTER_ARM_RAD, lifeModels } from './life-models';
 import { restPose, walkLegs, type LifePoseFrame } from './life-rig';
 
@@ -20,7 +21,15 @@ export interface Body {
   readonly restHeadingRad: number;
   readonly phase: number;
   headingRad: number;
-  /** Route metres, with the ground height as elevM. */
+  /** Its place while nobody rides at it, in route metres. */
+  homeX: number;
+  homeY: number;
+  homeElevM: number;
+  /** Way out of the rider's path, on top of home. */
+  dodge: Dodge;
+  /** Seconds left of the hop aside. */
+  hopS: number;
+  /** Where it is drawn, in route metres, with the ground height as elevM. */
   x: number;
   y: number;
   elevM: number;
@@ -113,6 +122,11 @@ export function createBodies(plan: GroupPlan): Body[] {
       restHeadingRad,
       phase: random() * Math.PI * 2,
       headingRad: restHeadingRad,
+      homeX: 0,
+      homeY: 0,
+      homeElevM: 0,
+      dodge: NO_DODGE,
+      hopS: 0,
       x: 0,
       y: 0,
       elevM: 0,
@@ -140,6 +154,19 @@ const GRAZE: Partial<Record<LifeKind, { bowRad: number; share: number }>> = {
   pig: { bowRad: -0.5, share: 0.7 },
   chicken: { bowRad: -1.25, share: 0.6 },
 };
+
+const HOP_S = 0.3;
+const HOP_FROM_MPS = 2;
+const HOP_M = { person: 0.12, animal: 0.24 };
+
+/** A hop per third of a second for as long as the body is in a hurry to get out of the way. */
+export function hopAside(body: Body, sideMps: number, dtS: number) {
+  if (dtS <= 0) return;
+  body.hopS = Math.max(0, body.hopS - dtS);
+  if (body.hopS === 0 && sideMps > HOP_FROM_MPS) body.hopS = HOP_S;
+  const share = body.hopS / HOP_S;
+  body.riseM += 4 * share * (1 - share) * (body.person ? HOP_M.person : HOP_M.animal);
+}
 
 export interface BodyMotion {
   dtS: number;

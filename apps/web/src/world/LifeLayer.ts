@@ -1,15 +1,21 @@
 import {
   besideRoad,
+  BIKE_RADIUS_M,
   createReactions,
   createRoadsideLife,
   crossingAnimals,
+  DODGE_NOTICE_S,
   greetingAt,
   hail,
   isWaving,
   LIFE_CHUNK_M,
   LIFE_KINDS,
   lifePoseAt,
+  NO_DODGE,
+  RIDE_ROAD_HALF_WIDTH_M,
   sampleRouteAt,
+  SPEED_SCALE,
+  stepDodge,
   TERRAIN_CARVE,
   tileCoordAt,
   tileKey,
@@ -18,6 +24,7 @@ import {
 import type {
   CrossingState,
   HailPerson,
+  HerdSpawn,
   LifeKind,
   ReactionState,
   RoadNetwork,
@@ -34,7 +41,14 @@ import type { HaGiangSites } from '@phuot/content';
 import { Frustum, Group, Matrix4, Object3D, Sphere, Vector3 } from 'three';
 import type { Camera } from 'three';
 import { GreetingBubble } from './GreetingBubble';
-import { animateBody, createBodies, wrapRad, type Body, type BodyMotion } from './life-body';
+import {
+  animateBody,
+  createBodies,
+  hopAside,
+  wrapRad,
+  type Body,
+  type BodyMotion,
+} from './life-body';
 import {
   LifeCrowd,
   type CrowdRider,
@@ -66,16 +80,24 @@ const SHADOW_KEEP_M = 25;
 const ROAD_LIFT_M = 0.15;
 const VERGE_STEP_M = 0.8;
 const TURN_FIRST_RAD = 0.4;
+/** Widest body plus the bike and the room both want: nobody further away has to look out. */
+const DODGE_SPARE_M = 6;
+/** Riding this straight along the road, the bike stays on the asphalt however it bends. */
+const FOLLOWS_ROAD_RAD = 0.12;
 /** Small bodies cast a smudge nobody misses, and each casting kind costs a draw call. */
 const NO_SHADOW: ReadonlySet<LifeKind> = new Set(['chicken', 'pig', 'dog']);
 
 export interface LifeRider extends CrowdRider {
   headingRad: number;
+  /** On the dial, which is SPEED_SCALE times slower than on the road. */
+  speedMps?: number;
 }
 export interface LifeFrame {
   /** 0 while the ride is paused. */
   dtS: number;
   rider: LifeRider;
+  /** Where the ride of this frame began; left out when the bike did not ride here. */
+  riddenFrom?: { x: number; y: number } | undefined;
   scene: { clockMin: number; raining: boolean; seasonId: SeasonId };
   detail: number;
   camera: Camera;
@@ -97,6 +119,7 @@ export class LifeLayer {
   private readonly batches = new Map<LifeKind, LifeBatch>();
   private readonly crowd: LifeCrowd;
   private readonly sites: HaGiangSites;
+  private readonly network: RoadNetwork;
   private life: RoadsideLife;
   private seed: number;
   private actors = new WeakMap<Resident | Herd, Actor>();
@@ -123,6 +146,18 @@ export class LifeLayer {
     riderM: 0,
   };
   private speakerDrawn = false;
+  private readonly bike = {
+    from: { x: 0, y: 0 },
+    to: { x: 0, y: 0 },
+    headingRad: 0,
+    speedMps: 0,
+  };
+  /** The same bike for those who know that it is only passing by. */
+  private readonly passing = { ...this.bike };
+  private dodgeReachM = 0;
+  private readonly toCross: HerdSpawn[] = [];
+  /** Bodies out of their place because of the rider. */
+  dodging = 0;
   people = 0;
   animals = 0;
   waving = 0;
@@ -132,6 +167,7 @@ export class LifeLayer {
 
   constructor(network: RoadNetwork, seed: number, sites: HaGiangSites) {
     this.sites = sites;
+    this.network = network;
     this.seed = seed;
     this.life = createRoadsideLife(haGiangLifeInput(seed, sites));
     this.reactions = createReactions(seed);
@@ -160,9 +196,14 @@ export class LifeLayer {
     this.horn = false;
   }
 
-  /** Herds on the asphalt right now. L4 stops the autopilot and handles collisions with them. */
+  /** Herds on the asphalt right now, which vehicles stop for. */
   blockingHerds(): Herd[] {
     return this.crowd.blockingHerds();
+  }
+
+  /** Herds the autopilot has to let pass, including those still waiting beside the road. */
+  get herdsToCross(): readonly HerdSpawn[] {
+    return this.toCross;
   }
 
   /** The rider waved, or sounded the horn, which also hurries a herd along. */
@@ -198,7 +239,7 @@ export class LifeLayer {
     const { dtS, rider, camera } = frame;
     this.group.visible = !frame.hidden;
     if (frame.hidden) {
-      this.people = this.animals = this.waving = 0;
+      this.people = this.animals = this.waving = this.dodging = 0;
       this.greeting = '';
       return;
     }
@@ -208,13 +249,16 @@ export class LifeLayer {
     this.timeS += dtS;
     this.crowd.update(dtS, rider, this.crowdScene(frame.scene), frame.detail, this.horn);
     if (dtS > 0) this.horn = false;
+    this.toCross.length = 0;
+    for (const { spawn } of this.crowd.herdsToCross()) this.toCross.push(spawn);
+    this.watchRider(rider, frame.riddenFrom ?? rider, dtS);
 
     camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(
       this.viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     );
     for (const batch of this.batches.values()) batch.begin();
-    this.people = this.animals = this.waving = 0;
+    this.people = this.animals = this.waving = this.dodging = 0;
     const speech = greetingAt(this.reactions, this.timeS);
     this.speakerDrawn = false;
 
@@ -225,7 +269,7 @@ export class LifeLayer {
       const strolls = resident.spawn.strollM > 0;
       for (const body of actor.bodies) {
         if (strolls) this.stroll(resident, actor, body, dtS);
-        else this.animate(body, dtS, 0, body.restHeadingRad);
+        else this.settle(resident, resident.spawn.distM, body, dtS, 0, body.restHeadingRad);
         this.draw(body, resident.grown, camera, speech?.id === body.id);
       }
     }
@@ -255,6 +299,72 @@ export class LifeLayer {
       this.bubble?.hide();
       this.greeting = '';
     }
+  }
+
+  private watchRider(rider: LifeRider, from: { x: number; y: number }, dtS: number) {
+    const { bike, passing } = this;
+    bike.from.x = from.x;
+    bike.from.y = from.y;
+    bike.to.x = rider.x;
+    bike.to.y = rider.y;
+    bike.headingRad = passing.headingRad = rider.headingRad;
+    const riddenM = Math.hypot(rider.x - from.x, rider.y - from.y);
+    // The fast-forwarded taxi covers more ground than its dial says.
+    bike.speedMps = Math.max((rider.speedMps ?? 0) * SPEED_SCALE, dtS > 0 ? riddenM / dtS : 0);
+    this.dodgeReachM = riddenM + bike.speedMps * DODGE_NOTICE_S + DODGE_SPARE_M;
+    // In a bend the bike points at the verge all the time, but only one that leaves the road
+    // gives the people there a reason to jump.
+    const road = this.network.segments.find(({ id }) => id === rider.segmentId);
+    if (!road) throw new Error(`Unknown road: ${rider.segmentId}`);
+    const at = besideRoad(road.points, rider.distM, 0);
+    const offM = Math.hypot(rider.x - at.x, rider.y - at.y);
+    const turned = Math.abs(Math.sin(rider.headingRad - at.roadHeadingRad));
+    const follows = offM <= RIDE_ROAD_HALF_WIDTH_M && turned < Math.sin(FOLLOWS_ROAD_RAD);
+    passing.speedMps = follows ? 0 : bike.speedMps;
+  }
+
+  /** Moves a body to its home, or out of the rider's way from there, and animates the step. */
+  private settle(
+    { points }: Resident | Herd,
+    distM: number,
+    body: Body,
+    dtS: number,
+    homeMovedM: number,
+    headingRad: number,
+  ) {
+    const { bike } = this;
+    const { x: wasX, y: wasY, dodge: was, homeX, homeY } = body;
+    const near = Math.hypot(homeX - bike.to.x, homeY - bike.to.y) < this.dodgeReachM;
+    if (dtS > 0 && (near || was !== NO_DODGE)) {
+      const { x, y, roadHeadingRad } = besideRoad(points, distM, 0);
+      const across = (atX: number, atY: number) =>
+        Math.abs((atX - x) * Math.cos(roadHeadingRad) - (atY - y) * Math.sin(roadHeadingRad));
+      const radiusM = lifeModels[body.kind].reachM * body.scale;
+      const offRoad = across(homeX, homeY) > RIDE_ROAD_HALF_WIDTH_M + radiusM + BIKE_RADIUS_M;
+      body.dodge = stepDodge(was, {
+        dtS,
+        body: { x: homeX, y: homeY, radiusM },
+        rider: offRoad ? this.passing : bike,
+      });
+      body.x = homeX + body.dodge.dx;
+      body.y = homeY + body.dodge.dy;
+      if (body.dodge !== NO_DODGE) {
+        const roadM = sampleRouteAt(points, distM).elevM + ROAD_LIFT_M;
+        body.elevM =
+          this.vergeHeight(body.x, body.y, across(body.x, body.y), roadM) ?? body.homeElevM;
+      } else body.elevM = body.homeElevM;
+    } else {
+      body.x = homeX + was.dx;
+      body.y = homeY + was.dy;
+      if (was === NO_DODGE) body.elevM = body.homeElevM;
+    }
+    if (body.dodge !== NO_DODGE) this.dodging++;
+    const sideM = Math.hypot(body.dodge.dx - was.dx, body.dodge.dy - was.dy);
+    const movedM = sideM > 0 ? Math.hypot(body.x - wasX, body.y - wasY) : homeMovedM;
+    // Feet point where the body goes, or it would slide sideways.
+    const heading = sideM > 0 ? Math.atan2(body.x - wasX, body.y - wasY) : headingRad;
+    this.animate(body, dtS, movedM, heading);
+    if (body.hopS > 0 || sideM > 0) hopAside(body, dtS > 0 ? sideM / dtS : 0, dtS);
   }
 
   private crowdScene({ clockMin, raining, seasonId }: LifeFrame['scene']): CrowdScene {
@@ -334,8 +444,8 @@ export class LifeLayer {
       actor.track = track;
       const pose = lifePoseAt(points, spawn, 0);
       for (const body of actor.bodies) {
-        body.x = pose.x;
-        body.y = pose.y;
+        body.x = body.homeX = pose.x;
+        body.y = body.homeY = pose.y;
         body.headingRad = pose.headingRad;
       }
     } else {
@@ -344,7 +454,9 @@ export class LifeLayer {
         body.y = spawn.y + body.offY;
         const elevM = this.groundAt(body.x, body.y);
         if (elevM === undefined) return false;
-        body.elevM = elevM;
+        body.homeX = body.x;
+        body.homeY = body.y;
+        body.elevM = body.homeElevM = elevM;
         body.pitchRad = this.pitchAt(body, body.restHeadingRad, (x, y) => this.groundAt(x, y));
       }
     }
@@ -352,7 +464,8 @@ export class LifeLayer {
     return true;
   }
 
-  private stroll({ spawn, points }: Resident, actor: Actor, body: Body, dtS: number) {
+  private stroll(resident: Resident, actor: Actor, body: Body, dtS: number) {
+    const { spawn, points } = resident;
     const track = actor.track;
     if (!track) return;
     const before = lifePoseAt(points, spawn, actor.timeS);
@@ -361,9 +474,9 @@ export class LifeLayer {
     const facing = Math.abs(wrapRad(before.headingRad - body.headingRad)) < TURN_FIRST_RAD;
     if (!waving && (facing || !before.moving)) actor.timeS += dtS;
     const pose = lifePoseAt(points, spawn, actor.timeS);
-    const movedM = Math.hypot(pose.x - body.x, pose.y - body.y);
-    body.x = pose.x;
-    body.y = pose.y;
+    const movedM = Math.hypot(pose.x - body.homeX, pose.y - body.homeY);
+    body.homeX = pose.x;
+    body.homeY = pose.y;
     const at = Math.max(
       0,
       Math.min(track.length - 1.001, pose.distM - spawn.distM + spawn.strollM),
@@ -371,18 +484,18 @@ export class LifeLayer {
     const i = Math.floor(at);
     const from = track[i] ?? 0;
     const to = track[i + 1] ?? from;
-    body.elevM = from + (to - from) * (at - i);
+    body.homeElevM = from + (to - from) * (at - i);
     if (lifeModels[body.kind].wheelbaseM > 0) {
       const { roadHeadingRad } = besideRoad(points, pose.distM, 0);
       body.pitchRad = Math.atan(to - from) * Math.cos(body.headingRad - roadHeadingRad);
     }
-    this.animate(body, dtS, movedM, pose.headingRad);
+    this.settle(resident, pose.distM, body, dtS, movedM, pose.headingRad);
   }
 
   private moveHerd(herd: Herd, actor: Actor, dtS: number) {
+    const { spawn, points } = herd;
     const moved = actor.drawn !== herd.crossing || !actor.grounded;
     if (moved) {
-      const { spawn, points } = herd;
       let grounded = true;
       for (const [i, { lateralM, alongM }] of crossingAnimals(herd.crossing).entries()) {
         const body = actor.bodies[i];
@@ -394,16 +507,18 @@ export class LifeLayer {
           grounded = false;
           continue;
         }
-        const movedM = actor.grounded ? Math.hypot(at.x - body.x, at.y - body.y) : 0;
-        body.x = at.x;
-        body.y = at.y;
-        body.elevM = elevM;
+        const movedM = actor.grounded ? Math.hypot(at.x - body.homeX, at.y - body.homeY) : 0;
+        body.homeX = at.x;
+        body.homeY = at.y;
+        body.homeElevM = elevM;
         // The camber is flat across the road, which is the way they walk.
         body.pitchRad =
           Math.abs(lateralM) < TERRAIN_CARVE.halfWidthM + VERGE_STEP_M
             ? 0
             : this.pitchAt(body, body.headingRad, (x, y) => this.groundAt(x, y));
-        this.animate(
+        this.settle(
+          herd,
+          spawn.distM + alongM,
           body,
           dtS,
           movedM,
@@ -412,7 +527,9 @@ export class LifeLayer {
       }
       actor.grounded ||= grounded;
       actor.drawn = herd.crossing;
-    } else for (const body of actor.bodies) this.animate(body, dtS, 0, body.restHeadingRad);
+    } else
+      for (const body of actor.bodies)
+        this.settle(herd, spawn.distM, body, dtS, 0, body.restHeadingRad);
   }
 
   /** Asphalt, then a short ramp down to the terrain, which is drawn lower than the road. */

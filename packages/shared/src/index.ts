@@ -468,6 +468,11 @@ export * from './season/season.ts';
 
 export { placeFlowers, type FlowerPatch } from './scenery/flowers.ts';
 export * from './ride/autopilot.ts';
+export {
+  autopilotSurroundings,
+  type AutopilotSurroundings,
+  type NearVehicle,
+} from './ride/surroundings.ts';
 export * from './music/schema.ts';
 export * from './music/youtube.ts';
 export * from './music/queue.ts';
@@ -668,6 +673,14 @@ export {
   type LifePersonKind,
   type ReactionState,
 } from './life/reaction.ts';
+export { DODGE_NOTICE_S, NO_DODGE, stepDodge, type Dodge, type DodgeInput } from './life/dodge.ts';
+export { standUpSpot, type StandingVehicle } from './life/stand-up.ts';
+export {
+  RIDER_BODY_RADIUS_M,
+  vehicleContact,
+  type VehicleContact,
+  type VehicleContactInput,
+} from './life/contact.ts';
 export {
   CROSSING_NOTICE_M,
   CROSSING_ROAD_HALF_M,
@@ -683,6 +696,8 @@ export {
   TRAFFIC_SPAWN_AHEAD_M,
   TRAFFIC_DESPAWN_M,
   createTraffic,
+  haltVehicle,
+  moveOverM,
   stepTraffic,
   vehiclePose,
   type Vehicle,
