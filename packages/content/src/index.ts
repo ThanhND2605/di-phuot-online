@@ -46,3 +46,5 @@ export {
   SHUTTLECOCK_SEASON_ID,
 } from './minigame-places.ts';
 export { haGiangSoundZones } from './sound-zones.ts';
+export { haGiangLifeRules, haGiangMarketDays, haGiangLifeInput } from './life.ts';
+export type { HaGiangSites } from './life.ts';

@@ -152,13 +152,14 @@ describe('createRoadsideLife', () => {
     let near = 0;
     for (let seed = 1; seed <= 30; seed++) {
       for (const spawn of all(input({ obstacles, seed }))) {
-        for (const p of track(straight, spawn)) {
-          for (const obstacle of obstacles) {
-            const gap = obstacleDistanceM(obstacle, p.x, p.y);
-            if (gap < 10) near++;
-            expect(gap, spawn.id).toBeGreaterThanOrEqual(spawn.radiusM);
-          }
-        }
+        // One assertion per spawn: millions of expect calls would dominate the run time.
+        const gap = Math.min(
+          ...track(straight, spawn).flatMap((p) =>
+            obstacles.map((obstacle) => obstacleDistanceM(obstacle, p.x, p.y)),
+          ),
+        );
+        if (gap < 10) near++;
+        expect(gap, spawn.id).toBeGreaterThanOrEqual(spawn.radiusM);
       }
     }
     expect(near).toBeGreaterThan(0);

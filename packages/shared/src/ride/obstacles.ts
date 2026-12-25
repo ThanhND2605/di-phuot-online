@@ -152,3 +152,20 @@ export function insideObstacle(obstacle: Obstacle, x: number, y: number): boolea
     Math.abs(dx * s + dy * c) <= obstacle.halfLengthM
   );
 }
+
+/** Distance from a point to the footprint; 0 anywhere inside it. */
+export function obstacleDistanceM(obstacle: Obstacle, x: number, y: number): number {
+  validateObstacle(obstacle);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    throw new RangeError('Invalid footprint coordinates');
+  }
+  const dx = x - obstacle.x;
+  const dy = y - obstacle.y;
+  if (obstacle.shape === 'circle') return Math.max(0, Math.hypot(dx, dy) - obstacle.radiusM);
+  const c = Math.cos(obstacle.headingRad);
+  const s = Math.sin(obstacle.headingRad);
+  return Math.hypot(
+    Math.max(0, Math.abs(dx * c - dy * s) - obstacle.halfWidthM),
+    Math.max(0, Math.abs(dx * s + dy * c) - obstacle.halfLengthM),
+  );
+}

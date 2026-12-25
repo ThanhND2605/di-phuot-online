@@ -119,11 +119,17 @@ describe('life on the real Hà Giang roads', () => {
 
   it('never stacks two of them, even across neighbouring roads', () => {
     const near = grid(spawns, 24);
+    const tracks = new Map(spawns.map((spawn) => [spawn.id, strollOf(spawn)]));
+    const trackOf = (spawn: LifeSpawn) => {
+      const track = tracks.get(spawn.id);
+      if (!track) throw new Error(`Missing track ${spawn.id}`);
+      return track;
+    };
     for (const a of spawns) {
       for (const b of near(a.x, a.y)) {
         if (a.id >= b.id) continue;
         const gap = Math.min(
-          ...strollOf(a).flatMap((p) => strollOf(b).map((q) => Math.hypot(p.x - q.x, p.y - q.y))),
+          ...trackOf(a).flatMap((p) => trackOf(b).map((q) => Math.hypot(p.x - q.x, p.y - q.y))),
         );
         expect(gap, `${a.id} / ${b.id}`).toBeGreaterThanOrEqual(a.radiusM + b.radiusM);
       }
@@ -165,9 +171,9 @@ describe('life on the real Hà Giang roads', () => {
 
   it('builds a chunk fast enough to stream while riding', () => {
     const fresh = createRoadsideLife(input);
-    const started = performance.now();
+    const started = Date.now();
     for (let i = 0; i < 100; i++) fresh.chunk('ha-giang', i);
-    expect((performance.now() - started) / 100).toBeLessThan(20);
+    expect((Date.now() - started) / 100).toBeLessThan(20);
   });
 
   it('runs traffic across real junctions without collisions', () => {
