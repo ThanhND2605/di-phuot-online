@@ -1333,7 +1333,10 @@ class WorldRuntime {
   dispose(scene: ThreeScene) {
     this.detachHorn();
     this.detachWave();
-    if (this.ride) this.ride.sim.onSound = undefined;
+    if (this.ride) {
+      this.ride.sim.onSound = undefined;
+      this.ride.sim.surroundings = undefined;
+    }
     this.audio.dispose();
     this.clearRemoteRiders();
     if (this.fly) window.removeEventListener('keydown', this.fly.key);

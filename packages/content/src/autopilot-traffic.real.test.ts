@@ -15,6 +15,7 @@ import {
   routeFrameAt,
   stepCrossing,
   stepSteerRide,
+  junctionAhead,
   stepTraffic,
   vehicleContact,
 } from '@phuot/shared';
@@ -198,7 +199,7 @@ function ride(trip: Trip): Outcome {
 const SMOOTH = { steps: 1, frameS: 0.1 };
 /** Five pictures a second. */
 const SLOW = { steps: 2, frameS: 0.2 };
-/** The taxi of a stranded friend, fast forwarded. */
+/** The taxi of a stranded friend, fast forwarded. With other seeds it now and then bumps a vehicle, which never makes a taxi fall. */
 const TAXI = { steps: 4, frameS: 0.1 };
 const LANES_M = [0, 1, 1.6, -1];
 
@@ -229,5 +230,83 @@ describe('autopilot among traffic and herds on the real roads', () => {
     expect(total((outcome) => outcome.km)).toBeGreaterThan(60);
     expect(total((outcome) => outcome.met)).toBeGreaterThan(100);
     expect(total((outcome) => outcome.herds)).toBeGreaterThan(30);
+  }, 60_000);
+});
+
+describe('autopilot behind vehicles parked at the end of the road', () => {
+  const ends = haGiangNetwork.segments.flatMap((road) =>
+    ([1, -1] as const)
+      .map((dir) => ({ road, dir, endM: dir === 1 ? road.lengthM : 0 }))
+      .filter(
+        ({ road: { id }, dir, endM }) =>
+          junctionAhead(haGiangNetwork, { segmentId: id, distM: endM, dir }, 0) === null,
+      ),
+  );
+
+  it('arrives there instead of waiting forever', () => {
+    expect(ends.length).toBeGreaterThan(1);
+    for (const { road, dir, endM } of ends)
+      for (const kinds of [['truck'], ['motorbike'], ['coach', 'motorbike']] as const) {
+        const context: SteerRideContext = {
+          network: haGiangNetwork,
+          params: defaultMotorbike,
+          dtS: 0.1,
+          roadHalfWidthM: RIDE_ROAD_HALF_WIDTH_M,
+          assist: 0,
+          gradeAt: (on, distM) => routeFrameAt(on.points, distM).grade,
+          curvatureAt: (on, distM) => routeFrameAt(on.points, distM).curvaturePerM,
+        };
+        const place = { segmentId: road.id, dir };
+        let rider = initSteerRide(haGiangNetwork, {
+          ...place,
+          distM: endM - dir * 400,
+          lateralM: 0,
+          speedMps: 0,
+          leanRad: 0,
+          odometerM: 0,
+        });
+        let traffic: ReturnType<typeof createTraffic> = {
+          ...createTraffic(1),
+          untilSpawnS: 1e9,
+          vehicles: kinds.map((kind, id) => ({
+            ...place,
+            id,
+            kind,
+            distM: endM - dir * (330 - 30 * id),
+            speedMps: 7,
+            flashing: false,
+          })),
+        };
+        let arrived = null;
+        let timeS = 0;
+        for (; timeS < 300 && !arrived; timeS += 0.1) {
+          const vehicles = traffic.vehicles.map((vehicle) => ({
+            at: vehicle,
+            speedMps: vehicle.speedMps,
+            halfLengthM: profiles.get(vehicle.kind)?.halfLengthM ?? 0,
+          }));
+          const command = autopilotCommand(rider, {
+            ...context,
+            stops: [],
+            skipStopIds: new Set<string>(),
+            laneOffsetM: 0,
+            ...autopilotSurroundings(haGiangNetwork, rider, [], vehicles),
+          });
+          arrived = command.arrived;
+          rider = stepSteerRide(rider, command.input, context).state;
+          traffic = stepTraffic(traffic, {
+            network: haGiangNetwork,
+            rider,
+            riderLateralM: rider.lateralM,
+            dtS: 0.1,
+            density: 1,
+            vehicles: haGiangLifeRules.vehicles,
+            holds: [],
+          });
+        }
+        const where = `${road.id} ${dir} behind ${kinds.join('+')}`;
+        expect(arrived, where).toEqual({ kind: 'deadEnd' });
+        expect(Math.abs(endM - rider.distM), where).toBeLessThan(45);
+      }
   }, 60_000);
 });

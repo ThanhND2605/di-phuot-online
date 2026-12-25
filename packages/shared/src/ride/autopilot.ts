@@ -48,6 +48,8 @@ export interface AutopilotHold {
   /** How fast the line itself moves away, in real road metres per second. */
   speedMps: number;
   cause?: 'herd' | 'vehicle';
+  /** It stands at the end of the road and will never clear. */
+  parked?: boolean;
 }
 
 export interface AutopilotStop {
@@ -298,16 +300,21 @@ export function autopilotCommand(state: SteerRideState, ctx: AutopilotContext): 
   const stop = nearestStop(state, ctx);
   const ahead = advance(ctx.network, state, DEAD_END_M, preferSameSegment(state.segmentId));
   const heldAtM = held?.distanceM ?? Infinity;
+  // As far as anybody gets: the road ends right behind the parked vehicle.
+  const roadTaken = held?.hold.parked === true && heldAtM <= DEAD_END_M;
   let arrived: AutopilotCommand['arrived'] = null;
   if (state.speedMps < AUTOPILOT_ARRIVE_SPEED_MPS) {
     // Standing behind somebody is not arriving at what lies beyond them.
     if (
       stop !== undefined &&
       Math.abs(stop.distanceM) <= AUTOPILOT_STOP_WINDOW_M &&
-      stop.distanceM <= heldAtM
+      (stop.distanceM <= heldAtM || roadTaken)
     ) {
       arrived = { kind: 'stop', stopId: stop.stop.id };
-    } else if (heldAtM > DEAD_END_M && (ahead.blocked || atDeadEnd(ahead.pos, ctx))) {
+    } else if (
+      roadTaken ||
+      (heldAtM > DEAD_END_M && (ahead.blocked || atDeadEnd(ahead.pos, ctx)))
+    ) {
       arrived = { kind: 'deadEnd' };
     }
   }

@@ -1,8 +1,8 @@
-import { junctionAhead } from '../network/position.ts';
+import { advance, junctionAhead } from '../network/position.ts';
 import type { ChooseExit, NetPos } from '../network/position.ts';
 import type { RoadNetwork } from '../network/schema.ts';
 import { HERD_HALF_ALONG_M } from '../life/crossing.ts';
-import { AUTOPILOT_LOOKAHEAD_M, pathAhead } from './autopilot.ts';
+import { AUTOPILOT_LOOKAHEAD_M, AUTOPILOT_STOP_WINDOW_M, pathAhead } from './autopilot.ts';
 import type { AutopilotHold } from './autopilot.ts';
 import { preferSameSegment } from './network-ride.ts';
 
@@ -15,6 +15,7 @@ const PASSED_M = 2;
 const JUNCTION_LINE_M = 12;
 const GIVE_WAY_M = 60;
 const COMING_OUT_M = 25;
+const STANDING_MPS = 0.1;
 
 export interface NearVehicle {
   readonly at: NetPos;
@@ -88,7 +89,15 @@ export function autopilotSurroundings(
     } else if (path.distanceM > 0) {
       const lineM = Math.min(halfLengthM + TAIL_GAP_M, path.onRoadM);
       const { segmentId, distM } = at;
-      holds.push({ segmentId, distM: distM - path.dir * lineM, speedMps, cause: 'vehicle' });
+      const parked =
+        speedMps < STANDING_MPS && advance(network, at, AUTOPILOT_STOP_WINDOW_M).blocked;
+      holds.push({
+        segmentId,
+        distM: distM - path.dir * lineM,
+        speedMps,
+        cause: 'vehicle',
+        ...(parked ? { parked } : {}),
+      });
     }
   }
   const giveWay = junctionHold(
