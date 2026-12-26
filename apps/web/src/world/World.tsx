@@ -42,6 +42,7 @@ import {
   stepSteerRide,
   tripProgressM,
   rescueToRoad,
+  startRide,
   OFFROAD_MAX_M,
   standUpSpot,
   STEER_SHOULDER_M,
@@ -354,14 +355,10 @@ class RideSession {
         : undefined;
     const startSegment = wall ? this.segments.get(route.id)! : segment;
     const km = wall ? (wall.fromM + wall.toM) / 2000 : Number(query.get('km') ?? 0);
-    this.state = initSteerRide(content.haGiangNetwork, {
-      distM: Number.isFinite(km) ? Math.max(0, Math.min(startSegment.lengthM, km * 1000)) : 0,
+    this.state = startRide(content.haGiangNetwork, {
       segmentId: startSegment.id,
+      distM: km * 1000,
       dir: query.get('dir') === '-1' ? -1 : 1,
-      odometerM: Number.isFinite(km) ? Math.max(0, Math.min(startSegment.lengthM, km * 1000)) : 0,
-      lateralM: 0,
-      speedMps: 0,
-      leanRad: 0,
     });
     this.sim = new SimSession(
       params,

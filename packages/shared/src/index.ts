@@ -416,6 +416,7 @@ export {
   rescueToRoad,
 } from './ride/steer-ride.ts';
 export type { SteerRideState, SteerRideContext } from './ride/steer-ride.ts';
+export { RIDE_LANE_M, startRide } from './ride/start.ts';
 
 export { applyCliffRescue } from './sim/rescue.ts';
 

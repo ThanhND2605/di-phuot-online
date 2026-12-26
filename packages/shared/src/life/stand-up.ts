@@ -1,11 +1,10 @@
 import type { NetPos } from '../network/position.ts';
 import type { RoadNetwork } from '../network/schema.ts';
 import { obstacleDistanceM } from '../ride/obstacles.ts';
+import { RIDE_LANE_M } from '../ride/start.ts';
 import { HERD_HALF_ALONG_M } from './crossing.ts';
 import { besideRoad } from './pose.ts';
 
-/** Middle of the rider's own half of the road, like the lane of the vehicles. */
-const LANE_M = 1.6;
 /** Half a bike length and a step to walk around it. */
 const CLEAR_M = 1.3;
 const STEP_M = 2;
@@ -31,7 +30,7 @@ export function standUpSpot(
   const road = network.segments.find((segment) => segment.id === at.segmentId);
   if (!road) throw new RangeError(`Unknown segment: ${at.segmentId}`);
   const free = (distM: number): boolean => {
-    const { x, y } = besideRoad(road.points, distM, at.dir * LANE_M);
+    const { x, y } = besideRoad(road.points, distM, at.dir * RIDE_LANE_M);
     return (
       vehicles.every(({ pose, halfWidthM, halfLengthM }) => {
         const { x: vx, y: vy, headingRad } = pose;
@@ -54,5 +53,5 @@ export function standUpSpot(
     distM = found;
     break;
   }
-  return { segmentId: road.id, distM, dir: at.dir, lateralM: LANE_M };
+  return { segmentId: road.id, distM, dir: at.dir, lateralM: RIDE_LANE_M };
 }
