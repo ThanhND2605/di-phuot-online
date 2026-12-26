@@ -5,12 +5,17 @@ import {
   Fog,
   Group,
   HemisphereLight,
+  InstancedMesh,
   MathUtils,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
   RingGeometry,
+  Vector3,
+  type BufferGeometry,
   type Camera,
+  type Material,
   type PerspectiveCamera,
   type Scene,
 } from 'three';
@@ -23,9 +28,13 @@ import {
   type HerdState,
 } from '@phuot/shared';
 import { ActorResources, VillagerModel } from '../cutscene/actor-models';
+import { PAINT } from '../look/paint';
+import { VILLAGE } from '../look/village';
+import { isBikeKind } from '../ride/bike-model';
 import { RiderModel } from '../ride/RiderModel';
 import { goat as goatShape } from '../world/crowd-animals';
 import { LifeBatch, LifeMaterials, restPose } from '../world/life-rig';
+import { createSceneryModel, type SceneryModel } from '../world/scenery-models';
 import { Baker } from './bake';
 import type { MiniSceneModel } from './MiniScene';
 
@@ -123,46 +132,54 @@ export class HerdScene implements MiniSceneModel<HerdFrame> {
   private readonly ring = new RingGeometry(0.86, 1, 40);
   private readonly reach: Mesh<PlaneGeometry, MeshBasicMaterial>;
   private readonly wave: Mesh<RingGeometry, MeshBasicMaterial>;
+  private readonly planted: InstancedMesh<BufferGeometry, Material>[] = [];
   private bikeX = 0;
 
-  constructor(count: number, look: CharacterLook, keepsakes: readonly string[]) {
+  constructor(count: number, look: CharacterLook, keepsakes: readonly string[], bikeId = 'wave') {
     const { resources: r, group } = this;
     const flat = (color: string, z: number, length: number, y: number) => {
       const mesh = r.part(group, this.plane, color, 0, y, z, 90, length, 1);
       mesh.rotation.x = -Math.PI / 2;
     };
-    flat('#a9c37e', -20, 70, -0.02);
-    flat('#8f8c86', depth(HERD_FIELD.roadM / 2), 8, 0);
-    flat('#cbb893', depth(0.7), 0.5, 0.01);
-    flat('#cbb893', depth(9.3), 0.5, 0.01);
+    flat('#a9b46e', -20, 70, -0.02);
+    flat('#b5a377', depth(HERD_FIELD.roadM / 2), 10.4, -0.01);
+    flat('#6d6c80', depth(HERD_FIELD.roadM / 2), 8, 0);
+    // Mặt đường kẻ vạch như ngoài đường thật: hai mép trắng, tim đường vàng đứt quãng.
+    for (const y of [0.85, 9.15]) {
+      flat(VILLAGE.stoneLight, depth(y), 0.36, 0.01);
+      flat(PAINT.cream, depth(y + (y < 5 ? 0.55 : -0.55)), 0.14, 0.012);
+    }
     for (let x = -15; x <= 15; x += 3)
-      r.part(group, r.box, '#f3efe2', x, 0.01, depth(5), 1.5, 0.02, 0.14);
+      r.part(group, r.box, PAINT.saffron, x, 0.01, depth(5), 1.5, 0.02, 0.16);
     // Cọc tiêu trắng đỏ bên kia đường cho ra dáng đường đèo.
     for (let x = -13.5; x <= 13.5; x += 4.5) {
-      r.part(group, r.box, '#fff7ec', x, 0.35, depth(9.7), 0.18, 0.7, 0.18);
-      r.part(group, r.box, '#d9533f', x, 0.62, depth(9.7), 0.19, 0.16, 0.19);
+      r.part(group, r.box, PAINT.cream, x, 0.35, depth(9.8), 0.18, 0.7, 0.18);
+      r.part(group, r.box, PAINT.red, x, 0.66, depth(9.8), 0.2, 0.2, 0.2);
     }
     for (const [x, z, w, h, color] of [
-      [-19, -27, 8, 15, '#8fa58a'],
-      [-9, -33, 7, 19, '#9db0a2'],
-      [1, -30, 6, 13, '#86a07f'],
-      [9, -34, 8, 21, '#9db0a2'],
-      [19, -27, 8, 14, '#8fa58a'],
+      [-19, -27, 8, 15, '#7f8dc0'],
+      [-9, -33, 7, 19, '#97a4cf'],
+      [1, -30, 6, 13, '#8795c6'],
+      [9, -34, 8, 21, '#97a4cf'],
+      [19, -27, 8, 14, '#7f8dc0'],
     ] as const)
       r.part(group, this.cone, color, x, h / 2 - 0.5, z, w, h, w);
-    for (const [x, z] of [
-      [-8.5, -11.5],
-      [-5.6, -14],
-      [6.2, -13.4],
-      [9.4, -11.2],
-      [2.4, -16],
-    ] as const) {
-      r.part(group, r.box, '#8a6248', x, 0.6, z, 0.25, 1.2, 0.25);
-      r.part(group, r.ball, '#7f9f62', x, 1.9, z, 1, 1.1, 1);
-      r.part(group, r.ball, '#93b173', x + 0.5, 1.5, z + 0.3, 0.6, 0.6, 0.6);
-    }
     // Tới đây nhóm chỉ có cảnh tĩnh, gộp hết vào một mesh.
     this.baker.bake(group);
+    this.plant('tree', [
+      [-9.6, -11.8, 0.62],
+      [-6.4, -14.6, 0.7],
+      [-12.6, -14.2, 0.8],
+      [2.6, -16.4, 0.66],
+      [12.4, -12.2, 0.72],
+      [15.6, -15, 0.8],
+    ]);
+    this.plant('shrub', [
+      [-3.4, -11.4, 0.7],
+      [9.6, -10.8, 0.62],
+      [-14.8, -10.6, 0.66],
+    ]);
+    this.plant('house', [[-1.4, -17.5, 0.8]]);
     this.goats = Array.from({ length: count }, (_, index) => new GoatModel(r, this.baker, index));
     for (const goat of this.goats) group.add(goat.group);
     this.flock = new LifeBatch(goatShape(), this.coat, count, false);
@@ -171,6 +188,7 @@ export class HerdScene implements MiniSceneModel<HerdFrame> {
     this.herder.group.position.set(6.6, 0, -9.6);
     this.herder.group.rotation.y = Math.PI - 0.5;
     this.rider = new RiderModel(undefined, look);
+    if (isBikeKind(bikeId)) this.rider.setBike(bikeId);
     this.rider.setKeepsakes(keepsakes);
     this.rider.setPose(null, 'mounted');
     group.add(this.herder.group, this.rider.group);
@@ -183,12 +201,32 @@ export class HerdScene implements MiniSceneModel<HerdFrame> {
     this.wave.rotation.x = -Math.PI / 2;
     const sun = new DirectionalLight('#fff2d6', 2.2);
     sun.position.set(-6, 12, 8);
-    group.add(this.reach, this.wave, new HemisphereLight('#eaf6ff', '#a9b98a', 1.9), sun);
+    group.add(this.reach, this.wave, new HemisphereLight('#eef4ff', '#a9ab9c', 1.9), sun);
+  }
+
+  /** Cây và nhà lấy nguyên từ cảnh ven đường, để trò chơi trông như ở ngay chỗ vừa dừng xe. */
+  private plant(
+    kind: SceneryModel,
+    spots: readonly (readonly [x: number, z: number, size: number])[],
+  ) {
+    const { geometry, material } = createSceneryModel(kind);
+    const mesh = new InstancedMesh(geometry, material, spots.length);
+    const matrix = new Matrix4();
+    for (const [index, [x, z, size]] of spots.entries())
+      mesh.setMatrixAt(
+        index,
+        matrix
+          .makeRotationY(index * 1.9 + 0.3)
+          .scale(new Vector3(size, size, size))
+          .setPosition(x, 0, z),
+      );
+    this.planted.push(mesh);
+    this.group.add(mesh);
   }
 
   prepare(scene: Scene) {
-    scene.background = new Color('#cfe8f2');
-    scene.fog = new Fog('#cfe8f2', 24, 62);
+    scene.background = new Color('#c3dbf0');
+    scene.fog = new Fog('#c3dbf0', 24, 62);
   }
 
   update({ board, elapsedMs }: HerdFrame, camera: Camera, dtS: number) {
@@ -230,6 +268,11 @@ export class HerdScene implements MiniSceneModel<HerdFrame> {
   dispose() {
     this.rider.dispose();
     this.herder.dispose();
+    for (const mesh of this.planted) {
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+      mesh.dispose();
+    }
     this.flock.dispose();
     this.coat.dispose();
     this.reach.material.dispose();

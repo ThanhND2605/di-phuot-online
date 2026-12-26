@@ -31,7 +31,9 @@ import {
 } from '@phuot/shared';
 import { ActorResources, VillagerModel } from '../cutscene/actor-models';
 import type { MiniSceneModel } from './MiniScene';
+import { PAINT } from '../look/paint';
 import { ToonMaterial } from '../look/toon';
+import { VILLAGE } from '../look/village';
 
 export interface BoatFrame {
   board: BoatState;
@@ -62,7 +64,7 @@ function gateRocks(gates: readonly BoatGate[], easy: boolean, roll: () => number
         rocks.push({
           position: new Vector3(edge + side * radius, 0.05, -gate.distM + (roll() - 0.5) * 0.8),
           scale: new Vector3(radius, 0.5 + roll() * 0.7, radius),
-          color: ['#9a9c95', '#85908b', '#aaa79b'][Math.floor(roll() * 3)]!,
+          color: [VILLAGE.stone, VILLAGE.stoneDark, VILLAGE.stoneLight][Math.floor(roll() * 3)]!,
         });
         edge += side * radius * 1.7;
       }
@@ -81,13 +83,13 @@ function canyon(roll: () => number): { walls: Placed[]; bushes: Placed[]; ripple
       walls.push({
         position: new Vector3(side * (9.4 + roll() * 1.4), low * 0.35, -along + roll() * 3),
         scale: new Vector3(3.2 + roll(), low, 3.6 + roll()),
-        color: ['#8d9a92', '#9fa79b', '#7f8f8b'][Math.floor(roll() * 3)]!,
+        color: [VILLAGE.rock, VILLAGE.rockLight, '#9a97b0'][Math.floor(roll() * 3)]!,
       });
       const high = 20 + roll() * 18;
       walls.push({
         position: new Vector3(side * (17 + roll() * 4), high * 0.4, -along + roll() * 4),
         scale: new Vector3(6 + roll() * 2, high, 5.5 + roll() * 2),
-        color: ['#a9b8b4', '#9caea6', '#b5bfb6'][Math.floor(roll() * 3)]!,
+        color: ['#9aa6d2', '#8b98ca', '#aab4da'][Math.floor(roll() * 3)]!,
       });
       for (let i = 0; i < 2; i++) {
         const size = 0.5 + roll() * 0.7;
@@ -98,7 +100,7 @@ function canyon(roll: () => number): { walls: Placed[]; bushes: Placed[]; ripple
             -along - roll() * 5,
           ),
           scale: new Vector3(size, size * 0.8, size),
-          color: ['#7fa268', '#93b173', '#6c9160'][Math.floor(roll() * 3)]!,
+          color: ['#6fa35a', '#8db95f', VILLAGE.pine][Math.floor(roll() * 3)]!,
         });
       }
     }
@@ -161,7 +163,7 @@ export class BoatScene implements MiniSceneModel<BoatFrame> {
     this.place(this.stone, this.solid, gateRocks(gates, easy, roll), true);
     this.place(this.plane, this.foam, ripples, false);
     const length = END_M - START_M + 60;
-    const water = r.part(group, this.plane, '#3fae9b', 0, 0, -(END_M + START_M) / 2, 15, length, 1);
+    const water = r.part(group, this.plane, '#2ba99a', 0, 0, -(END_M + START_M) / 2, 15, length, 1);
     water.rotation.x = -Math.PI / 2;
 
     // Hai dải vàng chỉ khe nước sắp tới; chữ trên bảng nói cùng một điều.
@@ -173,25 +175,26 @@ export class BoatScene implements MiniSceneModel<BoatFrame> {
       group.add(strip);
     }
 
-    const wood = '#a8703c';
+    const wood = '#a8683a';
     r.part(boat, r.ball, wood, 0, 0.2, 0, HULL_HALF_M, 0.34, 1.95);
-    r.part(boat, r.box, '#d9b679', 0, 0.42, 0, 0.66, 0.06, 2.5);
-    for (const side of [-1, 1]) r.part(boat, r.box, '#8a5a2c', side * 0.4, 0.5, 0, 0.09, 0.16, 2.5);
-    for (const z of [-0.55, 0.85]) r.part(boat, r.box, '#8a5a2c', 0, 0.56, z, 0.72, 0.08, 0.28);
-    r.part(boat, r.box, '#d9533f', 0, 0.62, -1.75, 0.1, 0.34, 0.1);
+    r.part(boat, r.box, '#d9a35c', 0, 0.42, 0, 0.66, 0.06, 2.5);
+    for (const side of [-1, 1])
+      r.part(boat, r.box, PAINT.wood, side * 0.4, 0.5, 0, 0.09, 0.16, 2.5);
+    for (const z of [-0.55, 0.85]) r.part(boat, r.box, PAINT.wood, 0, 0.56, z, 0.72, 0.08, 0.28);
+    r.part(boat, r.box, PAINT.red, 0, 0.62, -1.75, 0.1, 0.34, 0.1);
     this.player = new VillagerModel(r, 'rider', look, keepsakes);
     this.player.group.position.set(0, 0.2, -0.45);
     this.player.group.scale.setScalar(0.78);
     this.boatman = new VillagerModel(r, 'tay-plain');
     this.boatman.group.position.set(0, 0.2, 0.95);
     this.boatman.group.scale.setScalar(0.74);
-    r.part(this.paddle, r.box, '#d9b679', 0, -0.1, 0, 0.06, 1.5, 0.06);
-    r.part(this.paddle, r.box, '#c97f6b', 0, -0.85, 0, 0.2, 0.42, 0.05);
+    r.part(this.paddle, r.box, '#d9a35c', 0, -0.1, 0, 0.06, 1.5, 0.06);
+    r.part(this.paddle, r.box, '#e4573d', 0, -0.85, 0, 0.2, 0.42, 0.05);
     this.paddle.position.set(0.5, 1.05, -0.8);
     boat.add(this.player.group, this.boatman.group, this.paddle);
     const sun = new DirectionalLight('#fff0d0', 2.3);
     sun.position.set(6, 16, 9);
-    group.add(boat, new HemisphereLight('#e9f7ff', '#6d8f82', 1.8), sun);
+    group.add(boat, new HemisphereLight('#eef4ff', '#8a94a8', 1.9), sun);
   }
 
   private place(
@@ -215,8 +218,8 @@ export class BoatScene implements MiniSceneModel<BoatFrame> {
   }
 
   prepare(scene: Scene) {
-    scene.background = new Color('#d8edf0');
-    scene.fog = new Fog('#d8edf0', 28, 105);
+    scene.background = new Color('#c3dbf0');
+    scene.fog = new Fog('#c3dbf0', 28, 105);
   }
 
   update({ board, elapsedMs }: BoatFrame, camera: Camera, dtS: number) {
