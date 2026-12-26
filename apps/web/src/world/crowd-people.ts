@@ -50,7 +50,11 @@ const SHADED = '#c9c3d2';
 const CANE = '#d9a35c';
 
 /** Open body of revolution: ends that nobody sees get no lid. */
-function shell(profile: readonly LatheStation[], segments: number, depth = 1): BufferGeometry {
+export function shell(
+  profile: readonly LatheStation[],
+  segments: number,
+  depth = 1,
+): BufferGeometry {
   return loft(
     profile.map(([y, radius, radiusZ = radius * depth, z = 0]) =>
       ring(vec(0, y, z), X_AXIS, Z_AXIS, radius, radiusZ, { segments }),
@@ -69,7 +73,7 @@ interface Hood {
   rows?: number;
 }
 /** Shell over the head: hair, scarf or cap. */
-function hood({ a, b, c, edge, around = 12, rows = 3 }: Hood): BufferGeometry {
+export function hood({ a, b, c, edge, around = 12, rows = 3 }: Hood): BufferGeometry {
   const position = [0, b, 0];
   const index: number[] = [];
   for (let i = 1; i <= rows; i++)
@@ -93,7 +97,8 @@ function hood({ a, b, c, edge, around = 12, rows = 3 }: Hood): BufferGeometry {
   geometry.setAttribute('position', new Float32BufferAttribute(position, 3));
   return facing(geometry, index, vec(0, 0, 0), true);
 }
-const shortHair = (deg: number) => mix(50, 112, smooth(38, 100, deg)) + 34 * smooth(105, 160, deg);
+export const shortHair = (deg: number) =>
+  mix(50, 112, smooth(38, 100, deg)) + 34 * smooth(105, 160, deg);
 const longHair = (deg: number) => mix(50, 128, smooth(38, 100, deg)) + 18 * smooth(110, 165, deg);
 /** What a scarf leaves free; a whole head of hair would poke through its coarse shell. */
 const fringe = (deg: number) => mix(50, 24, smooth(40, 100, deg));
@@ -107,14 +112,14 @@ function hair(f: Figure, put: OnHead, paint: string = PAINT.hair) {
 }
 
 /** Puts shapes built round the skull of the near model onto a head at the given height. */
-type OnHead = (geometry: BufferGeometry) => BufferGeometry;
-const onHead =
+export type OnHead = (geometry: BufferGeometry) => BufferGeometry;
+export const onHead =
   (y: number, z = 0, size = 0.86): OnHead =>
   (geometry) =>
     geometry.scale(size, size, size).translate(0, y, z);
 
 /** A smiling face; the open mouth reads from much further away than a line. */
-function face(f: Figure, put: OnHead) {
+export function face(f: Figure, put: OnHead) {
   // The back of the skull is always covered.
   const front = new SphereGeometry(1, 9, 6, -0.75 * Math.PI, 1.5 * Math.PI).rotateY(-Math.PI / 2);
   const position = front.getAttribute('position');
@@ -161,9 +166,9 @@ function legs(f: Figure, trousers: string) {
     shoe(f, x, -0.045);
   }
 }
-function shoe(f: Figure, x: number, z: number) {
+export function shoe(f: Figure, x: number, z: number, soleM = 0) {
   const step = (y: number, a: number, c: number) =>
-    ring(vec(x, y, z), X_AXIS, Z_AXIS, a, c, { segments: 7, power: 2.4 });
+    ring(vec(x, soleM + y, z), X_AXIS, Z_AXIS, a, c, { segments: 7, power: 2.4 });
   f.add(loft([step(0.04, 0.098, 0.158), step(0.13, 0.08, 0.125)], { capStart: false }), PAINT.ink);
   f.add(loft([step(0, 0.1, 0.16), step(0.045, 0.104, 0.165)], { capStart: false }), PAINT.cream);
 }
