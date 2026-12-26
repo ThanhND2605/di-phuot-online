@@ -9,6 +9,7 @@ import {
   type CharacterLook,
 } from '@phuot/shared';
 import { RiderModel } from '../ride/RiderModel';
+import { toonUniforms } from '../look/toon';
 
 type PreviewProps = {
   look: CharacterLook;
@@ -27,6 +28,7 @@ function Figure({
   y = 0,
 }: PreviewProps & { spin?: boolean; x?: number; y?: number }) {
   const root = useRef<Group>(null);
+  const model = useRef<RiderModel | null>(null);
   useEffect(() => {
     const parent = root.current;
     if (!parent) return;
@@ -35,13 +37,18 @@ function Figure({
     rider.setPose(mounted || keepsakes?.length ? null : 'chu-v', mounted ? 'mounted' : 'standing');
     rider.group.position.set(mounted ? 0 : -0.45, -1.2, 0);
     parent.add(rider.group);
+    model.current = rider;
     return () => {
+      model.current = null;
       parent.remove(rider.group);
       rider.dispose();
     };
   }, [look, mounted, keepsakes]);
-  useFrame((_, dt) => {
-    if (spin && root.current) root.current.rotation.y += Math.min(dt, 0.05) * 0.35;
+  useFrame(({ clock }, dt) => {
+    if (!spin || !root.current) return;
+    root.current.rotation.y += Math.min(dt, 0.05) * 0.35;
+    toonUniforms.uTime.value = clock.elapsedTime;
+    model.current?.animateTravel(0, clock.elapsedTime);
   });
   return (
     <group

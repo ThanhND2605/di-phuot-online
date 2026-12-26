@@ -46,7 +46,7 @@ export function withFineness<T>(value: number, build: () => T): T {
     fineness = before;
   }
 }
-const divide = (count: number, least = 6): number =>
+export const divide = (count: number, least = 6): number =>
   fineness === 1 ? count : Math.max(Math.min(least, count), Math.round(count * fineness));
 
 /** Catmull-Rom through hand-placed stations, so a few of them give a smooth body. */
@@ -170,7 +170,7 @@ const centerOf = (points: Ring): Vector3 =>
 
 /** Rounds off both ends of a row of rings by the given bulge in metres. */
 export function domed(rings: readonly Ring[], start = 0, end = start, steps = 4): Ring[] {
-  const count = divide(steps, 2);
+  const count = divide(steps, 1);
   const dome = (points: Ring, next: Ring, bulge: number): Ring[] => {
     const center = centerOf(points);
     const out = center.clone().sub(centerOf(next)).normalize();
@@ -401,6 +401,68 @@ export const oval = (a: number, b: number, points = 20, turn = 0): Outline => {
   });
 };
 
+/** Open surface through rows of points, facing away from the given middle. */
+export function sheet(rows: readonly (readonly Vector3[])[], middle: Vector3): BufferGeometry {
+  const width = rows[0]!.length;
+  const index: number[] = [];
+  for (let i = 0; i < rows.length - 1; i++)
+    for (let j = 0; j < width - 1; j++) {
+      const a = i * width + j;
+      index.push(a, a + width, a + 1, a + 1, a + width, a + width + 1);
+    }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute(
+    'position',
+    new Float32BufferAttribute(
+      rows.flat().flatMap((p) => [p.x, p.y, p.z]),
+      3,
+    ),
+  );
+  return facing(geometry, index, middle, true);
+}
+
+/** Orders the triangles so that the surface looks away from the middle, or towards it. */
+export function facing(
+  geometry: BufferGeometry,
+  index: number[],
+  middle: Vector3,
+  outwards: boolean,
+): BufferGeometry {
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  const [position, normal] = [geometry.getAttribute('position'), geometry.getAttribute('normal')];
+  const [p, n] = [new Vector3(), new Vector3()];
+  let sum = 0;
+  for (let i = 0; i < position.count; i++)
+    sum += p.fromBufferAttribute(position, i).sub(middle).dot(n.fromBufferAttribute(normal, i));
+  if (sum > 0 !== outwards) {
+    flip(index);
+    geometry.setIndex(index);
+    geometry.computeVertexNormals();
+  }
+  return geometry;
+}
+
+/** Gives a thin sheet a second face, so that it needs no double-sided material. */
+export function backed(source: BufferGeometry): BufferGeometry {
+  const [position, normal] = [source.getAttribute('position'), source.getAttribute('normal')];
+  const front = Array.from(source.index?.array ?? []);
+  const back = front.map((vertex) => vertex + position.count);
+  flip(back);
+  const geometry = new BufferGeometry();
+  geometry.setAttribute(
+    'position',
+    new Float32BufferAttribute([...position.array, ...position.array], 3),
+  );
+  geometry.setAttribute(
+    'normal',
+    new Float32BufferAttribute([...normal.array, ...Array.from(normal.array, (n) => -n)], 3),
+  );
+  geometry.setIndex([...front, ...back]);
+  source.dispose();
+  return geometry;
+}
+
 /** Patch laid over a curved front: surface(x, y) gives the z it lies on, facing -Z. */
 export function decal(
   cx: number,
@@ -466,13 +528,15 @@ export const between = (geometry: BufferGeometry, a: Vector3, b: Vector3): Buffe
     spin: new Quaternion().setFromUnitVectors(Y_AXIS, b.clone().sub(a).normalize()),
   });
 
-export type Paint = string | ((x: number, y: number, z: number) => string);
+export type Paint = string | ((x: number, y: number, z: number, vertex: number) => string);
 export type BoneWeights = readonly (readonly [bone: number, weight: number])[];
 export interface SculptOptions {
   /** Above 0: a lamp that brightens at night. Below 0: skin, warm on its shaded side. */
   glow?: number;
   bone?: number;
   weights?: (x: number, y: number, z: number) => BoneWeights;
+  /** Loose cloth for the wind: which kind, and how far each vertex is from the fixed edge. */
+  cloth?: { kind: number; along: readonly number[] };
 }
 
 /** Merges shapes into one geometry with colours at the vertices: one draw call per figure. */
@@ -483,6 +547,7 @@ export class Sculpt {
   private readonly glow: number[] = [];
   private readonly skinIndex: number[] = [];
   private readonly skinWeight: number[] = [];
+  private readonly cloth: number[] = [];
   private readonly index: number[] = [];
   private bone = 0;
 
@@ -511,9 +576,10 @@ export class Sculpt {
       const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
       this.position.push(x, y, z);
       this.normal.push(normal.getX(i), normal.getY(i), normal.getZ(i));
-      if (typeof paint !== 'string') color.set(paint(x, y, z));
+      if (typeof paint !== 'string') color.set(paint(x, y, z, i));
       this.color.push(color.r, color.g, color.b);
       this.glow.push(options.glow ?? 0);
+      this.cloth.push(options.cloth?.kind ?? 0, options.cloth?.along[i] ?? 0);
       const weights = options.weights?.(x, y, z) ?? fixed;
       for (let k = 0; k < 4; k++) {
         this.skinIndex.push(weights[k]?.[0] ?? 0);
@@ -533,6 +599,8 @@ export class Sculpt {
     geometry.setAttribute('normal', new Float32BufferAttribute(this.normal, 3));
     geometry.setAttribute('color', new Float32BufferAttribute(this.color, 3));
     geometry.setAttribute('glow', new Float32BufferAttribute(this.glow, 1));
+    if (this.cloth.some((value) => value !== 0))
+      geometry.setAttribute('cloth', new Float32BufferAttribute(this.cloth, 2));
     if (skinned) {
       geometry.setAttribute('skinIndex', new Uint16BufferAttribute(this.skinIndex, 4));
       geometry.setAttribute('skinWeight', new Float32BufferAttribute(this.skinWeight, 4));
@@ -540,4 +608,21 @@ export class Sculpt {
     geometry.setIndex(this.index);
     return geometry;
   }
+}
+
+/**
+ * Rewrites the vertex colours as shares of one base colour. The material then carries the base,
+ * so a dress can be recoloured while its seams and stripes keep their own paint.
+ */
+export function relativeTo(geometry: BufferGeometry, hex: string): BufferGeometry {
+  const color = geometry.getAttribute('color');
+  const base = new Color(hex);
+  for (let i = 0; i < color.count; i++)
+    color.setXYZ(
+      i,
+      color.getX(i) / Math.max(base.r, 0.004),
+      color.getY(i) / Math.max(base.g, 0.004),
+      color.getZ(i) / Math.max(base.b, 0.004),
+    );
+  return geometry;
 }

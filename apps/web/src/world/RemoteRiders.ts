@@ -25,12 +25,12 @@ export function friendColor(friend: { userId: string; look?: CharacterLook }): s
 }
 
 const palettes: readonly RiderPalette[] = [
-  { coral: '#b9a2ef', teal: '#94d9cc', yellow: '#ffe5a1' },
-  { coral: '#f5b5ce', teal: '#a6ccef', yellow: '#fff0b5' },
-  { coral: '#a5d9c2', teal: '#c6b4ed', yellow: '#ffd3aa' },
-  { coral: '#a9c9f3', teal: '#f3bca4', yellow: '#e5e9a3' },
-  { coral: '#f2d294', teal: '#b2c7f0', yellow: '#efbfd8' },
-  { coral: '#d4b6e6', teal: '#b9dfac', yellow: '#f7c3a8' },
+  { coral: '#8b70cc', teal: '#3fb6a2', yellow: '#ffd050' },
+  { coral: '#e76a98', teal: '#6f8fd0', yellow: '#7cc98f' },
+  { coral: '#3f9e78', teal: '#a58bda', yellow: '#ffae84' },
+  { coral: '#4f77c8', teal: '#ff8f72', yellow: '#ffc53d' },
+  { coral: '#e3a02b', teal: '#6f8fd0', yellow: '#68aacb' },
+  { coral: '#b05ca4', teal: '#7cc98f', yellow: '#f7b267' },
 ];
 
 export function paletteFor(userId: string): RiderPalette {
@@ -38,6 +38,9 @@ export function paletteFor(userId: string): RiderPalette {
   for (let i = 0; i < userId.length; i++) hash = (Math.imul(hash, 31) + userId.charCodeAt(i)) | 0;
   return palettes[(hash >>> 0) % palettes.length]!;
 }
+
+// Up to nine friends ride along, mostly some way off.
+const FRIEND_FINENESS = 0.35;
 
 /** Optional network metadata keeps legacy broadcast motions compatible. */
 export type NetworkMotion = RideMotion & Partial<Pick<NetPos, 'segmentId' | 'dir'>>;
@@ -90,7 +93,7 @@ class FriendModel {
 
   constructor(friend: FriendRide) {
     const palette = paletteFor(friend.userId);
-    this.rider = new RiderModel(palette, friendLook(friend));
+    this.rider = new RiderModel(palette, friendLook(friend), { fineness: FRIEND_FINENESS });
     this.labelColor = palette.coral;
     this.canvas.width = 512;
     this.canvas.height = 192;
@@ -107,7 +110,7 @@ class FriendModel {
     );
     // Anchor the bottom above the helmet so distance compensation never covers the rider.
     this.label.center.set(0.5, 0);
-    this.label.position.y = 2.9;
+    this.label.position.y = 3;
     this.label.renderOrder = 100;
     this.rider.group.add(this.label);
     this.rename(friend.nickname);
