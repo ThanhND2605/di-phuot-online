@@ -425,8 +425,8 @@ Người dùng thấy giao diện đổi rõ từ GĐ 2, và mọi màn cũ đư
 
 **GĐ 8: Dừng xe là gặp người**
 
-- [ ] 8.1 Chỗ đứng và dáng của 12 người nhờ việc, khai báo trong `packages/content`.
-- [ ] 8.2 Dựng 12 người ở điểm dừng bằng khung nhân vật đang có.
+- [x] 8.1 Chỗ đứng và dáng của 12 người nhờ việc, khai báo trong `packages/content`.
+- [x] 8.2 Dựng 12 người ở điểm dừng bằng khung nhân vật đang có. Trang phục theo nghề và tuổi, còn chờ người dùng duyệt (mục 11.5).
 - [ ] 8.3 Máy quay hạ ngang tầm mắt; người nói từng câu trong bong bóng; chọn nhận hoặc để lúc khác. Bấm nhanh để bỏ qua.
 - [ ] 8.4 Đưa đồ tận tay khi nhận và khi giao. Các việc khác của điểm dừng thành một hàng nút phía dưới.
 - *Xong khi:* cả 12 nhiệm vụ nhận và trả được qua người; luật và phần thưởng của T34 không đổi.
@@ -468,6 +468,21 @@ Người dùng thấy giao diện đổi rõ từ GĐ 2, và mọi màn cũ đư
 - *Xong khi:* thử ba máy, một người mạng chậm hoặc rời phòng thì vẫn chụp được.
 
 **Kết mỗi giai đoạn:** chạy đủ lệnh kiểm tra và `format:check`, review đối kháng, so ảnh với bản vẽ, viết checklist chơi thử `docs/playtest-t39-<số>.md`. Người dùng chơi thử rồi mới merge.
+
+### 11.3b Thế giới 3D theo kiểu đã duyệt
+
+Người dùng duyệt vòng 1 của bản demo và bảo đưa vào game ngày 2026-12-25 ([ảnh đã duyệt](docs/ui-v2/mo-hinh-3d/)). Phần này đi trước các giai đoạn ở trên, làm trên nhánh `feat/t39-3d-look`.
+
+- [x] Trời vẽ, ánh sáng hai tông, núi đá vôi, biển mây.
+- [x] Đường hai chiều có vạch, bo cua, mép bê tông; cọc tiêu, cột cây số đọc được, cỏ hoa ven đường.
+- [x] Người lái, người ngồi sau, xe số; người trong hoạt cảnh; 8 màu áo đậm hơn.
+- [x] Người đi đường, đàn dê, trâu, chó, gà; 12 người giao nhiệm vụ đứng ở điểm dừng.
+- [x] Nhà, cây, ruộng, hoa, công trình ở điểm dừng và địa danh.
+- [x] Xe máy ngược chiều, xe tải, xe khách; Exciter 150 và XR150 có hình riêng.
+- [x] Chuyến mới xuất phát ở làn bên phải (cách tim đường 1,6 m) thay vì giữa đường. Bản lưu cũ giữ nguyên chỗ đã lưu.
+- [x] Cảnh của hai trò lùa dê và chèo thuyền.
+- [ ] Người dùng chơi thử theo [checklist](docs/playtest-t39-3d.md), xem tốc độ khung hình trên máy thật (máy của Claude không có GPU nên không đo được).
+- Chưa làm: xe của bạn trong nhóm vẫn vẽ là xe số, vì tin nhắn nhóm chưa mang loại xe. Người giao nhiệm vụ luôn đứng ở điểm dừng, kể cả khi việc đã xong; phần này làm cùng 8.3.
 
 ### 11.4 Đối chiếu đủ 20 ý
 
