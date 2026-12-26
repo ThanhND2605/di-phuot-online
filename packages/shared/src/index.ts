@@ -576,6 +576,14 @@ export { parseKeepsakes, KEEPSAKE_KINDS, type Keepsake } from './quest/keepsake.
 export { QuestLogSchema, reconcileQuestLog, parseKeepsakeCollection } from './quest/log.ts';
 
 export { questMapMarks, questTalksAt } from './quest/marks.ts';
+export { parseQuestPeople, type QuestPerson } from './quest/people.ts';
+export {
+  STANDING,
+  standingSpots,
+  type StandingInput,
+  type StandingPerson,
+  type StandingSpot,
+} from './quest/standing.ts';
 export { samePlace } from './quest/logic.ts';
 export type { QuestMapMark } from './quest/types.ts';
 

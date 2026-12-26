@@ -22,21 +22,23 @@ import {
   SAFFRON_BAG,
 } from './body';
 import type { BagPaint, Cloth } from './body';
-import { addBrows, addEars, addFace, addHair, addHeadwear } from './head';
+import { addBrows, addBun, addEars, addFace, addGlasses, addHair, addHeadwear } from './head';
 import type { Headwear } from './head';
 import { createHeadgear } from './headgear';
 import type { Headgear } from './headgear';
-import { HEAD_CENTER, HEIGHT, Skeleton } from './skeleton';
+import { HEAD_CENTER, HEIGHT, SIDES, Skeleton } from './skeleton';
 
 /** What somebody met on the way wears; the player and friends dress by their chosen look. */
 export interface Outfit {
   female: boolean;
   coat: Cloth;
   trousers: string;
-  headwear?: { kind: Headwear; paint?: string };
+  headwear?: { kind: Headwear; paint?: string } | undefined;
+  older?: boolean | undefined;
+  glasses?: boolean | undefined;
   /** Hair of a bare head. */
-  hairId?: CharacterLook['hairId'];
-  basket?: 'corn' | 'flowers';
+  hairId?: CharacterLook['hairId'] | undefined;
+  basket?: 'corn' | 'flowers' | undefined;
 }
 
 export interface PersonOptions {
@@ -163,15 +165,21 @@ export class Person {
         addStraps(figure, CANE_DARK, true);
         addBasket(figure, outfit.basket);
       });
-      const { headwear, hairId } = outfit;
+      const { headwear, hairId, female, older = false } = outfit;
       if (headwear || hairId) {
         const sculpt = new Sculpt();
         if (headwear?.kind !== 'headscarf') addEars(sculpt);
-        if (headwear) addHeadwear(sculpt, headwear.kind, headwear.paint);
+        if (headwear) addHeadwear(sculpt, headwear.kind, headwear.paint, { older, female });
         if (hairId) {
-          addHair(sculpt, { ...DEFAULT_CHARACTER_LOOK, hairId }, false);
-          addBrows(sculpt, outfit.female);
+          // Under a hat the hair lies as flat as under an open helmet.
+          const pressed = headwear !== undefined && headwear.kind !== 'beret';
+          const look = { ...DEFAULT_CHARACTER_LOOK, hairId, helmetId: 'half' } as const;
+          addHair(sculpt, look, pressed);
+          if (hairId === 'twin-buns')
+            for (const side of SIDES) addBun(sculpt, side, pressed, false);
+          addBrows(sculpt, female);
         }
+        if (outfit.glasses) addGlasses(sculpt);
         const mesh = new Mesh(sculpt.build(), new ToonMaterial({ vertexColors: true }));
         mesh.castShadow = mesh.receiveShadow = true;
         this.meshes.push(mesh);

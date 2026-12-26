@@ -2,6 +2,7 @@ import { HAIR_STYLES } from '@phuot/shared';
 import type { CharacterLook } from '@phuot/shared';
 import {
   BufferGeometry,
+  Color,
   Euler,
   Float32BufferAttribute,
   Quaternion,
@@ -12,6 +13,7 @@ import {
 } from 'three';
 import { CLOTH_SHADE, PAINT } from '../look/paint';
 import {
+  backed,
   clamp,
   decal,
   divide,
@@ -272,7 +274,7 @@ export function addEars(sculpt: Sculpt): void {
     );
   }
 }
-export function addBrows(sculpt: Sculpt, female: boolean): void {
+export function addBrows(sculpt: Sculpt, female: boolean, paint: string = PAINT.hair): void {
   for (const side of SIDES) {
     const p = (dx: number, dy: number) => onFace(side * dx, dy, 0.004);
     sculpt.add(
@@ -281,7 +283,7 @@ export function addBrows(sculpt: Sculpt, female: boolean): void {
         female ? [0.006, 0.0095, 0.004] : [0.009, 0.0135, 0.006],
         { segments: 6, steps: 8 },
       ),
-      PAINT.hair,
+      paint,
     );
   }
 }
@@ -785,109 +787,193 @@ export function assertHair(look: CharacterLook): void {
 
 // --- People of the road -----------------------------------------------------------------------
 
-export type Headwear = 'beret' | 'headscarf';
+export type Headwear = 'beret' | 'headscarf' | 'cap' | 'straw-hat';
+const SILVER = '#E9E4DA';
 
-/** Everyday headwear for the people met on the way; it imitates no particular community. */
-export function addHeadwear(sculpt: Sculpt, kind: Headwear, paint?: string): void {
-  if (kind === 'beret') {
-    const silver = '#E9E4DA';
-    addDome(
-      sculpt,
-      {
-        a: SCALP.a * 0.97,
-        b: SCALP.b * 0.97,
-        c: SCALP.c * 0.97,
-        middle: vec(0, 0.01, 0.01),
-        edge: (angle) => {
-          const d = Math.abs(angle) / DEG;
-          return (
-            (d < 95 ? mix(52, 100, smooth(56, 88, d)) : mix(100, 120, smooth(95, 140, d))) * DEG
-          );
-        },
-        rim: 0.03,
-        around: 40,
-        rows: 8,
+/** Short silver hair, bushy brows, moustache and beard of a grandfather. */
+function addGrandfather(sculpt: Sculpt): void {
+  const silver = SILVER;
+  addDome(
+    sculpt,
+    {
+      a: SCALP.a * 0.97,
+      b: SCALP.b * 0.97,
+      c: SCALP.c * 0.97,
+      middle: vec(0, 0.01, 0.01),
+      edge: (angle) => {
+        const d = Math.abs(angle) / DEG;
+        return (d < 95 ? mix(52, 100, smooth(56, 88, d)) : mix(100, 120, smooth(95, 140, d))) * DEG;
       },
-      silver,
-    );
-    const spin = new Quaternion().setFromEuler(new Euler(-0.08, 0, -0.12));
-    const at = vec(0, 0.24, 0.005);
+      rim: 0.03,
+      around: 40,
+      rows: 8,
+    },
+    silver,
+  );
+  for (const side of SIDES) {
+    const p = (dx: number, dy: number, lift = 0.006) => onFace(side * dx, dy, lift);
     sculpt.add(
-      place(
-        lathe(
-          [
-            [0, 0.4],
-            [0.03, 0.418],
-            [0.075, 0.47],
-            [0.13, 0.482],
-            [0.185, 0.41],
-            [0.215, 0.24],
-            [0.222, 0.06],
-          ],
-          { segments: 30, steps: 3, end: 0.004 },
-        ),
-        { at, spin },
-      ),
-      paint ?? '#2E3D6B',
-    );
-    sculpt.add(
-      place(
-        lathe(
-          [
-            [-0.012, 0.402],
-            [0.045, 0.416],
-          ],
-          { segments: 30, steps: 1 },
-        ),
-        { at, spin },
-      ),
-      PAINT.indigo,
-    );
-    sculpt.add(
-      place(ellipsoid(0.03, 0.035, 0.03, 10, 8), {
-        at: vec(0, 0.235, 0).applyQuaternion(spin).add(at),
+      tube([p(0.085, 0.052), p(0.15, 0.078), p(0.218, 0.05)], [0.014, 0.021, 0.01], {
+        segments: 7,
+        steps: 8,
       }),
-      PAINT.indigo,
+      silver,
     );
-    for (const side of SIDES) {
-      const p = (dx: number, dy: number, lift = 0.006) => onFace(side * dx, dy, lift);
-      sculpt.add(
-        tube([p(0.085, 0.052), p(0.15, 0.078), p(0.218, 0.05)], [0.014, 0.021, 0.01], {
-          segments: 7,
-          steps: 8,
-        }),
-        silver,
-      );
-      sculpt.add(
-        tube(
-          [p(0.004, -0.163, 0.02), p(0.055, -0.172, 0.022), p(0.118, -0.205, 0.012)],
-          [0.024, 0.027, 0.008],
-          { segments: 8, steps: 8 },
-        ),
-        silver,
-      );
-      for (const [from, to] of [
-        [p(0.232, -0.045, 0.003), p(0.262, -0.03, 0.003)],
-        [p(0.236, -0.07, 0.003), p(0.268, -0.075, 0.003)],
-      ] as const)
-        sculpt.add(tube([from, to], 0.0055, { segments: 5, steps: 3 }), '#D9A58A');
-    }
     sculpt.add(
-      lock(
-        [vec(0, -0.33, -0.26), vec(0, -0.4, -0.28), vec(0, -0.5, -0.25)],
-        [0.07, 0.066, 0.012],
-        0.7,
-        {
-          segments: 9,
-        },
+      tube(
+        [p(0.004, -0.163, 0.02), p(0.055, -0.172, 0.022), p(0.118, -0.205, 0.012)],
+        [0.024, 0.027, 0.008],
+        { segments: 8, steps: 8 },
       ),
       silver,
     );
-    return;
   }
-  const cloth = paint ?? '#E4573D';
+  sculpt.add(
+    lock(
+      [vec(0, -0.33, -0.26), vec(0, -0.4, -0.28), vec(0, -0.5, -0.25)],
+      [0.07, 0.066, 0.012],
+      0.7,
+      {
+        segments: 9,
+      },
+    ),
+    silver,
+  );
+  addWrinkles(sculpt);
+}
+
+/** Laughter lines beside the eyes. */
+function addWrinkles(sculpt: Sculpt): void {
+  for (const side of SIDES) {
+    const p = (dx: number, dy: number) => onFace(side * dx, dy, 0.003);
+    for (const [from, to] of [
+      [p(0.232, -0.045), p(0.262, -0.03)],
+      [p(0.236, -0.07), p(0.268, -0.075)],
+    ] as const)
+      sculpt.add(tube([from, to], 0.0055, { segments: 5, steps: 3 }), '#D9A58A');
+  }
+}
+
+function addBeret(sculpt: Sculpt, paint: string): void {
+  const spin = new Quaternion().setFromEuler(new Euler(-0.08, 0, -0.12));
+  const at = vec(0, 0.24, 0.005);
+  sculpt.add(
+    place(
+      lathe(
+        [
+          [0, 0.4],
+          [0.03, 0.418],
+          [0.075, 0.47],
+          [0.13, 0.482],
+          [0.185, 0.41],
+          [0.215, 0.24],
+          [0.222, 0.06],
+        ],
+        { segments: 30, steps: 3, end: 0.004 },
+      ),
+      { at, spin },
+    ),
+    paint,
+  );
+  sculpt.add(
+    place(
+      lathe(
+        [
+          [-0.012, 0.402],
+          [0.045, 0.416],
+        ],
+        { segments: 30, steps: 1 },
+      ),
+      { at, spin },
+    ),
+    PAINT.indigo,
+  );
+  sculpt.add(
+    place(ellipsoid(0.03, 0.035, 0.03, 10, 8), {
+      at: vec(0, 0.235, 0).applyQuaternion(spin).add(at),
+    }),
+    PAINT.indigo,
+  );
+}
+
+/** Peaked cap of postmen and photographers. */
+function addCap(sculpt: Sculpt, paint: string): void {
+  addDome(
+    sculpt,
+    {
+      a: 0.452,
+      b: 0.4,
+      c: 0.45,
+      middle: vec(0, 0.06, 0.012),
+      edge: (angle) => (77 + 8 * smooth(60, 150, Math.abs(angle) / DEG)) * DEG,
+      rim: 0.03,
+      around: 44,
+    },
+    paint,
+    PAINT.ink,
+  );
+  const rows = Array.from({ length: 4 }, (_, i) => {
+    const out = i / 3;
+    return Array.from({ length: 13 }, (_unused, j) => {
+      const angle = ((j / 12) * 2 - 1) * 1.02;
+      const reach = 0.44 + 0.2 * out * Math.cos(angle * 1.35);
+      return vec(
+        Math.sin(angle) * reach,
+        0.15 + 0.055 * Math.cos(angle * 1.5) - 0.085 * out,
+        0.012 - Math.cos(angle) * reach,
+      );
+    });
+  });
+  sculpt.add(backed(sheet(rows, vec(0, -1, -0.4))), PAINT.ink);
+  sculpt.add(
+    place(ellipsoid(0.036, 0.022, 0.036, 10, 6), { at: [0, 0.462, 0.012] }),
+    PAINT.saffron,
+  );
+}
+
+/** Conical leaf hat with a ribbon under the chin. */
+function addStrawHat(sculpt: Sculpt, ribbon: string): void {
+  sculpt.add(
+    lathe(
+      [
+        [0.105, 0.6],
+        [0.122, 0.622],
+        [0.15, 0.6],
+        [0.36, 0.33],
+        [0.56, 0.05],
+        [0.585, 0.012],
+      ],
+      { segments: 36, steps: 2 },
+    ),
+    '#F6D98F',
+  );
+  for (const [y, r] of [
+    [0.205, 0.533],
+    [0.33, 0.372],
+    [0.45, 0.21],
+  ] as const)
+    sculpt.add(
+      place(torus(r, 0.009, 5, 32), { at: [0, y, 0], turn: [Math.PI / 2, 0, 0] }),
+      '#DDB768',
+    );
+  for (const side of SIDES)
+    sculpt.add(
+      tube(
+        [
+          vec(side * 0.4, 0.12, -0.03),
+          vec(side * 0.385, -0.16, -0.06),
+          vec(side * 0.05, -0.41, -0.17),
+        ],
+        0.016,
+        { segments: 6, steps: 10 },
+      ),
+      ribbon,
+    );
+}
+
+function addHeadscarf(sculpt: Sculpt, cloth: string, older: boolean): void {
   const edgePaint = '#FFD98A';
-  addBrows(sculpt, true);
+  addBrows(sculpt, true, older ? SILVER : HAIR);
   for (const [x0, x1, y0, y1, w] of [
     [-0.02, -0.27, 0.262, 0.075, 0.075],
     [0.03, 0.25, 0.262, 0.1, 0.066],
@@ -903,7 +989,7 @@ export function addHeadwear(sculpt: Sculpt, kind: Headwear, paint?: string): voi
         [w * 0.8, w, w * 0.4],
         0.34,
       ),
-      HAIR,
+      older ? SILVER : HAIR,
     );
   }
   addDome(
@@ -923,7 +1009,7 @@ export function addHeadwear(sculpt: Sculpt, kind: Headwear, paint?: string): voi
     },
     cloth,
     edgePaint,
-    '#A93A2A',
+    `#${new Color(cloth).multiplyScalar(0.5).getHexString()}`,
   );
   for (const side of SIDES)
     sculpt.add(
@@ -939,4 +1025,60 @@ export function addHeadwear(sculpt: Sculpt, kind: Headwear, paint?: string): voi
       cloth,
     );
   sculpt.add(place(ellipsoid(0.045, 0.04, 0.04, 10, 8), { at: [0, -0.375, -0.29] }), edgePaint);
+}
+
+/** Everyday headwear for the people met on the way; it imitates no particular community. */
+export function addHeadwear(
+  sculpt: Sculpt,
+  kind: Headwear,
+  paint: string | undefined,
+  { older = false, female = false }: { older?: boolean; female?: boolean } = {},
+): void {
+  if (older && !female) addGrandfather(sculpt);
+  else if (older) addWrinkles(sculpt);
+  if (kind === 'beret') addBeret(sculpt, paint ?? '#2E3D6B');
+  else if (kind === 'cap') addCap(sculpt, paint ?? '#34406E');
+  else if (kind === 'straw-hat') addStrawHat(sculpt, paint ?? '#E4573D');
+  else addHeadscarf(sculpt, paint ?? '#E4573D', older);
+}
+
+/** Round glasses resting on the ears. */
+export function addGlasses(sculpt: Sculpt): void {
+  const [x, y, r] = [0.155, -0.075, 0.1] as const;
+  for (const side of SIDES) {
+    const rim = Array.from({ length: 14 }, (_, i) => {
+      const angle = (i / 14) * Math.PI * 2;
+      const [px, py] = [side * x + Math.cos(angle) * r, y + Math.sin(angle) * r];
+      return vec(px, py, faceZ(side * x * 0.9, y) - 0.03 + 0.055 * Math.max(0, side * px - x));
+    });
+    sculpt.add(tube(rim, 0.0125, { closed: true, segments: 6, steps: 26 }), PAINT.ink);
+    sculpt.add(
+      tube(
+        [
+          vec(side * (x + r), y + 0.01, faceZ(side * x * 0.9, y) - 0.022),
+          vec(side * 0.36, y + 0.02, -0.17),
+          vec(side * 0.415, y + 0.02, 0.0),
+        ],
+        0.011,
+        { segments: 5, steps: 6 },
+      ),
+      PAINT.ink,
+    );
+  }
+  const bridge = faceZ(0, y) - 0.028;
+  sculpt.add(
+    tube(
+      [
+        vec(-x + r, y + 0.015, bridge),
+        vec(0, y + 0.03, bridge - 0.008),
+        vec(x - r, y + 0.015, bridge),
+      ],
+      0.011,
+      {
+        segments: 5,
+        steps: 5,
+      },
+    ),
+    PAINT.ink,
+  );
 }

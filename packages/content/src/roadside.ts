@@ -1,8 +1,9 @@
-import { createGuardRailLookup, createRoadside } from '@phuot/shared';
+import { createGuardRailLookup, createRoadside, STANDING } from '@phuot/shared';
 import type { Obstacle, Roadside, RoadSign } from '@phuot/shared';
 import { haGiangGuardRails } from './guardrails.ts';
 import type { HaGiangSites } from './life.ts';
 import { haGiangNetwork } from './network.ts';
+import { haGiangQuestSpots } from './quest-people.ts';
 
 const lengthOf = (segmentId: string): number => {
   const segment = haGiangNetwork.segments.find((entry) => entry.id === segmentId);
@@ -107,6 +108,7 @@ export function haGiangRoadside(sites: HaGiangSites): Roadside {
           radiusM: 0.5,
         })),
         ...sites.landmarks,
+        ...haGiangQuestSpots(sites).map(({ x, y }) => ({ x, y, radiusM: 2 * STANDING.radiusM })),
       ],
     });
     built.set(sites, roadside);

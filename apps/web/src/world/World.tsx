@@ -9,6 +9,7 @@ import { useCharacterStore } from '../state/character-store';
 import { haGiangRoadside, seasonById } from '@phuot/content';
 import { FlowerLayer } from './FlowerLayer';
 import { LifeLayer } from './LifeLayer';
+import { QuestPeopleLayer } from './QuestPeopleLayer';
 import { RoadsideLayer } from './RoadsideLayer';
 import { TrafficLayer } from './TrafficLayer';
 import type { ActiveVehicle } from './TrafficLayer';
@@ -121,6 +122,7 @@ type Stats = WorldStats & {
   lifeWaving: number;
   lifeDodging: number;
   lifeGreeting: string;
+  questPeople: number;
   herdPhase: string;
   traffic: number;
   trafficKinds: string;
@@ -874,6 +876,7 @@ class WorldRuntime {
   readonly flowers = new FlowerLayer();
   readonly roadside: RoadsideLayer;
   readonly life: LifeLayer | undefined;
+  readonly questPeople: QuestPeopleLayer | undefined;
   readonly traffic: TrafficLayer | undefined;
   readonly water: WaterLayer;
   readonly guardRails: GuardRailLayer;
@@ -1022,6 +1025,8 @@ class WorldRuntime {
     if (this.ride) {
       this.life = new LifeLayer(this.network, Number.isSafeInteger(seed) ? seed : 1, sites);
       scene.add(this.life.group);
+      this.questPeople = new QuestPeopleLayer(sites);
+      scene.add(this.questPeople.group);
       this.traffic = new TrafficLayer(this.network, Number.isSafeInteger(seed) ? seed : 1);
       scene.add(this.traffic.group);
       const { life, traffic } = this;
@@ -1108,6 +1113,11 @@ class WorldRuntime {
       terrain: this.terrain,
     });
     traffic.show(camera);
+    this.questPeople?.update({
+      ...this.around(ride, dtS),
+      riddenFrom: ride.riddenFrom,
+      terrain: this.terrain,
+    });
   }
 
   recordRender(): void {
@@ -1324,6 +1334,7 @@ class WorldRuntime {
         lifeWaving: life?.waving ?? 0,
         lifeDodging: life?.dodging ?? 0,
         lifeGreeting: life?.greeting ?? '',
+        questPeople: this.questPeople?.count ?? 0,
         herdPhase: life?.herdPhase ?? 'none',
         traffic: traffic?.count ?? 0,
         trafficKinds: traffic?.kinds ?? '',
@@ -1374,6 +1385,8 @@ class WorldRuntime {
     this.flowers.dispose();
     scene.remove(this.roadside.group);
     this.roadside.dispose();
+    if (this.questPeople) scene.remove(this.questPeople.group);
+    this.questPeople?.dispose();
     if (this.life) scene.remove(this.life.group);
     this.life?.dispose();
     if (this.traffic) scene.remove(this.traffic.group);
@@ -1567,6 +1580,7 @@ export function World({ passport }: { passport?: PassportSink }) {
     lifeWaving: 0,
     lifeDodging: 0,
     lifeGreeting: '',
+    questPeople: 0,
     herdPhase: 'none',
     traffic: 0,
     trafficKinds: '',
@@ -1635,6 +1649,7 @@ export function World({ passport }: { passport?: PassportSink }) {
       data-life-waving={stats.lifeWaving}
       data-life-dodging={stats.lifeDodging}
       data-life-greeting={stats.lifeGreeting}
+      data-quest-people={stats.questPeople}
       data-herd-phase={stats.herdPhase}
       data-traffic={stats.traffic}
       data-traffic-kinds={stats.trafficKinds}
