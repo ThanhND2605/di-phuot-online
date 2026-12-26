@@ -24,6 +24,8 @@ import {
 } from '@phuot/shared';
 import { ActorResources, VillagerModel } from '../cutscene/actor-models';
 import { RiderModel } from '../ride/RiderModel';
+import { goat as goatShape } from '../world/crowd-animals';
+import { LifeBatch, LifeMaterials, restPose } from '../world/life-rig';
 import { Baker } from './bake';
 import type { MiniSceneModel } from './MiniScene';
 
@@ -36,50 +38,37 @@ export interface HerdFrame {
 const depth = (y: number) => 1.2 - y;
 const BIKE_Z = 3.5;
 const HONK_MS = 450;
-const coats = ['#fff7ec', '#8a6248', '#e9d3b0', '#4b423e'] as const;
+const coats = ['#fff4e4', '#a5714c', '#eccfa2', '#5d4c4a'] as const;
 
+/** Một con dê: vị trí, dáng và dấu chấm than. Thân dê vẽ chung một lượt trong LifeBatch. */
 class GoatModel {
   readonly group = new Group();
-  private readonly body = new Group();
-  private readonly neck = new Group();
-  private readonly legs: Group[] = [];
+  readonly cloth: Color;
+  readonly pose = restPose();
+  /** Con đầu đàn đeo lục lạc: chính là món quà của người chăn dê. */
+  readonly option: 1 | 2;
   private readonly alarm = new Group();
   private readonly gather: number;
+  private riseM = 0;
 
   constructor(resources: ActorResources, baker: Baker, index: number) {
-    const coat = coats[index % coats.length]!;
-    const p = resources.part.bind(resources);
-    const { ball, box } = resources;
+    this.cloth = new Color(coats[index % coats.length]);
+    this.option = index === 0 ? 1 : 2;
     this.gather = (index % 3) * 0.7;
-    this.group.add(this.body, this.alarm);
-    this.group.scale.setScalar(index % 4 === 3 ? 0.8 : 1.05);
-    p(this.body, ball, coat, 0, 0.66, 0, 0.3, 0.29, 0.5);
-    p(this.body, box, coat, 0, 0.86, 0.5, 0.1, 0.16, 0.09);
-    this.body.add(this.neck);
-    this.neck.position.set(0, 0.78, -0.4);
-    p(this.neck, box, coat, 0, 0.14, -0.06, 0.18, 0.34, 0.2);
-    p(this.neck, ball, coat, 0, 0.36, -0.2, 0.17, 0.17, 0.25);
-    p(this.neck, box, '#e8a79a', 0, 0.31, -0.45, 0.1, 0.06, 0.05);
-    p(this.neck, box, '#f4ead8', 0, 0.16, -0.36, 0.06, 0.14, 0.05);
-    for (const side of [-1, 1]) {
-      p(this.neck, ball, '#303a50', side * 0.13, 0.41, -0.32, 0.035, 0.045, 0.03);
-      p(this.neck, box, '#6d5a48', side * 0.08, 0.56, -0.08, 0.05, 0.24, 0.06).rotation.x = 0.45;
-      p(this.neck, box, coat, side * 0.23, 0.38, -0.13, 0.17, 0.06, 0.09).rotation.z = side * -0.35;
-      for (const front of [-1, 1]) {
-        const leg = new Group();
-        leg.position.set(side * 0.17, 0.5, front * 0.3);
-        p(leg, box, coat, 0, -0.18, 0, 0.1, 0.36, 0.1);
-        p(leg, box, '#4b423e', 0, -0.4, 0, 0.11, 0.1, 0.12);
-        this.body.add(leg);
-        this.legs.push(leg);
-      }
-    }
-    // Lục lạc trên cổ: chính là món quà của người chăn dê.
-    if (index === 0) p(this.neck, ball, '#e3a857', 0, -0.02, -0.22, 0.09, 0.1, 0.09);
-    p(this.alarm, box, '#d9533f', 0, 1.78, 0, 0.13, 0.36, 0.13);
-    p(this.alarm, box, '#d9533f', 0, 1.48, 0, 0.13, 0.13, 0.13);
+    this.group.add(this.alarm);
+    this.group.scale.setScalar(index % 4 === 3 ? 0.95 : 1.25);
+    const p = resources.part.bind(resources);
+    p(this.alarm, resources.box, '#e4573d', 0, 1.78, 0, 0.13, 0.36, 0.13);
+    p(this.alarm, resources.box, '#e4573d', 0, 1.48, 0, 0.13, 0.13, 0.13);
     this.alarm.visible = false;
-    for (const part of [this.body, this.neck, this.alarm, ...this.legs]) baker.bake(part);
+    baker.bake(this.alarm);
+  }
+
+  draw(batch: LifeBatch) {
+    const { group } = this;
+    group.position.y = this.riseM;
+    group.updateMatrix();
+    batch.add(group.matrix, this.pose, this.option, this.cloth, this.cloth);
   }
 
   update(goat: Goat, timeS: number, dtS: number, index: number) {
@@ -110,13 +99,12 @@ class GoatModel {
     this.group.rotation.y += (turn - Math.PI) * (1 - Math.exp(-dtS * 9));
     const phase = timeS * (moving ? 15 : 5) + index;
     const stride = moving ? 0.65 : across ? 0 : 0.18;
-    for (const [i, leg] of this.legs.entries())
-      leg.rotation.x = Math.sin(phase + (i % 3 === 0 ? 0 : Math.PI)) * stride;
-    this.body.position.y = moving ? Math.abs(Math.sin(phase)) * 0.13 : 0;
+    this.pose.legA = Math.sin(phase) * stride;
+    this.pose.legB = -this.pose.legA;
+    this.riseM = moving ? Math.abs(Math.sin(phase)) * 0.13 : 0;
     // Dê gặm cỏ thì cúi đầu từng lúc; dê chạy thì ngẩng.
     const grazing = !moving && Math.sin(timeS * 0.9 + index * 1.7) > -0.2;
-    this.neck.rotation.x +=
-      ((grazing ? -1.15 : 0) - this.neck.rotation.x) * (1 - Math.exp(-dtS * 6));
+    this.pose.headPitch += ((grazing ? -1.15 : 0) - this.pose.headPitch) * (1 - Math.exp(-dtS * 6));
     this.alarm.visible = mode === 'startled';
   }
 }
@@ -126,6 +114,8 @@ export class HerdScene implements MiniSceneModel<HerdFrame> {
   private readonly resources = new ActorResources();
   private readonly baker = new Baker();
   private readonly goats: GoatModel[];
+  private readonly coat = new LifeMaterials();
+  private readonly flock: LifeBatch;
   private readonly rider: RiderModel;
   private readonly herder: VillagerModel;
   private readonly plane = new PlaneGeometry(1, 1);
@@ -175,6 +165,8 @@ export class HerdScene implements MiniSceneModel<HerdFrame> {
     this.baker.bake(group);
     this.goats = Array.from({ length: count }, (_, index) => new GoatModel(r, this.baker, index));
     for (const goat of this.goats) group.add(goat.group);
+    this.flock = new LifeBatch(goatShape(), this.coat, count, false);
+    group.add(this.flock.mesh);
     this.herder = new VillagerModel(r, 'hmong-indigo');
     this.herder.group.position.set(6.6, 0, -9.6);
     this.herder.group.rotation.y = Math.PI - 0.5;
@@ -201,8 +193,13 @@ export class HerdScene implements MiniSceneModel<HerdFrame> {
 
   update({ board, elapsedMs }: HerdFrame, camera: Camera, dtS: number) {
     const timeS = elapsedMs / 1000;
-    for (const [index, goat] of board.goats.entries())
-      this.goats[index]?.update(goat, timeS, dtS, index);
+    this.flock.begin();
+    for (const [index, goat] of board.goats.entries()) {
+      const model = this.goats[index];
+      model?.update(goat, timeS, dtS, index);
+      model?.draw(this.flock);
+    }
+    this.flock.end();
     this.bikeX += (board.bikeX - this.bikeX) * (1 - Math.exp(-dtS * 16));
     this.rider.group.position.set(this.bikeX, 0, BIKE_Z);
     this.rider.group.rotation.y +=
@@ -233,6 +230,8 @@ export class HerdScene implements MiniSceneModel<HerdFrame> {
   dispose() {
     this.rider.dispose();
     this.herder.dispose();
+    this.flock.dispose();
+    this.coat.dispose();
     this.reach.material.dispose();
     this.wave.material.dispose();
     this.plane.dispose();

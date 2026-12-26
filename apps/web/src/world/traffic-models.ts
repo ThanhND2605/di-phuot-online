@@ -1,6 +1,6 @@
 import type { VehicleKind } from '@phuot/shared';
 import type { BufferGeometry } from 'three';
-import { face, Sculpture, type Triple } from './life-models';
+import { face, Sculpture, type Triple } from './traffic-shapes';
 import { JOINT, TINT } from './life-rig';
 
 // Colours of RiderModel and the houses, so the traffic belongs to the same toy box.
