@@ -4,13 +4,14 @@ import type { BufferGeometry } from 'three';
 import { place, roundedBox, Sculpt } from '../look/shapes';
 import { seeded } from '../look/seeded';
 import { ToonMaterial } from '../look/toon';
+import { VILLAGE } from '../look/village';
 
 const COURSE_M = 0.55;
 /** From just inside the asphalt to a step behind the person. */
 const INNER_M = 3.45;
 const OUTER_M = STANDING.lateralM + 1.05;
 const LENGTH_M = 1.9;
-const STONES = ['#B9AE9A', '#A99F8E', '#C4BAA6'] as const;
+const STONES = [VILLAGE.stone, '#B8B6C3', VILLAGE.stoneDark] as const;
 
 /** Stone footing for a place where the ground lies far below the road; the origin is the
  * person's feet, forward is the road. */
@@ -21,7 +22,7 @@ export function createLedge(depthM: number, seed: number): Mesh<BufferGeometry, 
   const middle = (OUTER_M + INNER_M) / 2 - STANDING.lateralM;
   sculpt.add(
     place(roundedBox(LENGTH_M, 0.18, width, 0.04, 1), { at: [0, -0.09, middle] }),
-    '#D3CAB8',
+    VILLAGE.stoneLight,
   );
   const courses = Math.ceil((depthM + 0.3) / COURSE_M);
   for (let i = 0; i < courses; i++) {

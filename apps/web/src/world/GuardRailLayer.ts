@@ -12,11 +12,13 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { guardRailPieces, type GuardRailPiece } from './guard-rail-pieces';
 import { createSurfaceSampler } from './SceneryLayer';
 import type { TerrainStreamer } from './streamers';
+import { PAINT } from '../look/paint';
 import { ToonMaterial } from '../look/toon';
+import { VILLAGE } from '../look/village';
 
-const STONE_COLORS = [new Color('#999286'), new Color('#aaa193')];
-const POST_COLOR = new Color('#f4eee1');
-const CAP_COLOR = new Color('#c74b40');
+const STONE_COLORS = [new Color(VILLAGE.stone), new Color('#b8b6c3')];
+const POST_COLOR = new Color(PAINT.cream);
+const CAP_COLOR = new Color(PAINT.red);
 
 export class GuardRailLayer {
   readonly group = new Group();

@@ -11,19 +11,23 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ActorResources, createProp } from '../../cutscene/actor-models';
 import { ToonMaterial } from '../../look/toon';
+import { VILLAGE, WINDOW_GLOW } from '../../look/village';
 
 export const buildingPalette = {
-  cream: '#fff0cf',
-  mint: '#90c6b0',
-  coral: '#df927b',
-  blue: '#99c8db',
-  stone: '#a59f91',
-  dark: '#526366',
-  earth: '#cfac73',
-  wood: '#906b55',
-  tile: '#777b7c',
-  lantern: '#d95c50',
+  cream: VILLAGE.plaster,
+  mint: '#86C9AC',
+  coral: '#EE7F63',
+  blue: '#74B3DC',
+  stone: VILLAGE.stone,
+  dark: VILLAGE.roof,
+  earth: VILLAGE.wall,
+  earthLow: VILLAGE.wallLow,
+  wood: VILLAGE.frame,
+  tile: VILLAGE.rib,
+  lantern: VILLAGE.lantern,
+  window: VILLAGE.window,
 };
+const LIT = new Color(buildingPalette.window);
 export const buildingProportions = { wallM: 2.2, roofM: 0.42, floorM: 0.18 };
 
 /** Bake colour into vertices so all opaque parts share a Lambert draw call. */
@@ -38,11 +42,14 @@ export function bakeBuilding(group: Group): BufferGeometry {
         ? material.color
         : new Color('white');
     const add = (matrix: Matrix4) => {
-      const geometry = object.geometry.clone().applyMatrix4(matrix).toNonIndexed();
+      const shape = object.geometry.clone().applyMatrix4(matrix);
+      const geometry = shape.index ? shape.toNonIndexed() : shape;
       geometry.deleteAttribute('uv');
       const colors = new Float32Array(geometry.getAttribute('position').count * 3);
       for (let i = 0; i < colors.length; i += 3) color.toArray(colors, i);
       geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+      const glow = new Float32Array(colors.length / 3).fill(color.equals(LIT) ? WINDOW_GLOW : 0);
+      geometry.setAttribute('glow', new Float32BufferAttribute(glow, 1));
       pieces.push(geometry);
     };
     if (object instanceof InstancedMesh) {
@@ -61,6 +68,7 @@ export function bakeBuilding(group: Group): BufferGeometry {
 export class BuildingStyle {
   readonly resources = new ActorResources();
   readonly props: ReturnType<typeof createProp>[] = [];
+  private readonly shapes: BufferGeometry[] = [];
   box(
     group: Group,
     color: string,
@@ -82,7 +90,13 @@ export class BuildingStyle {
     this.props.push(prop);
     return prop.group;
   }
+  /** A shape made for this one building. */
+  shape(group: Group, color: string, geometry: BufferGeometry) {
+    this.shapes.push(geometry);
+    return this.resources.part(group, geometry, color, 0, 0, 0, 1, 1, 1);
+  }
   dispose() {
+    this.shapes.forEach((geometry) => geometry.dispose());
     this.props.forEach((prop) => prop.dispose?.());
     this.resources.dispose();
   }

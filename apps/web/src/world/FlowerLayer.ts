@@ -14,32 +14,31 @@ import type { TerrainStreamer } from './streamers';
 import { createSurfaceSampler, type SceneryLayer } from './SceneryLayer';
 import { ToonMaterial } from '../look/toon';
 
-// Một instance là bảy bông sáu cánh thấp: 42 tam giác, không texture và không bóng đổ.
-// Cụm đủ rộng để mảng vẫn liền ở detail thấp, thay vì chỉ còn vài chấm đơn lẻ.
+// Một instance là mười cụm bông chóp thấp, to nhỏ và đậm nhạt khác nhau: 40 tam giác, không
+// texture và không bóng đổ. Cụm đủ rộng để mảng vẫn liền ở detail thấp.
 function flowerTuft() {
   const positions: number[] = [];
-  for (let flower = 0; flower < 7; flower++) {
-    const angle = (flower * Math.PI) / 3;
-    const x = flower === 6 ? 0 : Math.cos(angle) * 0.8;
-    const z = flower === 6 ? 0 : Math.sin(angle) * 0.8;
-    for (let petal = 0; petal < 6; petal++) {
-      const a = (petal * Math.PI) / 3,
-        b = ((petal + 1) * Math.PI) / 3;
-      positions.push(
-        x,
-        0.12,
-        z,
-        x + Math.cos(b) * 0.56,
-        0,
-        z + Math.sin(b) * 0.56,
-        x + Math.cos(a) * 0.56,
-        0,
-        z + Math.sin(a) * 0.56,
-      );
+  const colors: number[] = [];
+  const tones = [1, 0.78, 1.18, 0.9, 1.06];
+  for (let flower = 0; flower < 10; flower++) {
+    const angle = flower * 2.399963229728653;
+    const out = Math.sqrt((flower + 0.35) / 10) * 1.12;
+    const radius = 0.24 + ((flower * 7) % 5) * 0.045;
+    const [x, z] = [Math.cos(angle) * out, Math.sin(angle) * out];
+    const base = ((flower * 3) % 4) * 0.05;
+    const tone = tones[flower % tones.length]!;
+    for (let side = 0; side < 4; side++) {
+      const a = angle + (side * Math.PI) / 2;
+      const b = a + Math.PI / 2;
+      positions.push(x, base + radius * 0.62, z);
+      positions.push(x + Math.cos(b) * radius, base, z + Math.sin(b) * radius);
+      positions.push(x + Math.cos(a) * radius, base, z + Math.sin(a) * radius);
+      for (let i = 0; i < 9; i++) colors.push(tone);
     }
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(new Float32Array(positions), 3));
+  geometry.setAttribute('color', new BufferAttribute(new Float32Array(colors), 3));
   geometry.computeVertexNormals();
   return geometry;
 }
@@ -51,7 +50,7 @@ export class FlowerLayer {
   readonly group = new Group();
   private tiles = new Map<string, FlowerTile>();
   private geometry = flowerTuft();
-  private material = new ToonMaterial({ color: '#ffffff', flatShading: true });
+  private material = new ToonMaterial({ vertexColors: true, flatShading: true });
   // Cache theo mesh đất: LOD đổi không cần phân bucket tam giác và đặt mảng lại.
   private surfaces = new WeakMap<Mesh, ReturnType<typeof createSurfaceSampler>>();
   private patches = new WeakMap<Mesh, ReturnType<typeof placeFlowers>>();
@@ -133,7 +132,7 @@ export class FlowerLayer {
               z = patch.z + Math.sin(angle) * radius;
             const y = sample(x, -z);
             if (y === undefined) continue;
-            transform.position.set(x, y + 0.3, -z);
+            transform.position.set(x, y + 0.16, -z);
             // Nghiêng cụm theo mặt đất để mép hoa không chìm vào triền dốc.
             const east = sample(x + 1, -z) ?? y,
               west = sample(x - 1, -z) ?? y;
