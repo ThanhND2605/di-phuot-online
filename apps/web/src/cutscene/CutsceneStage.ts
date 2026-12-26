@@ -15,6 +15,7 @@ import {
   ZeroFactor,
 } from 'three';
 import { RiderModel } from '../ride/RiderModel.ts';
+import type { BikeKind } from '../ride/bike-model.ts';
 import { ActorResources, createProp, VillagerModel } from './actor-models.ts';
 import type { StageModel } from './actor-models.ts';
 import { localToWorld, worldHeading } from './local-frame.ts';
@@ -50,8 +51,11 @@ export class CutsceneStage {
   private disposed = false;
   private readonly cutscene: Cutscene;
 
-  constructor(cutscene: Cutscene, frame: PlayerFrame) {
+  private readonly bikeKind: BikeKind;
+
+  constructor(cutscene: Cutscene, frame: PlayerFrame, bikeKind: BikeKind = 'wave') {
     this.cutscene = cutscene;
+    this.bikeKind = bikeKind;
     this.grade.frustumCulled = false;
     this.grade.renderOrder = 1000;
     this.grade.visible = false;
@@ -82,6 +86,7 @@ export class CutsceneStage {
       let model: StageModel;
       if (actor.kind === 'rider') {
         const rider = new RiderModel(undefined, this.character);
+        rider.setBike(this.bikeKind);
         rider.setKeepsakes(useKeepsakeStore.getState().worn);
         this.riders.push(rider);
         const walking = new VillagerModel(
@@ -115,7 +120,7 @@ export class CutsceneStage {
         model =
           actor.kind === 'villager'
             ? new VillagerModel(this.resources, actor.look)
-            : createProp(this.resources, actor.look);
+            : createProp(this.resources, actor.look, this.bikeKind);
       }
       model.group.name = actor.id;
       this.actors.set(actor.id, model);

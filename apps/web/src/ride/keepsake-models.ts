@@ -213,11 +213,15 @@ export class KeepsakeFrames {
       .set(0.07, -0.21, -0.59)
       .applyEuler(this.wristRiding.rotation)
       .negate();
-    if (!bike) return;
-    bike.add(this.tail, this.flank);
+    if (bike) this.mount(bike);
     this.tail.position.set(0, -0.545, 0.601);
     this.flank.scale.set(0.655, 0.8, 0.8);
     this.flank.position.set(0, 0.035, 0.27);
+  }
+
+  /** Moves the stickers over to another bike. */
+  mount(bike: Group): void {
+    bike.add(this.tail, this.flank);
   }
 
   attach(

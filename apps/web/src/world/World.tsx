@@ -72,6 +72,7 @@ import { MiniMapProvider } from '../hud/MiniMap';
 import { Hud, SimTelemetry } from '../hud/Hud';
 import { crashPose } from '../ride/crash-animation';
 import { RiderModel } from '../ride/RiderModel';
+import { isBikeKind } from '../ride/bike-model';
 import { PhotoCamera } from '../ride/PhotoCamera';
 import { ChaseCamera } from '../ride/ChaseCamera';
 import { LookInput } from '../ride/look-around';
@@ -728,6 +729,13 @@ class RideSession {
             ? 'waiting-support'
             : 'walking'
           : this.sim.tandemRole;
+    const bikeId =
+      travel === 'support-ride'
+        ? 'wave'
+        : travel === 'passenger'
+          ? (this.tandemRuntime?.pairBikeId ?? 'wave')
+          : this.sim.bikeId;
+    this.model.setBike(isBikeKind(bikeId) ? bikeId : 'wave');
     this.model.setTravelPose(
       travel,
       useCharacterStore.getState().look,
@@ -779,12 +787,16 @@ class RideSession {
     if (active) {
       if (!this.cutsceneStage || this.stagedCutscene !== active.definition) {
         this.cutsceneStage?.dispose();
-        this.cutsceneStage = new CutsceneStage(active.definition, {
-          x: this.state.x,
-          y: this.state.y,
-          elevM: this.model.group.position.y,
-          headingRad: this.state.headingRad,
-        });
+        this.cutsceneStage = new CutsceneStage(
+          active.definition,
+          {
+            x: this.state.x,
+            y: this.state.y,
+            elevM: this.model.group.position.y,
+            headingRad: this.state.headingRad,
+          },
+          this.model.bikeId,
+        );
         this.stagedCutscene = active.definition;
         this.scene.add(this.cutsceneStage.group);
       }

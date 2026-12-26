@@ -11,7 +11,7 @@ import type { RideState, RouteSample } from '@phuot/shared';
 import { Color, Group } from 'three';
 import { clamp, smooth } from '../look/shapes';
 import { Person } from '../people/person';
-import { BIKE_SEATS, BikeModel } from './bike-model';
+import { BIKE_SEATS, BikeModel, type BikeKind } from './bike-model';
 
 export interface RiderPalette {
   /** Bodywork of the bike. */
@@ -65,7 +65,9 @@ export class RiderModel {
   private readonly lean = new Group();
   private readonly riderRoot = new Group();
   private readonly tumble = new Group();
-  private readonly bike?: BikeModel;
+  private bike?: BikeModel;
+  private bikeKind: BikeKind = 'wave';
+  private readonly palette?: RiderPalette;
   private readonly person: Person;
   private readonly frames: KeepsakeFrames;
   private readonly options: RiderOptions;
@@ -135,17 +137,9 @@ export class RiderModel {
     options: RiderOptions = {},
   ) {
     this.options = options;
+    this.palette = palette;
     const { fineness = PLAYER_FINENESS, bike = true } = options;
-    if (bike) {
-      this.bike = new BikeModel({
-        fineness,
-        ...(palette && {
-          main: palette.coral,
-          dark: `#${new Color(palette.coral).multiplyScalar(0.62).getHexString()}`,
-        }),
-      });
-      this.lean.add(this.bike.group);
-    }
+    if (bike) this.bike = this.buildBike();
     this.person = new Person({ fineness, bag: palette?.yellow });
     this.frames = new KeepsakeFrames(this.person, this.bike?.group);
     this.group.add(this.lean, this.riderRoot);
@@ -157,6 +151,32 @@ export class RiderModel {
     this.tumble.add(mount);
     mount.add(this.person.group);
     this.setLook(look);
+  }
+
+  private buildBike(): BikeModel {
+    const { fineness = PLAYER_FINENESS } = this.options;
+    const main = this.palette?.coral;
+    const bike = new BikeModel({
+      kind: this.bikeKind,
+      fineness,
+      ...(main && { main, dark: `#${new Color(main).multiplyScalar(0.62).getHexString()}` }),
+    });
+    this.lean.add(bike.group);
+    return bike;
+  }
+
+  get bikeId(): BikeKind {
+    return this.bikeKind;
+  }
+
+  /** Another rental: only the bike is built anew, the person and the stickers stay. */
+  setBike(kind: BikeKind) {
+    if (kind === this.bikeKind || !this.bike) return;
+    this.bikeKind = kind;
+    const before = this.bike;
+    this.bike = this.buildBike();
+    this.frames.mount(this.bike.group);
+    before.dispose();
   }
 
   get look(): CharacterLook {

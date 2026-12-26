@@ -1,6 +1,6 @@
 import { createKeepsakeModels, KeepsakeFrames, wearsScarf } from '../ride/keepsake-models';
 import { DEFAULT_CHARACTER_LOOK, type Actor, type CharacterLook } from '@phuot/shared';
-import { BikeModel } from '../ride/bike-model';
+import { BikeModel, type BikeKind } from '../ride/bike-model';
 import { Person } from '../people/person';
 import type { Outfit } from '../people/person';
 import {
@@ -214,7 +214,12 @@ export class VillagerModel implements StageModel {
   }
 }
 
-export function createProp(resources: ActorResources, look = 'toolbox'): StageModel {
+export function createProp(
+  resources: ActorResources,
+  look = 'toolbox',
+  /** The travellers' own bike looks the same in a scene as on the road. */
+  bikeKind: BikeKind = 'wave',
+): StageModel {
   const group = new Group();
   const p = resources.part.bind(resources, group);
   const box = (
@@ -395,7 +400,7 @@ export function createProp(resources: ActorResources, look = 'toolbox'): StageMo
       }
     };
   } else if (look === 'bike') {
-    const bike = new BikeModel({ fineness: 0.7 });
+    const bike = new BikeModel({ kind: bikeKind, fineness: 0.7 });
     group.add(bike.group);
     release = () => bike.dispose();
   } else if (look === 'sleeping-mat') {
