@@ -29,6 +29,7 @@ import {
 } from '@phuot/shared';
 import { ActorResources, VillagerModel } from '../cutscene/actor-models';
 import { PAINT } from '../look/paint';
+import { toonUniforms } from '../look/toon';
 import { VILLAGE } from '../look/village';
 import { isBikeKind } from '../ride/bike-model';
 import { RiderModel } from '../ride/RiderModel';
@@ -187,8 +188,7 @@ export class HerdScene implements MiniSceneModel<HerdFrame> {
     this.herder = new VillagerModel(r, 'hmong-indigo');
     this.herder.group.position.set(6.6, 0, -9.6);
     this.herder.group.rotation.y = Math.PI - 0.5;
-    this.rider = new RiderModel(undefined, look);
-    if (isBikeKind(bikeId)) this.rider.setBike(bikeId);
+    this.rider = new RiderModel(undefined, look, isBikeKind(bikeId) ? { bikeKind: bikeId } : {});
     this.rider.setKeepsakes(keepsakes);
     this.rider.setPose(null, 'mounted');
     group.add(this.herder.group, this.rider.group);
@@ -231,6 +231,8 @@ export class HerdScene implements MiniSceneModel<HerdFrame> {
 
   update({ board, elapsedMs }: HerdFrame, camera: Camera, dtS: number) {
     const timeS = elapsedMs / 1000;
+    // The road behind the game stands still, so its wind has to be kept going here.
+    toonUniforms.uTime.value += dtS;
     this.flock.begin();
     for (const [index, goat] of board.goats.entries()) {
       const model = this.goats[index];

@@ -76,15 +76,30 @@ export function createRoadCentreline(points: readonly RoutePointLike[]): RoadCen
     return Math.min(MAX_TRIM_M, room * 0.46, (2 * MAX_SHIFT_M) / Math.sin(turn / 2));
   };
 
+  // Every row of a corner asks for the same curve.
+  const curves = new Map<number, { trim: number; from: RoadStation; to: RoadStation }>();
+  const curveOf = (corner: number) => {
+    let curve = curves.get(corner);
+    if (!curve) {
+      const trim = trimOf(corner);
+      const { distM } = routePointAt(points, corner);
+      curve = {
+        trim,
+        from: sampleRouteAt(points, distM - trim),
+        to: sampleRouteAt(points, distM + trim),
+      };
+      curves.set(corner, curve);
+    }
+    return curve;
+  };
+
   const at = (distM: number): RoadStation => {
     const { x, y, elevM } = sampleRouteAt(points, distM);
     const edge = edgeAt(distM);
     for (const corner of [edge, edge + 1]) {
-      const trim = trimOf(corner);
+      const { trim, from, to } = curveOf(corner);
       const middle = routePointAt(points, corner);
       if (trim === 0 || Math.abs(distM - middle.distM) >= trim) continue;
-      const from = sampleRouteAt(points, middle.distM - trim);
-      const to = sampleRouteAt(points, middle.distM + trim);
       const t = (distM - middle.distM + trim) / (2 * trim);
       const mix = (a: number, b: number, c: number) =>
         (1 - t) * (1 - t) * a + 2 * t * (1 - t) * b + t * t * c;
@@ -112,7 +127,7 @@ export function createRoadCentreline(points: readonly RoutePointLike[]): RoadCen
     };
     for (let corner = edgeAt(fromDistM); corner <= last; corner++) {
       const middle = routePointAt(points, corner).distM;
-      const trim = trimOf(corner);
+      const { trim } = curveOf(corner);
       if (middle - trim > toDistM) break;
       if (trim === 0) {
         add(middle);
@@ -309,8 +324,12 @@ export class RoadSurfaceBuilder {
         );
         for (let i = 1; i < before.length; i++)
           this.indices.push(
-            ...[before[i - 1]!, before[i]!, row[i - 1]!],
-            ...[before[i]!, row[i]!, row[i - 1]!],
+            before[i - 1]!,
+            before[i]!,
+            row[i - 1]!,
+            before[i]!,
+            row[i]!,
+            row[i - 1]!,
           );
         before = row;
       }
@@ -330,9 +349,9 @@ export class RoadSurfaceBuilder {
       station.elevM + LIFT_M - drop - this.anchor.y,
       -station.y + Math.sin(station.headingRad) * side + push[1] - this.anchor.z,
     );
-    const length = Math.hypot(...normal);
+    const length = Math.sqrt(normal[0] ** 2 + normal[1] ** 2 + normal[2] ** 2);
     this.normals.push(normal[0] / length, normal[1] / length, normal[2] / length);
-    this.marks.push(...marks);
+    this.marks.push(marks[0], marks[1], marks[2], marks[3]);
     return this.marks.length / 4 - 1;
   }
 

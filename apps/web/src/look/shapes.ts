@@ -36,6 +36,7 @@ export const smooth = (from: number, to: number, value: number): number => {
 };
 
 let fineness = 1;
+export const currentFineness = (): number => fineness;
 /** Builds the same shapes with fewer triangles: 1 is the player's own bike, friends use less. */
 export function withFineness<T>(value: number, build: () => T): T {
   const before = fineness;

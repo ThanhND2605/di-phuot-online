@@ -90,7 +90,9 @@ interface Batch {
   readonly reach: InstancedBufferAttribute;
 }
 export interface RoadsideFrame {
+  /** Real time, also while the ride is paused: plants still arrive behind a menu. */
   dtS: number;
+  windS?: number;
   camera: Camera;
   terrain: { readonly meshes: ReadonlyMap<string, Mesh> };
   season: SeasonParams;
@@ -334,8 +336,8 @@ export class RoadsideLayer {
     ];
   }
 
-  update({ dtS, camera, terrain, season, detail }: RoadsideFrame): void {
-    toonUniforms.uTime.value += dtS;
+  update({ dtS, windS = dtS, camera, terrain, season, detail }: RoadsideFrame): void {
+    toonUniforms.uTime.value += windS;
     this.setSeason(season);
     const { x } = camera.position;
     const y = -camera.position.z;

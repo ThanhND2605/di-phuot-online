@@ -218,10 +218,13 @@ export class RemoteRiders {
       }
     }
     this.count = 0;
+    let built = false;
     for (const friend of friends) {
       let model = this.models.get(friend.userId);
       if (!model) {
-        if (this.models.size >= 9) continue;
+        // A whole group arriving at once must not stop the picture: one newcomer per frame.
+        if (built || this.models.size >= 9) continue;
+        built = true;
         model = new FriendModel(friend);
         this.models.set(friend.userId, model);
         this.group.add(model.rider.group);

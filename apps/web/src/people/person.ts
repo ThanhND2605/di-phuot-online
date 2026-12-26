@@ -4,6 +4,8 @@ import { Color, Group, Matrix4, Mesh, SkinnedMesh, Sphere } from 'three';
 import type { BufferGeometry, Material } from 'three';
 import { CLOTH_SHADE } from '../look/paint';
 import { place, relativeTo, Sculpt, vec, withFineness } from '../look/shapes';
+import { sharedGeometry } from '../look/shared-geometry';
+import type { SharedGeometry } from '../look/shared-geometry';
 import { patchShader, ToonMaterial } from '../look/toon';
 import type { ShaderPatch } from '../look/toon';
 import {
@@ -105,6 +107,43 @@ const bagPaint = (main?: string): BagPaint =>
         dark: darker(main, 0.62),
       };
 
+function buildBody(
+  female: boolean,
+  coat: Cloth,
+  trousers: string,
+  extras: (figure: Sculpt) => void,
+): BufferGeometry[] {
+  const [top, legs, figure] = [new Sculpt(), new Sculpt(), new Sculpt()];
+  addShirt(top, coat, female);
+  addTrousers(legs, trousers);
+  addFace(figure, female, (geometry) => place(geometry, { at: HEAD_CENTER }));
+  addSkin(figure);
+  addShoes(figure);
+  extras(figure);
+  return [
+    relativeTo(top.build(true), coat[0]),
+    relativeTo(legs.build(true), trousers),
+    figure.build(true),
+  ];
+}
+
+function buildHead({ headwear, hairId, female, older = false, glasses }: Outfit) {
+  if (!headwear && !hairId) return undefined;
+  const sculpt = new Sculpt();
+  if (headwear?.kind !== 'headscarf') addEars(sculpt);
+  if (headwear) addHeadwear(sculpt, headwear.kind, headwear.paint, { older, female });
+  if (hairId) {
+    // Under a hat the hair lies as flat as under an open helmet.
+    const pressed = headwear !== undefined && headwear.kind !== 'beret';
+    const look = { ...DEFAULT_CHARACTER_LOOK, hairId, helmetId: 'half' } as const;
+    addHair(sculpt, look, pressed);
+    if (hairId === 'twin-buns') for (const side of SIDES) addBun(sculpt, side, pressed, false);
+    addBrows(sculpt, female);
+  }
+  if (glasses) addGlasses(sculpt);
+  return sculpt.build();
+}
+
 /** Somebody seen up close: one skeleton with a coat, trousers, everything else, and the head. */
 export class Person {
   readonly group = new Group();
@@ -119,6 +158,7 @@ export class Person {
   private readonly fineness: number;
   private readonly bag: BagPaint;
   private meshes: Mesh<BufferGeometry, Material>[] = [];
+  private shapes?: SharedGeometry | undefined;
 
   constructor({ fineness = 1, bag }: PersonOptions = {}) {
     this.fineness = fineness;
@@ -135,83 +175,61 @@ export class Person {
   /** Throws for hair that does not belong to the chosen body, before anything is replaced. */
   wear(look: CharacterLook): void {
     const headgear = withFineness(this.fineness, () => createHeadgear(look));
-    this.undress();
-    const shirt = characterColorHex(look.shirtColor);
-    withFineness(this.fineness, () => {
-      this.clothe(
-        look.gender === 'female',
-        [shirt, CLOTH_SHADE[look.shirtColor]],
-        characterColorHex(look.pantsColor),
-        (figure) => {
-          addZip(figure);
-          addScarf(figure);
-          addCloth(figure, 'scarf');
-          addStraps(figure, this.bag.dark, false);
-          addBackpack(figure, this.bag);
-          addCloth(figure, 'flag');
-        },
-      );
-    });
+    const female = look.gender === 'female';
+    const coat: Cloth = [characterColorHex(look.shirtColor), CLOTH_SHADE[look.shirtColor]];
+    const trousers = characterColorHex(look.pantsColor);
+    const { bag } = this;
+    this.putOn(['traveller', female, coat, trousers, bag], coat, trousers, () =>
+      buildBody(female, coat, trousers, (figure) => {
+        addZip(figure);
+        addScarf(figure);
+        addCloth(figure, 'scarf');
+        addStraps(figure, bag.dark, false);
+        addBackpack(figure, bag);
+        addCloth(figure, 'flag');
+      }),
+    );
     this.headgear = headgear;
     this.head.add(headgear.group);
   }
 
   dress(outfit: Outfit): void {
-    this.undress();
-    withFineness(this.fineness, () => {
-      this.clothe(outfit.female, outfit.coat, outfit.trousers, (figure) => {
-        addButtons(figure, outfit.coat[1]);
-        if (!outfit.basket) return;
+    const { female, coat, trousers, basket } = outfit;
+    this.putOn(['villager', outfit], coat, trousers, () => {
+      const body = buildBody(female, coat, trousers, (figure) => {
+        addButtons(figure, coat[1]);
+        if (!basket) return;
         addStraps(figure, CANE_DARK, true);
-        addBasket(figure, outfit.basket);
+        addBasket(figure, basket);
       });
-      const { headwear, hairId, female, older = false } = outfit;
-      if (headwear || hairId) {
-        const sculpt = new Sculpt();
-        if (headwear?.kind !== 'headscarf') addEars(sculpt);
-        if (headwear) addHeadwear(sculpt, headwear.kind, headwear.paint, { older, female });
-        if (hairId) {
-          // Under a hat the hair lies as flat as under an open helmet.
-          const pressed = headwear !== undefined && headwear.kind !== 'beret';
-          const look = { ...DEFAULT_CHARACTER_LOOK, hairId, helmetId: 'half' } as const;
-          addHair(sculpt, look, pressed);
-          if (hairId === 'twin-buns')
-            for (const side of SIDES) addBun(sculpt, side, pressed, false);
-          addBrows(sculpt, female);
-        }
-        if (outfit.glasses) addGlasses(sculpt);
-        const mesh = new Mesh(sculpt.build(), new ToonMaterial({ vertexColors: true }));
-        mesh.castShadow = mesh.receiveShadow = true;
-        this.meshes.push(mesh);
-        this.head.add(mesh);
-      }
+      const head = buildHead(outfit);
+      return head ? [...body, head] : body;
     });
+    const head = this.shapes?.parts[3];
+    if (!head) return;
+    const mesh = new Mesh(head, new ToonMaterial({ vertexColors: true }));
+    mesh.castShadow = mesh.receiveShadow = true;
+    this.meshes.push(mesh);
+    this.head.add(mesh);
   }
 
-  private clothe(
-    female: boolean,
+  /** Coat, trousers and the rest come first in the built parts. */
+  private putOn(
+    description: readonly unknown[],
     coat: Cloth,
     trousers: string,
-    extras: (figure: Sculpt) => void,
+    build: () => BufferGeometry[],
   ): void {
-    const top = new Sculpt();
-    addShirt(top, coat, female);
-    this.skin(
-      relativeTo(top.build(true), coat[0]),
-      new ToonMaterial({ color: coat[0], vertexColors: true }),
+    // Taken before the old ones are let go, so that putting on the same clothes builds nothing.
+    const shapes = sharedGeometry(['person', this.fineness, ...description], () =>
+      withFineness(this.fineness, build),
     );
-    const legs = new Sculpt();
-    addTrousers(legs, trousers);
-    this.skin(
-      relativeTo(legs.build(true), trousers),
-      new ToonMaterial({ color: trousers, vertexColors: true }),
-    );
-    const figure = new Sculpt();
-    addFace(figure, female, (geometry) => place(geometry, { at: HEAD_CENTER }));
-    addSkin(figure);
-    addShoes(figure);
-    extras(figure);
-    this.skin(figure.build(true), new ToonMaterial({ vertexColors: true }, { patch: this.wind }));
+    this.undress();
+    this.shapes = shapes;
+    const [top, legs, figure] = shapes.parts;
+    this.skin(top!, new ToonMaterial({ color: coat[0], vertexColors: true }));
+    this.skin(legs!, new ToonMaterial({ color: trousers, vertexColors: true }));
+    this.skin(figure!, new ToonMaterial({ vertexColors: true }, { patch: this.wind }));
   }
 
   private skin(geometry: BufferGeometry, material: ToonMaterial): void {
@@ -251,10 +269,11 @@ export class Person {
   private undress(): void {
     for (const mesh of this.meshes) {
       mesh.removeFromParent();
-      mesh.geometry.dispose();
       mesh.material.dispose();
     }
     this.meshes = [];
+    this.shapes?.release();
+    this.shapes = undefined;
     this.headgear?.dispose();
     this.headgear?.group.removeFromParent();
     this.headgear = undefined;

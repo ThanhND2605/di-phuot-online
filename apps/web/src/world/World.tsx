@@ -730,7 +730,8 @@ class RideSession {
       travel === 'support-ride'
         ? 'wave'
         : travel === 'passenger'
-          ? (this.tandemRuntime?.pairBikeId ?? 'wave')
+          ? // After handing over the bars, or a reload, that is still the bike of this trip.
+            (this.tandemRuntime?.pairBikeId ?? this.sim.bikeId)
           : this.sim.bikeId;
     this.model.setBike(isBikeKind(bikeId) ? bikeId : 'wave');
     this.model.setTravelPose(
@@ -1291,7 +1292,9 @@ class WorldRuntime {
     if (this.flowers.group.visible)
       this.flowers.update(this.terrain, this.scenery, season, this.ride?.sim.seed ?? 1, camera);
     this.roadside.update({
-      dtS: this.ride?.sim.paused ? 0 : frameDt,
+      dtS: frameDt,
+      // Scenes play while the ride is paused, and the scarves in them need the wind.
+      windS: this.ride?.sim.paused && !this.ride.sim.cutscene ? 0 : frameDt,
       camera,
       terrain: this.terrain,
       season,

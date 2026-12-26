@@ -1,6 +1,7 @@
 import { createKeepsakeModels, KeepsakeFrames, wearsScarf } from '../ride/keepsake-models';
 import { DEFAULT_CHARACTER_LOOK, type Actor, type CharacterLook } from '@phuot/shared';
 import { BikeModel, type BikeKind } from '../ride/bike-model';
+import { PLAYER_FINENESS } from '../ride/RiderModel';
 import { Person } from '../people/person';
 import type { Outfit } from '../people/person';
 import {
@@ -43,16 +44,22 @@ export class ActorResources {
   readonly tile = new CylinderGeometry(0.12, 0.12, 0.48, 6, 1, true, 0, Math.PI);
   private readonly people: Person[] = [];
 
-  person(): Person {
-    const person = new Person({ fineness: 0.6 });
+  person(fineness = 0.6): Person {
+    const person = new Person({ fineness });
     this.people.push(person);
     return person;
   }
 
   // People belong to a shot; shared primitives and materials belong to the whole stage.
   clearHeads() {
-    for (const person of this.people) person.dispose();
-    this.people.length = 0;
+    this.releasePeople()();
+  }
+  /** Lets go of everybody at once but frees them only when the result is called. */
+  releasePeople(): () => void {
+    const people = this.people.splice(0);
+    return () => {
+      for (const person of people) person.dispose();
+    };
   }
 
   private readonly materials = new Map<string, MeshLambertMaterial>();
@@ -155,7 +162,8 @@ export class VillagerModel implements StageModel {
     keepsakes: readonly string[] = [],
   ) {
     this.hairId = character.hairId;
-    this.person = resources.person();
+    // As fine as on the bike, so that the player's shapes serve both.
+    this.person = resources.person(look === 'rider' ? PLAYER_FINENESS : undefined);
     if (look === 'rider') {
       this.person.wear(character);
       this.person.setMounted(false);

@@ -88,15 +88,16 @@ export class RoadStreamer extends MeshStream {
     this.keys.clear();
     for (const chunk of this.wanted) this.keys.add(chunk.key);
     this.prune(this.keys);
-    let budget = 2;
+    let built = 0;
     let ready = true;
     for (const chunk of this.wanted) {
-      if (!this.meshes.has(chunk.key) && budget > 0) {
+      const needed = chunk.priority === 0 || chunk.distance < 400;
+      // The ride waits for the road it needs; the rest may take a frame each.
+      if (!this.meshes.has(chunk.key) && built < (needed ? 2 : 1)) {
         this.add(chunk.key, this.render.buildSurface(chunk));
-        budget--;
+        built++;
       }
-      if ((chunk.priority === 0 || chunk.distance < 400) && !this.meshes.has(chunk.key))
-        ready = false;
+      if (needed && !this.meshes.has(chunk.key)) ready = false;
     }
     return ready;
   }

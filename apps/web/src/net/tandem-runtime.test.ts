@@ -274,6 +274,31 @@ describe('T31 D4a tandem runtime acceptance', () => {
       });
     },
   );
+  it('knows the bike of the driver from its state messages, and forgets it after the ride', async () => {
+    const h = await setup();
+    expect(h.runtime.pairBikeId).toBeUndefined();
+    const message = {
+      v: 1,
+      id: 'bike-state',
+      from: partner,
+      to: me,
+      type: 'bike-state',
+      epoch: 3,
+      share: bikeShareOf(h.sim.state),
+      bikeId: 'exciter',
+    };
+    h.signal(message);
+    h.runtime.frame();
+    expect(h.runtime.pairBikeId).toBe('exciter');
+    // Older versions send no name; the bike under the passenger did not change.
+    h.signal({ ...message, id: 'bike-state-2', bikeId: undefined });
+    expect(h.runtime.pairBikeId).toBe('exciter');
+
+    h.state(paired('driver'));
+    h.runtime.frame();
+    h.state(paired('passenger'));
+    expect(h.runtime.pairBikeId).toBeUndefined();
+  });
   it('attach binds live state/publication and effects; detach removes subscriptions', async () => {
     const h = await setup(paired('driver'));
     const binding = h.sim.setTandem.mock.calls[0]?.[0];

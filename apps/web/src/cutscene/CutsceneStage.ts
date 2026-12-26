@@ -64,17 +64,23 @@ export class CutsceneStage {
     localToWorld({ right: 0, up: 0, forward: 0 }, this.frame, this.target);
   }
 
-  private clearActors() {
-    for (const model of this.actors.values()) model.dispose?.();
-    for (const rider of this.riders) rider.dispose();
-    this.riders.length = 0;
-    this.resources.clearHeads();
+  /** Takes the cast off the stage; whoever calls the result frees what only that cast used. */
+  private clearActors(): () => void {
+    const models = [...this.actors.values()];
+    const riders = this.riders.splice(0);
+    const freePeople = this.resources.releasePeople();
     this.group.clear();
     this.actors.clear();
+    return () => {
+      for (const model of models) model.dispose?.();
+      for (const rider of riders) rider.dispose();
+      freePeople();
+    };
   }
 
   private buildShot(state: CutsceneState) {
-    this.clearActors();
+    // Most of the cast plays on after a cut: freed last, their shapes need not be built again.
+    const freeLastShot = this.clearActors();
     const light = this.cutscene.shots[state.shotIndex]!.light ?? 'day';
     this.grade.visible = light !== 'day';
     const tint = this.grade.material.uniforms.tint!.value as Color;
@@ -85,8 +91,7 @@ export class CutsceneStage {
     for (const actor of state.actors) {
       let model: StageModel;
       if (actor.kind === 'rider') {
-        const rider = new RiderModel(undefined, this.character);
-        rider.setBike(this.bikeKind);
+        const rider = new RiderModel(undefined, this.character, { bikeKind: this.bikeKind });
         rider.setKeepsakes(useKeepsakeStore.getState().worn);
         this.riders.push(rider);
         const walking = new VillagerModel(
@@ -126,6 +131,7 @@ export class CutsceneStage {
       this.actors.set(actor.id, model);
       this.group.add(model.group);
     }
+    freeLastShot();
     this.shotIndex = state.shotIndex;
   }
 
@@ -151,7 +157,7 @@ export class CutsceneStage {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
-    this.clearActors();
+    this.clearActors()();
     this.resources.dispose();
     this.grade.geometry.dispose();
     this.grade.material.dispose();

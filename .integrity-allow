@@ -27,3 +27,4 @@ packages/shared/src/character/look.test.ts 01f36ee2f190 # T39: 8 màu quần áo
 apps/web/src/world/RemoteRiders.look.test.ts 227556c66e9c # T39: đổi mã màu mong đợi theo bảng màu mới đã duyệt 2026-12-25
 apps/web/e2e/group-character.e2e.ts 3808c95a5e92 # T39: đổi mã màu mong đợi theo bảng màu mới đã duyệt 2026-12-25
 apps/web/src/cutscene/local-frame.test.ts 4b7e0e6accf9 # T39: người dân dùng mẫu mới nên không còn ghép từ hộp/cầu chung; test chặt hơn: xoá một người không được huỷ tài nguyên của cảnh, cảnh huỷ mỗi thứ đúng một lần
+apps/web/src/net/tandem-runtime.test.ts 1ae721324e49 # T39: chỉ THÊM một test (người ngồi sau thấy đúng loại xe của người lái); các test cũ giữ nguyên

@@ -1,6 +1,7 @@
 import { Group, Mesh } from 'three';
-import type { BufferGeometry } from 'three';
 import { Sculpt, withFineness } from '../look/shapes';
+import { sharedGeometry } from '../look/shared-geometry';
+import type { SharedGeometry } from '../look/shared-geometry';
 import { ToonMaterial } from '../look/toon';
 import { FRONT_AXLE, REAR_AXLE, WHEEL_RADIUS_M, STEERING_HEAD, type BikePaint } from './bike-parts';
 import { addExciterFrame, addExciterSteering, addExciterWheel } from './bike-exciter';
@@ -55,25 +56,27 @@ export class BikeModel {
   readonly group = new Group();
   private readonly front = new Group();
   private readonly wheels: Mesh[];
-  private readonly geometries: BufferGeometry[];
+  private readonly shapes: SharedGeometry;
   private readonly material = new ToonMaterial({ vertexColors: true });
   private readonly axis = STEERING_HEAD.clone().sub(FRONT_AXLE).normalize();
 
   constructor({ kind = 'wave', main, dark, fineness = 1 }: BikeOptions = {}) {
     const build = BUILDS[kind];
     const paint = { main: main ?? build.paint.main, dark: dark ?? build.paint.dark };
-    this.geometries = withFineness(fineness, () =>
-      [
-        (sculpt: Sculpt) => build.frame(sculpt, paint),
-        (sculpt: Sculpt) => build.steering(sculpt, paint),
-        build.wheel,
-      ].map((draw) => {
-        const sculpt = new Sculpt();
-        draw(sculpt);
-        return sculpt.build();
-      }),
+    this.shapes = sharedGeometry(['bike', kind, paint, fineness], () =>
+      withFineness(fineness, () =>
+        [
+          (sculpt: Sculpt) => build.frame(sculpt, paint),
+          (sculpt: Sculpt) => build.steering(sculpt, paint),
+          build.wheel,
+        ].map((draw) => {
+          const sculpt = new Sculpt();
+          draw(sculpt);
+          return sculpt.build();
+        }),
+      ),
     );
-    const [frame, steering, wheel] = this.geometries.map((geometry) => () => {
+    const [frame, steering, wheel] = this.shapes.parts.map((geometry) => () => {
       const mesh = new Mesh(geometry, this.material);
       mesh.castShadow = mesh.receiveShadow = true;
       return mesh;
@@ -100,7 +103,7 @@ export class BikeModel {
   }
 
   dispose(): void {
-    for (const geometry of this.geometries) geometry.dispose();
+    this.shapes.release();
     this.material.dispose();
     this.group.removeFromParent();
   }

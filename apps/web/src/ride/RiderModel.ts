@@ -25,6 +25,7 @@ export interface RiderOptions {
   fineness?: number;
   /** Somebody on the back seat brings no bike along. */
   bike?: boolean;
+  bikeKind?: BikeKind;
 }
 
 export type TravelPose =
@@ -48,7 +49,7 @@ export function animateTandemSwap() {
 }
 
 /** Enough for the outlines to stay round from the chase camera. */
-const PLAYER_FINENESS = 0.7;
+export const PLAYER_FINENESS = 0.7;
 /** Wheels turn and scarves stream fully from this speed on. */
 const WINDY_MPS = 9;
 /** Beside the bike, clear of its mirrors. */
@@ -66,7 +67,7 @@ export class RiderModel {
   private readonly riderRoot = new Group();
   private readonly tumble = new Group();
   private bike?: BikeModel;
-  private bikeKind: BikeKind = 'wave';
+  private bikeKind: BikeKind;
   private readonly palette?: RiderPalette;
   private readonly person: Person;
   private readonly frames: KeepsakeFrames;
@@ -138,7 +139,8 @@ export class RiderModel {
   ) {
     this.options = options;
     this.palette = palette;
-    const { fineness = PLAYER_FINENESS, bike = true } = options;
+    const { fineness = PLAYER_FINENESS, bike = true, bikeKind = 'wave' } = options;
+    this.bikeKind = bikeKind;
     if (bike) this.bike = this.buildBike();
     this.person = new Person({ fineness, bag: palette?.yellow });
     this.frames = new KeepsakeFrames(this.person, this.bike?.group);

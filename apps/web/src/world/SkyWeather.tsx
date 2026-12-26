@@ -106,6 +106,7 @@ function createObjects() {
     shownClock: undefined as number | undefined,
     /** 0 in clear weather, 1 once the clouds have closed; undefined before the first frame. */
     cover: undefined as number | undefined,
+    coverKind: 'rain' as 'fog' | 'rain',
     center: new Vector3(),
     right: new Vector3(),
     up: new Vector3(),
@@ -163,8 +164,10 @@ function updateSky(
     o.cover === undefined
       ? Number(overcast)
       : Math.max(0, Math.min(1, o.cover + (overcast ? step : -step)));
+  // The clouds that thin out keep the colours of the weather that brought them.
+  if (overcast) o.coverKind = sim.fog ? 'fog' : 'rain';
   const clear = skyLookAt(shownClock);
-  const look = o.cover > 0 ? overcastLook(clear, sim.fog ? 'fog' : 'rain', o.cover) : clear;
+  const look = o.cover > 0 ? overcastLook(clear, o.coverKind, o.cover) : clear;
   paintSky(paint, look, o.cover);
   paint.uTime.value += Math.min(dt, 0.1);
   toonUniforms.uNight.value = look.night;
