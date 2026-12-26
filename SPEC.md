@@ -482,6 +482,7 @@ Người dùng duyệt vòng 1 của bản demo và bảo đưa vào game ngày 
 - [x] Chuyến mới xuất phát ở làn bên phải (cách tim đường 1,6 m) thay vì giữa đường. Bản lưu cũ giữ nguyên chỗ đã lưu.
 - [x] Cảnh của hai trò lùa dê và chèo thuyền.
 - [ ] Người dùng chơi thử theo [checklist](docs/playtest-t39-3d.md), xem tốc độ khung hình trên máy thật (máy của Claude không có GPU nên không đo được).
+- Chưa đạt: mỗi người bạn trong nhóm (người và xe) tốn khoảng 17.000 tam giác, mục tiêu là dưới 8.000. Giảm bằng cách bớt cạnh thì bánh xe thành đa giác mà vẫn còn 11.000; muốn đạt phải dựng một mẫu riêng cho xe ở xa. Làm nếu chơi thử nhóm đông bị giật.
 - Chưa làm: xe của bạn trong nhóm vẫn vẽ là xe số, vì tin nhắn nhóm chưa mang loại xe. Người giao nhiệm vụ luôn đứng ở điểm dừng, kể cả khi việc đã xong; phần này làm cùng 8.3.
 
 ### 11.4 Đối chiếu đủ 20 ý
