@@ -24,14 +24,14 @@ const defaultLook: CharacterLook = {
   helmetColor: 'coral',
 };
 const colors = [
-  { id: 'pink', hex: '#f5b5ce' },
-  { id: 'peach', hex: '#f7c3a8' },
-  { id: 'lemon', hex: '#ffe5a1' },
-  { id: 'mint', hex: '#a5d9c2' },
-  { id: 'teal', hex: '#94d9cc' },
-  { id: 'sky', hex: '#a9c9f3' },
-  { id: 'lavender', hex: '#c6b4ed' },
-  { id: 'coral', hex: '#ff9f8a' },
+  { id: 'pink', hex: '#f07fa6' },
+  { id: 'peach', hex: '#ffae84' },
+  { id: 'lemon', hex: '#ffd050' },
+  { id: 'mint', hex: '#7cc98f' },
+  { id: 'teal', hex: '#3fb6a2' },
+  { id: 'sky', hex: '#6f8fd0' },
+  { id: 'lavender', hex: '#a58bda' },
+  { id: 'coral', hex: '#ff8f72' },
 ] as const;
 const colorArb = fc.constantFrom(...colors.map(({ id }) => id));
 const genderArb = fc.constantFrom<CharacterGender>('male', 'female');

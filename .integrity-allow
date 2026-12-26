@@ -23,3 +23,6 @@ packages/content/src/cutscenes.activity.test.ts fac4e5918b0b # T30 H1: bảng gr
 packages/content/src/cutscenes.c2.test.ts 39cd5be8401d # T30 H1: khoá cứng đúng 7 cảnh mâu thuẫn với 5 cảnh mới; đổi thành kiểm 7 cảnh C2 vẫn có mặt + id duy nhất
 packages/shared/src/group/sync-network.test.ts ba4495088436 # T30 H1: danh sách enum GROUP_ACTIVITIES thêm refueling, resting (lựa chọn "Trạng thái riêng")
 packages/shared/src/group/sync-network.test.ts cf4059dda64d # T31 D3: GROUP_ACTIVITIES gains walking, waiting-support, support-ride before finished
+packages/shared/src/character/look.test.ts 01f36ee2f190 # T39: 8 màu quần áo đậm hơn theo mẫu 3D người dùng duyệt 2026-12-25; chỉ đổi mã màu mong đợi, số ca giữ nguyên
+apps/web/src/world/RemoteRiders.look.test.ts 227556c66e9c # T39: đổi mã màu mong đợi theo bảng màu mới đã duyệt 2026-12-25
+apps/web/e2e/group-character.e2e.ts 3808c95a5e92 # T39: đổi mã màu mong đợi theo bảng màu mới đã duyệt 2026-12-25
