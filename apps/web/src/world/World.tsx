@@ -89,6 +89,8 @@ import { FlyCamera } from './FlyCamera';
 import type { WorldStats } from './FpsMeter';
 import { RIDE_ROAD_HALF_WIDTH_M, TERRAIN_CARVE } from '@phuot/shared';
 import { createGroundSampler } from './ground-sampler';
+import { RenderScale, RenderYield, THROTTLE_WAIT_MS, YIELD_WAIT_MS } from './render-pace';
+import type { SceneryPace } from './SceneryLayer';
 import { shouldThrottleRender } from './render-throttle';
 import { WorldAudio } from '../audio/world-audio';
 import { buildSoundScene } from '../audio/sound-scene';
@@ -1134,7 +1136,13 @@ class WorldRuntime {
     this.frames++;
   }
 
-  update(camera: Camera, dt: number, report: (stats: Stats) => void, drawCalls: number) {
+  update(
+    camera: Camera,
+    dt: number,
+    report: (stats: Stats) => void,
+    drawCalls: number,
+    pace?: SceneryPace,
+  ) {
     this.ride?.updateTandem();
     if (this.debugCutscene && this.areaReady && this.ride && !this.ride.sim.paused) {
       this.ride.sim.playCutscene(this.debugCutscene);
@@ -1286,7 +1294,7 @@ class WorldRuntime {
     const season = seasonById(this.ride?.sim.seasonId ?? 'hoa-dao');
     this.scenery.setSeason(season);
     this.terrain.setSeason(season);
-    this.scenery.update(this.terrain, camera);
+    this.scenery.update(this.terrain, camera, pace);
     // Hoạt cảnh dùng sân khấu riêng; không dựng LOD hoa theo camera sân khấu.
     this.flowers.group.visible = !this.ride?.sim.cutscene;
     if (this.flowers.group.visible)
@@ -1414,21 +1422,34 @@ class WorldRuntime {
   }
 }
 
+/** A device this slow needs every remedy at once. */
+const HOPELESS_MS = 100;
+const fullPixelRatio = () => Math.min(1.5, Math.max(1, window.devicePixelRatio));
+
 function Scene({
   data,
   report,
   target,
   positionRef,
   passport,
+  onPixelRatio,
 }: {
   data: Data;
   passport?: PassportSink;
   positionRef: RefObject<NetPos | null>;
   report: (stats: Stats) => void;
+  onPixelRatio: (ratio: number) => void;
   target: RefObject<HTMLDivElement | null>;
 }) {
   const { scene, gl, camera, setFrameloop, invalidate, setDpr } = useThree();
-  const slowFrames = useRef({ elapsed: 0, slow: 0 });
+  const pace = useRef({
+    loop: new RenderYield(),
+    scale: new RenderScale(),
+    /** Wait asked for after the last frame, and whether it was served in full. */
+    waitMs: 0,
+    waited: true,
+    drew: true,
+  });
   const [yieldRender, setYieldRender] = useState(false);
   const nextFrame = useRef<number | undefined>(undefined);
   const lastDraw = useRef({
@@ -1466,21 +1487,31 @@ function Scene({
   }, [passport, data, scene, gl]);
   useFrame(({ camera, gl }, dt) => {
     // A slow renderer must leave time for input and network delivery on the main thread.
-    // Demand rendering deliberately waits 200ms, so do not count that wait as overload.
-    const samples = slowFrames.current;
-    samples.elapsed += dt;
-    if (dt > (throttleRender ? 0.5 : 0.1)) samples.slow += dt;
-    if (samples.elapsed >= 3) {
-      if (samples.slow / samples.elapsed > 0.8) {
-        setYieldRender(true);
-        if (gl.getPixelRatio() > 0.5) setDpr(Math.max(0.5, gl.getPixelRatio() * 0.75));
-      }
-      samples.elapsed = samples.slow = 0;
+    const { loop, scale, waitMs, waited, drew } = pace.current;
+    // A frame that input asked for early hides how long the loop really waited.
+    const frame = { frameMs: dt * 1000, waitedMs: waitMs, drew: drew && waited };
+    if (loop.sample(frame)) setYieldRender(loop.active);
+    const photo = Boolean(runtime.current?.ride?.sim.photo);
+    if (!throttleRender && !photo) scale.sample(frame);
+    // A photo is worth a slow moment: it is saved as sharp as the screen allows.
+    const pixelRatio = fullPixelRatio() * (photo ? 1 : scale.value);
+    if (Math.abs(gl.getPixelRatio() - pixelRatio) > 0.001) {
+      // Resized here, in front of the draw of this same frame, so no empty canvas shows. The
+      // canvas gets the value as a prop too, or its next React render would undo it.
+      setDpr(pixelRatio);
+      onPixelRatio(pixelRatio);
     }
     // Đọc số liệu frame trước để đo chi phí cảnh mà không tạo thêm lượt render.
     const telemetry = document.querySelector<HTMLElement>('[data-ride-speed]');
-    if (telemetry) telemetry.dataset.renderTriangles = String(gl.info.render.triangles);
-    runtime.current?.update(camera, dt, report, gl.info.render.calls);
+    if (telemetry) {
+      telemetry.dataset.renderTriangles = String(gl.info.render.triangles);
+      telemetry.dataset.renderScale = String(scale.value);
+    }
+    runtime.current?.update(camera, dt, report, gl.info.render.calls, {
+      ...frame,
+      // Fewer pixels show far less than fewer trees and no shadows, so they go first.
+      spareScenery: !scale.exhausted && frame.frameMs - frame.waitedMs < HOPELESS_MS,
+    });
     positionRef.current = runtime.current?.ride?.state ?? null;
   });
   useFrame(({ gl, scene, camera }) => {
@@ -1503,7 +1534,8 @@ function Scene({
         ?.friends()
         .some((friend) => friend.motion.speedMps !== 0 || friend.motion.activity === 'crash');
     const animate = sim?.cutscene || sim?.photo || sim?.activeCrash || nowMs < last.animateUntilMs;
-    if (!yieldRender || moving || animate || nowMs - last.atMs >= 1000) {
+    const draws = !yieldRender || moving || animate || nowMs - last.atMs >= 1000;
+    if (draws) {
       gl.render(scene, camera);
       runtime.current?.recordRender();
       last.atMs = nowMs;
@@ -1511,10 +1543,15 @@ function Scene({
       last.rotation.copy(camera.quaternion);
     }
     window.clearTimeout(nextFrame.current);
-    if (yieldRender || throttleRender)
+    const waitMs = throttleRender ? THROTTLE_WAIT_MS : yieldRender ? YIELD_WAIT_MS : 0;
+    Object.assign(pace.current, { waitMs, waited: waitMs === 0, drew: draws });
+    if (waitMs)
       // Schedule after submission completes, rather than keeping another RAF queued
       // throughout a long software-rendered frame. Input and network tasks get a turn.
-      nextFrame.current = window.setTimeout(() => invalidate(), throttleRender ? 200 : 50);
+      nextFrame.current = window.setTimeout(() => {
+        pace.current.waited = true;
+        invalidate();
+      }, waitMs);
   }, 1);
   return (
     <SkyWeather
@@ -1533,6 +1570,7 @@ export function World({ passport }: { passport?: PassportSink }) {
   );
   const worn = useKeepsakeStore((state) => state.worn);
   const worldRef = useRef<HTMLDivElement>(null);
+  const [pixelRatio, setPixelRatio] = useState(fullPixelRatio);
   useEffect(() => {
     // Lời mời chơi đôi có thể tới trước khi mở menu điểm dừng đầu tiên, nên phải nghe ngay từ đầu.
     getDuoClient();
@@ -1675,7 +1713,7 @@ export function World({ passport }: { passport?: PassportSink }) {
         shadows
         // The toon colours are final; filmic tone mapping would wash them out.
         flat
-        dpr={[1, 1.5]}
+        dpr={pixelRatio}
         camera={{ near: 0.5, far: 2500, fov: 65 }}
         gl={{ antialias: true }}
       >
@@ -1686,6 +1724,7 @@ export function World({ passport }: { passport?: PassportSink }) {
             target={worldRef}
             positionRef={positionRef}
             passport={audiblePassport}
+            onPixelRatio={setPixelRatio}
           />
         )}
       </Canvas>

@@ -38,6 +38,19 @@ const LAMBERT_LIGHT = patchShader(
   'toonRamp( dot( geometryNormal, directLight.direction ) )',
 );
 
+// The stock soft filter reads the shadow map sixteen times for every lit pixel. Four reads give
+// the edge of one texel, seven centimetres on the ground, which suits a drawing better.
+const SOFT_FILTER = ShaderChunk.shadowmap_pars_fragment;
+const softFrom = SOFT_FILTER.indexOf('shadow = (', SOFT_FILTER.indexOf('SHADOWMAP_TYPE_PCF_SOFT'));
+const softTo = SOFT_FILTER.indexOf('* ( 1.0 / 9.0 );', softFrom);
+if (softFrom < 0 || softTo < 0) throw new Error('Shader anchor missing: soft shadow filter');
+const SHADOW = `${SOFT_FILTER.slice(0, softFrom)}shadow = mix(
+				mix( texture2DCompare( shadowMap, uv, shadowCoord.z ),
+					 texture2DCompare( shadowMap, uv + vec2( dx, 0.0 ), shadowCoord.z ), f.x ),
+				mix( texture2DCompare( shadowMap, uv + vec2( 0.0, dy ), shadowCoord.z ),
+					 texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), f.x ),
+				f.y );${SOFT_FILTER.slice(softTo + '* ( 1.0 / 9.0 );'.length)}`;
+
 // Shade keeps its colour instead of turning grey, like the light and dark pairs of the drawing.
 // glow > 0: lamps that brighten at night. glow < 0: skin, which stays warm on its shaded side.
 // A patch that paints details in the shader adds to it through `toonGlow`.
@@ -99,6 +112,7 @@ export class ToonMaterial extends MeshLambertMaterial {
       '#include <lights_lambert_pars_fragment>',
       RAMP + LAMBERT_LIGHT,
     );
+    fragment = patchShader(fragment, '#include <shadowmap_pars_fragment>', SHADOW);
     fragment = patchShader(fragment, '#include <opaque_fragment>', SHADE);
     shader.fragmentShader = patchShader(fragment, '#include <fog_fragment>', HAZE);
     this.options.patch?.apply(shader);

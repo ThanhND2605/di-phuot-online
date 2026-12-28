@@ -23,6 +23,7 @@ import type { MeshLambertMaterial } from 'three';
 import { createRoadMaterial } from './road-material';
 import { createTerrainMaterial } from './terrain-material';
 import { TERRAIN_CARVE } from './terrain-config';
+import { DRAW_ORDER } from './draw-order';
 import { TerrainCache } from './loader';
 
 type Surface = Pick<MeshData, 'anchor' | 'positions' | 'normals' | 'indices'> &
@@ -43,11 +44,13 @@ function createMesh(data: Surface, material: MeshLambertMaterial) {
 }
 
 class MeshStream {
+  private readonly drawOrder: number;
   readonly group = new Group();
   readonly meshes = new Map<string, Mesh<BufferGeometry, MeshLambertMaterial>>();
   readonly material: MeshLambertMaterial;
-  constructor(material: MeshLambertMaterial) {
+  constructor(material: MeshLambertMaterial, drawOrder: number) {
     this.material = material;
+    this.drawOrder = drawOrder;
   }
   prune(wanted: Set<string>) {
     for (const [key, mesh] of this.meshes) {
@@ -59,6 +62,7 @@ class MeshStream {
   }
   add(key: string, data: Surface) {
     const mesh = createMesh(data, this.material);
+    mesh.renderOrder = this.drawOrder;
     this.meshes.set(key, mesh);
     this.group.add(mesh);
   }
@@ -73,7 +77,7 @@ export class RoadStreamer extends MeshStream {
   private wanted: NetworkChunk[] = [];
   private keys = new Set<string>();
   constructor(network: RoadNetwork) {
-    super(createRoadMaterial());
+    super(createRoadMaterial(), DRAW_ORDER.road);
     this.render = new NetworkRender(network, TERRAIN_CARVE.halfWidthM);
   }
   /** Drawn height of a junction, which is a flat patch and not the surveyed line. */
@@ -115,7 +119,7 @@ export class TerrainStreamer extends MeshStream {
   private readonly setGround: (season: SeasonParams) => void;
   constructor(network: RoadNetwork | Route, index: TerrainIndex) {
     const { material, setSeason } = createTerrainMaterial();
-    super(material);
+    super(material, DRAW_ORDER.ground);
     this.setGround = setSeason;
     this.legacyRoute = 'segments' in network ? undefined : network;
     this.blocks = new Set(index.blocks);

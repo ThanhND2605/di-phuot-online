@@ -11,6 +11,7 @@ import {
   Vector3,
 } from 'three';
 import { seeded } from '../look/seeded';
+import { DRAW_ORDER } from './draw-order';
 import { TO_DISPLAY } from './sky-paint';
 import type { SkyPaint } from './sky-paint';
 
@@ -280,6 +281,7 @@ export class Backdrop {
     });
     for (const object of [this.peaks, ...this.clouds]) {
       object.frustumCulled = false;
+      object.renderOrder = DRAW_ORDER.peaks;
       this.group.add(object);
     }
   }

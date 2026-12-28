@@ -9,6 +9,7 @@ import {
   SphereGeometry,
 } from 'three';
 import { seeded } from '../look/seeded';
+import { DRAW_ORDER } from './draw-order';
 import type { SkyPaint } from './sky-paint';
 
 const STARS = 420;
@@ -24,9 +25,9 @@ export class SkyDome {
       new SphereGeometry(10, 32, 24),
       new ShaderMaterial({
         side: BackSide,
-        depthTest: false,
         depthWrite: false,
         uniforms: paint,
+        // At the far plane and after everything solid: only the pixels that stay sky are paid for.
         vertexShader: /* glsl */ `
           varying vec3 vDir;
           void main() {
@@ -60,7 +61,7 @@ export class SkyDome {
           }`,
       }),
     );
-    this.dome.renderOrder = -10;
+    this.dome.renderOrder = DRAW_ORDER.sky;
 
     const random = seeded(3);
     const positions: number[] = [];
