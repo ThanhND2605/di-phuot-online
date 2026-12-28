@@ -1,6 +1,6 @@
 import { useKeepsakeStore } from '../state/keepsake-store';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Group, NoToneMapping } from 'three';
 import {
   DEFAULT_CHARACTER_LOOK,
@@ -117,6 +117,8 @@ export function CharacterGallery() {
   const view = new URLSearchParams(window.location.search).get('view');
   const yaw = view === 'rear' ? -0.45 : view === 'front' ? Math.PI + 0.35 : undefined;
   const root = useRef<HTMLDivElement>(null);
+  // Nobody moves on the sheet, so once drawn it stops costing anything.
+  const [drawn, setDrawn] = useState(false);
   // One context for the whole contact sheet avoids browser WebGL context limits.
   return (
     <div style={{ height: '100vh', overflow: 'auto', background: '#edf2f5' }}>
@@ -127,6 +129,7 @@ export function CharacterGallery() {
       >
         <Canvas
           orthographic
+          frameloop={drawn ? 'demand' : 'always'}
           camera={{ position: [0, 0, 30], zoom: 80 }}
           gl={{ preserveDrawingBuffer: true, toneMapping: NoToneMapping }}
         >
@@ -142,11 +145,12 @@ export function CharacterGallery() {
             />
           ))}
           <Ready
-            mark={() =>
+            mark={() => {
               root.current
                 ?.querySelectorAll('[data-character]')
-                .forEach((cell) => cell.setAttribute('data-ready', 'true'))
-            }
+                .forEach((cell) => cell.setAttribute('data-ready', 'true'));
+              setDrawn(true);
+            }}
           />
         </Canvas>
         <div

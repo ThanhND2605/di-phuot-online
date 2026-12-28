@@ -1424,6 +1424,8 @@ class WorldRuntime {
 
 /** A device this slow needs every remedy at once. */
 const HOPELESS_MS = 100;
+/** Share of the pixels per side it draws, whatever covers the world. */
+const HOPELESS_SCALE = 0.5;
 const fullPixelRatio = () => Math.min(1.5, Math.max(1, window.devicePixelRatio));
 
 function Scene({
@@ -1449,6 +1451,8 @@ function Scene({
     waitMs: 0,
     waited: true,
     drew: true,
+    /** Of the last frame that drew the scene. */
+    costMs: 0,
   });
   const [yieldRender, setYieldRender] = useState(false);
   const nextFrame = useRef<number | undefined>(undefined);
@@ -1490,11 +1494,13 @@ function Scene({
     const { loop, scale, waitMs, waited, drew } = pace.current;
     // A frame that input asked for early hides how long the loop really waited.
     const frame = { frameMs: dt * 1000, waitedMs: waitMs, drew: drew && waited };
+    if (frame.drew) pace.current.costMs = Math.max(0, frame.frameMs - waitMs);
     if (loop.sample(frame)) setYieldRender(loop.active);
     const photo = Boolean(runtime.current?.ride?.sim.photo);
     if (!throttleRender && !photo) scale.sample(frame);
     // A photo is worth a slow moment: it is saved as sharp as the screen allows.
-    const pixelRatio = fullPixelRatio() * (photo ? 1 : scale.value);
+    const share = loop.active ? HOPELESS_SCALE : photo ? 1 : scale.value;
+    const pixelRatio = fullPixelRatio() * share;
     if (Math.abs(gl.getPixelRatio() - pixelRatio) > 0.001) {
       // Resized here, in front of the draw of this same frame, so no empty canvas shows. The
       // canvas gets the value as a prop too, or its next React render would undo it.
@@ -1505,7 +1511,7 @@ function Scene({
     const telemetry = document.querySelector<HTMLElement>('[data-ride-speed]');
     if (telemetry) {
       telemetry.dataset.renderTriangles = String(gl.info.render.triangles);
-      telemetry.dataset.renderScale = String(scale.value);
+      telemetry.dataset.renderScale = String(share);
     }
     runtime.current?.update(camera, dt, report, gl.info.render.calls, {
       ...frame,
@@ -1534,7 +1540,11 @@ function Scene({
         ?.friends()
         .some((friend) => friend.motion.speedMps !== 0 || friend.motion.activity === 'crash');
     const animate = sim?.cutscene || sim?.photo || sim?.activeCrash || nowMs < last.animateUntilMs;
-    const draws = !yieldRender || moving || animate || nowMs - last.atMs >= 1000;
+    // Nothing moves, so a frame that takes seconds need not take the whole thread as well.
+    const stillMs = Math.max(1000, 3 * pace.current.costMs);
+    const mayRest = yieldRender || throttleRender;
+    const draws =
+      !document.hidden && (!mayRest || moving || animate || nowMs - last.atMs >= stillMs);
     if (draws) {
       gl.render(scene, camera);
       runtime.current?.recordRender();

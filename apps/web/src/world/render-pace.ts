@@ -8,6 +8,12 @@ const MIN_FRAMES = 5;
 const OVERLOAD_MS = 100;
 const RELIEF_MS = 60;
 const PATIENCE_MAX = 20;
+/**
+ * Loading makes frames of about 300 ms. Beyond this a processor draws in place of a graphics card,
+ * which will not get better, so its return takes far longer to earn.
+ */
+const HOPELESS_FRAME_MS = 450;
+const HOPELESS_PATIENCE = 8;
 
 export interface PacedFrame {
   /** Time since the previous frame. */
@@ -28,6 +34,7 @@ export class RenderYield {
   private elapsedMs = 0;
   private frames = 0;
   private hits = 0;
+  private costsMs = 0;
   private patience = 1;
 
   /** Returns true when `active` changed. */
@@ -36,15 +43,19 @@ export class RenderYield {
     const costMs = Math.max(0, frameMs - waitedMs);
     this.elapsedMs += frameMs;
     this.frames += 1;
+    this.costsMs += costMs;
     if (this.active ? costMs < RELIEF_MS : costMs > OVERLOAD_MS) this.hits += 1;
     const windowMs = this.active ? WINDOW_MS * this.patience : WINDOW_MS;
     // Frames, not only time: one frame as long as the window is a hidden tab, not a slow device.
     if (this.elapsedMs < windowMs || this.frames < MIN_FRAMES) return false;
     const change = this.hits / this.frames > SHARE;
-    this.elapsedMs = this.frames = this.hits = 0;
+    const averageMs = this.costsMs / this.frames;
+    this.elapsedMs = this.frames = this.hits = this.costsMs = 0;
     if (!change) return false;
     // A device on the edge would swing between both; each return takes longer to earn.
     if (this.active) this.patience = Math.min(PATIENCE_MAX, this.patience * 2);
+    else if (averageMs > HOPELESS_FRAME_MS)
+      this.patience = Math.max(this.patience, HOPELESS_PATIENCE);
     this.active = !this.active;
     return true;
   }
