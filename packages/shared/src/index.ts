@@ -81,8 +81,8 @@ export {
   TERRAIN_CARVE,
   RIDE_ROAD_HALF_WIDTH_M,
 } from './terrain/ground-sampler.ts';
-export { buildRefinedTerrainTileMesh } from './world/terrain-refine.ts';
-export type { RefineOptions } from './world/terrain-refine.ts';
+export { buildRefinedTerrainTileMesh, ROAD_PROXIMITY_REACH_M } from './world/terrain-refine.ts';
+export type { RefineOptions, TerrainMeshData } from './world/terrain-refine.ts';
 export { stepRide, SPEED_SCALE, MAX_STEP_S } from './ride/motorbike.ts';
 export { frameSteps, MAX_FRAME_CATCHUP_S } from './ride/frame-steps.ts';
 export type { RideState, RideInput, RideContext, MotorbikeParams } from './ride/motorbike.ts';
@@ -199,6 +199,25 @@ export {
   weatherVisual,
 } from './scenery/sky.ts';
 export type { SkyKeyframe, SkyState, WeatherVisual } from './scenery/sky.ts';
+export { mixSkyLook, overcastLook, SKY_LOOK_KEYS, skyLookAt } from './scenery/sky-look.ts';
+export {
+  createRoadside,
+  PLANT_BAND_M,
+  ROADSIDE_CHUNK_M,
+  STONE_RADIUS_M,
+  stoneText,
+} from './scenery/roadside.ts';
+export type {
+  KmStone,
+  PlantKind,
+  Roadside,
+  RoadsideInput,
+  RoadsidePlant,
+  RoadsidePost,
+  RoadSign,
+  StoneText,
+} from './scenery/roadside.ts';
+export type { SkyLook, SkyLookKey } from './scenery/sky-look.ts';
 export { parseWaterFile, WaterFileSchema } from './water/schema.ts';
 export type { WaterPoint, River, WaterFile } from './water/schema.ts';
 export { createRiverLookup } from './water/river-distance.ts';
@@ -367,6 +386,8 @@ export type {
 
 export { NetworkRender } from './world/network-render.ts';
 export type { NetworkChunk } from './world/network-render.ts';
+export { CENTRE_DASH_PERIOD_M, createRoadCentreline } from './world/road-surface.ts';
+export type { RoadCentreline, RoadStation, RoadSurfaceData } from './world/road-surface.ts';
 export {
   LocalSchema,
   ActorSchema,
@@ -395,6 +416,7 @@ export {
   rescueToRoad,
 } from './ride/steer-ride.ts';
 export type { SteerRideState, SteerRideContext } from './ride/steer-ride.ts';
+export { RIDE_LANE_M, startRide } from './ride/start.ts';
 
 export { applyCliffRescue } from './sim/rescue.ts';
 
@@ -555,6 +577,14 @@ export { parseKeepsakes, KEEPSAKE_KINDS, type Keepsake } from './quest/keepsake.
 export { QuestLogSchema, reconcileQuestLog, parseKeepsakeCollection } from './quest/log.ts';
 
 export { questMapMarks, questTalksAt } from './quest/marks.ts';
+export { parseQuestPeople, type QuestPerson } from './quest/people.ts';
+export {
+  STANDING,
+  standingSpots,
+  type StandingInput,
+  type StandingPerson,
+  type StandingSpot,
+} from './quest/standing.ts';
 export { samePlace } from './quest/logic.ts';
 export type { QuestMapMark } from './quest/types.ts';
 

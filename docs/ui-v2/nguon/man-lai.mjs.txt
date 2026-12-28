@@ -1,0 +1,36 @@
+import { C, div, at, hang, cotDoc, to, chu, ico, tin, nut, phim, tho, vong, thanh, nutHinh, polaroid } from '../kit.mjs';
+import { nen, gioTroi, vaiLai, DAI, tinGiua, moiGhe, tenBan, nhanVong, THE_LAI, theLai } from '../hud.mjs';
+import { khoiTen } from '../khung.mjs';
+import { mat } from '../faces.mjs';
+const TM = { tu: 108.6, den: 128.9 };
+export const MAN = {
+  Lai: { w: 1280, h: 720, ten: 'Đang chạy', html: () => [
+    nen('d-sang'), gioTroi({ gio: '7:12', loi: 'Thứ bảy, trời quang', so: 7.2 }),
+    vaiLai({ toc: 45, max: 70, tuLai: false, muc: [78, 86, 72, 64], km: 110.4, diem: { ten: 'Dinh thự họ Vương', km: '18,5' }, chang: { ...TM, o: 110.4 } }),
+  ].join('') },
+  LaiThap: { w: 1280, h: 720, ten: 'Sắp hết xăng, đói', html: () => [
+    nen('d-ngay'), gioTroi({ gio: '9:40', loi: 'Thứ bảy, trời quang', so: 9.6 }),
+    tinGiua({ icon: 'cay-xang', chu: 'Petrolimex, 180 m nữa', phu: 'Cây xăng gần nhất, chạy chậm lại để ghé' }),
+    vaiLai({ toc: 38, max: 60, tuLai: false, muc: [12, 58, 27, 44], km: 110.4, diem: { ten: 'Dinh thự họ Vương', km: '18,5' }, chang: { ...TM, o: 110.4 } }),
+    nhanVong({ l: 208, chu: 'Xăng còn chừng 18 km', do: 1 }), at({ l: 0, t: 0 }, ''),
+  ].join('') },
+  LaiGhe: { w: 1280, h: 720, ten: 'Hai chỗ ghé cạnh nhau', html: () => [
+    nen('d-chieu'), gioTroi({ gio: '18:05', loi: 'Thứ bảy, sắp tối', so: 18 }),
+    vaiLai({ toc: 11, max: 60, tuLai: false, muc: [64, 52, 46, 41], km: 143.15, diem: { ten: 'Đèo Mã Pí Lèng', km: '11,0' }, chang: { tu: 143.1, den: 154.2, o: 143.2 } }),
+    moiGhe([{ icon: 'quan', ten: 'Hoa Cương', phu: 'Quán ăn, có việc của Bác Thành', viec: 1, den: 'QuanAn' }, { icon: 'co', ten: 'Phố cổ Đồng Văn', phu: 'Điểm dừng, 2 người cần giúp', den: 'DiemDung' }]),
+  ].join('') },
+  LaiTuLai: { w: 1280, h: 720, ten: 'Tự lái, chờ đàn dê', html: () => [
+    nen('d-de'), gioTroi({ gio: '9:12', loi: 'Thứ bảy, trời quang', so: 9.2 }),
+    tinGiua({ icon: 'de', chu: 'Đang chờ đàn dê qua đường', phu: 'Bấm còi để chúng đi nhanh hơn', sau: phim('H') }),
+    vaiLai({ toc: 0, max: 60, tuLai: true, muc: [76, 80, 66, 58], km: 110.4, diem: { ten: 'Dinh thự họ Vương', km: '18,5' }, chang: { ...TM, o: 110.4 } }),
+  ].join('') },
+  LaiDem: { w: 1280, h: 720, ten: 'Ban đêm, luôn hiện đủ số', html: () => [
+    nen('d-dem'), gioTroi({ icon: 'trang', gio: '20:14', loi: 'Chủ nhật, trời quang', so: 20.2 }),
+    vaiLai({ toc: 32, max: 60, tuLai: false, muc: [52, 38, 48, 33], so: ['2,1 L', '38%', '48%', '33%'], km: 165.4, diem: { ten: 'Mèo Vạc', km: '0,2' }, chang: { tu: 154.2, den: 165.6, o: 165.4 } }),
+  ].join('') },
+  LaiMua: { w: 1280, h: 720, ten: 'Mưa, sát mép vực', html: () => [
+    nen('d-mua'), gioTroi({ icon: 'mua', gio: '10:20', loi: 'Thứ bảy, mưa', so: 10.3 }),
+    tinGiua({ icon: 'nguy', chu: 'Vực sâu! Lùi xa mép đường', tone: 'do' }),
+    vaiLai({ toc: 24, max: 60, tuLai: false, muc: [70, 61, 58, 52], km: 108.7, diem: { ten: 'Dinh thự họ Vương', km: '20,2' }, chang: { ...TM, o: 108.7 } }),
+  ].join('') },
+};

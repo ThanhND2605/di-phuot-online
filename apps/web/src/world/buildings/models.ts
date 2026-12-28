@@ -5,6 +5,7 @@ import {
   buildingPalette as palette,
   buildingProportions,
 } from './style';
+import { ridgeBeam, tileRoof } from '../../look/village';
 
 export const buildingModels = ['fuel-station', 'food-stall', 'homestay', 'repair-shop'] as const;
 export type BuildingModel = (typeof buildingModels)[number];
@@ -79,8 +80,8 @@ function buildHomestay(style: BuildingStyle, core: Group, detail: Group) {
   for (const x of [-0.18, 0.18]) box(core, palette.cream, x, 1.1, 1.76, 0.06, 0.16, 0.06);
   for (const x of [-2.65, 2.65]) {
     box(core, palette.wood, x, 1.45, 2.02, 1.1, 0.92, 0.08);
-    box(core, palette.blue, x, 1.45, 2.07, 0.86, 0.7, 0.04);
-    box(core, palette.wood, x, 1.45, 2.1, 0.08, 0.75, 0.06);
+    box(core, palette.window, x, 1.45, 2.07, 0.86, 0.7, 0.04);
+    for (const bar of [-0.2, 0, 0.2]) box(core, palette.wood, x + bar, 1.45, 2.1, 0.06, 0.75, 0.06);
   }
   // Stepped gable infill stays beneath the roof; the overlap hides the steps at this scale.
   for (const x of [-3.85, 3.85])
@@ -92,35 +93,14 @@ function buildHomestay(style: BuildingStyle, core: Group, detail: Group) {
   for (const z of [-3.25, 1.75]) box(core, palette.earth, 0, 2.54, z, 8.2, 0.34, 0.5);
   for (const x of [-3.7, 3.7]) box(core, palette.wood, x, 1.36, 3.15, 0.18, 2.36, 0.18);
   box(core, palette.wood, 0, 2.45, 3.15, 7.6, 0.18, 0.18);
-  // Two broad slopes and regular ribs suggest âm dương tiles without per-tile geometry.
-  const pitch = 0.24;
-  for (const side of [-1, 1]) {
-    const roof = box(
-      core,
-      palette.tile,
-      0,
-      3.12,
-      side * 1.9 - 0.2,
-      9.2,
-      buildingProportions.roofM,
-      4.05,
-    );
-    roof.rotation.x = side * pitch;
-    for (let col = -10; col <= 10; col++) {
-      const rib = box(
-        core,
-        col % 2 === 0 ? palette.dark : palette.tile,
-        col * 0.43,
-        3.35,
-        side * 1.9 - 0.2,
-        0.07,
-        0.08,
-        4.05,
-      );
-      rib.rotation.x = side * pitch;
-    }
-  }
-  box(core, palette.dark, 0, 3.85, -0.2, 9.3, 0.22, 0.28);
+  const roof = { halfWidthM: 4.75, halfDepthM: 4, ridgeM: 4.15, eaveM: 2.62, sweepM: 0.24 };
+  const { slopes, ribs } = tileRoof({ ...roof, columns: 8, rows: 4, ribs: 11 });
+  for (const [color, geometry] of [
+    [palette.dark, slopes],
+    [palette.tile, ribs],
+    [palette.tile, ridgeBeam(roof, 0.18, { segments: 6, steps: 10 })],
+  ] as const)
+    style.shape(core, color, geometry.translate(0, 0, -0.2));
   for (const x of [-2.8, 2.8]) {
     box(detail, palette.wood, x, 2.15, 3.15, 0.035, 0.45, 0.035);
     part(detail, style.resources.ball, palette.lantern, x, 1.84, 3.15, 0.25, 0.3, 0.25);

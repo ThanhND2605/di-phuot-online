@@ -15,20 +15,12 @@
 | **T36** | Đường có sự sống: người, vật nuôi, xe ngược chiều (mục 8.2) | L1 đến L4 xong trên nhánh `feat/t36-living-road`; chờ người dùng chơi thử rồi merge |
 | **T37** | Khoảnh khắc hiếm: biển mây, cầu vồng... (mục 8.3) | Duyệt ý tưởng 2026-12-22 |
 | **T38** | 10 mini game MG1–MG10 (mục 9) | Cả ba đợt A, B, C đã merge (PR #52–#54); còn chờ người dùng chơi thử |
-| **T33** | Làm đẹp thế giới 3D rồi tới giao diện (mục 10) | Đã duyệt, chưa lập kế hoạch chi tiết |
+| **T39** | **Giao diện mới và lý do quay lại**, 14 giai đoạn (mục 11) | Người dùng chốt 2026-12-25; bắt đầu từ GĐ 0 sau khi T36 merge |
+| **T33** | Làm đẹp thế giới 3D (mục 10) | Phần giao diện chuyển sang T39; phần 3D dời lại, chưa lập kế hoạch chi tiết |
 | **T30 H2** | Hoạt cảnh tại điểm hộ chiếu (mục 10) | Làm được rồi (T32 đã xong) |
 | **T25** | Nhạc nhóm (mục 10) | Dở dang trên nhánh `feat/group-music` |
 
-**Thứ tự (người dùng chốt 2026-12-22):** T34 làm **song song** với phần thế giới 3D của T33. Giao diện nhiệm vụ ban đầu đơn giản, sau đó được làm đẹp cùng phần giao diện của T33.
-
-**Thứ tự đề xuất cho T35–T38** (chưa chốt), chia hai luồng để không sửa cùng file:
-
-| Đợt | Luồng luật chơi, giao diện | Luồng thế giới 3D |
-|---|---|---|
-| 1 | T34 nhiệm vụ (N1–N5) | T33 phần ánh sáng, không khí |
-| 2 | T35 âm thanh và còi | T37 khoảnh khắc hiếm (dùng ánh sáng mới của T33) |
-| 3 | T38 khung chung, MG1, đợt A và B | T36 đường có sự sống |
-| 4 | T34 N6 kỷ vật; T33 phần giao diện | T38 đợt C; T30 H2 hoạt cảnh điểm hộ chiếu |
+**Thứ tự Claude đề xuất 2026-12-25 (chờ người dùng chốt):** người dùng chơi thử T34, T35, T36, T38 → merge T36 → **T39** theo thứ tự giai đoạn ở mục 11.2. T30 H2 làm ngay sau T39 GĐ 8 (dùng chung máy quay và con dấu); T33 phần 3D rồi T37 làm sau T39; T25 làm sau GĐ 5.5 vì cùng sửa bảng nhạc.
 
 **Đã có trong game:** cung Hà Giang → Mèo Vạc, nhánh Lũng Cú, vòng Du Già · mô phỏng xăng/thể lực/đói/khát/hỏng xe, 3 độ khó · ngã xe, vực, cứu hộ · 6 mùa, 16 sự kiện · 11 điểm hộ chiếu, tài khoản · nhân vật tuỳ biến, hoạt cảnh, công trình ở điểm dừng · chụp ảnh, album · chơi nhóm ≤ 10 người, chat, ảnh nhóm, đi đôi · tự lái, radio và YouTube · tiếng Việt/Anh.
 
@@ -302,7 +294,7 @@ Làm theo thứ tự này để trò nào cũng có sẵn thứ nó cần. Mỗi
 
 ## 10. Việc đang mở khác
 
-- [ ] **T33 Làm đẹp thế giới 3D và giao diện.** Người dùng chốt 2026-12-21: giao diện hiện còn thô; làm đẹp cả thế giới 3D lẫn giao diện (HUD, menu, các màn), **ưu tiên thế giới 3D**; tham khảo cảm giác thế giới mở của GTA (ánh sáng, không khí, độ dày chi tiết), không sao chép tài sản hay nhận diện của game đó. Kế hoạch chi tiết, chia task và câu hỏi (giữ phong cách chibi tới đâu, hiệu ứng hậu kỳ có cần thư viện mới không) sẽ lập khi bắt đầu; vẫn giữ mục tiêu 60fps laptop tầm trung, 30fps điện thoại.
+- [ ] **T33 Làm đẹp thế giới 3D.** Ngày 2026-12-25 phần giao diện chuyển thành T39 (mục 11) và được làm trước; mục này chỉ còn phần 3D. Nội dung chốt 2026-12-21: giao diện hiện còn thô; làm đẹp cả thế giới 3D lẫn giao diện (HUD, menu, các màn), **ưu tiên thế giới 3D**; tham khảo cảm giác thế giới mở của GTA (ánh sáng, không khí, độ dày chi tiết), không sao chép tài sản hay nhận diện của game đó. Kế hoạch chi tiết, chia task và câu hỏi (giữ phong cách chibi tới đâu, hiệu ứng hậu kỳ có cần thư viện mới không) sẽ lập khi bắt đầu; vẫn giữ mục tiêu 60fps laptop tầm trung, 30fps điện thoại.
 - [ ] **T30 H2 (M3) Hoạt cảnh tại điểm hộ chiếu.** Người dùng chốt 2026-12-08: dừng ở mỗi điểm đóng dấu thì có một cảnh quay riêng cho địa điểm đó: camera lướt quanh công trình/cảnh đặc trưng, nhân vật tạo dáng, kết bằng con dấu hộ chiếu. Mỗi điểm một định nghĩa trong `packages/content`; chỉ phát lần đầu đóng dấu, xem lại được từ hộ chiếu. Bỏ qua được, không đổi kết quả mô phỏng.
 - [ ] **T25 Nhạc nhóm: đề xuất và bình chọn bài.** Người dùng chốt 2026-12-08: cả phòng có **một danh sách chung** (tối đa 30 bài YouTube); ai cũng thêm được (tìm theo tên hoặc dán link); mỗi người 1 phiếu 👍 cho mỗi bài (bấm lại để bỏ); người thêm bài tự có 1 phiếu; thêm bài trùng video đang có trong danh sách = bỏ phiếu cho bài đó; xếp theo phiếu giảm dần, bằng phiếu thì bài thêm trước lên trước. **Phát đồng bộ cả phòng**: một máy giữ nhịp (chủ phòng; chủ phòng rời thì người vào phòng sớm nhất còn lại) phát bài nhiều phiếu nhất, bài phát xong bị xoá khỏi danh sách; chỉ chủ phòng được tạm dừng/bỏ qua bài. Vào phòng thì nhạc nhóm tự bật; mỗi người có nút tắt nhạc nhóm để nghe radio/danh sách riêng. Máy giữ nhịp gửi toàn bộ trạng thái (danh sách + bài đang phát + thời điểm bắt đầu + đồng hồ lúc gửi) khi có thay đổi và khi có người vào phòng, ≤ 5 tin/giây; máy khác tua theo, lệch > 3 giây thì tua lại (chấp nhận lệch vài giây).
   - [x] GA (M2): test chấp nhận logic nhạc nhóm (shared). Test trước.
@@ -312,3 +304,216 @@ Làm theo thứ tự này để trò nào cũng có sẵn thứ nó cần. Mỗi
   - [ ] GD (M2): trình phát theo nhạc nhóm (tua, bám vị trí, hết bài báo máy giữ nhịp).
   - [ ] GE (M3): tab "Nhóm" trong bảng nhạc, i18n, e2e hai tab.
   - Ghi chú: GA (08aee64) và GB (39e0d05) xong trên nhánh `feat/group-music` ở máy, chưa push; nhánh có trước giao diện mới T28 nên cần cập nhật theo `main` trước khi làm tiếp.
+
+## 11. T39: Giao diện mới và lý do quay lại
+
+**Người dùng chốt 2026-12-25:** làm **tất cả** 20 ý Claude đã gợi ý và **đổi toàn bộ giao diện theo bốn màn vẽ thử**, vì giao diện cũ xấu.
+
+![Màn mở đầu](docs/ui-v2/mo-man-sang.png)
+
+Các màn còn lại: [mở đầu buổi chiều](docs/ui-v2/mo-man-chieu.png) · [lái xe](docs/ui-v2/lai-xe.png) · [nhật ký](docs/ui-v2/nhat-ky.png) · [ảnh dọc](docs/ui-v2/nhat-ky-anh-doc.png) · [lời mời](docs/ui-v2/loi-moi.png) · [đã lên xe](docs/ui-v2/loi-moi-len-xe.png). Màu, chữ, nút, hình và file cần sửa: [docs/ui-v2-design.md](docs/ui-v2-design.md).
+
+**Claude hiểu câu "làm tất cả" là đồng ý cả ba điều đã hỏi:** (1) làm giao diện trước, phần thế giới 3D của T33 dời lại; (2) thu gọn cụm đồng hồ đã chốt ở T28; (3) bạn bè được vào phòng khi đoàn đã chạy.
+
+### 11.1 Luật chung
+
+- **Bản vẽ là chuẩn.** Màn nào chưa có bản vẽ thì ghép từ cùng bộ nút, thẻ, hình và màu, không tự nghĩ kiểu mới.
+- Mỗi giai đoạn là một nhánh và một PR, xong là chơi được ngay. Mỗi việc nhỏ chạm ≤ 5 file.
+- Luật chơi, dữ liệu lưu và chơi nhóm: **viết test trước**, người viết test khác người viết code.
+- Màn hình nào cũng chụp ở 3 cỡ: máy tính 1280×720, điện thoại ngang 844×390, điện thoại dọc 390×844. Nút chạm ≥ 44 px, dùng được bằng bàn phím, chữ có đủ Việt/Anh.
+- Không thêm thư viện, không đổi database. Nếu lúc làm thấy bắt buộc thì dừng lại hỏi.
+- Bản lưu và hộ chiếu cũ phải mở được sau mỗi giai đoạn.
+- Không làm: điểm danh, đếm ngược gây áp lực, xếp hạng tốc độ, vật phẩm trả tiền.
+
+### 11.2 Các giai đoạn
+
+Cỡ: S nhỏ, M vừa, L lớn. "Cần" là việc phải xong trước.
+
+| GĐ | Người chơi được gì | Cỡ | Cần | Trạng thái |
+|---|---|---|---|---|
+| **0** | Hết các lỗi vướng mắt dễ thấy nhất | S | T36 đã merge | [ ] |
+| **1** | Bộ màu, chữ, nút, hình vẽ mới (nền cho mọi màn) | M | GĐ 0 | [ ] |
+| **2** | Mở game là thấy núi, bấm một nút là đi | M | GĐ 1 | [ ] |
+| **3** | Lái được trên điện thoại | M | GĐ 1 | [ ] |
+| **4** | Màn hình lái thoáng, chỉ hiện thứ cần | M | GĐ 3 | [ ] |
+| **5** | Mọi màn còn lại mang giao diện mới | L | GĐ 1 (5.6 cần GĐ 2) | [ ] |
+| **6** | Về đích có nhật ký và ảnh dọc để khoe | L | GĐ 1, dấu ở 5.3 | [ ] |
+| **7** | Gửi link là bạn bè ngồi sau xe | M | GĐ 2, 5.6 | [ ] |
+| **8** | Dừng xe là gặp người thật | M | GĐ 5.1 | [ ] |
+| **9** | Ngắm đèo: chờ nắng, máy quay như phim, tiếng vọng | M | GĐ 4 | [ ] |
+| **10** | Thấy chuyện từ xa rồi mới chọn ghé | M | GĐ 0, T36 | [ ] |
+| **11** | Người từng được giúp nhớ bạn | M | GĐ 2, 6 | [ ] |
+| **12** | Chặng ngắn: từ con dấu, đố bạn, ảnh thật cạnh ảnh chibi | L | GĐ 2, 5.3; 12.4 cần GĐ 7 | [ ] |
+| **13** | Ảnh đoàn cùng nhảy | M | GĐ 5.4 | [ ] |
+
+Người dùng thấy giao diện đổi rõ từ GĐ 2, và mọi màn cũ được thay khi xong GĐ 5, trừ màn tổng kết chuyến: màn này được thay hẳn bằng nhật ký ở GĐ 6.
+
+### 11.3 Chi tiết từng giai đoạn
+
+**GĐ 0: Sửa nhỏ**
+
+- [ ] 0.1 Ghim nút "Tiếp theo" luôn thấy ở màn chuẩn bị, mọi cỡ màn hình.
+- [ ] 0.2 Trên máy cảm ứng, ẩn gợi ý phím và dòng FPS.
+- [ ] 0.3 "Nhấn E để ghé" thành một nút chạm ở mép dưới, không che đầu nhân vật. Phím `E` vẫn dùng được.
+- *Xong khi:* chụp 3 cỡ màn hình thấy đủ nút, đầu nhân vật không bị che; người chơi cảm ứng ghé được quán.
+
+**GĐ 1: Nền phong cách**
+
+- [ ] 1.1 Tách `hud.css` (hơn 3.100 dòng) thành file theo từng màn. Chỉ chuyển chỗ, hình ảnh phải y như cũ.
+- [ ] 1.2 Bảng màu, hai font mới, nút dày có bóng, thẻ, ô nhập, thanh trượt.
+- [ ] 1.3 Dải thổ cẩm, cột cây số QL4C và bộ hình vẽ nét thay emoji.
+- [ ] 1.4 Trang xem thử `?ui=1` bày đủ các món trên. **Dừng để người dùng xem** rồi mới làm tiếp.
+- *Xong khi:* người dùng duyệt trang xem thử; chữ tiếng Việt đủ dấu; chữ trên nền màu dễ đọc (tương phản ≥ 4,5).
+
+**GĐ 2: Mở game là thấy núi**
+
+- [ ] 2.1 Gom đường vào game của khoảng 30 file test e2e vào một hàm chung, làm trên màn chuẩn bị hiện tại và test vẫn xanh. Nhờ vậy khi có màn mở đầu chỉ sửa một chỗ. Không bớt phép kiểm tra nào.
+- [ ] 2.2 Cảnh Hà Giang vẽ bằng SVG: 6 mùa đổi màu thung lũng, thanh giờ đổi màu trời. Cảnh nhẹ nên hiện trước khi phần 3D tải xong.
+- [ ] 2.3 (test trước) Luật "đi ngay": xe, đồ và độ khó chọn sẵn, đủ tiền, đủ chỗ trong balo; người đã chơi thì lấy lựa chọn lần trước.
+- [ ] 2.4 Màn mở đầu: Lên đường, Rủ bạn đi cùng, Hộ chiếu của tôi, chọn mùa, chọn giờ. Có chuyến dở thì nút lớn là "Đi tiếp". Thêm lối nhỏ "Chuẩn bị kỹ".
+- [ ] 2.5 Màn chuẩn bị 4 bước và chọn nhân vật đổi sang giao diện mới, mở từ "Chuẩn bị kỹ".
+- *Xong khi:* từ lúc mở trang tới lúc xe lăn bánh chỉ cần một lần bấm; đổi mùa thì cả màn mở đầu và thế giới 3D cùng mùa; chuyến đang dở không bị mất.
+
+**GĐ 3: Lái trên điện thoại**
+
+- [ ] 3.1 (test trước) Ghép điều khiển chạm với bàn phím: ga, phanh, lái; nhấc tay là nhả; đổi tab hay có cuộc gọi thì không kẹt ga.
+- [ ] 3.2 Nút Ga, Phanh và bệ lái theo bản vẽ, cho máy cầm ngang. Kéo ở nửa trên màn hình vẫn là nhìn quanh.
+- [ ] 3.3 Bản cầm dọc: vẽ thử, người dùng xem, rồi làm.
+- [ ] 3.4 Nút vẫy tay, còi, chụp ảnh nằm vừa tầm ngón cái.
+- *Xong khi:* trên điện thoại thật đi được từ TP Hà Giang tới Dốc Bắc Sum chỉ bằng chạm, dùng hai ngón cùng lúc được, đạt 30 fps.
+
+**GĐ 4: Màn hình lái thoáng**
+
+- [ ] 4.1 (test trước) Luật lúc nào hiện gì: xăng, sức, đói, khát chỉ hiện khi vừa tụt mức hoặc thấp; cảnh báo nguy hiểm luôn hiện.
+- [ ] 4.2 Vẽ thử màn lái trên **máy tính** (bản vẽ hiện chỉ có điện thoại ngang), người dùng xem, rồi làm cụm mới: tốc độ, biển điểm sắp tới, dải độ cao, thẻ "Xăng còn 38%".
+- [ ] 4.3 Cài đặt có mục "Luôn hiện đủ đồng hồ". Các nút đã ghim ở T28 vẫn giữ.
+- [ ] 4.4 Menu, cài đặt, thông báo và cụm đi đôi theo giao diện mới; đủ ba cỡ màn hình.
+- *Xong khi:* chạy đều thì không ô nào che người lái ở cả ba cỡ; xăng thấp thì thấy cảnh báo ngay.
+
+**GĐ 5: Thay giao diện mọi màn còn lại**
+
+- [ ] 5.1 Ở điểm dừng: menu điểm dừng, phần nhận nhiệm vụ, thẻ sự kiện, thuê xe, chọn xe khách.
+- [ ] 5.2 Đồ và nhiệm vụ: balo, sổ nhiệm vụ, thông báo nhiệm vụ, tủ kỷ vật.
+- [ ] 5.3 Hộ chiếu và tài khoản; vẽ 11 con dấu khác nhau, mỗi địa danh một hình.
+- [ ] 5.4 Bản đồ lớn, bản đồ nhỏ, dấu trên đường; chụp ảnh và chụp nhóm.
+- [ ] 5.5 Nhạc, YouTube, trò chuyện.
+- [ ] 5.6 Phòng nhóm, vào lại phòng, chờ chơi đôi, màn hoạt cảnh.
+- [ ] 5.7 Khung mini game và bảng nhịp, kèm MG1 làm mẫu.
+- [ ] 5.8 MG2, MG3, MG4, MG5 theo mẫu.
+- [ ] 5.9 MG6, MG7, MG8, MG9, MG10 theo mẫu.
+- [ ] 5.10 Rà lại: không còn màu, nút kiểu cũ hay emoji trong giao diện (trừ biểu cảm người chơi gửi trong trò chuyện và màn tổng kết chờ GĐ 6); xoá CSS không dùng.
+- *Xong khi:* chụp đủ mọi màn trong bảng ở `docs/ui-v2-design.md`, đặt cạnh nhau trông như một game.
+
+**GĐ 6: Nhật ký chuyến đi**
+
+- [ ] 6.1 (test trước) Ghi thêm trong chuyến: đường đã đi, số lần ngã và chỗ ngã đau nhất, người đã giúp. Đều là mục tuỳ chọn để bản lưu cũ vẫn mở được.
+- [ ] 6.2 (test trước) Cất chuyến đã xong trên máy người chơi, trước khi xoá bản lưu đang chạy. Hiện nay về đích là mất hết.
+- [ ] 6.3 Trang trái: tên chuyến, ba con số, bản đồ và dải độ cao vẽ theo đường thật đã đi, nút xem lại đường đi.
+- [ ] 6.4 Trang phải: ảnh kiểu polaroid, người đã gặp và câu họ nói, con dấu cuối tự tay đóng.
+- [ ] 6.5 Ảnh dọc để lưu về máy hoặc gửi cho bạn; máy không hỗ trợ gửi thì tải ảnh. Có ghi "© OpenStreetMap contributors".
+- *Xong khi:* chuyến không chụp ảnh, không giúp ai, hay về bằng xe khách vẫn ra nhật ký đẹp; tải lại trang không mất nhật ký.
+
+**GĐ 7: Link mời "sau xe còn trống một chỗ"**
+
+- [ ] 7.1 (test trước) Đổi luật phòng: đoàn đã chạy vẫn vào được để ngồi sau. Phòng đủ 10 người, xe hết chỗ, link quá 24 giờ thì báo rõ lý do.
+- [ ] 7.2 Link có sẵn mã phòng, nút "Chép link" và "Gửi cho bạn".
+- [ ] 7.3 Màn lời mời theo bản vẽ: gõ tên, chọn màu mũ, lên xe.
+- [ ] 7.4 Xe đang chạy thì người mới đứng chờ bên đường phía trước, dùng lại phần đón người của T31.
+- [ ] 7.5 Người ngồi sau có ba nút: Thả tim, Chỉ đường, Chụp ảnh.
+- [ ] 7.6 Ảnh xem trước khi dán link vào Zalo, Messenger (một ảnh chung cho mọi link).
+- *Xong khi:* thử bằng hai máy thật qua Supabase, một người mở link bằng điện thoại, ngồi được lên xe đang giữa chuyến.
+
+**GĐ 8: Dừng xe là gặp người**
+
+- [x] 8.1 Chỗ đứng và dáng của 12 người nhờ việc, khai báo trong `packages/content`.
+- [x] 8.2 Dựng 12 người ở điểm dừng bằng khung nhân vật đang có. Trang phục theo nghề và tuổi, còn chờ người dùng duyệt (mục 11.5).
+- [ ] 8.3 Máy quay hạ ngang tầm mắt; người nói từng câu trong bong bóng; chọn nhận hoặc để lúc khác. Bấm nhanh để bỏ qua.
+- [ ] 8.4 Đưa đồ tận tay khi nhận và khi giao. Các việc khác của điểm dừng thành một hàng nút phía dưới.
+- *Xong khi:* cả 12 nhiệm vụ nhận và trả được qua người; luật và phần thưởng của T34 không đổi.
+
+**GĐ 9: Ngắm đèo**
+
+- [ ] 9.1 Vách núi vọng tiếng còi ở Mã Pí Lèng; vách càng xa tiếng về càng chậm.
+- [ ] 9.2 **Buông tay ngắm đèo:** đang tự lái mà không chạm gì thì màn hình ẩn bớt, máy quay đổi góc theo cảnh. Chạm là về như cũ.
+- [ ] 9.3 (test trước) **Tắt máy, chờ nắng:** dừng xe rồi giữ tay thì giờ trôi nhanh, đói và khát vẫn tính đúng; thả ra là dừng.
+- [ ] 9.4 Màn chờ nắng và lối vào chụp ảnh.
+- *Xong khi:* chờ được tới hoàng hôn ở Mã Pí Lèng rồi chụp; máy quay không chui vào núi; cảnh báo nguy hiểm vẫn hiện.
+
+**GĐ 10: Chuyện thấy từ xa**
+
+- [ ] 10.1 (test trước) Sự kiện có người hoặc vật (ngô nướng, mời trà, trẻ em, chợ, mùa gặt, bánh tam giác mạch) được đặt sẵn ở phía trước thay vì bật ra giữa đường. Hỏng xe, mưa, sương mù giữ như cũ.
+- [ ] 10.2 Vẽ dấu hiệu nhìn từ xa: khói bếp, người vẫy, gian hàng.
+- [ ] 10.3 Nút "Ghé" khi tới gần; không bấm thì chạy qua, không bị dừng xe.
+- *Xong khi:* chạy qua không ghé thì xe không khựng; số lần gặp sự kiện mỗi chuyến gần như cũ.
+
+**GĐ 11: Người cũ nhớ bạn**
+
+- [ ] 11.1 (test trước) Sổ nhớ qua các chuyến: đã giúp ai, tấm ảnh nào đã tặng. Ảnh tặng có bản nhỏ riêng nên xoá khỏi album vẫn còn.
+- [ ] 11.2 **Thư anh Tuấn mang về:** phong bì trên màn mở đầu, thư ngắn của người đã giúp. Không lá nào hết hạn.
+- [ ] 11.3 **Lời hứa được giữ:** hoa của bà Dính nở ở chuyến sau, ảnh của bạn dán trên tường chú Páo.
+- *Xong khi:* xong nhiệm vụ ở chuyến một, chuyến hai thấy đúng thư, đúng hoa, đúng ảnh.
+
+**GĐ 12: Chặng ngắn**
+
+- [ ] 12.1 (test trước) Kiểu "chuyến phụ": bắt đầu ở km, giờ, mùa bất kỳ và **không ghi đè chuyến chính** đang dở.
+- [ ] 12.2 **Chạm con dấu, lên đường:** bấm dấu đã có trong hộ chiếu để đi một chặng ngắn từ đó.
+- [ ] 12.3 **Ảnh thật cạnh ảnh chibi:** chọn ảnh cũ, chọn địa danh, chụp cho khớp, ghép thành một tấm. Ảnh thật chỉ nằm trên máy người chơi, không gửi đi đâu.
+- [ ] 12.4 **Đố bạn khúc nào:** link mở đúng khúc đường, giờ, mùa, thời tiết; bạn bè ghim lên bản đồ và biết lệch bao nhiêu km.
+- *Xong khi:* chơi xong cả ba kiểu, chuyến chính vẫn tiếp tục đúng chỗ cũ; link hỏng hoặc sai số thì báo rõ, không treo.
+
+**GĐ 13: Ảnh đoàn cùng nhảy**
+
+- [ ] 13.1 (test trước) Xếp hàng, đếm 3-2-1, lúc bấm nhảy của từng người, gửi qua phòng trong hạn mức hiện có.
+- [ ] 13.2 Dáng nhảy và đứng hàng; cả đoàn nhận tấm ảnh cùng bố cục; chụp lại được.
+- *Xong khi:* thử ba máy, một người mạng chậm hoặc rời phòng thì vẫn chụp được.
+
+**Kết mỗi giai đoạn:** chạy đủ lệnh kiểm tra và `format:check`, review đối kháng, so ảnh với bản vẽ, viết checklist chơi thử `docs/playtest-t39-<số>.md`. Người dùng chơi thử rồi mới merge.
+
+### 11.3b Thế giới 3D theo kiểu đã duyệt
+
+Người dùng duyệt vòng 1 của bản demo và bảo đưa vào game ngày 2026-12-25 ([ảnh đã duyệt](docs/ui-v2/mo-hinh-3d/)). Phần này đi trước các giai đoạn ở trên, làm trên nhánh `feat/t39-3d-look`.
+
+- [x] Trời vẽ, ánh sáng hai tông, núi đá vôi, biển mây.
+- [x] Đường hai chiều có vạch, bo cua, mép bê tông; cọc tiêu, cột cây số đọc được, cỏ hoa ven đường.
+- [x] Người lái, người ngồi sau, xe số; người trong hoạt cảnh; 8 màu áo đậm hơn.
+- [x] Người đi đường, đàn dê, trâu, chó, gà; 12 người giao nhiệm vụ đứng ở điểm dừng.
+- [x] Nhà, cây, ruộng, hoa, công trình ở điểm dừng và địa danh.
+- [x] Xe máy ngược chiều, xe tải, xe khách; Exciter 150 và XR150 có hình riêng.
+- [x] Chuyến mới xuất phát ở làn bên phải (cách tim đường 1,6 m) thay vì giữa đường. Bản lưu cũ giữ nguyên chỗ đã lưu.
+- [x] Cảnh của hai trò lùa dê và chèo thuyền.
+- [ ] Người dùng chơi thử theo [checklist](docs/playtest-t39-3d.md).
+- [x] Sửa tốc độ khung hình ngày 2026-12-28. Đo ở 1920×1080 trên Intel UHD 630, xe tự lái 30 giây, so với bản T39 ngay trước đó: km 3 từ 7–13 lên 50–58 fps, km 45 từ 5–11 lên 47–53, km 58,9 từ 26–36 lên 48–59, km 138 từ 30–34 lên 49–56.
+- [x] Tự lái không còn lao khỏi đường ở km 59,39 và các khúc cua gắt khác (trước đó 44 chỗ trên toàn mạng đường). Còn lại: khi phanh bị mòn, đoạn dốc nhất ở Mã Pí Lèng (km 152–156) vẫn có thể trôi khỏi đường vì phanh không đủ sức.
+- Chưa đạt: 60 fps ổn định trên máy chỉ có card đồ họa tích hợp như UHD 630. Ở đó game tự giảm độ nét xuống 60–72% nên hình hơi mềm.
+- Chưa đạt: mỗi người bạn trong nhóm (người và xe) tốn khoảng 17.000 tam giác, mục tiêu là dưới 8.000. Giảm bằng cách bớt cạnh thì bánh xe thành đa giác mà vẫn còn 11.000; muốn đạt phải dựng một mẫu riêng cho xe ở xa. Làm nếu chơi thử nhóm đông bị giật.
+- Chưa làm: xe của bạn trong nhóm vẫn vẽ là xe số, vì tin nhắn nhóm chưa mang loại xe. Người giao nhiệm vụ luôn đứng ở điểm dừng, kể cả khi việc đã xong; phần này làm cùng 8.3.
+
+### 11.4 Đối chiếu đủ 20 ý
+
+| Ý đã gợi ý | Ở đâu | Ý đã gợi ý | Ở đâu |
+|---|---|---|---|
+| Mở game là thấy núi | GĐ 2 | Lời hứa được giữ | 11.3 |
+| Lái được trên điện thoại | GĐ 3, 4 | Thư anh Tuấn mang về | 11.2 |
+| Dừng xe là gặp người | GĐ 8 | Chạm con dấu, lên đường | 12.2 |
+| Về đích có thứ để khoe | GĐ 6 | Ảnh đoàn cùng nhảy | GĐ 13 |
+| Link mời sau xe | GĐ 7 | Ghim nút "Tiếp theo" | 0.1 |
+| Ảnh thật cạnh ảnh chibi | 12.3 | Ẩn gợi ý phím, FPS | 0.2 |
+| Đố bạn khúc nào | 12.4 | Nút "Ghé" chạm được | 0.3 |
+| Chuyện thấy từ xa | GĐ 10 | Chép link có mã phòng | 7.2 |
+| Tắt máy, chờ nắng | 9.3, 9.4 | Ảnh xem trước của link | 7.6 |
+| Buông tay ngắm đèo | 9.2 | Vách núi vọng tiếng còi | 9.1 |
+
+### 11.5 Cần người dùng chốt
+
+Chưa cần trả lời ngay. Mỗi câu chỉ chặn giai đoạn của nó; cột giữa là cách Claude đề xuất.
+
+| Trước GĐ | Câu hỏi và đề xuất | Trạng thái |
+|---|---|---|
+| 0 | Ai viết code? Đề xuất **các agent Claude** như T36 và đợt B, C của T38, không dùng Codex | [ ] |
+| 2 | "Lên đường" lần đầu dùng độ khó nào? Đề xuất **Thư giãn** vì xe tự ôm cua | [ ] |
+| 2 | Có giữ thanh chọn giờ xuất phát? Đề xuất **giữ**, mặc định giờ hiện tại của game | [ ] |
+| 3 | Trên điện thoại ở độ khó Phượt thủ có hỗ trợ ôm cua nhẹ không? Đề xuất **có**, còn "Thật" thì không | [ ] |
+| 7 | Vào giữa chuyến được đi xe riêng không? Đề xuất **chưa**, đợt này chỉ ngồi sau | [ ] |
+| 7 | Duyệt ảnh xem trước của link | [ ] |
+| 8 | Duyệt trang phục 12 người. Đề xuất vẽ theo nghề và tuổi, không suy ra dân tộc từ tên | [ ] |
+| 9 | Chờ nắng khi đi nhóm? Đồng hồ mỗi người chạy riêng, nên đề xuất **chỉ khi đi một mình** ở đợt đầu | [ ] |

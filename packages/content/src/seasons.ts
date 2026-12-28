@@ -11,7 +11,7 @@ export const seasons: readonly SeasonParams[] = parseSeasons([
     lodgingPriceMul: 1.3,
     mealPriceMul: 1.1,
     palette: {
-      ground: '#c3b78d',
+      ground: '#b7b86f',
       terraceLow: '#8dbb83',
       terraceHigh: '#6f9d69',
       treeCanopy: '#4f8152',
@@ -29,7 +29,7 @@ export const seasons: readonly SeasonParams[] = parseSeasons([
     lodgingPriceMul: 1,
     mealPriceMul: 1,
     palette: {
-      ground: '#90aa78',
+      ground: '#9fb866',
       terraceLow: '#83abc0',
       terraceHigh: '#a6c7d2',
       treeCanopy: '#47784f',
@@ -46,7 +46,7 @@ export const seasons: readonly SeasonParams[] = parseSeasons([
     lodgingPriceMul: 1,
     mealPriceMul: 1,
     palette: {
-      ground: '#78a65d',
+      ground: '#8db55a',
       terraceLow: '#39834c',
       terraceHigh: '#236b3d',
       treeCanopy: '#356b42',
@@ -63,7 +63,7 @@ export const seasons: readonly SeasonParams[] = parseSeasons([
     lodgingPriceMul: 1,
     mealPriceMul: 1,
     palette: {
-      ground: '#b4a77a',
+      ground: '#b5ae5c',
       terraceLow: '#d8ae3e',
       terraceHigh: '#efcb59',
       treeCanopy: '#587347',
@@ -80,7 +80,7 @@ export const seasons: readonly SeasonParams[] = parseSeasons([
     lodgingPriceMul: 1.4,
     mealPriceMul: 1.2,
     palette: {
-      ground: '#a9a080',
+      ground: '#ada862',
       terraceLow: '#9a805d',
       terraceHigh: '#b39a70',
       treeCanopy: '#64704b',
@@ -98,7 +98,7 @@ export const seasons: readonly SeasonParams[] = parseSeasons([
     lodgingPriceMul: 1.2,
     mealPriceMul: 1,
     palette: {
-      ground: '#c3ba94',
+      ground: '#b8b46e',
       terraceLow: '#b5c99a',
       terraceHigh: '#d4dfb3',
       treeCanopy: '#59714d',

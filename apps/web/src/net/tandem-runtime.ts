@@ -109,7 +109,13 @@ export class TandemRuntime {
       publishLoadKg: (kg) => store.getState().publishLoadKg(kg),
       partnerLoadKg: () => store.getState().partnerLoadKg,
     });
-    this.cleanups.push(store.getState().onEffect((effect) => sim.applyTandemEffect(effect)));
+    this.cleanups.push(
+      store.getState().onEffect((effect) => {
+        // Also tells whoever gets on during the trip, or comes back to it, which bike this is.
+        if (effect.type === 'bike-state' && effect.bikeId) this.bikeId = effect.bikeId;
+        sim.applyTandemEffect(effect);
+      }),
+    );
     const room = getRoomStore();
     if (!room) return;
     this.cleanups.push(
@@ -171,9 +177,11 @@ export class TandemRuntime {
     const state = store.getState().session.state;
     if (state.kind === 'stranded' && state.status === 'waiting-support' && sim.supportReady)
       store.getState().dispatch({ type: 'support-arrived' });
-    return state.kind === 'paired' && state.role === 'passenger'
-      ? sync.motionOf(state.partnerId)
-      : null;
+    if (state.kind === 'paired' && state.role === 'passenger')
+      return sync.motionOf(state.partnerId);
+    // Whatever the last driver rode says nothing about the next one.
+    this.bikeId = undefined;
+    return null;
   }
 
   callSupport(): ReturnType<SimSession['callSupport']> {
@@ -210,6 +218,7 @@ export class TandemRuntime {
         .catch(() => {});
   }
 
+  /** Bike of the driver in front; unknown until the driver has told. */
   get pairBikeId(): string | undefined {
     return this.bikeId;
   }

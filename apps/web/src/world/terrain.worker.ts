@@ -26,6 +26,7 @@ self.onmessage = (
           mesh.normals.buffer,
           mesh.indices.buffer,
           mesh.uvs.buffer,
+          mesh.nearRoad.buffer,
         ],
       },
     );

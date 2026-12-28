@@ -101,10 +101,10 @@ describe('friend appearance acceptance', () => {
   });
   it('friendColor returns the exact shirt hex for supplied look and fallback', () => {
     const fallback = fallbackLook(userId);
-    expect(characterColorHex(look.shirtColor)).toBe('#f5b5ce');
-    expect(friendColor({ userId, look })).toBe('#f5b5ce');
+    expect(characterColorHex(look.shirtColor)).toBe('#f07fa6');
+    expect(friendColor({ userId, look })).toBe('#f07fa6');
     expect(friendColor({ userId })).toBe(characterColorHex(fallback.shirtColor));
-    expect(friendColor({ userId })).toBe('#a5d9c2');
+    expect(friendColor({ userId })).toBe('#7cc98f');
   });
   it('creates a real rider with the friend look', () => {
     const { remote, riders, update } = scene();

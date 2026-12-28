@@ -25,6 +25,7 @@ export { poiBuildingCatalog } from './poi-buildings.ts';
 export { stopLandmarks, stopLandmarkSites } from './stop-landmarks.ts';
 
 export { quests, keepsakes } from './quests.ts';
+export { haGiangQuestSpots, questPeople } from './quest-people.ts';
 export {
   WEAVE_PLACE_ID,
   WEAVE_KEEPSAKE_ID,
@@ -48,3 +49,4 @@ export {
 export { haGiangSoundZones } from './sound-zones.ts';
 export { haGiangLifeRules, haGiangMarketDays, haGiangLifeInput } from './life.ts';
 export type { HaGiangSites } from './life.ts';
+export { haGiangRoadside, haGiangRoadSigns } from './roadside.ts';

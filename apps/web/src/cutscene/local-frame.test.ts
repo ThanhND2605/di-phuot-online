@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, type MockInstance } from 'vitest';
 import { cutscenes } from '@phuot/content';
 import { evaluateCutscene } from '@phuot/shared';
 import type { Cutscene } from '@phuot/shared';
@@ -96,8 +96,9 @@ describe('CutsceneStage', () => {
     expect(stage.group.children).toHaveLength(3);
     stage.dispose();
   });
-  it('shares NPC resources and resets all action joints deterministically', () => {
+  it('keeps NPC resources with the stage and resets all action joints deterministically', () => {
     const resources = new ActorResources();
+    const releases: MockInstance[] = [];
     for (const look of ['hmong-indigo', 'dao-red', 'tay-plain', 'indigo']) {
       const npc = new VillagerModel(resources, look);
       const actions: Action[] = [
@@ -123,12 +124,17 @@ describe('CutsceneStage', () => {
       expect(npc.group.children[0]!.position.y).toBe(0);
       npc.group.traverse((part) => {
         if (part instanceof Mesh)
-          expect([resources.box, resources.ball, resources.skirt]).toContain(part.geometry);
+          releases.push(vi.spyOn(part.geometry, 'dispose'), vi.spyOn(part.material, 'dispose'));
       });
+      // Removing one NPC must not touch what the stage owns.
+      npc.dispose();
     }
+    expect(releases.length).toBeGreaterThan(0);
+    for (const release of releases) expect(release).not.toHaveBeenCalled();
     for (const look of ['corn-grill', 'first-aid-kit', 'tow-cart', 'toolbox', 'bike']) {
       expect(createProp(resources, look).group.children.length).toBeGreaterThan(0);
     }
     resources.dispose();
+    for (const release of releases) expect(release).toHaveBeenCalledTimes(1);
   });
 });

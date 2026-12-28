@@ -11,19 +11,30 @@ import type {
   MeshData,
   NetworkChunk,
   RoadNetwork,
+  RoadSurfaceData,
   Route,
   TerrainIndex,
+  TerrainMeshData,
   TerrainTile,
   SeasonParams,
 } from '@phuot/shared';
-import { BufferAttribute, BufferGeometry, Color, Group, Mesh, MeshLambertMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Group, Mesh } from 'three';
+import type { MeshLambertMaterial } from 'three';
+import { createRoadMaterial } from './road-material';
+import { createTerrainMaterial } from './terrain-material';
 import { TERRAIN_CARVE } from './terrain-config';
+import { DRAW_ORDER } from './draw-order';
 import { TerrainCache } from './loader';
 
-function createMesh(data: MeshData, material: MeshLambertMaterial) {
+type Surface = Pick<MeshData, 'anchor' | 'positions' | 'normals' | 'indices'> &
+  Partial<Pick<TerrainMeshData, 'nearRoad'> & Pick<RoadSurfaceData, 'marks'>>;
+
+function createMesh(data: Surface, material: MeshLambertMaterial) {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new BufferAttribute(data.positions, 3));
   geometry.setAttribute('normal', new BufferAttribute(data.normals, 3));
+  if (data.nearRoad) geometry.setAttribute('nearRoad', new BufferAttribute(data.nearRoad, 1));
+  if (data.marks) geometry.setAttribute('marks', new BufferAttribute(data.marks, 4));
   geometry.setIndex(new BufferAttribute(data.indices, 1));
   const mesh = new Mesh(geometry, material);
   mesh.receiveShadow = true;
@@ -33,11 +44,13 @@ function createMesh(data: MeshData, material: MeshLambertMaterial) {
 }
 
 class MeshStream {
+  private readonly drawOrder: number;
   readonly group = new Group();
   readonly meshes = new Map<string, Mesh<BufferGeometry, MeshLambertMaterial>>();
   readonly material: MeshLambertMaterial;
-  constructor(material: MeshLambertMaterial) {
+  constructor(material: MeshLambertMaterial, drawOrder: number) {
     this.material = material;
+    this.drawOrder = drawOrder;
   }
   prune(wanted: Set<string>) {
     for (const [key, mesh] of this.meshes) {
@@ -47,8 +60,9 @@ class MeshStream {
       this.meshes.delete(key);
     }
   }
-  add(key: string, data: MeshData) {
+  add(key: string, data: Surface) {
     const mesh = createMesh(data, this.material);
+    mesh.renderOrder = this.drawOrder;
     this.meshes.set(key, mesh);
     this.group.add(mesh);
   }
@@ -63,7 +77,7 @@ export class RoadStreamer extends MeshStream {
   private wanted: NetworkChunk[] = [];
   private keys = new Set<string>();
   constructor(network: RoadNetwork) {
-    super(new MeshLambertMaterial({ color: '#a59b8f' }));
+    super(createRoadMaterial(), DRAW_ORDER.road);
     this.render = new NetworkRender(network, TERRAIN_CARVE.halfWidthM);
   }
   /** Drawn height of a junction, which is a flat patch and not the surveyed line. */
@@ -78,39 +92,19 @@ export class RoadStreamer extends MeshStream {
     this.keys.clear();
     for (const chunk of this.wanted) this.keys.add(chunk.key);
     this.prune(this.keys);
-    let budget = 2;
+    let built = 0;
     let ready = true;
     for (const chunk of this.wanted) {
-      if (!this.meshes.has(chunk.key) && budget > 0) {
-        this.add(chunk.key, this.render.build(chunk));
-        budget--;
+      const needed = chunk.priority === 0 || chunk.distance < 400;
+      // The ride waits for the road it needs; the rest may take a frame each.
+      if (!this.meshes.has(chunk.key) && built < (needed ? 2 : 1)) {
+        this.add(chunk.key, this.render.buildSurface(chunk));
+        built++;
       }
-      if ((chunk.priority === 0 || chunk.distance < 400) && !this.meshes.has(chunk.key))
-        ready = false;
+      if (needed && !this.meshes.has(chunk.key)) ready = false;
     }
     return ready;
   }
-}
-
-// Hà Giang slopes are grass up to roughly 40° and bare grey limestone beyond; tinting by the
-// surface normal shows that without a texture download or extra geometry.
-function createTerrainMaterial() {
-  const material = new MeshLambertMaterial({ color: '#b6ca92' });
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vUpness;')
-      .replace(
-        '#include <beginnormal_vertex>',
-        '#include <beginnormal_vertex>\nvUpness = objectNormal.y;',
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vUpness;')
-      .replace(
-        '#include <color_fragment>',
-        '#include <color_fragment>\ndiffuseColor.rgb = mix(vec3(0.56, 0.57, 0.54), diffuseColor.rgb, smoothstep(0.64, 0.8, vUpness));',
-      );
-  };
-  return material;
 }
 
 export class TerrainStreamer extends MeshStream {
@@ -122,8 +116,11 @@ export class TerrainStreamer extends MeshStream {
   private completed = new Map<string, MeshData>();
   private workerError: unknown;
   private readonly legacyRoute: Route | undefined;
+  private readonly setGround: (season: SeasonParams) => void;
   constructor(network: RoadNetwork | Route, index: TerrainIndex) {
-    super(createTerrainMaterial());
+    const { material, setSeason } = createTerrainMaterial();
+    super(material, DRAW_ORDER.ground);
+    this.setGround = setSeason;
     this.legacyRoute = 'segments' in network ? undefined : network;
     this.blocks = new Set(index.blocks);
     // Carving/refinement runs off the render thread to keep streaming frames responsive.
@@ -149,8 +146,7 @@ export class TerrainStreamer extends MeshStream {
   setSeason(season: SeasonParams) {
     if (this.seasonId === season.id) return;
     this.seasonId = season.id;
-    // Pha nhẹ với nền cỏ chibi gốc; phần đá dốc trong shader vẫn giữ màu trung tính.
-    this.material.color.set('#b6ca92').lerp(new Color(season.palette.ground), 0.55);
+    this.setGround(season);
   }
   get error() {
     return this.cache.error || this.workerError;

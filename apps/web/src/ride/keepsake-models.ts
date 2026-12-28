@@ -16,11 +16,12 @@ import {
   Float32BufferAttribute,
   Group,
   Mesh,
-  MeshLambertMaterial,
   SphereGeometry,
   TorusGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ToonMaterial } from '../look/toon';
+import type { Person } from '../people/person';
 
 export const EMPTY_KEEPSAKES: readonly string[] = [];
 
@@ -32,12 +33,16 @@ const bagCharms: readonly string[] = [
   HERD_KEEPSAKE_ID,
 ];
 
+const isScarf = (id: string) => id === 'khan-tho-cam' || id === WEAVE_KEEPSAKE_ID;
+/** A souvenir scarf takes the place of the everyday one. */
+export const wearsScarf = (ids: readonly string[]): boolean => ids.some(isScarf);
+
 export const cleanKeepsakes = (ids: readonly string[]) => sanitizeWorn(ids, allKeepsakes);
 
 /** One coloured mesh per item. All GPU resources belong to this attachment set. */
 export function createKeepsakeModels(ids: readonly string[]) {
   const items = new Map<string, Group>();
-  const material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+  const material = new ToonMaterial({ vertexColors: true, side: DoubleSide });
   const geometries: BufferGeometry[] = [];
   for (const id of cleanKeepsakes(ids)) {
     const root = new Group();
@@ -175,55 +180,116 @@ export function createKeepsakeModels(ids: readonly string[]) {
   };
 }
 
-/** Body coordinates match RiderModel; wrist follows the actual articulated hand. */
-export function attachKeepsakes(
-  models: ReturnType<typeof createKeepsakeModels>,
-  body: Group,
-  bike: Group | undefined,
-  wrist: Group,
-  standing: boolean,
-  relaxedArms = standing,
-  tandemFront = false,
-  hairId = '',
-) {
-  let sticker = 0;
-  for (const [id, root] of models.items) {
-    root.rotation.set(0, 0, 0);
-    body.add(root);
-    if (id.startsWith('sticker-')) {
-      if (bike) bike.add(root);
-      root.visible = Boolean(bike);
-      if (sticker === 0) {
-        root.position.set(0, 0.97, 0.672);
-        root.scale.setScalar(0.42);
-      } else {
-        root.position.set(sticker === 1 ? 0.247 : -0.247, 0.72, 0.34);
-        root.rotation.y = sticker === 1 ? Math.PI / 2 : -Math.PI / 2;
+/** Where souvenirs hang. Their own places keep the numbers players have always seen. */
+export class KeepsakeFrames {
+  private readonly chest = new Group();
+  private readonly neck = new Group();
+  private readonly helmet = new Group();
+  private readonly hair = new Group();
+  private readonly hat = new Group();
+  private readonly wristRiding = new Group();
+  private readonly wristFree = new Group();
+  private readonly tail = new Group();
+  private readonly flank = new Group();
+
+  constructor(person: Person, bike?: Group) {
+    person.chest.add(this.chest, this.neck);
+    this.neck.scale.setScalar(1.22);
+    this.neck.position.set(0, 1.7 - 1.69 * 1.22, -0.055);
+    person.head.add(this.helmet, this.hair, this.hat);
+    for (const [frame, scale, up] of [
+      [this.helmet, 1.14, 0.02],
+      [this.hair, 1.02, 0],
+      [this.hat, 1, -0.05],
+    ] as const) {
+      frame.scale.setScalar(scale);
+      frame.position.set(0, -1.99 * scale + up, -0.04 * scale);
+    }
+    person.wrist.add(this.wristRiding, this.wristFree);
+    this.wristFree.position.set(0, 0.39, 0);
+    // The bracelet lies across a hand on the bars; this turns it back round the wrist.
+    this.wristRiding.rotation.x = 0.25 - Math.PI / 2;
+    this.wristRiding.position
+      .set(0.07, -0.21, -0.59)
+      .applyEuler(this.wristRiding.rotation)
+      .negate();
+    if (bike) this.mount(bike);
+    this.tail.position.set(0, -0.545, 0.601);
+    this.flank.scale.set(0.655, 0.8, 0.8);
+    this.flank.position.set(0, 0.035, 0.27);
+  }
+
+  /** Moves the stickers over to another bike. */
+  mount(bike: Group): void {
+    bike.add(this.tail, this.flank);
+  }
+
+  attach(
+    models: ReturnType<typeof createKeepsakeModels>,
+    {
+      standing = false,
+      pillion = false,
+      driving = false,
+      hairId = '',
+    }: {
+      standing?: boolean;
+      /** Sits behind and carries the bag. */
+      pillion?: boolean;
+      /** Drives with somebody behind, so there is no bag to hang things on. */
+      driving?: boolean;
+      hairId?: string;
+    },
+  ): void {
+    let sticker = 0;
+    for (const [id, root] of models.items) {
+      root.rotation.set(0, 0, 0);
+      if (id.startsWith('sticker-')) {
+        // Stickers belong to a bike; whoever has none keeps them out of sight.
+        const bike = this.tail.parent !== null;
+        root.visible = bike && !pillion;
+        (bike ? (sticker === 0 ? this.tail : this.flank) : this.chest).add(root);
+        if (sticker === 0) {
+          root.position.set(0, 0.97, 0.672);
+          root.scale.setScalar(0.42);
+        } else {
+          root.position.set(sticker === 1 ? 0.247 : -0.247, 0.72, 0.34);
+          root.rotation.y = sticker === 1 ? Math.PI / 2 : -Math.PI / 2;
+        }
+        sticker++;
+      } else if (bagCharms.includes(id)) {
+        this.chest.add(root);
+        if (driving) root.position.set(0.36, 1.3, 0.08);
+        else root.position.set(0.34, 1.55, 0.54);
+      } else if (isScarf(id)) {
+        this.neck.add(root);
+        root.position.set(0, 1.69, 0.04);
+      } else if (id === 'vong-tay-chi-mau') {
+        const free = standing || pillion;
+        (free ? this.wristFree : this.wristRiding).add(root);
+        if (free) root.position.set(0, -0.39, 0);
+        else root.position.set(0.07, -0.21, -0.59);
+        if (!free) root.rotation.x = Math.PI / 2 - 0.25;
+      } else if (id === 'non-la') {
+        (standing ? this.hat : this.chest).add(root);
+        root.scale.setScalar(standing ? 1 : 0.65);
+        if (standing) root.position.set(0, 2.51, 0.04);
+        else if (driving) {
+          root.position.set(-0.4, 1.2, 0.2);
+          root.rotation.z = Math.PI / 2;
+        } else {
+          root.position.set(-0.1, 1.46, 0.72);
+          root.rotation.x = Math.PI / 2;
+        }
+      } else if (id === 'hoa-cai-mu') {
+        const buns = standing && hairId === 'twin-buns';
+        (standing ? this.hair : this.helmet).add(root);
+        root.position.set(
+          buns ? 0.49 : standing ? 0.32 : 0.37,
+          buns ? 2.25 : 2.22,
+          buns ? 0.31 : 0.24,
+        );
+        root.rotation.y = 0.65;
       }
-      sticker++;
-    } else if (bagCharms.includes(id)) root.position.set(0.34, 1.55, 0.54);
-    else if (id === 'khan-tho-cam' || id === WEAVE_KEEPSAKE_ID) root.position.set(0, 1.69, 0.04);
-    else if (id === 'vong-tay-chi-mau') {
-      wrist.add(root);
-      root.position.set(
-        relaxedArms ? 0 : 0.07,
-        relaxedArms ? -0.39 : -0.21,
-        relaxedArms ? 0 : -0.59,
-      );
-      if (!relaxedArms) root.rotation.x = Math.PI / 2 - 0.25;
-    } else if (id === 'non-la') {
-      root.position.set(standing ? 0 : -0.1, standing ? 2.51 : 1.46, standing ? 0.04 : 0.72);
-      root.scale.setScalar(standing ? 1 : 0.65);
-      if (!standing && tandemFront) root.position.x = -0.58;
-      if (!standing) root.rotation.x = Math.PI / 2;
-    } else if (id === 'hoa-cai-mu') {
-      const buns = standing && hairId === 'twin-buns';
-      root.position.set(
-        buns ? 0.49 : standing ? 0.32 : 0.37,
-        buns ? 2.25 : 2.22,
-        buns ? 0.31 : 0.24,
-      );
-      root.rotation.y = 0.65;
     }
   }
 }

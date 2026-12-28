@@ -2,12 +2,13 @@ import { tileCoordAt, tileKey, type River } from '@phuot/shared';
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial } from 'three';
 import type { TerrainStreamer } from './streamers';
 import { waterPieces, WATER_PIECE_SEGMENTS } from './water-pieces';
+import { ToonMaterial } from '../look/toon';
 
 type Piece = { mesh: Mesh<BufferGeometry, MeshLambertMaterial>; tile: string };
 
 export class WaterLayer {
   readonly group = new Group();
-  private readonly material = new MeshLambertMaterial({ color: '#19a38c' });
+  private readonly material = new ToonMaterial({ color: '#19a38c' });
   private readonly pieces: Piece[] = [];
   private visibleCount = 0;
 

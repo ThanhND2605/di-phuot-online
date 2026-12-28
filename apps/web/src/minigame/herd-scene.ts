@@ -5,12 +5,17 @@ import {
   Fog,
   Group,
   HemisphereLight,
+  InstancedMesh,
   MathUtils,
+  Matrix4,
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
   RingGeometry,
+  Vector3,
+  type BufferGeometry,
   type Camera,
+  type Material,
   type PerspectiveCamera,
   type Scene,
 } from 'three';
@@ -23,7 +28,14 @@ import {
   type HerdState,
 } from '@phuot/shared';
 import { ActorResources, VillagerModel } from '../cutscene/actor-models';
+import { PAINT } from '../look/paint';
+import { toonUniforms } from '../look/toon';
+import { VILLAGE } from '../look/village';
+import { isBikeKind } from '../ride/bike-model';
 import { RiderModel } from '../ride/RiderModel';
+import { goat as goatShape } from '../world/crowd-animals';
+import { LifeBatch, LifeMaterials, restPose } from '../world/life-rig';
+import { createSceneryModel, type SceneryModel } from '../world/scenery-models';
 import { Baker } from './bake';
 import type { MiniSceneModel } from './MiniScene';
 
@@ -36,50 +48,37 @@ export interface HerdFrame {
 const depth = (y: number) => 1.2 - y;
 const BIKE_Z = 3.5;
 const HONK_MS = 450;
-const coats = ['#fff7ec', '#8a6248', '#e9d3b0', '#4b423e'] as const;
+const coats = ['#fff4e4', '#a5714c', '#eccfa2', '#5d4c4a'] as const;
 
+/** Một con dê: vị trí, dáng và dấu chấm than. Thân dê vẽ chung một lượt trong LifeBatch. */
 class GoatModel {
   readonly group = new Group();
-  private readonly body = new Group();
-  private readonly neck = new Group();
-  private readonly legs: Group[] = [];
+  readonly cloth: Color;
+  readonly pose = restPose();
+  /** Con đầu đàn đeo lục lạc: chính là món quà của người chăn dê. */
+  readonly option: 1 | 2;
   private readonly alarm = new Group();
   private readonly gather: number;
+  private riseM = 0;
 
   constructor(resources: ActorResources, baker: Baker, index: number) {
-    const coat = coats[index % coats.length]!;
-    const p = resources.part.bind(resources);
-    const { ball, box } = resources;
+    this.cloth = new Color(coats[index % coats.length]);
+    this.option = index === 0 ? 1 : 2;
     this.gather = (index % 3) * 0.7;
-    this.group.add(this.body, this.alarm);
-    this.group.scale.setScalar(index % 4 === 3 ? 0.8 : 1.05);
-    p(this.body, ball, coat, 0, 0.66, 0, 0.3, 0.29, 0.5);
-    p(this.body, box, coat, 0, 0.86, 0.5, 0.1, 0.16, 0.09);
-    this.body.add(this.neck);
-    this.neck.position.set(0, 0.78, -0.4);
-    p(this.neck, box, coat, 0, 0.14, -0.06, 0.18, 0.34, 0.2);
-    p(this.neck, ball, coat, 0, 0.36, -0.2, 0.17, 0.17, 0.25);
-    p(this.neck, box, '#e8a79a', 0, 0.31, -0.45, 0.1, 0.06, 0.05);
-    p(this.neck, box, '#f4ead8', 0, 0.16, -0.36, 0.06, 0.14, 0.05);
-    for (const side of [-1, 1]) {
-      p(this.neck, ball, '#303a50', side * 0.13, 0.41, -0.32, 0.035, 0.045, 0.03);
-      p(this.neck, box, '#6d5a48', side * 0.08, 0.56, -0.08, 0.05, 0.24, 0.06).rotation.x = 0.45;
-      p(this.neck, box, coat, side * 0.23, 0.38, -0.13, 0.17, 0.06, 0.09).rotation.z = side * -0.35;
-      for (const front of [-1, 1]) {
-        const leg = new Group();
-        leg.position.set(side * 0.17, 0.5, front * 0.3);
-        p(leg, box, coat, 0, -0.18, 0, 0.1, 0.36, 0.1);
-        p(leg, box, '#4b423e', 0, -0.4, 0, 0.11, 0.1, 0.12);
-        this.body.add(leg);
-        this.legs.push(leg);
-      }
-    }
-    // Lục lạc trên cổ: chính là món quà của người chăn dê.
-    if (index === 0) p(this.neck, ball, '#e3a857', 0, -0.02, -0.22, 0.09, 0.1, 0.09);
-    p(this.alarm, box, '#d9533f', 0, 1.78, 0, 0.13, 0.36, 0.13);
-    p(this.alarm, box, '#d9533f', 0, 1.48, 0, 0.13, 0.13, 0.13);
+    this.group.add(this.alarm);
+    this.group.scale.setScalar(index % 4 === 3 ? 0.95 : 1.25);
+    const p = resources.part.bind(resources);
+    p(this.alarm, resources.box, '#e4573d', 0, 1.78, 0, 0.13, 0.36, 0.13);
+    p(this.alarm, resources.box, '#e4573d', 0, 1.48, 0, 0.13, 0.13, 0.13);
     this.alarm.visible = false;
-    for (const part of [this.body, this.neck, this.alarm, ...this.legs]) baker.bake(part);
+    baker.bake(this.alarm);
+  }
+
+  draw(batch: LifeBatch) {
+    const { group } = this;
+    group.position.y = this.riseM;
+    group.updateMatrix();
+    batch.add(group.matrix, this.pose, this.option, this.cloth, this.cloth);
   }
 
   update(goat: Goat, timeS: number, dtS: number, index: number) {
@@ -110,13 +109,12 @@ class GoatModel {
     this.group.rotation.y += (turn - Math.PI) * (1 - Math.exp(-dtS * 9));
     const phase = timeS * (moving ? 15 : 5) + index;
     const stride = moving ? 0.65 : across ? 0 : 0.18;
-    for (const [i, leg] of this.legs.entries())
-      leg.rotation.x = Math.sin(phase + (i % 3 === 0 ? 0 : Math.PI)) * stride;
-    this.body.position.y = moving ? Math.abs(Math.sin(phase)) * 0.13 : 0;
+    this.pose.legA = Math.sin(phase) * stride;
+    this.pose.legB = -this.pose.legA;
+    this.riseM = moving ? Math.abs(Math.sin(phase)) * 0.13 : 0;
     // Dê gặm cỏ thì cúi đầu từng lúc; dê chạy thì ngẩng.
     const grazing = !moving && Math.sin(timeS * 0.9 + index * 1.7) > -0.2;
-    this.neck.rotation.x +=
-      ((grazing ? -1.15 : 0) - this.neck.rotation.x) * (1 - Math.exp(-dtS * 6));
+    this.pose.headPitch += ((grazing ? -1.15 : 0) - this.pose.headPitch) * (1 - Math.exp(-dtS * 6));
     this.alarm.visible = mode === 'startled';
   }
 }
@@ -126,6 +124,8 @@ export class HerdScene implements MiniSceneModel<HerdFrame> {
   private readonly resources = new ActorResources();
   private readonly baker = new Baker();
   private readonly goats: GoatModel[];
+  private readonly coat = new LifeMaterials();
+  private readonly flock: LifeBatch;
   private readonly rider: RiderModel;
   private readonly herder: VillagerModel;
   private readonly plane = new PlaneGeometry(1, 1);
@@ -133,52 +133,62 @@ export class HerdScene implements MiniSceneModel<HerdFrame> {
   private readonly ring = new RingGeometry(0.86, 1, 40);
   private readonly reach: Mesh<PlaneGeometry, MeshBasicMaterial>;
   private readonly wave: Mesh<RingGeometry, MeshBasicMaterial>;
+  private readonly planted: InstancedMesh<BufferGeometry, Material>[] = [];
   private bikeX = 0;
 
-  constructor(count: number, look: CharacterLook, keepsakes: readonly string[]) {
+  constructor(count: number, look: CharacterLook, keepsakes: readonly string[], bikeId = 'wave') {
     const { resources: r, group } = this;
     const flat = (color: string, z: number, length: number, y: number) => {
       const mesh = r.part(group, this.plane, color, 0, y, z, 90, length, 1);
       mesh.rotation.x = -Math.PI / 2;
     };
-    flat('#a9c37e', -20, 70, -0.02);
-    flat('#8f8c86', depth(HERD_FIELD.roadM / 2), 8, 0);
-    flat('#cbb893', depth(0.7), 0.5, 0.01);
-    flat('#cbb893', depth(9.3), 0.5, 0.01);
+    flat('#a9b46e', -20, 70, -0.02);
+    flat('#b5a377', depth(HERD_FIELD.roadM / 2), 10.4, -0.01);
+    flat('#6d6c80', depth(HERD_FIELD.roadM / 2), 8, 0);
+    // Mặt đường kẻ vạch như ngoài đường thật: hai mép trắng, tim đường vàng đứt quãng.
+    for (const y of [0.85, 9.15]) {
+      flat(VILLAGE.stoneLight, depth(y), 0.36, 0.01);
+      flat(PAINT.cream, depth(y + (y < 5 ? 0.55 : -0.55)), 0.14, 0.012);
+    }
     for (let x = -15; x <= 15; x += 3)
-      r.part(group, r.box, '#f3efe2', x, 0.01, depth(5), 1.5, 0.02, 0.14);
+      r.part(group, r.box, PAINT.saffron, x, 0.01, depth(5), 1.5, 0.02, 0.16);
     // Cọc tiêu trắng đỏ bên kia đường cho ra dáng đường đèo.
     for (let x = -13.5; x <= 13.5; x += 4.5) {
-      r.part(group, r.box, '#fff7ec', x, 0.35, depth(9.7), 0.18, 0.7, 0.18);
-      r.part(group, r.box, '#d9533f', x, 0.62, depth(9.7), 0.19, 0.16, 0.19);
+      r.part(group, r.box, PAINT.cream, x, 0.35, depth(9.8), 0.18, 0.7, 0.18);
+      r.part(group, r.box, PAINT.red, x, 0.66, depth(9.8), 0.2, 0.2, 0.2);
     }
     for (const [x, z, w, h, color] of [
-      [-19, -27, 8, 15, '#8fa58a'],
-      [-9, -33, 7, 19, '#9db0a2'],
-      [1, -30, 6, 13, '#86a07f'],
-      [9, -34, 8, 21, '#9db0a2'],
-      [19, -27, 8, 14, '#8fa58a'],
+      [-19, -27, 8, 15, '#7f8dc0'],
+      [-9, -33, 7, 19, '#97a4cf'],
+      [1, -30, 6, 13, '#8795c6'],
+      [9, -34, 8, 21, '#97a4cf'],
+      [19, -27, 8, 14, '#7f8dc0'],
     ] as const)
       r.part(group, this.cone, color, x, h / 2 - 0.5, z, w, h, w);
-    for (const [x, z] of [
-      [-8.5, -11.5],
-      [-5.6, -14],
-      [6.2, -13.4],
-      [9.4, -11.2],
-      [2.4, -16],
-    ] as const) {
-      r.part(group, r.box, '#8a6248', x, 0.6, z, 0.25, 1.2, 0.25);
-      r.part(group, r.ball, '#7f9f62', x, 1.9, z, 1, 1.1, 1);
-      r.part(group, r.ball, '#93b173', x + 0.5, 1.5, z + 0.3, 0.6, 0.6, 0.6);
-    }
     // Tới đây nhóm chỉ có cảnh tĩnh, gộp hết vào một mesh.
     this.baker.bake(group);
+    this.plant('tree', [
+      [-9.6, -11.8, 0.62],
+      [-6.4, -14.6, 0.7],
+      [-12.6, -14.2, 0.8],
+      [2.6, -16.4, 0.66],
+      [12.4, -12.2, 0.72],
+      [15.6, -15, 0.8],
+    ]);
+    this.plant('shrub', [
+      [-3.4, -11.4, 0.7],
+      [9.6, -10.8, 0.62],
+      [-14.8, -10.6, 0.66],
+    ]);
+    this.plant('house', [[-1.4, -17.5, 0.8]]);
     this.goats = Array.from({ length: count }, (_, index) => new GoatModel(r, this.baker, index));
     for (const goat of this.goats) group.add(goat.group);
+    this.flock = new LifeBatch(goatShape(), this.coat, count, false);
+    group.add(this.flock.mesh);
     this.herder = new VillagerModel(r, 'hmong-indigo');
     this.herder.group.position.set(6.6, 0, -9.6);
     this.herder.group.rotation.y = Math.PI - 0.5;
-    this.rider = new RiderModel(undefined, look);
+    this.rider = new RiderModel(undefined, look, isBikeKind(bikeId) ? { bikeKind: bikeId } : {});
     this.rider.setKeepsakes(keepsakes);
     this.rider.setPose(null, 'mounted');
     group.add(this.herder.group, this.rider.group);
@@ -191,18 +201,45 @@ export class HerdScene implements MiniSceneModel<HerdFrame> {
     this.wave.rotation.x = -Math.PI / 2;
     const sun = new DirectionalLight('#fff2d6', 2.2);
     sun.position.set(-6, 12, 8);
-    group.add(this.reach, this.wave, new HemisphereLight('#eaf6ff', '#a9b98a', 1.9), sun);
+    group.add(this.reach, this.wave, new HemisphereLight('#eef4ff', '#a9ab9c', 1.9), sun);
+  }
+
+  /** Cây và nhà lấy nguyên từ cảnh ven đường, để trò chơi trông như ở ngay chỗ vừa dừng xe. */
+  private plant(
+    kind: SceneryModel,
+    spots: readonly (readonly [x: number, z: number, size: number])[],
+  ) {
+    const { geometry, material } = createSceneryModel(kind);
+    const mesh = new InstancedMesh(geometry, material, spots.length);
+    const matrix = new Matrix4();
+    for (const [index, [x, z, size]] of spots.entries())
+      mesh.setMatrixAt(
+        index,
+        matrix
+          .makeRotationY(index * 1.9 + 0.3)
+          .scale(new Vector3(size, size, size))
+          .setPosition(x, 0, z),
+      );
+    this.planted.push(mesh);
+    this.group.add(mesh);
   }
 
   prepare(scene: Scene) {
-    scene.background = new Color('#cfe8f2');
-    scene.fog = new Fog('#cfe8f2', 24, 62);
+    scene.background = new Color('#c3dbf0');
+    scene.fog = new Fog('#c3dbf0', 24, 62);
   }
 
   update({ board, elapsedMs }: HerdFrame, camera: Camera, dtS: number) {
     const timeS = elapsedMs / 1000;
-    for (const [index, goat] of board.goats.entries())
-      this.goats[index]?.update(goat, timeS, dtS, index);
+    // The road behind the game stands still, so its wind has to be kept going here.
+    toonUniforms.uTime.value += dtS;
+    this.flock.begin();
+    for (const [index, goat] of board.goats.entries()) {
+      const model = this.goats[index];
+      model?.update(goat, timeS, dtS, index);
+      model?.draw(this.flock);
+    }
+    this.flock.end();
     this.bikeX += (board.bikeX - this.bikeX) * (1 - Math.exp(-dtS * 16));
     this.rider.group.position.set(this.bikeX, 0, BIKE_Z);
     this.rider.group.rotation.y +=
@@ -233,6 +270,13 @@ export class HerdScene implements MiniSceneModel<HerdFrame> {
   dispose() {
     this.rider.dispose();
     this.herder.dispose();
+    for (const mesh of this.planted) {
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+      mesh.dispose();
+    }
+    this.flock.dispose();
+    this.coat.dispose();
     this.reach.material.dispose();
     this.wave.material.dispose();
     this.plane.dispose();

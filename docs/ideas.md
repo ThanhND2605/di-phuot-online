@@ -5,6 +5,7 @@
 > **⭐** = Claude khuyên làm sớm. Mọi ý đều làm được với hạ tầng 0 đồng, trừ khi ghi chú khác.
 >
 > Đã chuyển sang `SPEC.md` ngày 2026-12-22: A1, A2 (T35), A3 (T36), D2 (T37), B3 (T38 mini game).
+> Ngày 2026-12-25 chuyển sang T39 (mục 11): F1, G2, G3; B1, B6, C1, F2, G1 chuyển một phần, phần còn lại ghi ở dưới.
 
 ## A. Để lúc lái xe bớt đơn điệu
 
@@ -22,17 +23,17 @@ Hợp nhất với hướng "giúp người dân" đã chọn.
 
 | Mã | Ý tưởng | Công |
 |---|---|---|
-| **B1** ⭐ | **Người quen dọc đường.** 6–8 nhân vật cố định, nhớ bạn qua các chuyến: lần hai chào tên, lần ba mời cơm, rồi mở câu chuyện riêng. Tạo lý do quay lại | M |
+| **B1** ⭐ | **Người quen dọc đường.** Lần hai chào tên, lần ba mời cơm, rồi mở câu chuyện riêng. (Thư và lời hứa giữ qua các chuyến đã vào T39 GĐ 11) | M |
 | **B2** ⭐ | **Buổi tối ở homestay.** Bếp lửa, chọn ngồi nghe kể chuyện, phụ nấu ăn, ngắm sao. Mỗi tối một chuyện khác | M |
 | B4 | **Người đi nhờ.** Chở một cụ hay em học sinh vài km, họ kể chuyện trên đường. Dùng lại phần đi đôi cho nhân vật máy; trước đây đã chốt đi đôi chỉ dành cho người thật nên cần người dùng đồng ý | M |
 | B5 | **Chú chó đồng hành.** Gặp ở một bản, giúp nó vài lần thì nó theo, ngồi giỏ xe, đứng cạnh khi chụp ảnh | M |
-| B6 | **Lựa chọn có hệ quả.** Giúp dọn sạt lở hôm nay thì chuyến sau quãng đó có biển cảm ơn ghi tên bạn | S |
+| B6 | **Lựa chọn có hệ quả.** Giúp dọn sạt lở hôm nay thì chuyến sau quãng đó có biển cảm ơn ghi tên bạn. (Hoa bà Dính và ảnh trên tường đã vào T39 GĐ 11) | S |
 
 ## C. Sưu tầm
 
 | Mã | Ý tưởng | Công |
 |---|---|---|
-| **C1** ⭐ | **Sổ tay chuyến đi.** Mở rộng hộ chiếu thành sổ có trang: món đã ăn, người đã gặp, hoa theo mùa, kỷ vật | M |
+| C1 | **Sổ sưu tầm.** Thêm vào hộ chiếu các trang món đã ăn và hoa theo mùa. (Người đã gặp và nhật ký chuyến đi đã vào T39 GĐ 6) | S |
 | C2 | **Bộ ảnh.** "6 mùa ở Mã Pí Lèng", "bình minh ở 5 điểm". Album tự đánh dấu ảnh hợp lệ | S |
 | C3 | **Danh hiệu vui.** "Qua Mã Pí Lèng không ngã", "Ăn đủ món", "Ướt như chuột lột". Hiện dưới tên khi chơi nhóm | S |
 | C4 | **Trang trí xe.** Màu xe, sticker, cờ nhỏ, giỏ, thùng sau | M |
@@ -63,23 +64,20 @@ Hợp nhất với hướng "giúp người dân" đã chọn.
 
 | Mã | Ý tưởng | Công |
 |---|---|---|
-| **F1** ⭐ | **Nhật ký tự viết.** Cuối chuyến ghép bản đồ đường đã đi, ảnh, người đã giúp, lần ngã đau nhất thành một ảnh dài để chia sẻ | M |
-| F2 | **Bưu thiếp gửi bạn.** Ảnh kèm lời nhắn, con dấu địa danh, mã phòng để rủ chơi | S |
+| F2 | **Bưu thiếp gửi bạn.** Ảnh kèm lời nhắn và con dấu địa danh. (Link mời có mã phòng đã vào T39 GĐ 7) | S |
 | F3 | **Mang lịch trình đi thật.** Xuất điểm dừng, quãng đường, ghi chú ra file; kèm lời nhắc kiểm tra thông tin thực tế | S |
 
 ## G. Người mới và điện thoại
 
 | Mã | Ý tưởng | Công |
 |---|---|---|
-| **G1** ⭐ | **5 phút đầu dễ hiểu.** Lồng hướng dẫn vào nhiệm vụ số 1 "Thư gửi lên cao nguyên": đổ xăng, bẻ lái, mở bản đồ, chụp ảnh. Hiện chưa có hướng dẫn trong game | S |
-| **G2** ⭐ | **Lái bằng cảm ứng.** Hiện chưa thấy nút ga, phanh, lái trên màn hình; bạn bè mở link bằng điện thoại sẽ khó chơi | M |
-| G3 | **Chuyến ngắn 15 phút.** Chỉ chơi một chặng (ví dụ Đồng Văn → Mèo Vạc) khi ít thời gian | M |
+| **G1** ⭐ | **Hướng dẫn trong chuyến.** Lồng hướng dẫn vào nhiệm vụ số 1 "Thư gửi lên cao nguyên": đổ xăng, bẻ lái, mở bản đồ, chụp ảnh. (Màn mở đầu đã vào T39 GĐ 2) | S |
 
 ## Claude khuyên chọn tiếp
 
-1. **G1** (hướng dẫn 5 phút đầu) làm cùng T34: công nhỏ, người mới hiểu game ngay.
-2. **B1 + C1** (người quen, sổ tay) sau T34: tạo lý do quay lại.
-3. **G2 + E1 + F1** (cảm ứng, việc chung của đoàn, nhật ký) khi muốn rủ thêm bạn bè.
+1. **G1** (hướng dẫn trong chuyến) sau T39 GĐ 3: công nhỏ, người mới hiểu game ngay.
+2. **B1** (người quen) sau T39 GĐ 11.
+3. **E1** (việc chung của đoàn) khi muốn rủ thêm bạn bè.
 4. **D6** (cung đường mới) sau cùng.
 
 ## Không khuyên làm

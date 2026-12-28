@@ -1,6 +1,8 @@
 import type { RoadNetwork, NetworkSegment } from '../network/schema.ts';
 import { buildRoadRibbon, type MeshData } from './road-ribbon.ts';
 import { sampleRouteAt, chunkRange, chunkCount } from './route-sampling.ts';
+import { createRoadCentreline, RoadSurfaceBuilder } from './road-surface.ts';
+import type { RoadCentreline, RoadSurfaceData } from './road-surface.ts';
 
 export interface NetworkChunk {
   key: string;
@@ -25,6 +27,7 @@ interface Vertex {
 interface Patch {
   owner: string;
   mesh: MeshData;
+  gates: { segment: NetworkSegment; distM: number }[];
 }
 const cross = (a: Vertex, b: Vertex, c: Vertex) =>
   (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
@@ -169,6 +172,7 @@ export class NetworkRender {
   private grid = new Map<number, Map<number, NetworkChunk[]>>();
   private cuts = new Map<string, Cut[]>();
   private patches: Patch[] = [];
+  private centrelines = new Map<string, RoadCentreline>();
   private seen = new Set<NetworkChunk>();
   private halfWidthM: number;
   constructor(network: RoadNetwork, halfWidthM = 3.5) {
@@ -225,6 +229,7 @@ export class NetworkRender {
     }
     for (const junction of network.junctions) {
       const vertices: Vertex[] = [];
+      const gates: Patch['gates'] = [];
       const junctionReach = junctionCutReach(network, junction, halfWidthM);
       for (const attachment of junction.attachments) {
         const segment = this.segments.get(attachment.segmentId)!;
@@ -245,6 +250,7 @@ export class NetworkRender {
             (d === segment.lengthM && attachment.distM === segment.lengthM)
           )
             continue;
+          gates.push({ segment, distM: d });
           const mesh = buildRoadRibbon(
             segment.points,
             d === from ? d : Math.max(0, d - 0.01),
@@ -271,6 +277,7 @@ export class NetworkRender {
       this.patches.push({
         owner: `${owner.segmentId}:${Math.min(chunkCount(segment.lengthM) - 1, Math.floor(owner.distM / 500))}`,
         mesh: polygonMesh(vertices),
+        gates,
       });
     }
     for (const cuts of this.cuts.values()) cuts.sort((a, b) => a.from - b.from);
@@ -402,6 +409,44 @@ export class NetworkRender {
       }
     }
     return undefined;
+  }
+
+  /** What a player sees of a chunk: painted lanes with rounded bends, and banks to the ground. */
+  buildSurface(chunk: NetworkChunk): RoadSurfaceData {
+    const segment = this.segments.get(chunk.segmentId)!;
+    const line = this.centrelineOf(segment);
+    const first = sampleRouteAt(segment.points, chunk.fromDistM);
+    const surface = new RoadSurfaceBuilder(
+      { x: first.x, y: first.elevM + 0.15, z: -first.y },
+      this.halfWidthM,
+    );
+    const cuts = this.cuts.get(segment.id) ?? [];
+    let from = chunk.fromDistM;
+    for (const cut of cuts) {
+      if (cut.to <= from || cut.from >= chunk.toDistM) continue;
+      if (cut.from > from) surface.road(line, from, cut.from);
+      from = Math.max(from, cut.to);
+    }
+    if (from < chunk.toDistM) surface.road(line, from, chunk.toDistM);
+    if (chunk.fromDistM === 0 && !cuts.some((cut) => cut.from === 0)) surface.end(line, 0, -1);
+    if (chunk.toDistM === segment.lengthM && !cuts.some((cut) => cut.to === segment.lengthM))
+      surface.end(line, segment.lengthM, 1);
+    for (const patch of this.patches)
+      if (patch.owner === chunk.key)
+        surface.junction(
+          patch.gates.map((gate) => this.centrelineOf(gate.segment).at(gate.distM)),
+          (outline) => [...polygonMesh(outline).indices],
+        );
+    return surface.finish();
+  }
+
+  private centrelineOf(segment: NetworkSegment): RoadCentreline {
+    let line = this.centrelines.get(segment.id);
+    if (!line) {
+      line = createRoadCentreline(segment.points);
+      this.centrelines.set(segment.id, line);
+    }
+    return line;
   }
 
   build(chunk: NetworkChunk): MeshData {

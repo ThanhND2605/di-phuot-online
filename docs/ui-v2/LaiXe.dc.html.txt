@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Lái xe trên điện thoại</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&amp;family=Nunito:wght@600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#FFF6E3}a:hover{color:#FFF6E3}
+.b{transition:transform .1s ease}.b:active{transform:scale(.93)}
+.b:focus-visible{outline:3px solid #FFF6E3;outline-offset:3px}
+@keyframes pop{from{transform:translate(-50%,-100%) scale(.6)}to{transform:translate(-50%,-100%) scale(1)}}
+.pop{animation:pop .22s cubic-bezier(.3,1.6,.6,1)}
+@media (prefers-reduced-motion:reduce){.b{transition:none}.pop{animation:none}}
+</style>
+</helmet>
+<div style="position: relative; width: 844px; height: 390px; overflow: hidden; background: #9CCFE6; font-family: Nunito, 'Segoe UI', sans-serif; color: #FFF6E3; user-select: none; -webkit-user-select: none; touch-action: none">
+<canvas ref="{{scene}}" width="1688" height="780" role="img" aria-label="Đường đèo Mã Pí Lèng, vách đá bên phải, vực và sông Nho Quế bên trái" style="position: absolute; inset: 0; width: 844px; height: 390px; display: block"></canvas>
+<svg ref="{{bike}}" aria-hidden="true" width="150" height="176" viewBox="-75 -206 150 216" style="position: absolute; left: 347px; top: 210px; transform-origin: 75px 168px">
+<ellipse cx="0" cy="0" rx="44" ry="7" fill="#141B40" opacity=".35"></ellipse>
+<path d="M-54-104h108" stroke="#252B47" stroke-width="5" stroke-linecap="round"></path><path d="M-46-104l-9-20M46-104l9-20" stroke="#252B47" stroke-width="3"></path><ellipse cx="-58" cy="-128" rx="8" ry="6" fill="#252B47"></ellipse><ellipse cx="58" cy="-128" rx="8" ry="6" fill="#252B47"></ellipse><ellipse cx="-58" cy="-128" rx="5.500" ry="3.800" fill="#CFE6F2"></ellipse><ellipse cx="58" cy="-128" rx="5.500" ry="3.800" fill="#CFE6F2"></ellipse>
+<rect x="-9" y="-46" width="18" height="46" rx="8" fill="#20263F"></rect><path d="M-3-44v40M4-44v40" stroke="#3B4364" stroke-width="2"></path>
+<path d="M-14-88L-34-64L-28-32" stroke="#6F8FD0" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" fill="none"></path><path d="M14-88L34-64L28-32" stroke="#6F8FD0" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" fill="none"></path>
+<path d="M-40-30h20v10h-24c0-5 1-8 4-10zM40-30H20v10h24c0-5-1-8-4-10z" fill="#252B47"></path>
+<circle cx="21" cy="-32" r="7" fill="#CDD3E0"></circle><circle cx="21" cy="-32" r="4" fill="#252B47"></circle>
+<path d="M-24-90C-28-76-24-58-14-50H14C24-58 28-76 24-90Z" fill="#E4573D"></path><path d="M8-50h6C24-58 28-76 24-90H14C18-74 16-60 8-50Z" fill="#B83C2C"></path>
+<rect x="-15" y="-72" width="30" height="9" rx="4.500" fill="#FF8A66"></rect><rect x="-12" y="-58" width="24" height="15" rx="2.500" fill="#FFF6E3"></rect><text x="0" y="-46.500" text-anchor="middle" font-family="Nunito,sans-serif" font-size="11" font-weight="800" fill="#1F2B5B">23</text>
+<rect x="-50" y="-88" width="23" height="36" rx="6" fill="#3E67A8"></rect><rect x="27" y="-88" width="23" height="36" rx="6" fill="#335793"></rect><path d="M-50-76h23M27-76h23" stroke="#FFC53D" stroke-width="4"></path>
+<path d="M-24-86C-28-108-24-138-14-144H14C24-138 28-108 24-86Z" fill="#3FB6A2"></path>
+<path d="M-21-134L-40-116L-48-105M21-134L40-116L48-105" stroke="#2C8F80" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"></path><circle cx="-48" cy="-105" r="7" fill="#FFDCBE"></circle><circle cx="48" cy="-105" r="7" fill="#FFDCBE"></circle>
+<path d="M-19-136L-26-196" stroke="#7A5B3A" stroke-width="3" stroke-linecap="round"></path><path ref="{{flag}}" d="M-26-196C-40-202-48-190-64-196L-60-186L-64-176C-48-170-40-182-24-176Z" fill="#D8447A"></path>
+<rect x="-21" y="-140" width="42" height="50" rx="11" fill="#F2B83B"></rect><path d="M-15-116h30v20c0 3-2 5-5 5h-20c-3 0-5-2-5-5z" fill="#D0922A"></path><rect x="-24" y="-150" width="48" height="15" rx="7.500" fill="#6DB49A"></rect><path d="M-12-150v15M12-150v15" stroke="#1B2347" stroke-width="3" opacity=".35"></path>
+<path d="M-20-150C-10-140 10-140 20-150L18-140C8-134-8-134-18-140Z" fill="#D8447A"></path><path d="M16-146C28-150 36-140 50-146L46-138L50-130C38-126 28-134 14-138Z" fill="#D8447A"></path><path d="M24-146l5 6-5 6M36-144l5 6-5 6" stroke="#FFC53D" stroke-width="2.500" fill="none"></path>
+<circle cx="0" cy="-174" r="31" fill="#FF8F72"></circle><path d="M8-204A31 31 0 0 1 10-144.500C22-152 28-164 27-178C26-190 18-200 8-204Z" fill="#DE6A52"></path><path d="M-6-204.500C-8-184-8-162-6-143.500H6C8-162 8-184 6-204.500Z" fill="#FFF6E3"></path>
+</svg>
+
+<sc-if value="{{hello}}" hint-placeholder-val="{{ false }}"><div class="pop" style="position: absolute; left: {{hx}}; top: {{hy}}; transform: translate(-50%, -100%); padding: 7px 14px; border-radius: 16px; background: #FFF6E3; color: #1F2B5B; font-size: 15px; font-weight: 800; white-space: nowrap; box-shadow: 0 4px 12px rgba(20,27,64,.3)">{{hello}}</div></sc-if>
+
+<div style="position: absolute; left: 28px; top: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px">
+<div style="display: flex; align-items: center; gap: 10px; height: 48px; box-sizing: border-box; padding: 0 16px 0 12px; border-radius: 14px; background: #1F2B5B; border: 2px solid #FFF6E3"><svg aria-hidden="true" width="20" height="24" viewBox="0 0 20 24"><path d="M10 22V4M3 11l7-8 7 8" fill="none" stroke="#FFC53D" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path></svg><span style="font: 700 19px/1 'Baloo 2', Nunito, sans-serif">Mã Pí Lèng</span><span ref="{{dist}}" style="font: 800 19px/1 'Baloo 2', Nunito, sans-serif; color: #FFC53D; min-width: 58px; font-variant-numeric: tabular-nums">5,2 km</span></div>
+<div style="display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px 0 10px; border-radius: 15px; background: #FFC53D; color: #1F2B5B; font-size: 14px; font-weight: 800"><svg aria-hidden="true" width="14" height="17" viewBox="0 0 14 17"><path d="M7 1c4 5 6 7.500 6 10a6 6 0 0 1-12 0c0-2.500 2-5 6-10z" fill="#1F2B5B"></path></svg>Xăng còn 38%</div>
+</div>
+
+<div style="position: absolute; left: 256px; top: 14px; width: 332px; height: 56px">
+<svg aria-hidden="true" width="332" height="56" viewBox="0 0 332 56" style="display: block; overflow: visible"><defs><clipPath id="done"><rect ref="{{done}}" x="0" y="0" width="120" height="40"></rect></clipPath></defs>
+<path d="M0 21C1 21 3 22 4 22C5 22 7 22 8 22C9 22 11 22 12 22C13 22 14 22 16 22C17 22 18 22 20 22C21 22 22 21 24 21C25 20 26 20 28 20C29 19 30 18 32 17C33 16 34 16 36 15C37 15 38 15 40 14C41 14 42 14 43 14C45 14 46 15 47 15C49 15 50 15 51 15C53 16 54 17 55 17C57 17 58 15 59 15C61 16 62 17 63 18C65 18 66 18 67 19C69 19 70 19 71 20C72 20 74 20 75 20C76 20 78 20 79 19C80 19 82 18 83 18C84 17 86 17 87 16C88 16 90 16 91 15C92 15 94 15 95 14C96 14 97 15 99 15C100 15 101 14 103 14C104 14 105 15 107 15C108 15 109 13 111 13C112 12 113 11 115 11C116 10 117 10 119 10C120 10 121 9 123 9C124 9 125 11 126 11C128 12 129 12 130 12C132 11 133 10 134 10C136 10 137 12 138 12C140 12 141 10 142 11C144 12 145 18 146 19C148 20 149 17 150 17C152 17 153 19 154 20C155 21 157 21 158 21C159 21 161 22 162 22C163 23 165 22 166 22C167 22 169 22 170 23C171 24 173 27 174 28C175 29 177 27 178 27C179 26 180 23 182 23C183 24 184 28 186 30C187 31 188 30 190 31C191 31 192 32 194 32C195 32 196 31 198 30C199 30 200 30 202 29C203 29 204 29 206 28C207 28 208 27 209 27C211 26 212 26 213 26C215 25 216 25 217 25C219 25 220 25 221 25C223 25 224 24 225 24C227 25 228 27 229 28C231 29 232 29 233 30C235 30 236 30 237 31C238 31 240 32 241 32C242 32 244 32 245 32C246 33 248 33 249 33C250 33 252 33 253 33C254 33 256 32 257 32C258 32 260 33 261 33C262 32 263 32 265 32C266 32 267 32 269 32C270 31 271 31 273 31C274 31 275 31 277 31C278 31 279 30 281 30C282 30 283 30 285 30C286 30 287 30 289 30C290 30 291 30 292 29C294 29 295 29 296 29C298 29 299 29 300 29C302 29 303 29 304 28C306 28 307 28 308 28C310 28 311 27 312 27C314 27 315 27 316 27C318 27 319 27 320 27C321 26 323 26 324 26C325 26 327 26 328 26C329 26 331 25 332 25V40H0Z" fill="#1F2B5B" opacity=".62"></path><g clip-path="url(#done)"><path d="M0 21C1 21 3 22 4 22C5 22 7 22 8 22C9 22 11 22 12 22C13 22 14 22 16 22C17 22 18 22 20 22C21 22 22 21 24 21C25 20 26 20 28 20C29 19 30 18 32 17C33 16 34 16 36 15C37 15 38 15 40 14C41 14 42 14 43 14C45 14 46 15 47 15C49 15 50 15 51 15C53 16 54 17 55 17C57 17 58 15 59 15C61 16 62 17 63 18C65 18 66 18 67 19C69 19 70 19 71 20C72 20 74 20 75 20C76 20 78 20 79 19C80 19 82 18 83 18C84 17 86 17 87 16C88 16 90 16 91 15C92 15 94 15 95 14C96 14 97 15 99 15C100 15 101 14 103 14C104 14 105 15 107 15C108 15 109 13 111 13C112 12 113 11 115 11C116 10 117 10 119 10C120 10 121 9 123 9C124 9 125 11 126 11C128 12 129 12 130 12C132 11 133 10 134 10C136 10 137 12 138 12C140 12 141 10 142 11C144 12 145 18 146 19C148 20 149 17 150 17C152 17 153 19 154 20C155 21 157 21 158 21C159 21 161 22 162 22C163 23 165 22 166 22C167 22 169 22 170 23C171 24 173 27 174 28C175 29 177 27 178 27C179 26 180 23 182 23C183 24 184 28 186 30C187 31 188 30 190 31C191 31 192 32 194 32C195 32 196 31 198 30C199 30 200 30 202 29C203 29 204 29 206 28C207 28 208 27 209 27C211 26 212 26 213 26C215 25 216 25 217 25C219 25 220 25 221 25C223 25 224 24 225 24C227 25 228 27 229 28C231 29 232 29 233 30C235 30 236 30 237 31C238 31 240 32 241 32C242 32 244 32 245 32C246 33 248 33 249 33C250 33 252 33 253 33C254 33 256 32 257 32C258 32 260 33 261 33C262 32 263 32 265 32C266 32 267 32 269 32C270 31 271 31 273 31C274 31 275 31 277 31C278 31 279 30 281 30C282 30 283 30 285 30C286 30 287 30 289 30C290 30 291 30 292 29C294 29 295 29 296 29C298 29 299 29 300 29C302 29 303 29 304 28C306 28 307 28 308 28C310 28 311 27 312 27C314 27 315 27 316 27C318 27 319 27 320 27C321 26 323 26 324 26C325 26 327 26 328 26C329 26 331 25 332 25V40H0Z" fill="#D8447A"></path></g><path d="M0 21C1 21 3 22 4 22C5 22 7 22 8 22C9 22 11 22 12 22C13 22 14 22 16 22C17 22 18 22 20 22C21 22 22 21 24 21C25 20 26 20 28 20C29 19 30 18 32 17C33 16 34 16 36 15C37 15 38 15 40 14C41 14 42 14 43 14C45 14 46 15 47 15C49 15 50 15 51 15C53 16 54 17 55 17C57 17 58 15 59 15C61 16 62 17 63 18C65 18 66 18 67 19C69 19 70 19 71 20C72 20 74 20 75 20C76 20 78 20 79 19C80 19 82 18 83 18C84 17 86 17 87 16C88 16 90 16 91 15C92 15 94 15 95 14C96 14 97 15 99 15C100 15 101 14 103 14C104 14 105 15 107 15C108 15 109 13 111 13C112 12 113 11 115 11C116 10 117 10 119 10C120 10 121 9 123 9C124 9 125 11 126 11C128 12 129 12 130 12C132 11 133 10 134 10C136 10 137 12 138 12C140 12 141 10 142 11C144 12 145 18 146 19C148 20 149 17 150 17C152 17 153 19 154 20C155 21 157 21 158 21C159 21 161 22 162 22C163 23 165 22 166 22C167 22 169 22 170 23C171 24 173 27 174 28C175 29 177 27 178 27C179 26 180 23 182 23C183 24 184 28 186 30C187 31 188 30 190 31C191 31 192 32 194 32C195 32 196 31 198 30C199 30 200 30 202 29C203 29 204 29 206 28C207 28 208 27 209 27C211 26 212 26 213 26C215 25 216 25 217 25C219 25 220 25 221 25C223 25 224 24 225 24C227 25 228 27 229 28C231 29 232 29 233 30C235 30 236 30 237 31C238 31 240 32 241 32C242 32 244 32 245 32C246 33 248 33 249 33C250 33 252 33 253 33C254 33 256 32 257 32C258 32 260 33 261 33C262 32 263 32 265 32C266 32 267 32 269 32C270 31 271 31 273 31C274 31 275 31 277 31C278 31 279 30 281 30C282 30 283 30 285 30C286 30 287 30 289 30C290 30 291 30 292 29C294 29 295 29 296 29C298 29 299 29 300 29C302 29 303 29 304 28C306 28 307 28 308 28C310 28 311 27 312 27C314 27 315 27 316 27C318 27 319 27 320 27C321 26 323 26 324 26C325 26 327 26 328 26C329 26 331 25 332 25" fill="none" stroke="#FFF6E3" stroke-width="2.500" stroke-linejoin="round"></path>
+<g ref="{{pin}}"><circle cx="0" cy="0" r="8" fill="#FFC53D" stroke="#1F2B5B" stroke-width="3"></circle></g>
+<g font-family="Nunito,sans-serif" font-size="13" font-weight="800" fill="#1F2B5B" stroke="#EAF4F4" stroke-width="3" paint-order="stroke" stroke-linejoin="round"><text x="0" y="54">Đồng Văn</text><text x="163" y="54" text-anchor="middle">Mã Pí Lèng</text><text x="332" y="54" text-anchor="end">Mèo Vạc</text></g></svg>
+</div>
+
+<div style="position: absolute; right: 28px; top: 16px; display: flex; gap: 10px">
+<button type="button" class="b" aria-label="Chụp ảnh" onClick="{{shoot}}" style="width: 48px; height: 48px; border: 0; border-radius: 16px; background: #1F2B5B; display: grid; place-items: center; cursor: pointer; padding: 0"><svg aria-hidden="true" width="26" height="22" viewBox="0 0 26 22"><path d="M3 5h5l2-3h6l2 3h5c1 0 2 1 2 2v11c0 1-1 2-2 2H3c-1 0-2-1-2-2V7c0-1 1-2 2-2z" fill="none" stroke="#FFF6E3" stroke-width="2.400" stroke-linejoin="round"></path><circle cx="13" cy="12" r="4.200" fill="#FFC53D"></circle></svg></button>
+<a class="b" href="NhatKy.dc.html" style="height: 48px; box-sizing: border-box; padding: 0 16px; border-radius: 16px; background: #1F2B5B; display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 800; text-decoration: none; color: #FFF6E3"><svg aria-hidden="true" width="18" height="20" viewBox="0 0 18 20"><path d="M3 19V2" stroke="#FFF6E3" stroke-width="2.600" stroke-linecap="round"></path><path d="M3 3c5-3 7 3 13 0v9c-6 3-8-3-13 0z" fill="#D8447A"></path></svg>Về đích</a>
+</div>
+
+<sc-if value="{{snap}}" hint-placeholder-val="{{ false }}"><div class="pop" style="position: absolute; right: 134px; top: 82px; width: 176px; box-sizing: border-box; padding: 9px 9px 8px; background: #FFFFFF; box-shadow: 0 6px 18px rgba(20,27,64,.4); transform: rotate(4deg); color: #1F2B5B; text-align: center"><canvas ref="{{film}}" width="316" height="200" aria-label="Ảnh vừa chụp" style="display: block; width: 158px; height: 100px"></canvas><span style="display: block; margin-top: 7px; font-size: 14px; line-height: 1.2; font-weight: 800">Đường lên Mã Pí Lèng</span></div></sc-if>
+
+<div style="position: absolute; left: 28px; bottom: 24px; width: 184px; height: 92px; border-radius: 46px; background: rgba(31,43,91,.5); border: 2px solid rgba(255,246,227,.75); box-sizing: border-box">
+<svg aria-hidden="true" width="180" height="88" viewBox="0 0 180 88" style="position: absolute; inset: 0"><path d="M27 32L15 44l12 12M153 32l12 12-12 12" fill="none" stroke="#FFF6E3" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<button ref="{{knob}}" type="button" aria-label="Kéo để lái trái, phải" onPointerDown="{{steerDown}}" onPointerMove="{{steerMove}}" onPointerUp="{{steerUp}}" onPointerCancel="{{steerUp}}" style="position: absolute; left: 54px; top: 8px; width: 72px; height: 72px; border: 0; border-radius: 50%; background: #FFF6E3; box-shadow: 0 5px 0 #C9BFA8; cursor: grab; touch-action: none; padding: 0; display: grid; place-items: center"><svg aria-hidden="true" width="46" height="28" viewBox="0 0 46 28"><path d="M4 6c6 0 9 6 13 8h12c4-2 7-8 13-8" fill="none" stroke="#1F2B5B" stroke-width="5" stroke-linecap="round"></path><circle cx="23" cy="15" r="6" fill="#D8447A"></circle></svg></button>
+</div>
+
+<div style="position: absolute; right: 24px; bottom: 18px; width: 128px; height: 128px">
+<svg aria-hidden="true" width="128" height="128" viewBox="-64 -64 128 128" style="position: absolute; inset: 0"><path d="M-41 41A58 58 0 1 1 41 41" fill="none" stroke="#1F2B5B" stroke-opacity=".55" stroke-width="9" stroke-linecap="round"></path><path ref="{{arc}}" d="M-41 41A58 58 0 1 1 41 41" fill="none" stroke="#FFC53D" stroke-width="9" stroke-linecap="round" pathLength="100" stroke-dasharray="40 200"></path></svg>
+<button type="button" class="b" aria-label="Giữ để tăng ga" onPointerDown="{{gasDown}}" onPointerUp="{{gasUp}}" onPointerCancel="{{gasUp}}" onPointerLeave="{{gasUp}}" onContextMenu="{{no}}" style="position: absolute; left: 16px; top: 16px; width: 96px; height: 96px; border: 0; border-radius: 50%; background: #D8447A; box-shadow: 0 6px 0 #9C2A55; color: #FFF6E3; font: 800 26px/1 'Baloo 2', Nunito, sans-serif; cursor: pointer; touch-action: none">Ga</button>
+</div>
+<div style="position: absolute; right: 164px; bottom: 24px; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 84px">
+<div style="text-align: center; text-shadow: 0 2px 6px rgba(20,27,64,.75), 0 0 2px rgba(20,27,64,.9)"><span ref="{{num}}" style="display: block; font: 800 46px/.95 'Baloo 2', Nunito, sans-serif; font-variant-numeric: tabular-nums">24</span><span style="font-size: 14px; font-weight: 800">km/h</span></div>
+<button type="button" class="b" aria-label="Giữ để phanh" onPointerDown="{{brakeDown}}" onPointerUp="{{brakeUp}}" onPointerCancel="{{brakeUp}}" onPointerLeave="{{brakeUp}}" onContextMenu="{{no}}" style="width: 72px; height: 58px; border: 0; border-radius: 20px; background: #1F2B5B; box-shadow: 0 5px 0 #121A3D; color: #FFF6E3; font: 800 17px/1 Nunito, sans-serif; cursor: pointer; touch-action: none">Phanh</button>
+</div>
+<button type="button" class="b" aria-label="Vẫy tay" onClick="{{wave}}" style="position: absolute; right: 60px; top: 176px; width: 56px; height: 56px; border: 0; border-radius: 50%; background: #1F2B5B; display: grid; place-items: center; cursor: pointer; padding: 0"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 30 30"><path d="M9 16V8.500a2 2 0 0 1 4 0V14M13 13V5.500a2 2 0 0 1 4 0V13M17 13.500V7a2 2 0 0 1 4 0v8M9 16l-2.600-3a2 2 0 0 0-3 2.600l5.400 8A8 8 0 0 0 15.500 27C20 27 23 24 23 19v-6.500a2 2 0 0 0-2-2" fill="#FFF6E3" stroke="#1F2B5B" stroke-width="1.400" stroke-linejoin="round"></path><path d="M25 5c1.500 1 2.500 2.500 3 4.500M4 7C4.500 5 5.500 3.500 7 2.500" fill="none" stroke="#FFC53D" stroke-width="2.400" stroke-linecap="round"></path></svg></button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":844,"height":390}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { hello: '', hx: '0px', hy: '0px', snap: 0 };
+    // Khúc cua và độ dốc thật, mỗi ký tự là 10 m, từ km 149 của cung đường.
+    const read = (s, k) => Array.from(s, (ch) => { const c = ch.charCodeAt(0); return ((c > 96 ? c - 71 : c - 65) - 20) / k; });
+    this.C = read('WWWWWVVVUUUUUUUUTTTTSTTUUVVVVVVUUUVWXYZabbaZYXWWVVVUUSQOMLKKLNPRTUUVVVUUTTTTTUUVVVWWVVUUTTTTTSSSSSSSTUUVVVUTTSTTUWXXYXXXYYZaabaZYXWWVVUUUUTTSSSSRRQOMJHGFHKNRUXZaZaZZZZaaZYWUSQQQSVafkooonfWMDAAAABGKNPQRSTTUTTSRQQPQSVagloooomgbWTQPNMMMNPRUWXYYYXXWWVVVUUUUUUUUUUUUUVVVWWWXXXXWWVUTQNLJHHILNQSUWXZabbaZXWUTTTTTTSSRQQQPPPPPOPPQRTUVVVVUTTTTTTTUUUUUVVWXYYZZYYXWUTSRQPPQQRRSRRRRRRRTVWYaaaZYXWVVVVVVWWXXYYYYYZZaaaaaZYXWWVUUTTTUUVVUTSQONMMMNOPQSTUVVVUTTSTTUVVVUUUTTTSPLHEBAAAADJQYgnoooomjhhgfebYWUSRQQQQRRSTTTUTTTTTUUUUUUVWZeimoonkgcYVTSRRPPONMNOQSWZcdedbZXVTSRQQQQQPOONMMMNOPRSTTUUUUVVUUTSRRQTXaeijjihfdaZZXVTQNLKLNQUXZYWVTTTUVWVTPLIGFGHJLNPRSSTTTTUVWXYYYXWVUSRQQQRRRRPOOPRUXaaZXWVVVVUTRPNMNQSVWXWWVVUUUUUUTTTUVXadgijjgdZWSQONMMMNQSUXXXUROLJJKMOQSTUUVXZbddeddcbbbbbbbbabbbbaXSNIECCFKPVZccbYTNIECCFILPRTTTTUUVVVVVVVVVVVVWWYadfijjigcYSOJHGGILORTVVWZbefecZVSPOPQSUVVVWYaceffebZWTSRSSTUWWWVUSRQ', 60);
+    this.G = read('bbbbbbbagfffeeddcbbabdefghijjjjkjjjigdaXUSQOMLLKJJJIJKLMNOPQQRSTUVVVWWWWWXXYYYZZZZZaabcccbbaaaaZZYYXWWWWWXXYYXVTRPOMLKJIHHHHILOTYdinoooooooooooookfbXUROLJHGGGHIKMPRTVYaeilnooooonmlkjjihfdcaaaZZaaaaaaaabcdeggghhijjjjihgfedbaYXWVTSSSRSSRRQPOMKIGFDCBAAAAAAAABDFHJKMOPPQRSTUVVWWVUUTTTTSSSRQPPOONNNMLKJJJJJKMPSWaejoooooooooooooooomfYRKEAAAAAAAAAAAADINTbkooooooooooojbTLCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFJOSWadhjlmnooonmlkjigedaWSOKGCAAAAAAAAAAAAAABGKORTUVWWXXWVUSQPONNNNNNOOPPPPPPPPPPPOPPPQQQRRQQPONMLKIGDAAAAAAAAAAAAAADIOUbjooooooooooolidZWSPMLKJIJKMNOOPQRRSRRQQPOLIFCAAAAAAAAAAAAAAAAAAAAAABFKOTWYZabaceeeeeedccdehknoooooooooooooooooonicVOJGDBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADHKMOSVVVUTSRRQPPPOONMLLKLLLLLKKJJJKLNOPQRSTUWXYZabbbbcdefghhhhggfffeddbaYXWVVUVXZbdfgijjklkjigedaXURPNMLMOPTWZacdefghiijihfdbZWWVUTSSRQQQRSTVXZbdfikmoooonkihfecbaYWVWWXXaceffffeddddddcbbaabccdeefffedcbbaYXURO', 120);
+    this.d = 452; this.v = 24; this.x = 1.7; this.to = 1.7; this.lean = 0; this.cam = 1.2; this.head = 0; this.gas = false; this.brake = false; this.stay = false;
+    this.el = {};
+    const keep = (n) => (e) => { this.el[n] = e; };
+    this.refs_ = { scene: keep('scene'), bike: keep('bike'), flag: keep('flag'), dist: keep('dist'), done: keep('done'), pin: keep('pin'), knob: keep('knob'), arc: keep('arc'), num: keep('num'), film: keep('film') };
+    this.people = [520, 1180, 1790, 2600, 3500, 4300, 5200, 6100, 7000, 7900].map((at, i) => ({ at, kid: i % 2 === 1, up: 0 }));
+    this.lines = ['Đi chơi vui nhé anh chị ơi!', 'Đi đường cẩn thận nhé!', 'Ôi, xe đẹp quá!', 'Hôm nào ghé nhà uống nước nhé!'];
+  }
+  componentDidMount() {
+    this.calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+    if (this.calm.matches) this.v = 0;
+    this.back = { far: new Path2D('M0 5C2 5 10 5 15 4C20 3 25 2 30 1C35 -0 40 -3 45 -4C50 -6 55 -10 60 -10C65 -10 70 -7 75 -5C80 -3 85 -1 90 0C95 2 100 3 105 3C110 4 115 5 120 5C125 5 130 6 135 5C140 5 145 5 150 5C155 4 160 3 165 1C170 -1 175 -3 180 -7C185 -10 190 -16 195 -20C200 -25 205 -34 210 -34C215 -34 220 -25 225 -21C230 -17 235 -12 240 -9C245 -6 250 -3 255 -1C260 1 265 2 270 3C275 4 280 5 285 5C290 5 295 6 300 6C305 6 310 6 315 5C320 5 325 4 330 3C335 2 340 0 345 -1C350 -3 355 -7 360 -7C365 -7 370 -4 375 -2C380 -1 385 1 390 2C395 3 400 4 405 5C410 5 415 5 420 5C425 6 430 5 435 5C440 5 445 5 450 4C455 3 460 2 465 -0C470 -2 475 -5 480 -9C485 -12 490 -17 495 -23C500 -28 505 -36 510 -40C515 -44 520 -48 525 -46C530 -44 535 -35 540 -30C545 -25 550 -20 555 -15C560 -11 565 -8 570 -5C575 -3 580 -1 585 1C590 2 595 3 600 4C605 5 610 5 615 5C620 6 625 6 630 6C635 5 640 5 645 5C650 4 655 3 660 2C665 0 670 -2 675 -5C680 -8 685 -12 690 -14C695 -16 700 -17 705 -16C710 -15 715 -9 720 -6C725 -4 730 -1 735 0C740 2 745 3 750 4C755 5 760 5 765 5C770 5 775 5 780 5C785 5 790 5 795 4C800 3 805 3 810 1C815 -1 820 -3 825 -7C830 -11 835 -17 840 -23C845 -29 850 -40 855 -42C860 -45 865 -42 870 -38C875 -34 880 -26 885 -21C890 -16 895 -11 900 -7C905 -4 910 -2 915 0C920 2 925 3 930 4C935 5 940 5 945 5C950 6 955 6 960 6C965 6 970 6 975 6C980 6 985 6 990 5C995 4 1000 4 1005 2C1010 1 1015 -1 1020 -3C1025 -5 1030 -9 1035 -10C1040 -11 1045 -10 1050 -9C1055 -7 1060 -4 1065 -2C1070 -0 1075 1 1080 2C1085 3 1090 4 1095 4C1100 5 1105 5 1110 5C1115 5 1120 4 1125 4C1130 3 1135 2 1140 0C1145 -2 1150 -4 1155 -8C1160 -12 1165 -17 1170 -22C1175 -28 1180 -35 1185 -40C1190 -45 1195 -55 1200 -54C1205 -54 1210 -44 1215 -39C1220 -34 1225 -28 1230 -23C1235 -19 1240 -14 1245 -11C1250 -7 1255 -4 1260 -2C1265 0 1270 2 1275 3C1280 4 1285 5 1290 5C1295 6 1300 6 1305 6C1310 6 1315 6 1320 6C1325 5 1330 5 1335 4C1340 3 1345 2 1350 1C1355 -1 1360 -3 1365 -6C1370 -8 1375 -13 1380 -15C1385 -17 1390 -19 1395 -18C1400 -17 1405 -13 1410 -10C1415 -7 1420 -5 1425 -3C1430 -1 1435 1 1440 2C1445 3 1450 4 1455 4C1460 5 1465 5 1470 5C1475 5 1480 5 1485 5C1490 5 1495 4 1500 3C1505 2 1510 1 1515 -1C1520 -4 1525 -7 1530 -11C1535 -15 1540 -21 1545 -26C1550 -31 1555 -40 1560 -40C1565 -41 1570 -32 1575 -28C1580 -24 1585 -18 1590 -14C1595 -10 1600 -6 1605 -4C1610 -1 1615 0 1620 2C1625 3 1630 4 1635 4C1640 5 1645 5 1650 6C1655 6 1660 6 1665 6C1670 6 1678 6 1680 5V60H0Z'), farS: new Path2D('M60 -10L83 -6L71 -3L75 1L64 4L97 8L162 8L162 2L148 5L133 5L118 5L104 3L89 -0L75 -5L60 -10ZM210 -34L228 -26L216 -17L229 -9L222 -0L241 8L306 8L306 6L292 5L279 4L265 2L251 -3L237 -11L224 -22L210 -34ZM360 -7L375 -4L357 -1L380 2L369 5L392 8L453 8L453 3L440 5L426 5L413 5L400 4L387 1L373 -3L360 -7ZM520 -50L545 -38L531 -27L545 -15L531 -4L549 8L628 8L628 6L613 5L598 4L582 -0L566 -7L551 -19L536 -35L520 -50ZM700 -19L706 -13L695 -8L720 -3L707 3L727 8L793 8L793 4L780 5L766 5L753 4L740 2L727 -3L713 -11L700 -19ZM860 -46L881 -36L863 -25L884 -14L867 -3L883 8L962 8L962 6L948 6L933 4L918 1L904 -5L889 -16L875 -33L860 -46ZM1040 -12L1051 -8L1037 -4L1061 -0L1058 4L1071 8L1133 8L1133 2L1120 4L1106 5L1093 4L1080 2L1067 -2L1053 -7L1040 -12ZM1200 -54L1210 -42L1210 -29L1230 -17L1216 -4L1241 8L1308 8L1308 6L1293 5L1278 3L1262 -1L1246 -9L1231 -22L1216 -39L1200 -54ZM1390 -20L1409 -14L1398 -9L1411 -3L1410 2L1429 8L1492 8L1492 4L1478 5L1463 5L1448 4L1434 0L1419 -5L1405 -13L1390 -20ZM1560 -40L1569 -31L1568 -21L1588 -11L1571 -2L1594 8L1668 8L1668 6L1653 6L1638 5L1622 2L1606 -3L1591 -13L1576 -28L1560 -40Z'), mid: new Path2D('M0 33C2 33 10 33 15 33C20 33 25 33 30 33C35 32 40 32 45 32C50 32 55 31 60 31C65 31 70 30 75 30C80 29 85 28 90 27C95 26 100 25 105 24C110 23 115 22 120 22C125 22 130 23 135 23C140 24 145 25 150 26C155 27 160 28 165 28C170 29 175 30 180 30C185 31 190 31 195 31C200 31 205 32 210 32C215 32 220 32 225 32C230 32 235 31 240 31C245 31 250 31 255 30C260 29 265 29 270 28C275 26 280 25 285 22C290 20 295 17 300 14C305 11 310 6 315 3C320 -1 325 -7 330 -7C335 -7 340 -2 345 1C350 4 355 8 360 11C365 13 370 16 375 18C380 21 385 23 390 24C395 26 400 27 405 28C410 29 415 30 420 30C425 31 430 31 435 32C440 32 445 32 450 32C455 32 460 32 465 32C470 32 475 32 480 32C485 32 490 32 495 31C500 31 505 31 510 30C515 30 520 29 525 29C530 28 535 28 540 27C545 27 550 26 555 25C560 25 565 25 570 25C575 26 580 26 585 27C590 27 595 28 600 29C605 29 610 30 615 30C620 30 625 31 630 31C635 31 640 31 645 31C650 31 655 31 660 31C665 30 670 30 675 29C680 29 685 28 690 26C695 25 700 24 705 21C710 19 715 16 720 13C725 9 730 5 735 1C740 -3 745 -9 750 -11C755 -14 760 -16 765 -15C770 -13 775 -7 780 -3C785 1 790 5 795 9C800 12 805 16 810 18C815 21 820 23 825 24C830 26 835 27 840 28C845 29 850 30 855 30C860 31 865 31 870 32C875 32 880 32 885 32C890 32 895 32 900 32C905 32 910 32 915 32C920 32 925 32 930 32C935 32 940 31 945 31C950 30 955 30 960 29C965 28 970 28 975 27C980 26 985 25 990 24C995 23 1000 22 1005 22C1010 21 1015 22 1020 22C1025 23 1030 23 1035 24C1040 25 1045 26 1050 27C1055 28 1060 28 1065 29C1070 30 1075 30 1080 31C1085 31 1090 31 1095 31C1100 32 1105 32 1110 32C1115 32 1120 32 1125 32C1130 32 1135 31 1140 31C1145 31 1150 30 1155 29C1160 29 1165 28 1170 26C1175 25 1180 24 1185 21C1190 19 1195 17 1200 14C1205 11 1210 7 1215 4C1220 1 1225 -4 1230 -4C1235 -5 1240 0 1245 3C1250 6 1255 9 1260 12C1265 15 1270 17 1275 19C1280 21 1285 23 1290 25C1295 26 1300 27 1305 28C1310 29 1315 30 1320 30C1325 31 1330 31 1335 31C1340 32 1345 32 1350 32C1355 32 1360 32 1365 32C1370 32 1375 32 1380 31C1385 31 1390 31 1395 31C1400 30 1405 30 1410 29C1415 29 1420 28 1425 27C1430 26 1435 25 1440 24C1445 22 1450 21 1455 20C1460 18 1465 16 1470 15C1475 14 1480 14 1485 14C1490 14 1495 16 1500 18C1505 19 1510 20 1515 22C1520 23 1525 24 1530 25C1535 26 1540 27 1545 28C1550 29 1555 29 1560 30C1565 30 1570 31 1575 31C1580 32 1585 32 1590 32C1595 32 1600 32 1605 33C1610 33 1615 33 1620 33C1625 33 1630 33 1635 33C1640 33 1645 33 1650 33C1655 33 1660 33 1665 33C1670 33 1678 33 1680 33V90H0Z'), midS: new Path2D('M120 22L134 24L125 27L148 29L138 32L166 34L260 34L260 29L240 31L220 32L200 31L180 30L160 28L140 24L120 22ZM330 -7L339 1L324 9L365 18L339 26L362 34L454 34L454 32L436 32L419 30L401 27L383 22L365 14L348 3L330 -7ZM560 25L592 27L563 29L599 30L575 32L606 34L700 34L700 23L680 29L660 31L640 31L620 30L600 29L580 26L560 25ZM760 -17L771 -7L767 3L797 14L775 24L805 34L890 34L890 32L872 32L853 30L834 27L816 21L797 10L779 -4L760 -17ZM1010 21L1034 24L1004 26L1047 29L1028 31L1048 34L1150 34L1150 30L1130 32L1110 32L1090 31L1070 30L1050 27L1030 23L1010 21ZM1230 -4L1238 3L1242 11L1259 19L1249 26L1278 34L1360 34L1360 32L1342 32L1323 30L1304 28L1286 23L1267 16L1249 5L1230 -4ZM1480 13L1508 18L1496 22L1512 26L1505 30L1526 34L1635 34L1635 33L1613 33L1591 32L1569 31L1546 28L1524 24L1502 18L1480 13Z') };
+    this.last = 0;
+    const loop = (now) => {
+      const dt = Math.min(0.05, this.last ? (now - this.last) / 1000 : 0.016);
+      this.last = now;
+      this.step(dt); this.draw(); this.raf = requestAnimationFrame(loop);
+    };
+    this.raf = requestAnimationFrame(loop);
+  }
+  componentDidUpdate() {
+    if (!this.state.snap) this.drawn = 0;
+    if (this.state.snap === (this.drawn || 0) || !this.el.film || !this.el.scene) return;
+    this.drawn = this.state.snap;
+    this.el.film.getContext('2d').drawImage(this.el.scene, 40, 150, 948, 600, 0, 0, 316, 200);
+  }
+  componentWillUnmount() { cancelAnimationFrame(this.raf); clearTimeout(this.hush); clearTimeout(this.away); }
+  step(dt) {
+    // Buông tay thì xe tự lái chậm; ai bật giảm chuyển động thì xe đứng yên cho tới khi bấm Ga.
+    const cruise = this.stay || this.calm.matches ? 0 : 24;
+    if (this.brake) { this.v = Math.max(0, this.v - 46 * dt); this.stay = true; }
+    else if (this.gas) { this.stay = false; this.v = Math.min(60, this.v + 15 * dt); }
+    else this.v += Math.max(-9 * dt, Math.min(7 * dt, cruise - this.v));
+    const go = (this.v / 3.6) * 3 * dt;
+    this.d += go;
+    if (this.d > 8000) this.d = 452;
+    const i = Math.floor(this.d / 10), c = this.C[i] || 0;
+    this.head += (c * go) / 10;
+    const px = this.x;
+    this.x += (this.to - this.x) * Math.min(1, dt * (this.v > 2 ? 3 : 0));
+    const want = Math.max(-17, Math.min(17, -c * this.v * 1.15 * 3 + ((this.x - px) / Math.max(dt, 0.001)) * 3.4));
+    this.lean += (want - this.lean) * Math.min(1, dt * 7);
+    this.cam += (this.x * 0.72 - this.cam) * Math.min(1, dt * 4);
+    for (const p of this.people) p.up = Math.max(0, p.up - dt);
+    const e = this.el, km = 149 + this.d / 1000;
+    if (e.num) e.num.textContent = String(Math.round(this.v));
+    if (e.arc) e.arc.setAttribute('stroke-dasharray', ((this.v / 60) * 100).toFixed(1) + ' 200');
+    const left = 154.2 - km;
+    if (e.dist) e.dist.textContent = left > 0.05 ? left.toFixed(1).replace('.', ',') + ' km' : 'tới rồi';
+    const f = ((km - 143.1) / 22.5) * 332;
+    if (e.done) e.done.setAttribute('width', f.toFixed(1));
+    if (e.pin) { const y = this.elevAt(f); e.pin.setAttribute('transform', 'translate(' + f.toFixed(1) + ' ' + y.toFixed(1) + ')'); }
+  }
+  elevAt(x) {
+    if (!this.prof) { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', 'M0 21C1 21 3 22 4 22C5 22 7 22 8 22C9 22 11 22 12 22C13 22 14 22 16 22C17 22 18 22 20 22C21 22 22 21 24 21C25 20 26 20 28 20C29 19 30 18 32 17C33 16 34 16 36 15C37 15 38 15 40 14C41 14 42 14 43 14C45 14 46 15 47 15C49 15 50 15 51 15C53 16 54 17 55 17C57 17 58 15 59 15C61 16 62 17 63 18C65 18 66 18 67 19C69 19 70 19 71 20C72 20 74 20 75 20C76 20 78 20 79 19C80 19 82 18 83 18C84 17 86 17 87 16C88 16 90 16 91 15C92 15 94 15 95 14C96 14 97 15 99 15C100 15 101 14 103 14C104 14 105 15 107 15C108 15 109 13 111 13C112 12 113 11 115 11C116 10 117 10 119 10C120 10 121 9 123 9C124 9 125 11 126 11C128 12 129 12 130 12C132 11 133 10 134 10C136 10 137 12 138 12C140 12 141 10 142 11C144 12 145 18 146 19C148 20 149 17 150 17C152 17 153 19 154 20C155 21 157 21 158 21C159 21 161 22 162 22C163 23 165 22 166 22C167 22 169 22 170 23C171 24 173 27 174 28C175 29 177 27 178 27C179 26 180 23 182 23C183 24 184 28 186 30C187 31 188 30 190 31C191 31 192 32 194 32C195 32 196 31 198 30C199 30 200 30 202 29C203 29 204 29 206 28C207 28 208 27 209 27C211 26 212 26 213 26C215 25 216 25 217 25C219 25 220 25 221 25C223 25 224 24 225 24C227 25 228 27 229 28C231 29 232 29 233 30C235 30 236 30 237 31C238 31 240 32 241 32C242 32 244 32 245 32C246 33 248 33 249 33C250 33 252 33 253 33C254 33 256 32 257 32C258 32 260 33 261 33C262 32 263 32 265 32C266 32 267 32 269 32C270 31 271 31 273 31C274 31 275 31 277 31C278 31 279 30 281 30C282 30 283 30 285 30C286 30 287 30 289 30C290 30 291 30 292 29C294 29 295 29 296 29C298 29 299 29 300 29C302 29 303 29 304 28C306 28 307 28 308 28C310 28 311 27 312 27C314 27 315 27 316 27C318 27 319 27 320 27C321 26 323 26 324 26C325 26 327 26 328 26C329 26 331 25 332 25'); const n = p.getTotalLength(); this.prof = Array.from({ length: 167 }, () => 20); for (let s = 0; s <= 600; s += 1) { const q = p.getPointAtLength((n * s) / 600); this.prof[Math.round(q.x / 2)] = q.y; } }
+    return this.prof[Math.max(0, Math.min(166, Math.round(x / 2)))];
+  }
+  draw() {
+    const cv = this.el.scene;
+    if (!cv) return;
+    const g = cv.getContext('2d'), W = 844, H = 390, F = 330, U = 4.3, L = 10;
+    g.setTransform(2, 0, 0, 2, 0, 0);
+    const i0 = Math.floor(this.d / L), fr = (this.d % L) / L;
+    const hz = 150 + (this.G[i0] || 0) * 150;
+    const sky = g.createLinearGradient(0, 0, 0, hz + 40);
+    sky.addColorStop(0, '#5FB2DF'); sky.addColorStop(0.7, '#BFE3EC'); sky.addColorStop(1, '#FFEBC6');
+    g.fillStyle = sky; g.fillRect(0, 0, W, hz + 42);
+    const PW = 1680, off = (((this.head * 460) % PW) + PW) % PW;
+    const land = g.createLinearGradient(0, hz, 0, H);
+    land.addColorStop(0, '#9CC2BE'); land.addColorStop(0.35, '#5F9C8C'); land.addColorStop(1, '#2F6B62');
+    for (let r = 0; r < 2; r += 1) {
+      g.save(); g.translate(-off + r * PW, hz);
+      g.fillStyle = '#A7C6D8'; g.fill(this.back.far); g.fillStyle = '#93B4CB'; g.fill(this.back.farS); g.restore();
+    }
+    g.fillStyle = land; g.fillRect(0, hz + 30, W, H);
+    for (let r = 0; r < 2; r += 1) {
+      g.save(); g.translate(-off * 1 + r * PW, hz);
+      g.fillStyle = '#7CA7B4'; g.fill(this.back.mid); g.fillStyle = '#6592A4'; g.fill(this.back.midS);
+      g.fillStyle = '#6FA39A'; g.fillRect(0, 84, PW, 8);
+      for (const q of [90, 700, 1290]) {
+        g.fillStyle = '#4C8C80'; g.beginPath(); g.moveTo(q - 210, 240); g.quadraticCurveTo(q - 120, 60, q + 20, 74); g.quadraticCurveTo(q + 70, 140, q + 60, 240); g.fill();
+        g.strokeStyle = '#37C2A6'; g.lineWidth = 15; g.lineCap = 'round'; g.beginPath(); g.moveTo(q + 60, 84); g.bezierCurveTo(q + 150, 96, q + 30, 120, q + 120, 142); g.bezierCurveTo(q + 200, 164, q + 60, 196, q + 90, 250); g.stroke();
+        g.strokeStyle = '#8FE6D2'; g.lineWidth = 3; g.beginPath(); g.moveTo(q + 62, 82); g.bezierCurveTo(q + 150, 94, q + 32, 118, q + 122, 140); g.stroke();
+      }
+      g.fillStyle = 'rgba(255,255,255,.55)';
+      for (const [q, y, w] of [[250, 62, 120], [330, 72, 150], [560, 58, 110], [905, 66, 150], [985, 76, 110], [1180, 60, 120], [1500, 70, 150], [1590, 60, 100]]) { g.beginPath(); g.ellipse(q, y, w, 9, 0, 0, 7); g.ellipse(q - w * 0.3, y - 7, w * 0.42, 9, 0, 0, 7); g.ellipse(q + w * 0.25, y - 9, w * 0.34, 10, 0, 0, 7); g.fill(); }
+      g.restore();
+    }
+    // Đường: cộng dồn góc cua thật rồi chiếu lên màn hình.
+    const mixc = (a, b, k) => 'rgb(' + a.map((n, j) => Math.round(n + (b[j] - n) * k)).join() + ')';
+    const haze = [178, 208, 214];
+    const P = [];
+    let ang = 0, X = 0, Z = 5.4 - (fr + 1) * L, Y = 0;
+    for (let n = 0; n < 65; n += 1) {
+      const s = Math.sin(ang), c = Math.cos(ang);
+      P.push({ X, Y, Z, s, c, k: i0 + n - 1 });
+      if (n > 0) { ang += this.C[i0 + n - 1] || 0; Y += (this.G[i0 + n - 1] || 0) * L; }
+      X += Math.sin(ang) * L; Z += Math.cos(ang) * L;
+      if (Math.abs(ang) > 1.4) break;
+    }
+    const pr = (p, x, y) => { const wx = p.X + x * p.c - this.cam, wz = Math.max(1.2, p.Z - x * p.s); return [W / 2 + (wx * F) / wz, hz + ((U - p.Y - y) * F) / wz]; };
+    const quad = (a, b, c, d, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.closePath(); g.fill(); };
+    const hill = (k) => 17 + 9 * Math.sin(k * 0.37) + 6 * Math.sin(k * 0.83 + 1);
+    const lipo = (k) => 9 + 3 * Math.sin(k * 0.61);
+    const step = (k) => 3.6 + 1.3 * Math.sin(k * 1.13 + 2);
+    this.spot = null;
+    for (let n = P.length - 2; n >= 0; n -= 1) {
+      const a = P[n], b = P[n + 1], t = Math.min(0.86, Math.pow(Math.max(0, a.Z) / 560, 0.8)), odd = a.k % 2;
+      const col = (r) => mixc(r, haze, t);
+      quad(pr(a, -5.6, 0), pr(b, -5.6, 0), pr(b, -30, -26), pr(a, -30, -26), col(odd ? [92, 140, 92] : [84, 131, 86]));
+      const tone = (((a.k * 7) % 5) - 2) * 6;
+      quad(pr(a, 5.4, 0), pr(b, 5.4, 0), pr(b, 6.4, step(b.k)), pr(a, 6.4, step(a.k)), col([156 + tone, 160 + tone, 176 + tone]));
+      quad(pr(a, 6.4, step(a.k)), pr(b, 6.4, step(b.k)), pr(b, 8.2, lipo(b.k)), pr(a, 8.2, lipo(a.k)), col([139 - tone, 145 - tone, 165 - tone]));
+      quad(pr(a, 6.4, step(a.k)), pr(b, 6.4, step(b.k)), pr(b, 6.5, step(b.k) + 0.28), pr(a, 6.5, step(a.k) + 0.28), col([186, 190, 200]));
+      quad(pr(a, 8.2, lipo(a.k)), pr(b, 8.2, lipo(b.k)), pr(b, 15, hill(b.k)), pr(a, 15, hill(a.k)), col([121 + tone, 129 + tone, 151 + tone]));
+      if (a.k % 4 === 1) quad(pr(a, 8.2, lipo(a.k)), pr(b, 8.2, lipo(b.k)), pr(b, 8.9, lipo(b.k) + 1.1), pr(a, 8.6, lipo(a.k) + 2.2), col([104, 150, 92]));
+      quad(pr(a, 15, hill(a.k)), pr(b, 15, hill(b.k)), pr(b, 34, hill(b.k) + 7), pr(a, 34, hill(a.k) + 7), col([108, 150, 94]));
+      if (a.k % 3 === 0) quad(pr(a, 5.35, 0), pr(b, 5.35, 0), pr(b, 5.6, 0.7), pr(a, 5.7, 1.5), col([112, 158, 90]));
+      quad(pr(a, -5.8, 0), pr(b, -5.8, 0), pr(b, 5.6, 0), pr(a, 5.6, 0), col(odd ? [150, 164, 106] : [142, 156, 99]));
+      quad(pr(a, -4, 0), pr(b, -4, 0), pr(b, 4, 0), pr(a, 4, 0), col(odd ? [110, 109, 128] : [105, 104, 123]));
+      quad(pr(a, 3.55, 0.01), pr(b, 3.55, 0.01), pr(b, 3.75, 0.01), pr(a, 3.75, 0.01), col([232, 226, 214]));
+      quad(pr(a, -3.75, 0.01), pr(b, -3.75, 0.01), pr(b, -3.55, 0.01), pr(a, -3.55, 0.01), col([232, 226, 214]));
+      if (odd) quad(pr(a, -0.1, 0.01), pr(b, -0.1, 0.01), pr(b, 0.1, 0.01), pr(a, 0.1, 0.01), col([255, 236, 190]));
+      if (a.Z > 4) {
+        const w = 0.34, base = pr(a, -4.9, 0), top = pr(a, -4.9, 1.05), u = (F / a.Z) * w;
+        g.fillStyle = col([255, 248, 232]); g.fillRect(base[0] - u, top[1], u * 2, base[1] - top[1]);
+        g.fillStyle = col([216, 64, 47]); g.fillRect(base[0] - u, top[1], u * 2, (base[1] - top[1]) * 0.36);
+      }
+      const km = 149000 + a.k * L;
+      if (km % 1000 === 0 && a.Z > 5) this.stone(g, pr(a, 4.75, 0), F / a.Z, km / 1000, col);
+      for (const p of this.people) if (Math.floor(p.at / L) === a.k && a.Z > 6) { const q = pr(a, 4.9, 0); this.person(g, q, F / a.Z, p); if (a.Z < 150) this.spot = { p, x: q[0], y: q[1] - (F / a.Z) * 2.1, z: a.Z }; }
+    }
+    const e = this.el;
+    if (e.bike) e.bike.style.transform = 'translateX(' + (((this.x - this.cam) * F) / 8.4).toFixed(1) + 'px) rotate(' + this.lean.toFixed(1) + 'deg)';
+    if (e.flag && !this.calm.matches) e.flag.setAttribute('transform', 'skewY(' + (Math.sin(this.last / 110) * Math.min(9, 2 + this.v / 6)).toFixed(1) + ')');
+  }
+  stone(g, at, u, km, col) {
+    const w = 0.95 * u, h = 1.35 * u, x = at[0] - w / 2, y = at[1] - h;
+    g.fillStyle = col([255, 250, 239]); g.beginPath(); g.moveTo(x, at[1]); g.lineTo(x, y + w / 2); g.arc(x + w / 2, y + w / 2, w / 2, Math.PI, 0); g.lineTo(x + w, at[1]); g.fill();
+    g.fillStyle = col([216, 64, 47]); g.beginPath(); g.moveTo(x, y + w * 0.56); g.arc(x + w / 2, y + w / 2, w / 2, Math.PI, 0); g.lineTo(x + w, y + w * 0.56); g.fill();
+    if (w > 16) { g.fillStyle = '#1F2B5B'; g.font = '800 ' + (w * 0.42).toFixed(0) + 'px "Baloo 2", sans-serif'; g.textAlign = 'center'; g.fillText(String(km), x + w / 2, at[1] - h * 0.2); }
+  }
+  person(g, at, u, p) {
+    const s = u * (p.kid ? 0.72 : 1), x = at[0], y = at[1], f = (a, b, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(x + a * s, y + b * s, w * s, h * s, r * s); g.fill(); };
+    if (!p.kid) f(0.12, -1.35, 0.42, 0.62, 0.08, '#B98545');
+    f(-0.24, -0.5, 0.2, 0.5, 0.05, '#232B52'); f(0.04, -0.5, 0.2, 0.5, 0.05, '#232B52');
+    f(-0.34, -1.2, 0.68, 0.78, 0.16, p.kid ? '#D8447A' : '#2C3A78'); f(-0.34, -0.62, 0.68, 0.13, 0.03, '#FFC53D');
+    const a = p.up > 0 ? -2.5 + Math.sin(p.up * 14) * 0.35 : 0.35;
+    g.strokeStyle = p.kid ? '#B9366A' : '#232B52'; g.lineWidth = 0.17 * s; g.lineCap = 'round'; g.beginPath(); g.moveTo(x - 0.28 * s, y - 1.08 * s); g.lineTo(x - 0.28 * s + Math.sin(a) * 0.62 * s, y - 1.08 * s + Math.cos(a) * 0.62 * s); g.stroke();
+    g.fillStyle = '#FFDCBE'; g.beginPath(); g.arc(x, y - 1.52 * s, 0.36 * s, 0, 7); g.fill();
+    g.fillStyle = p.kid ? '#2A2333' : '#D8447A'; g.beginPath(); g.arc(x, y - 1.6 * s, 0.38 * s, Math.PI * 0.98, Math.PI * 2.02); g.fill();
+    if (s > 14) { g.fillStyle = '#252B47'; g.beginPath(); g.arc(x - 0.13 * s, y - 1.48 * s, 0.045 * s, 0, 7); g.arc(x + 0.13 * s, y - 1.48 * s, 0.045 * s, 0, 7); g.fill(); }
+  }
+  renderVals() {
+    const hold = (k, on) => (e) => { if (on && e.currentTarget.setPointerCapture) e.currentTarget.setPointerCapture(e.pointerId); this[k] = on; };
+    return {
+      ...this.refs_, hello: this.state.hello, hx: this.state.hx, hy: this.state.hy,
+      gasDown: hold('gas', true), gasUp: hold('gas', false), brakeDown: hold('brake', true), brakeUp: hold('brake', false),
+      no: (e) => e.preventDefault(),
+      steerDown: (e) => { e.currentTarget.setPointerCapture(e.pointerId); this.grab = { x: e.clientX, w: e.currentTarget.getBoundingClientRect().width / 72 }; },
+      steerMove: (e) => { if (!this.grab) return; const k = Math.max(-46, Math.min(46, (e.clientX - this.grab.x) / this.grab.w)); this.el.knob.style.transform = 'translateX(' + k.toFixed(0) + 'px) rotate(' + (k / 2.2).toFixed(0) + 'deg)'; this.to = Math.max(-3.1, Math.min(3.1, 1.7 + (k / 46) * (k < 0 ? 4.8 : 1.4))); },
+      steerUp: () => { this.grab = null; this.to = 1.7; this.el.knob.style.transform = 'none'; },
+      snap: this.state.snap,
+      shoot: () => { this.setState({ snap: this.state.snap + 1 }); clearTimeout(this.away); this.away = setTimeout(() => this.setState({ snap: 0 }), 3000); },
+      wave: () => {
+        const s = this.spot;
+        if (!s) return;
+        s.p.up = 2.6; this.said = ((this.said ?? -1) + 1) % this.lines.length;
+        this.setState({ hello: this.lines[this.said], hx: Math.max(150, Math.min(640, s.x)).toFixed(0) + 'px', hy: Math.max(120, s.y).toFixed(0) + 'px' });
+        clearTimeout(this.hush); this.hush = setTimeout(() => this.setState({ hello: '' }), 2400);
+      },
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,333 @@
+// Bộ dụng cụ tạo hình: khối bo tròn, tô hai tông như bản vẽ màn mở đầu.
+// Trục như trong game: X sang phải, Y lên, xe chạy về -Z. Đơn vị mét.
+import * as THREE from 'three';
+
+/** 1 đơn vị trong bản vẽ SVG = bao nhiêu mét (hai trục bánh cách 104 đơn vị = 1,34 m như game). */
+export const U = 1.34 / 104;
+/** Đổi toạ độ bản vẽ (nhìn từ bên phải xe) sang không gian 3D. */
+export const P = (sx, sy, x = 0) => new THREE.Vector3(x, -sy * U, -(sx - 2) * U);
+
+export const C = {
+  cham: '#1F2B5B', than: '#252B47', lop: '#20263F', vanh: '#2D3452', kem: '#FFF6E3', nghe: '#FFC53D',
+  hong: '#D8447A', do: '#D8402F', thep: '#7B849C', thepSang: '#CDD3E0', da: '#FFDCBE', ma: '#F9A9A0',
+  balo: '#F2B83B', baloDam: '#D0922A', chieu: '#6DB49A', chieuDam: '#4E9079', go: '#7A5B3A', guong: '#BFE6F2', cam: '#FF9A3D',
+  den: '#FFF3C9', denDuoi: '#FF5140', be: '#FFFAEF',
+};
+
+const lerp = (a, b, t) => a + (b - a) * t;
+export const mix = lerp;
+export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+
+/** Độ mịn chung: 1 là bản đẹp (xe của mình, màn mở đầu), nhỏ hơn là bản nhẹ (xe bạn bè, xe đi đường). */
+let MIN = 1;
+export function doMin(v, lam) { const cu = MIN; MIN = v; try { return lam(); } finally { MIN = cu; } }
+const chia = (n, it = 6) => (MIN === 1 ? n : Math.max(Math.min(it, n), Math.round(n * MIN)));
+
+/** Nội suy Catmull-Rom cho danh sách trạm {khoá: số}, để vài trạm chính thành thân cong mượt. */
+export function mem(list, k = 4) {
+  k = chia(k, 1);
+  const keys = Object.keys(list[0]);
+  const out = [];
+  const at = (i) => list[clamp(i, 0, list.length - 1)];
+  for (let i = 0; i < list.length - 1; i++) {
+    for (let j = 0; j < k; j++) {
+      const t = j / k, o = {};
+      for (const key of keys) {
+        const p0 = at(i - 1)[key], p1 = at(i)[key], p2 = at(i + 1)[key], p3 = at(i + 2)[key];
+        o[key] = 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3);
+      }
+      out.push(o);
+    }
+  }
+  out.push({ ...list[list.length - 1] });
+  return out;
+}
+
+const pw = (v, n) => Math.sign(v) * Math.abs(v) ** (2 / n);
+/** Vòng tiết diện siêu elip: n = 2 là tròn, 3 đến 5 là vuông bo góc. */
+export function ring(c, u, v, a, b, n = 2, seg = 18, b2 = b) {
+  seg = chia(seg, 6);
+  const pts = [];
+  for (let i = 0; i < seg; i++) {
+    const t = (i / seg) * Math.PI * 2, s = pw(Math.sin(t), n);
+    pts.push(new THREE.Vector3().copy(c).addScaledVector(u, a * pw(Math.cos(t), n)).addScaledVector(v, (s > 0 ? b : b2) * s));
+  }
+  return pts;
+}
+
+function build(pos, idx, center) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  // Tự quay mặt ra ngoài: tổng thể tích có dấu so với tâm khối.
+  const c = center || (() => { const s = new THREE.Vector3(); for (let i = 0; i < pos.length; i += 3) s.add(new THREE.Vector3(pos[i], pos[i + 1], pos[i + 2])); return s.multiplyScalar(3 / pos.length); })();
+  let vol = 0; const a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3();
+  for (let i = 0; i < idx.length; i += 3) {
+    a.fromArray(pos, idx[i] * 3).sub(c); b.fromArray(pos, idx[i + 1] * 3).sub(c); d.fromArray(pos, idx[i + 2] * 3).sub(c);
+    vol += a.dot(b.cross(d));
+  }
+  if (vol < 0) for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; }
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** Nối các vòng tiết diện thành thân kín. */
+export function loft(rings, o = {}) {
+  const n = rings[0].length, m = rings.length, pos = [], idx = [];
+  for (const r of rings) for (const p of r) pos.push(p.x, p.y, p.z);
+  const wrap = o.open ? n - 1 : n;
+  for (let i = 0; i < m - 1; i++) for (let j = 0; j < wrap; j++) {
+    const a = i * n + j, b = i * n + ((j + 1) % n);
+    idx.push(a, a + n, b, b, a + n, b + n);
+  }
+  if (!o.open) for (const [end, on] of [[0, o.capA !== false], [m - 1, o.capB !== false]]) {
+    if (!on) continue;
+    const c = new THREE.Vector3(); for (const p of rings[end]) c.add(p); c.multiplyScalar(1 / n);
+    const k = pos.length / 3; pos.push(c.x, c.y, c.z);
+    for (let j = 0; j < n; j++) { const a = end * n + j, b = end * n + ((j + 1) % n); if (end === 0) idx.push(a, b, k); else idx.push(b, a, k); }
+  }
+  return build(pos, idx, o.center);
+}
+
+/** Thêm chỏm tròn ở hai đầu một dãy vòng. h = độ nhô (m). */
+export function chom(rings, h0 = 0, h1 = h0, k = 4) {
+  k = chia(k, 2);
+  const cen = (r) => r.reduce((s, p) => s.add(p), new THREE.Vector3()).multiplyScalar(1 / r.length);
+  const make = (r, dir, h) => {
+    const c = cen(r), out = [];
+    for (let i = 1; i <= k; i++) {
+      const t = (i / k) * Math.PI * 0.5, s = Math.max(0.03, Math.cos(t));
+      out.push(r.map((p) => p.clone().sub(c).multiplyScalar(s).add(c).addScaledVector(dir, h * Math.sin(t))));
+    }
+    return out;
+  };
+  const a = rings[0], b = rings[rings.length - 1];
+  const da = cen(a).sub(cen(rings[1])).normalize(), db = cen(b).sub(cen(rings[rings.length - 2])).normalize();
+  return [...(h0 ? make(a, da, h0).reverse() : []), ...rings, ...(h1 ? make(b, db, h1) : [])];
+}
+
+const XX = new THREE.Vector3(1, 0, 0), YY = new THREE.Vector3(0, 1, 0), ZZ = new THREE.Vector3(0, 0, 1);
+export { XX, YY, ZZ };
+
+/** Thân xe nhìn ngang: mỗi trạm {x, t, b} theo bản vẽ, w = nửa bề ngang (m), n = độ vuông. */
+export function than(tram, o = {}) {
+  const st = mem(tram.map((s) => ({ n: 2.6, cx: 0, ...s })), o.k ?? 4);
+  let rings = st.map((s) => ring(P(s.x, (s.t + s.b) / 2, s.cx), XX, YY, s.w, ((s.b - s.t) / 2) * U, s.n, o.seg ?? 18));
+  rings = chom(rings, o.h0 ?? 0.02, o.h1 ?? 0.02, 3);
+  return loft(rings);
+}
+
+/** Khối tròn xoay dọc trục Y: ho = [[y, bán kính]…]. a, b là hệ số méo theo X và Z. */
+export function truc(ho, o = {}) {
+  const st = mem(ho.map(([y, r, rz, z]) => ({ y, r, rz: rz ?? r * (o.bz ?? 1), z: z ?? 0 })), o.k ?? 4);
+  let rings = st.map((s) => ring(new THREE.Vector3(0, s.y, s.z), XX, ZZ, s.r, s.rz, o.n ?? 2, o.seg ?? 20));
+  rings = chom(rings, o.h0 ?? 0, o.h1 ?? 0, 4);
+  return loft(rings);
+}
+
+/** Ống theo đường cong qua các điểm, bán kính đổi dọc đường. */
+export function ong(pts, r, o = {}) {
+  const curve = new THREE.CatmullRomCurve3(pts, !!o.kin, 'catmullrom', o.cang ?? 0.5);
+  const m = chia(o.doan ?? Math.max(6, (pts.length - 1) * 5), Math.max(2, pts.length - 1)), seg = o.seg ?? 10;
+  const rad = typeof r === 'number' ? () => r : Array.isArray(r) ? (t) => { const f = t * (r.length - 1), i = Math.min(r.length - 2, Math.floor(f)); return lerp(r[i], r[i + 1], f - i); } : r;
+  const fr = curve.computeFrenetFrames(m, !!o.kin);
+  let rings = [];
+  for (let i = 0; i <= m; i++) {
+    const t = i / m;
+    rings.push(ring(curve.getPointAt(t), fr.normals[i], fr.binormals[i], rad(t) * (o.det ?? 1), rad(t), o.n ?? 2, seg));
+  }
+  if (o.kin) return loft(rings, { capA: false, capB: false });
+  rings = chom(rings, o.h ?? rad(0), o.h ?? rad(1), o.tron ?? 3);
+  return loft(rings);
+}
+
+export { chia };
+export const cau = (a, b = a, c = a, w = 18, h = 12) => new THREE.SphereGeometry(1, chia(w, 7), chia(h, 5)).scale(a, b, c);
+/** Vòng xuyến và trụ tròn, cũng theo độ mịn chung. */
+export const xuyen = (R, r, a = 8, b = 24) => new THREE.TorusGeometry(R, r, chia(a, 5), chia(b, 12));
+export const tru = (r0, r1, h, s = 16) => new THREE.CylinderGeometry(r0, r1, h, chia(s, 6));
+
+/** Hộp bo góc, bo thật nên không còn cạnh sắc. */
+export function hop(w, h, d, r = 0.04, k = 3) {
+  k = chia(k, 1);
+  const g = new THREE.BoxGeometry(1, 1, 1, k * 2 + 1, k * 2 + 1, k * 2 + 1);
+  const p = g.attributes.position, half = [w / 2, h / 2, d / 2], rr = Math.min(r, ...half), N = k * 2 + 1;
+  const v = new THREE.Vector3(), core = new THREE.Vector3();
+  const nor = g.attributes.normal;
+  for (let i = 0; i < p.count; i++) {
+    const q = [p.getX(i), p.getY(i), p.getZ(i)].map((c, ax) => {
+      const s = Math.round((c + 0.5) * N); // 0..N
+      const inner = half[ax] - rr;
+      if (s <= k) return -inner - rr * Math.cos((s / k) * Math.PI * 0.5) ** 1;
+      return inner + rr * Math.cos(((N - s) / k) * Math.PI * 0.5);
+    });
+    v.set(...q); core.set(...q.map((c, ax) => clamp(c, -(half[ax] - rr), half[ax] - rr)));
+    const n = v.clone().sub(core); if (n.lengthSq() < 1e-12) n.set(nor.getX(i), nor.getY(i), nor.getZ(i)); n.normalize();
+    // Các mặt phẳng giữ nguyên, phần góc kéo về mặt cầu.
+    const on = [0, 1, 2].filter((ax) => Math.abs(q[ax]) > half[ax] - rr + 1e-9).length;
+    if (on > 1) v.copy(core).addScaledVector(n, rr);
+    p.setXYZ(i, v.x, v.y, v.z); nor.setXYZ(i, n.x, n.y, n.z);
+  }
+  g.deleteAttribute('uv');
+  return g;
+}
+
+/** Tấm phẳng theo hình 2D, dày và vát cạnh. */
+export function tam(shape, day, vat = 0.012, o = {}) {
+  const g = new THREE.ExtrudeGeometry(shape, { depth: Math.max(0.001, day - vat * 2), bevelEnabled: vat > 0, bevelSize: vat, bevelThickness: vat, bevelSegments: chia(o.k ?? 2, 1), curveSegments: chia(o.cong ?? 14, 5), steps: 1 });
+  g.translate(0, 0, -(day - vat * 2) / 2);
+  g.deleteAttribute('uv');
+  return mem2(g, o.goc ?? 32);
+}
+/** Làm mượt pháp tuyến giữa các mặt lệch nhau ít hơn 'goc' độ, cạnh lớn hơn vẫn sắc. */
+export function mem2(g, goc = 32) {
+  if (g.index) g = g.toNonIndexed();
+  const p = g.attributes.position, N = p.count, cos = Math.cos((goc * Math.PI) / 180), ds = new Map(), mat = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i < N; i += 3) { a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1).sub(a); c.fromBufferAttribute(p, i + 2).sub(a); mat.push(b.clone().cross(c)); }
+  const khoa = (i) => Math.round(p.getX(i) * 5e3) + ',' + Math.round(p.getY(i) * 5e3) + ',' + Math.round(p.getZ(i) * 5e3);
+  for (let i = 0; i < N; i++) { const k = khoa(i); if (!ds.has(k)) ds.set(k, []); ds.get(k).push(Math.floor(i / 3)); }
+  const nor = new Float32Array(N * 3), don = mat.map((m) => m.clone().normalize());
+  for (let i = 0; i < N; i++) { const f = Math.floor(i / 3), s = new THREE.Vector3(); for (const j of ds.get(khoa(i))) if (don[f].dot(don[j]) > cos) s.add(mat[j]); s.normalize().toArray(nor, i * 3); }
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); return g;
+}
+
+/** Hoạ tiết dán lên mặt cong: fx(x, y) trả về z của bề mặt. hinh = danh sách điểm viền [x, y] quanh tâm. */
+export function dan(cx, cy, vien, mat, day = 0.006, vong = 3) {
+  const pos = [], idx = [], n = vien.length;
+  const put = (x, y) => { const z = mat(x, y); pos.push(x, y, z - day); };
+  put(cx, cy);
+  for (let r = 1; r <= vong; r++) for (const [dx, dy] of vien) put(cx + (dx * r) / vong, cy + (dy * r) / vong);
+  for (let j = 0; j < n; j++) idx.push(0, 1 + ((j + 1) % n), 1 + j);
+  for (let r = 0; r < vong - 1; r++) for (let j = 0; j < n; j++) {
+    const a = 1 + r * n + j, b = 1 + r * n + ((j + 1) % n);
+    idx.push(a, b, a + n, b, b + n, a + n);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+  // Mặt nhìn về phía trước (-Z).
+  g.computeVertexNormals();
+  if (g.attributes.normal.getZ(0) > 0) { for (let i = 0; i < idx.length; i += 3) { const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; } g.setIndex(idx); g.computeVertexNormals(); }
+  return g;
+}
+export const elip = (a, b, n0 = 20, xoay = 0) => Array.from({ length: chia(n0, 9) }, (_, i, ds, n = chia(n0, 9)) => { const t = (i / n) * Math.PI * 2, x = Math.cos(t) * a, y = Math.sin(t) * b; return [x * Math.cos(xoay) - y * Math.sin(xoay), x * Math.sin(xoay) + y * Math.cos(xoay)]; });
+
+export function dat(g, o = {}) {
+  const m = new THREE.Matrix4().compose(
+    new THREE.Vector3(...(o.p?.toArray ? o.p.toArray() : o.p || [0, 0, 0])),
+    o.q || new THREE.Quaternion().setFromEuler(new THREE.Euler(...(o.r || [0, 0, 0]), o.thuTu || 'XYZ')),
+    new THREE.Vector3(...(typeof o.s === 'number' ? [o.s, o.s, o.s] : o.s || [1, 1, 1])),
+  );
+  return g.applyMatrix4(m);
+}
+/** Xoay khối dựng dọc trục Y sang nằm giữa hai điểm. */
+export function giua(g, a, b) {
+  const d = b.clone().sub(a);
+  return dat(g, { p: a, q: new THREE.Quaternion().setFromUnitVectors(YY, d.normalize()) });
+}
+
+/** Gộp nhiều khối thành một lưới, màu nằm ở đỉnh nên cả nhân vật chỉ tốn một lệnh vẽ. */
+export class Nan {
+  constructor() { this.pos = []; this.nor = []; this.col = []; this.glo = []; this.si = []; this.sw = []; this.idx = []; this.bone = 0; this.tris = 0; }
+  xuong(i) { this.bone = i; return this; }
+  /** mau: chuỗi hex, hoặc hàm (x,y,z) => hex cho mảng màu. o.can(x,y,z) => [[xương, trọng số]…] cho khớp mềm. */
+  them(g, mau, o = {}) {
+    const p = g.attributes.position, n = g.attributes.normal, base = this.pos.length / 3;
+    const c = new THREE.Color(); const flat = typeof mau === 'string'; if (flat) c.set(mau);
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      this.pos.push(x, y, z); this.nor.push(n.getX(i), n.getY(i), n.getZ(i));
+      if (!flat) c.set(mau(x, y, z));
+      this.col.push(c.r, c.g, c.b); this.glo.push(o.sang ?? 0);
+      const w = o.can ? o.can(x, y, z) : [[o.xuong ?? this.bone, 1]];
+      for (let k = 0; k < 4; k++) { this.si.push(w[k]?.[0] ?? 0); this.sw.push(w[k]?.[1] ?? 0); }
+    }
+    const ix = g.index ? g.index.array : Array.from({ length: p.count }, (_, i) => i);
+    for (const i of ix) this.idx.push(base + i);
+    this.tris += ix.length / 3;
+    g.dispose();
+    return this;
+  }
+  hinh(skin = false) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.setAttribute('sang', new THREE.Float32BufferAttribute(this.glo, 1));
+    if (skin) {
+      g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4));
+      g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4));
+    }
+    g.setIndex(this.idx);
+    return g;
+  }
+}
+
+// Dải sáng tối: một ranh giới gọn, hơi mềm, giống mảng màu phẳng trong bản vẽ.
+const ramp = (() => {
+  const n = 128, d = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { const x = i / (n - 1); d[i] = Math.round(255 * (0.86 * smooth(0.515, 0.56, x) + 0.14 * smooth(0.72, 0.8, x))); }
+  const t = new THREE.DataTexture(d, n, 1, THREE.RedFormat);
+  t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return t;
+})();
+export const DEM = { value: 0 }; // 0 ban ngày, 1 đêm: đèn tự sáng
+
+export function son(o = {}) {
+  const m = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp, ...o });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uDem = DEM;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float sang; varying float vSang;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSang = sang;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uDem; varying float vSang;')
+      // Bóng đậm màu hơn chứ không xám đi, như cặp màu sáng/tối của bản vẽ.
+      .replace('#include <opaque_fragment>', `{
+        float mx = max(max(diffuseColor.r, diffuseColor.g), max(diffuseColor.b, 0.001));
+        outgoingLight -= reflectedLight.indirectDiffuse * (1.0 - pow(diffuseColor.rgb / mx, vec3(0.16)));
+        // sang > 0: đèn tự phát sáng về đêm. sang < 0: da, phần khuất nắng vẫn tươi như trong tranh.
+        if (vSang < 0.0) outgoingLight = max(outgoingLight, reflectedLight.indirectDiffuse * (1.0 - 0.42 * vSang));
+        else outgoingLight += diffuseColor.rgb * vSang * mix(0.12, 0.95, uDem);
+      }
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'phuot-son';
+  return m;
+}
+/** Hoạ tiết vẽ bằng canvas nên luôn sắc nét. ve(c, w, h) */
+export function hoa(w, h, ve) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; ve(cv.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+export const SON = son();
+export const SON2 = son({ side: THREE.DoubleSide });
+
+export function luoi(nan, o = {}) {
+  const m = new THREE.Mesh(nan.hinh(), o.mat || SON);
+  m.castShadow = o.bong !== false; m.receiveShadow = true; m.userData.tris = nan.tris;
+  return m;
+}
+
+/** Dải vải bay (khăn, cờ): lưới cong tính lại mỗi khung hình. o.mat: sơn có hoạ tiết dùng chung. */
+export function vaiBay(o) {
+  const co = o.map || o.mat;
+  const nx = o.nx ?? 14, ny = o.ny ?? 4, N = (nx + 1) * (ny + 1);
+  const g = new THREE.BufferGeometry(), pos = new Float32Array(N * 3), col = new Float32Array(N * 3), idx = [];
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const a = i * (ny + 1) + j, b = a + 1, c = a + ny + 1, d = c + 1; idx.push(a, b, c, b, d, c); }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('sang', new THREE.BufferAttribute(new Float32Array(N), 1));
+  g.setIndex(idx);
+  if (co) { const uv = new Float32Array(N * 2); for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) uv.set([i / nx, j / ny], (i * (ny + 1) + j) * 2); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
+  const c = new THREE.Color();
+  for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) { c.set(co ? '#FFFFFF' : o.mau(i / nx, j / ny)); c.toArray(col, (i * (ny + 1) + j) * 3); }
+  const mesh = new THREE.Mesh(g, o.mat || (o.map ? son({ side: THREE.DoubleSide, map: o.map }) : SON2)); mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.userData.tris = idx.length / 3;
+  const v = new THREE.Vector3();
+  mesh.userData.bay = (t, gio = 1) => {
+    for (let i = 0; i <= nx; i++) for (let j = 0; j <= ny; j++) { o.diem(v, i / nx, j / ny, t, gio); v.toArray(pos, (i * (ny + 1) + j) * 3); }
+    g.attributes.position.needsUpdate = true; g.computeVertexNormals();
+  };
+  mesh.userData.bay(0, 1);
+  return mesh;
+}

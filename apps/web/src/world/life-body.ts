@@ -1,7 +1,8 @@
 import { Color } from 'three';
 import { NO_DODGE } from '@phuot/shared';
 import type { Dodge, LifeKind, LifePersonKind } from '@phuot/shared';
-import { FARMER_ARM_RAD, SITTER_ARM_RAD, lifeModels } from './life-models';
+import { FARMER_ARM_RAD, SITTER_ARM_RAD } from './crowd-people';
+import { lifeModels } from './life-models';
 import { restPose, walkLegs, type LifePoseFrame } from './life-rig';
 
 /** One person or animal: where it is, how it is dressed and how it is moving right now. */

@@ -1,6 +1,6 @@
 import { useKeepsakeStore } from '../state/keepsake-store';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Group, NoToneMapping } from 'three';
 import {
   DEFAULT_CHARACTER_LOOK,
@@ -9,6 +9,7 @@ import {
   type CharacterLook,
 } from '@phuot/shared';
 import { RiderModel } from '../ride/RiderModel';
+import { toonUniforms } from '../look/toon';
 
 type PreviewProps = {
   look: CharacterLook;
@@ -27,6 +28,7 @@ function Figure({
   y = 0,
 }: PreviewProps & { spin?: boolean; x?: number; y?: number }) {
   const root = useRef<Group>(null);
+  const model = useRef<RiderModel | null>(null);
   useEffect(() => {
     const parent = root.current;
     if (!parent) return;
@@ -35,13 +37,18 @@ function Figure({
     rider.setPose(mounted || keepsakes?.length ? null : 'chu-v', mounted ? 'mounted' : 'standing');
     rider.group.position.set(mounted ? 0 : -0.45, -1.2, 0);
     parent.add(rider.group);
+    model.current = rider;
     return () => {
+      model.current = null;
       parent.remove(rider.group);
       rider.dispose();
     };
   }, [look, mounted, keepsakes]);
-  useFrame((_, dt) => {
-    if (spin && root.current) root.current.rotation.y += Math.min(dt, 0.05) * 0.35;
+  useFrame(({ clock }, dt) => {
+    if (!spin || !root.current) return;
+    root.current.rotation.y += Math.min(dt, 0.05) * 0.35;
+    toonUniforms.uTime.value = clock.elapsedTime;
+    model.current?.animateTravel(0, clock.elapsedTime);
   });
   return (
     <group
@@ -110,6 +117,8 @@ export function CharacterGallery() {
   const view = new URLSearchParams(window.location.search).get('view');
   const yaw = view === 'rear' ? -0.45 : view === 'front' ? Math.PI + 0.35 : undefined;
   const root = useRef<HTMLDivElement>(null);
+  // Nobody moves on the sheet, so once drawn it stops costing anything.
+  const [drawn, setDrawn] = useState(false);
   // One context for the whole contact sheet avoids browser WebGL context limits.
   return (
     <div style={{ height: '100vh', overflow: 'auto', background: '#edf2f5' }}>
@@ -120,6 +129,7 @@ export function CharacterGallery() {
       >
         <Canvas
           orthographic
+          frameloop={drawn ? 'demand' : 'always'}
           camera={{ position: [0, 0, 30], zoom: 80 }}
           gl={{ preserveDrawingBuffer: true, toneMapping: NoToneMapping }}
         >
@@ -135,11 +145,12 @@ export function CharacterGallery() {
             />
           ))}
           <Ready
-            mark={() =>
+            mark={() => {
               root.current
                 ?.querySelectorAll('[data-character]')
-                .forEach((cell) => cell.setAttribute('data-ready', 'true'))
-            }
+                .forEach((cell) => cell.setAttribute('data-ready', 'true'));
+              setDrawn(true);
+            }}
           />
         </Canvas>
         <div

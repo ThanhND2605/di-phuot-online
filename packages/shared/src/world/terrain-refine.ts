@@ -14,11 +14,19 @@ export interface RefineOptions {
   maxDepth: number;
 }
 
+/** How far from a road its dusty shoulder and trodden ground can reach. */
+export const ROAD_PROXIMITY_REACH_M = 16;
+
+export interface TerrainMeshData extends MeshData {
+  /** Per vertex: 1 on a road's centre line, falling evenly to 0 at ROAD_PROXIMITY_REACH_M. */
+  nearRoad: Float32Array;
+}
+
 export function buildRefinedTerrainTileMesh(
   tile: TerrainTile,
   carve: TerrainCarveOptions,
   refine: RefineOptions,
-): MeshData {
+): TerrainMeshData {
   if (
     !Number.isFinite(refine.refineRadiusM) ||
     refine.refineRadiusM < 0 ||
@@ -49,6 +57,7 @@ export function buildRefinedTerrainTileMesh(
   const carver = createTerrainCarver(origin, carve, radius);
   const positions = new Float32Array(stride * stride * 3);
   const uvs = new Float32Array(stride * stride * 2);
+  const nearRoad = new Float32Array(stride * stride);
   const indices = new Uint32Array((size - 1) ** 2 * 6 * 4 ** refine.maxDepth);
   const vertices = new Int32Array(stride * stride).fill(-1);
   const proximity = new Uint8Array(stride * stride);
@@ -75,6 +84,10 @@ export function buildRefinedTerrainTileMesh(
     const index = count++;
     positions.set([px, carver.height(origin.x + px, origin.y + py, height), -py], index * 3);
     uvs.set([px / TERRAIN_TILE_SIZE_M, py / TERRAIN_TILE_SIZE_M], index * 2);
+    nearRoad[index] =
+      1 -
+      carver.distance(origin.x + px, origin.y + py, ROAD_PROXIMITY_REACH_M) /
+        ROAD_PROXIMITY_REACH_M;
     vertices[key] = index;
     return index;
   };
@@ -188,5 +201,6 @@ export function buildRefinedTerrainTileMesh(
     indices: indices.slice(0, indexCount),
     normals,
     uvs: uvs.slice(0, count * 2),
+    nearRoad: nearRoad.slice(0, count),
   };
 }

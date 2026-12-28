@@ -184,6 +184,10 @@ test('solo horn, input gates, touch button and persisted sound buses', async ({ 
   expect(await count(page)).toBe(3);
   await expect(page.locator('.horn-entry')).toBeDisabled();
   await budgetReady(page);
+  // The button lights up again with the first free horn; three in a row need the whole window.
+  await expect
+    .poll(() => page.evaluate(() => Date.now() - window.t35Audio.lastAt), { timeout: 15_000 })
+    .toBeGreaterThan(5000);
   const beforeBurst = await count(page);
   await page.evaluate(() => {
     for (let i = 0; i < 4; i++)

@@ -7,17 +7,21 @@ import {
   Float32BufferAttribute,
   Mesh,
   MeshLambertMaterial,
+  OctahedronGeometry,
+  PlaneGeometry,
   SphereGeometry,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildingPalette as c } from '../buildings/style';
+import { ToonMaterial } from '../../look/toon';
+import { ridgeBeam, tileRoof, VILLAGE, WINDOW_GLOW } from '../../look/village';
 
 // A single vertex-colour mesh per stop; +Z is the public entrance. Negative Y
 // belongs exclusively to the retaining plinth, extended by LandmarkLayer.
 class Builder {
   parts: BufferGeometry[] = [];
-  add(g: BufferGeometry, color: string, x: number, y: number, z: number) {
-    const part = g.toNonIndexed();
+  add(g: BufferGeometry, color: string, x: number, y: number, z: number, glow = 0) {
+    const part = g.index ? g.toNonIndexed() : g.clone();
     g.dispose();
     part.deleteAttribute('uv');
     part.translate(x, y, z);
@@ -25,6 +29,10 @@ class Builder {
     const rgb = new Color(color);
     for (let i = 0; i < colors.length; i += 3) rgb.toArray(colors, i);
     part.setAttribute('color', new Float32BufferAttribute(colors, 3));
+    part.setAttribute(
+      'glow',
+      new Float32BufferAttribute(new Float32Array(colors.length / 3).fill(glow), 1),
+    );
     this.parts.push(part);
   }
   box(w: number, h: number, d: number, x: number, y: number, z: number, color: string) {
@@ -35,51 +43,80 @@ class Builder {
   }
   base(w: number, d: number) {
     this.box(w, 1.3, d, 0, -0.35, 0, c.stone);
-    this.box(w, 0.15, d, 0, 0.375, 0, c.cream);
+    this.box(w, 0.15, d, 0, 0.375, 0, VILLAGE.stoneLight);
   }
-  roof(x: number, y: number, z: number, w: number, d: number, color: string, thatch = false) {
-    const pitch = 0.48;
-    for (const side of [-1, 1]) {
-      const g = new BoxGeometry(w, 0.42, d / 2 / Math.cos(pitch));
-      g.rotateX(side * pitch);
-      this.add(g, color, x, y + (d / 4) * Math.tan(pitch), z + (side * d) / 4);
-      // Broad alternating channels read as clay tiles or bundled palm leaves.
-      for (let u = -w / 2 + 0.25; u < w / 2; u += thatch ? 0.65 : 0.55) {
-        const rib = new BoxGeometry(thatch ? 0.22 : 0.12, 0.12, d / 2 / Math.cos(pitch));
-        rib.rotateX(side * pitch);
-        this.add(
-          rib,
-          thatch ? '#b7a575' : '#959b99',
-          x + u,
-          y + (d / 4) * Math.tan(pitch) + 0.25,
-          z + (side * d) / 4,
-        );
-      }
-    }
-    this.box(w + 0.2, 0.38, 0.4, x, y + (d / 2) * Math.tan(pitch) + 0.1, z, color);
+  roof(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    d: number,
+    color: string,
+    thatch = false,
+    pitch = 0.56,
+  ) {
+    const roof = {
+      halfWidthM: w / 2,
+      halfDepthM: d / 2,
+      eaveM: y - 0.05,
+      ridgeM: y + (d / 2) * pitch + 0.1,
+      ribs: Math.max(4, Math.round(w / (thatch ? 1.1 : 0.85))),
+      sweepM: thatch ? 0.06 : Math.min(0.3, w * 0.03),
+    };
+    const { slopes, ribs } = tileRoof({ ...roof, columns: w > 12 ? 8 : 4, rows: 2 });
+    const rib = thatch ? '#B58B48' : VILLAGE.rib;
+    this.add(slopes, color, x, 0, z);
+    this.add(ribs, rib, x, 0, z);
+    this.add(ridgeBeam(roof, 0.17, { segments: 5, steps: 5 }), rib, x, 0, z);
+  }
+  window(x: number, y: number, z: number, w: number, h: number) {
+    this.box(w, h, 0.15, x, y, z, VILLAGE.frame);
+    this.add(new PlaneGeometry(w - 0.24, h - 0.24), VILLAGE.window, x, y, z + 0.09, WINDOW_GLOW);
+    for (const side of [-1, 0, 1])
+      this.add(new PlaneGeometry(0.06, h - 0.2), VILLAGE.frame, x + side * w * 0.2, y, z + 0.11);
   }
   house(x: number, z: number, w: number, d: number, two: boolean, thatch = false, stone = false) {
     const h = two ? 5.4 : 2.6;
-    this.box(w, h, d, x, 0.45 + h / 2, z, stone ? c.stone : c.earth);
-    this.box(w + 0.1, 0.3, d + 0.1, x, 0.6, z, c.wood);
     const front = z + d / 2;
-    this.box(1.2, 2, 0.12, x, 1.45, front + 0.08, c.wood);
+    this.box(w, h, d, x, 0.45 + h / 2, z, stone ? VILLAGE.stoneLight : VILLAGE.wall);
+    this.box(w + 0.1, 0.42, d + 0.1, x, 0.66, z, stone ? VILLAGE.stoneDark : VILLAGE.wallLow);
+    // Gable ends close the gap under the hollow roof.
     for (const side of [-1, 1]) {
-      this.box(1.05, 1.15, 0.15, x + side * w * 0.3, 2, front + 0.1, c.dark);
-      this.box(0.1, 1.2, 0.18, x + side * w * 0.3, 2, front + 0.12, c.cream);
+      const rise = (d + 1.2) * 0.28;
+      const gable = new BufferGeometry();
+      const [y, half] = [h + 0.44, (d / 2) * side];
+      const edge = (w / 2) * side;
+      gable.setAttribute(
+        'position',
+        new Float32BufferAttribute([edge, y, half, edge, y, -half, edge, y + rise * 0.86, 0], 3),
+      );
+      gable.computeVertexNormals();
+      this.add(gable, stone ? VILLAGE.stoneLight : VILLAGE.wall, x, 0, z);
     }
+    this.box(1.3, 2.05, 0.12, x, 1.47, front + 0.08, VILLAGE.frame);
+    this.box(1.02, 1.85, 0.06, x, 1.4, front + 0.13, VILLAGE.door);
+    for (const side of [-1, 1]) this.window(x + side * w * 0.3, 2, front + 0.1, 1.1, 1.1);
     if (two) {
-      this.box(w + 0.2, 0.3, d + 1.2, x, 3.2, z + 0.4, c.wood);
-      for (const side of [-1, 0, 1])
-        this.box(1.15, 1.4, 0.15, x + side * w * 0.3, 4.5, front + 0.1, c.wood);
-      this.box(w, 0.18, 0.18, x, 4, front + 0.9, c.wood);
+      this.box(w + 0.2, 0.3, d + 1.2, x, 3.2, z + 0.4, VILLAGE.frame);
+      for (const side of [-1, 0, 1]) this.window(x + side * w * 0.3, 4.6, front + 0.1, 1.2, 1.3);
+      this.box(w, 0.18, 0.18, x, 4, front + 0.9, VILLAGE.frame);
       for (let u = -w / 2 + 0.3; u < w / 2; u += 0.6)
-        this.box(0.1, 0.8, 0.1, x + u, 3.6, front + 0.9, c.wood);
+        this.box(0.1, 0.8, 0.1, x + u, 3.6, front + 0.9, VILLAGE.frame);
     }
     for (const side of [-1, 1])
-      this.box(0.22, 2.4, 0.22, x + side * (w / 2 - 0.3), 1.65, front + 1, c.wood);
-    this.roof(x, 2.8, front + 0.5, w + 0.4, 1.7, thatch ? '#8a7855' : c.tile, thatch);
-    this.roof(x, h + 0.5, z, w + 0.8, d + 1.2, thatch ? '#96835b' : c.tile, thatch);
+      this.box(0.22, 2.4, 0.22, x + side * (w / 2 - 0.3), 1.65, front + 1, VILLAGE.frame);
+    const cover = thatch ? '#CBA45E' : VILLAGE.roof;
+    this.roof(x, 2.8, front + 0.5, w + 0.4, 1.7, cover, thatch);
+    this.roof(x, h + 0.5, z, w + 0.8, d + 1.2, cover, thatch);
+    if (!two)
+      for (let i = 0; i < 4; i++)
+        this.add(
+          new OctahedronGeometry(0.15, 0).scale(0.75, 1.9, 0.75),
+          i % 2 ? VILLAGE.cornDark : VILLAGE.corn,
+          x + 0.95 + i * 0.3,
+          2.5 - (i % 2) * 0.08,
+          front + 0.95,
+        );
     if (stone)
       for (let row = 0; row < 4; row++)
         for (let col = 0; col < 5; col++)
@@ -90,7 +127,7 @@ class Builder {
             x - w / 2 + 0.6 + (col * (w - 1)) / 5 + (row % 2) * 0.18,
             0.9 + row * 0.5,
             front + 0.09,
-            '#d0c8b4',
+            VILLAGE.stone,
           );
   }
   finish(id: string) {
@@ -98,10 +135,7 @@ class Builder {
     this.parts.forEach((p) => p.dispose());
     if (!geometry) throw new Error(`Cannot merge ${id}`);
     geometry.computeBoundingSphere();
-    const mesh = new Mesh(
-      geometry,
-      new MeshLambertMaterial({ vertexColors: true, flatShading: true }),
-    );
+    const mesh = new Mesh(geometry, new ToonMaterial({ vertexColors: true, flatShading: true }));
     mesh.name = id;
     return mesh;
   }
@@ -111,8 +145,8 @@ export function createHaGiangModel() {
   const b = new Builder();
   b.base(12, 10);
   // Stone paving joints surround the oversized, unlettered Vietnamese milestone.
-  for (let x = -5; x <= 5; x += 2) b.box(0.04, 0.02, 9, x, 0.46, 0, '#bcb5a5');
-  for (let z = -4; z <= 4; z += 2) b.box(11, 0.02, 0.04, 0, 0.46, z, '#bcb5a5');
+  for (let x = -5; x <= 5; x += 2) b.box(0.04, 0.02, 9, x, 0.46, 0, VILLAGE.stone);
+  for (let z = -4; z <= 4; z += 2) b.box(11, 0.02, 0.04, 0, 0.46, z, VILLAGE.stone);
   b.box(3.4, 0.6, 2.7, 0, 0.75, 0, c.stone);
   b.box(2.4, 3, 1.5, 0, 2.5, 0, c.cream);
   b.box(2.4, 0.9, 1.5, 0, 4.425, 0, c.lantern);
@@ -122,10 +156,10 @@ export function createHaGiangModel() {
   b.add(cap, c.lantern, 0, 4.85, 0);
   for (const x of [-4.3, 4.3]) {
     b.box(2, 0.7, 6, x, 0.8, -0.8, c.stone);
-    b.box(1.7, 0.2, 5.7, x, 1.2, -0.8, '#779864');
+    b.box(1.7, 0.2, 5.7, x, 1.2, -0.8, '#7FA65A');
     for (let z = -3; z <= 1.5; z += 1.1) {
       b.ball(0.38, x, 1.45, z, c.coral);
-      b.ball(0.26, x + 0.45, 1.4, z + 0.3, '#f3d78a');
+      b.ball(0.26, x + 0.45, 1.4, z + 0.3, '#FFC53D');
     }
   }
   return b.finish('tp-ha-giang');
@@ -138,7 +172,7 @@ export function createDongVanModel() {
     for (const side of [-1, 1]) {
       b.box(0.06, 0.6, 0.06, x + side * 2.7, 2.9, 3.2, c.wood);
       b.ball(0.48, x + side * 2.7, 2.5, 3.2, c.lantern);
-      b.box(0.08, 0.4, 0.08, x + side * 2.7, 1.95, 3.2, '#e7bf6e');
+      b.box(0.08, 0.4, 0.08, x + side * 2.7, 1.95, 3.2, '#FFC53D');
     }
   }
   return b.finish('pho-co-dong-van');
@@ -149,12 +183,12 @@ export function createMeoVacModel() {
   for (const x of [-7, 7]) b.house(x, -4, 6, 5, false, false, true);
   for (const x of [-10, -5, 0, 5, 10])
     for (const z of [1, 6]) b.box(0.25, 3.6, 0.25, x, 2.2, z, c.wood);
-  b.roof(0, 4.1, 3.5, 22, 7, c.tile);
+  b.roof(0, 4.1, 3.5, 22, 7, VILLAGE.roof);
   for (const x of [-7.5, -2.5, 2.5, 7.5]) {
     b.box(3.6, 0.35, 1.7, x, 1.6, 5.2, c.wood);
     for (const dx of [-1.4, 1.4]) b.box(0.2, 1.1, 1.2, x + dx, 1, 5.2, c.wood);
     for (let i = 0; i < 4; i++)
-      b.ball(0.24, x - 1.1 + i * 0.7, 2, 5.2, i % 2 ? '#b8c47b' : c.coral);
+      b.ball(0.24, x - 1.1 + i * 0.7, 2, 5.2, i % 2 ? '#9CC46A' : c.coral);
     b.box(2.7, 0.6, 1.1, x, 0.75, 2.2, c.mint);
   }
   return b.finish('meo-vac');
@@ -166,10 +200,10 @@ export function createDuGiaModel() {
   b.house(3, -4, 5.5, 4.5, false, true);
   b.house(-7, 4, 5, 4, false, true);
   for (let i = 0; i < 3; i++) {
-    b.box(9 - i, 0.6 + i * 0.5, 2.1, 5, 0.75 + i * 0.25, 6 - i * 2.1, '#a78e60');
-    b.box(8.7 - i, 0.12, 1.8, 5, 1.1 + i * 0.5, 6 - i * 2.1, i % 2 ? '#b9be70' : '#95ad68');
+    b.box(9 - i, 0.6 + i * 0.5, 2.1, 5, 0.75 + i * 0.25, 6 - i * 2.1, '#B98F55');
+    b.box(8.7 - i, 0.12, 1.8, 5, 1.1 + i * 0.5, 6 - i * 2.1, i % 2 ? '#C9CB62' : '#9CBF63');
     for (let x = 2; x < 8; x += 1)
-      b.box(0.12, 0.25, 1.4, x, 1.26 + i * 0.5, 6 - i * 2.1, '#7c984e');
+      b.box(0.12, 0.25, 1.4, x, 1.26 + i * 0.5, 6 - i * 2.1, '#7FA65A');
   }
   return b.finish('du-gia');
 }
@@ -187,7 +221,7 @@ function flowerBasket(b: Builder, x: number, z: number, color: string) {
     const a = (i * Math.PI * 2) / 5;
     const dx = Math.cos(a) * 0.4,
       dz = Math.sin(a) * 0.4;
-    b.box(0.07, 0.9, 0.07, x + dx, 1.65, z + dz, '#779864');
+    b.box(0.07, 0.9, 0.07, x + dx, 1.65, z + dz, '#7FA65A');
     b.ball(0.27, x + dx, 2.05 + (i % 2) * 0.18, z + dz, color);
   }
 }
@@ -211,7 +245,7 @@ export function createBacSumModel() {
   b.box(1, 1.9, 0.12, -3.3, 2.8, -1.18, c.cream);
   bench(b, 2.8, -3);
   flowerBasket(b, -4.7, 3.6, c.coral);
-  flowerBasket(b, 4.7, 3.6, '#f3d78a');
+  flowerBasket(b, 4.7, 3.6, '#FFC53D');
   const mesh = b.finish('doc-bac-sum');
   // A small lookout fits the surveyed shelf without a tall retaining wall.
   mesh.geometry.scale(0.55, 1, 0.55);
@@ -224,7 +258,8 @@ export function createThamMaModel() {
   railing(b, 15, -4.8);
   for (const x of [-6.5, -1])
     for (const z of [-3.8, 0.5]) b.box(0.28, 3.2, 0.28, x, 2.05, z, c.wood);
-  b.roof(-3.75, 3.7, -1.65, 7, 6, c.tile);
+  // Squeezed sideways below, which would make a usual roof far too steep.
+  b.roof(-3.75, 3.9, -1.65, 7, 6, VILLAGE.roof, false, 0.26);
   bench(b, -3.75, -2.8);
   // Offset, irregular courses give the cairn a stacked limestone silhouette.
   for (let row = 0; row < 4; row++)
@@ -233,7 +268,7 @@ export function createThamMaModel() {
       rock.rotateY(row * 0.4 + col * 0.3);
       b.add(
         rock,
-        row % 2 ? '#bcb5a5' : c.stone,
+        row % 2 ? VILLAGE.stone : c.stone,
         2.7 + col * (1 - row * 0.16),
         0.8 + row * 0.58,
         -2 + (col % 2) * 0.3,
@@ -245,7 +280,7 @@ export function createThamMaModel() {
     [4, 3.5],
     [6.3, 2.5],
   ])
-    flowerBasket(b, x!, z!, x! < 2 ? '#f3d78a' : '#e9b8c8');
+    flowerBasket(b, x!, z!, x! < 2 ? '#FFC53D' : '#EBA6BF');
   const mesh = b.finish('doc-tham-ma');
   // Preserve the floor datum while giving the compact shelter a low chibi roof.
   mesh.geometry.translate(0, -0.45, 0);
@@ -272,7 +307,7 @@ export function createYenMinhModel() {
     for (let tier = 0; tier < 3; tier++)
       b.add(
         new ConeGeometry(2.4 - tier * 0.5, 5, 8),
-        tier % 2 ? '#719777' : '#507b67',
+        tier % 2 ? VILLAGE.pine : VILLAGE.pineDark,
         x!,
         h! - 4 + tier * 2,
         z!,

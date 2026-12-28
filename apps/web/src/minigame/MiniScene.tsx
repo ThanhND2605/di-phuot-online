@@ -89,7 +89,12 @@ export function MiniScene<Frame>(props: Props<Frame>) {
   return (
     <div className="minigame-scene" aria-hidden="true">
       <SceneBoundary>
-        <Canvas dpr={[1, 1.5]} camera={{ near: 0.1, far: 220, fov: 50 }} gl={{ antialias: true }}>
+        <Canvas
+          flat
+          dpr={[1, 1.5]}
+          camera={{ near: 0.1, far: 220, fov: 50 }}
+          gl={{ antialias: true }}
+        >
           <Stage {...props} />
         </Canvas>
       </SceneBoundary>

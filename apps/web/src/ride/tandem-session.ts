@@ -2,6 +2,7 @@ import { rentalPoints } from '@phuot/content';
 import {
   advance,
   AUTOPILOT_LOOKAHEAD_M,
+  RIDE_LANE_M,
   RIDE_ROAD_HALF_WIDTH_M,
   atRentalPoint,
   autopilotCommand,
@@ -27,9 +28,6 @@ import {
 
 /** Lines to stop at and the gap to oncoming traffic on the way from a place. */
 export type SurroundingsLookup = (from: NetPos, choose?: ChooseExit) => AutopilotSurroundings;
-
-/** The taxi keeps to the middle of an empty road. */
-const TAXI_LANE_M = 0;
 
 export interface TandemBinding {
   state(): TandemState;
@@ -95,7 +93,7 @@ export class SupportRide {
       return this.exits.get(id);
     };
     const around = surroundings?.(pose, chooseExit);
-    const lane = { laneOffsetM: TAXI_LANE_M, roadHalfWidthM: RIDE_ROAD_HALF_WIDTH_M, ...around };
+    const lane = { laneOffsetM: RIDE_LANE_M, roadHalfWidthM: RIDE_ROAD_HALF_WIDTH_M, ...around };
     const planned = autopilotCommand(pose, {
       network,
       params,

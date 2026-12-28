@@ -6,9 +6,11 @@ import { hornDistanceTo } from '../net/horn-distance';
 import { hornRideEnabled } from '../ride/horn-input';
 import { TandemRuntime } from '../net/tandem-runtime';
 import { useCharacterStore } from '../state/character-store';
-import { seasonById } from '@phuot/content';
+import { haGiangRoadside, seasonById } from '@phuot/content';
 import { FlowerLayer } from './FlowerLayer';
 import { LifeLayer } from './LifeLayer';
+import { QuestPeopleLayer } from './QuestPeopleLayer';
+import { RoadsideLayer } from './RoadsideLayer';
 import { TrafficLayer } from './TrafficLayer';
 import type { ActiveVehicle } from './TrafficLayer';
 import { ContactWatch, resolveHit } from './vehicle-contact';
@@ -40,6 +42,7 @@ import {
   stepSteerRide,
   tripProgressM,
   rescueToRoad,
+  startRide,
   OFFROAD_MAX_M,
   standUpSpot,
   STEER_SHOULDER_M,
@@ -70,6 +73,7 @@ import { MiniMapProvider } from '../hud/MiniMap';
 import { Hud, SimTelemetry } from '../hud/Hud';
 import { crashPose } from '../ride/crash-animation';
 import { RiderModel } from '../ride/RiderModel';
+import { isBikeKind } from '../ride/bike-model';
 import { PhotoCamera } from '../ride/PhotoCamera';
 import { ChaseCamera } from '../ride/ChaseCamera';
 import { LookInput } from '../ride/look-around';
@@ -85,6 +89,8 @@ import { FlyCamera } from './FlyCamera';
 import type { WorldStats } from './FpsMeter';
 import { RIDE_ROAD_HALF_WIDTH_M, TERRAIN_CARVE } from '@phuot/shared';
 import { createGroundSampler } from './ground-sampler';
+import { RenderScale, RenderYield, THROTTLE_WAIT_MS, YIELD_WAIT_MS } from './render-pace';
+import type { SceneryPace } from './SceneryLayer';
 import { shouldThrottleRender } from './render-throttle';
 import { WorldAudio } from '../audio/world-audio';
 import { buildSoundScene } from '../audio/sound-scene';
@@ -120,6 +126,7 @@ type Stats = WorldStats & {
   lifeWaving: number;
   lifeDodging: number;
   lifeGreeting: string;
+  questPeople: number;
   herdPhase: string;
   traffic: number;
   trafficKinds: string;
@@ -350,14 +357,10 @@ class RideSession {
         : undefined;
     const startSegment = wall ? this.segments.get(route.id)! : segment;
     const km = wall ? (wall.fromM + wall.toM) / 2000 : Number(query.get('km') ?? 0);
-    this.state = initSteerRide(content.haGiangNetwork, {
-      distM: Number.isFinite(km) ? Math.max(0, Math.min(startSegment.lengthM, km * 1000)) : 0,
+    this.state = startRide(content.haGiangNetwork, {
       segmentId: startSegment.id,
+      distM: km * 1000,
       dir: query.get('dir') === '-1' ? -1 : 1,
-      odometerM: Number.isFinite(km) ? Math.max(0, Math.min(startSegment.lengthM, km * 1000)) : 0,
-      lateralM: 0,
-      speedMps: 0,
-      leanRad: 0,
     });
     this.sim = new SimSession(
       params,
@@ -725,6 +728,14 @@ class RideSession {
             ? 'waiting-support'
             : 'walking'
           : this.sim.tandemRole;
+    const bikeId =
+      travel === 'support-ride'
+        ? 'wave'
+        : travel === 'passenger'
+          ? // After handing over the bars, or a reload, that is still the bike of this trip.
+            (this.tandemRuntime?.pairBikeId ?? this.sim.bikeId)
+          : this.sim.bikeId;
+    this.model.setBike(isBikeKind(bikeId) ? bikeId : 'wave');
     this.model.setTravelPose(
       travel,
       useCharacterStore.getState().look,
@@ -776,12 +787,16 @@ class RideSession {
     if (active) {
       if (!this.cutsceneStage || this.stagedCutscene !== active.definition) {
         this.cutsceneStage?.dispose();
-        this.cutsceneStage = new CutsceneStage(active.definition, {
-          x: this.state.x,
-          y: this.state.y,
-          elevM: this.model.group.position.y,
-          headingRad: this.state.headingRad,
-        });
+        this.cutsceneStage = new CutsceneStage(
+          active.definition,
+          {
+            x: this.state.x,
+            y: this.state.y,
+            elevM: this.model.group.position.y,
+            headingRad: this.state.headingRad,
+          },
+          this.model.bikeId,
+        );
         this.stagedCutscene = active.definition;
         this.scene.add(this.cutsceneStage.group);
       }
@@ -871,7 +886,9 @@ class RideSession {
 class WorldRuntime {
   readonly scenery: SceneryLayer;
   readonly flowers = new FlowerLayer();
+  readonly roadside: RoadsideLayer;
   readonly life: LifeLayer | undefined;
+  readonly questPeople: QuestPeopleLayer | undefined;
   readonly traffic: TrafficLayer | undefined;
   readonly water: WaterLayer;
   readonly guardRails: GuardRailLayer;
@@ -981,7 +998,12 @@ class WorldRuntime {
             x,
             y,
             radiusM,
-            this.buildings.obstaclesNear(x, y, radiusM, this.scenery.obstaclesNear(x, y, radiusM)),
+            this.buildings.obstaclesNear(
+              x,
+              y,
+              radiusM,
+              this.roadside.obstaclesNear(x, y, radiusM, this.scenery.obstaclesNear(x, y, radiusM)),
+            ),
           ),
       );
       scene.add(this.ride.model.group);
@@ -1004,13 +1026,19 @@ class WorldRuntime {
       data.route.id,
     );
     scene.add(this.flowers.group);
+    // One object for both layers: people walk around exactly the stones that are drawn.
+    const sites = {
+      buildings: this.buildings.placements,
+      landmarks: landmarks.map((l) => ({ x: l.x, y: l.y, radiusM: l.exclusionM })),
+      signs: this.markers.standaloneSigns,
+    };
+    this.roadside = new RoadsideLayer(this.network, haGiangRoadside(sites));
+    scene.add(this.roadside.group);
     if (this.ride) {
-      this.life = new LifeLayer(this.network, Number.isSafeInteger(seed) ? seed : 1, {
-        buildings: this.buildings.placements,
-        landmarks: landmarks.map((l) => ({ x: l.x, y: l.y, radiusM: l.exclusionM })),
-        signs: this.markers.standaloneSigns,
-      });
+      this.life = new LifeLayer(this.network, Number.isSafeInteger(seed) ? seed : 1, sites);
       scene.add(this.life.group);
+      this.questPeople = new QuestPeopleLayer(sites);
+      scene.add(this.questPeople.group);
       this.traffic = new TrafficLayer(this.network, Number.isSafeInteger(seed) ? seed : 1);
       scene.add(this.traffic.group);
       const { life, traffic } = this;
@@ -1097,13 +1125,24 @@ class WorldRuntime {
       terrain: this.terrain,
     });
     traffic.show(camera);
+    this.questPeople?.update({
+      ...this.around(ride, dtS),
+      riddenFrom: ride.riddenFrom,
+      terrain: this.terrain,
+    });
   }
 
   recordRender(): void {
     this.frames++;
   }
 
-  update(camera: Camera, dt: number, report: (stats: Stats) => void, drawCalls: number) {
+  update(
+    camera: Camera,
+    dt: number,
+    report: (stats: Stats) => void,
+    drawCalls: number,
+    pace?: SceneryPace,
+  ) {
     this.ride?.updateTandem();
     if (this.debugCutscene && this.areaReady && this.ride && !this.ride.sim.paused) {
       this.ride.sim.playCutscene(this.debugCutscene);
@@ -1255,11 +1294,20 @@ class WorldRuntime {
     const season = seasonById(this.ride?.sim.seasonId ?? 'hoa-dao');
     this.scenery.setSeason(season);
     this.terrain.setSeason(season);
-    this.scenery.update(this.terrain, camera);
+    this.scenery.update(this.terrain, camera, pace);
     // Hoạt cảnh dùng sân khấu riêng; không dựng LOD hoa theo camera sân khấu.
     this.flowers.group.visible = !this.ride?.sim.cutscene;
     if (this.flowers.group.visible)
       this.flowers.update(this.terrain, this.scenery, season, this.ride?.sim.seed ?? 1, camera);
+    this.roadside.update({
+      dtS: frameDt,
+      // Scenes play while the ride is paused, and the scarves in them need the wind.
+      windS: this.ride?.sim.paused && !this.ride.sim.cutscene ? 0 : frameDt,
+      camera,
+      terrain: this.terrain,
+      season,
+      detail: this.scenery.detail.level,
+    });
     this.updateLife(frameDt, camera);
     this.landmarks.update(camera, this.terrain.group);
     this.buildings.update(
@@ -1306,6 +1354,7 @@ class WorldRuntime {
         lifeWaving: life?.waving ?? 0,
         lifeDodging: life?.dodging ?? 0,
         lifeGreeting: life?.greeting ?? '',
+        questPeople: this.questPeople?.count ?? 0,
         herdPhase: life?.herdPhase ?? 'none',
         traffic: traffic?.count ?? 0,
         trafficKinds: traffic?.kinds ?? '',
@@ -1354,6 +1403,10 @@ class WorldRuntime {
     this.guardRails.dispose();
     scene.remove(this.flowers.group);
     this.flowers.dispose();
+    scene.remove(this.roadside.group);
+    this.roadside.dispose();
+    if (this.questPeople) scene.remove(this.questPeople.group);
+    this.questPeople?.dispose();
     if (this.life) scene.remove(this.life.group);
     this.life?.dispose();
     if (this.traffic) scene.remove(this.traffic.group);
@@ -1369,21 +1422,39 @@ class WorldRuntime {
   }
 }
 
+/** A device this slow needs every remedy at once. */
+const HOPELESS_MS = 100;
+/** Share of the pixels per side it draws, whatever covers the world. */
+const HOPELESS_SCALE = 0.5;
+const STILL_DRAWS = 10;
+const fullPixelRatio = () => Math.min(1.5, Math.max(1, window.devicePixelRatio));
+
 function Scene({
   data,
   report,
   target,
   positionRef,
   passport,
+  onPixelRatio,
 }: {
   data: Data;
   passport?: PassportSink;
   positionRef: RefObject<NetPos | null>;
   report: (stats: Stats) => void;
+  onPixelRatio: (ratio: number) => void;
   target: RefObject<HTMLDivElement | null>;
 }) {
   const { scene, gl, camera, setFrameloop, invalidate, setDpr } = useThree();
-  const slowFrames = useRef({ elapsed: 0, slow: 0 });
+  const pace = useRef({
+    loop: new RenderYield(),
+    scale: new RenderScale(),
+    /** Wait asked for after the last frame, and whether it was served in full. */
+    waitMs: 0,
+    waited: true,
+    drew: true,
+    /** Of the last frame that drew the scene. */
+    costMs: 0,
+  });
   const [yieldRender, setYieldRender] = useState(false);
   const nextFrame = useRef<number | undefined>(undefined);
   const lastDraw = useRef({
@@ -1392,6 +1463,8 @@ function Scene({
     rotation: new Quaternion(),
     role: '',
     animateUntilMs: 0,
+    /** Draws in a row of a view that had not changed. */
+    still: 0,
   });
   useEffect(() => registerPhotoRenderer(() => ({ gl, scene, camera })), [gl, scene, camera]);
   const throttleRender = useGameStore((state) =>
@@ -1421,21 +1494,34 @@ function Scene({
   }, [passport, data, scene, gl]);
   useFrame(({ camera, gl }, dt) => {
     // A slow renderer must leave time for input and network delivery on the main thread.
-    // Demand rendering deliberately waits 200ms, so do not count that wait as overload.
-    const samples = slowFrames.current;
-    samples.elapsed += dt;
-    if (dt > (throttleRender ? 0.5 : 0.1)) samples.slow += dt;
-    if (samples.elapsed >= 3) {
-      if (samples.slow / samples.elapsed > 0.8) {
-        setYieldRender(true);
-        if (gl.getPixelRatio() > 0.5) setDpr(Math.max(0.5, gl.getPixelRatio() * 0.75));
-      }
-      samples.elapsed = samples.slow = 0;
+    const { loop, scale, waitMs, waited, drew } = pace.current;
+    // A frame that input asked for early hides how long the loop really waited.
+    const frame = { frameMs: dt * 1000, waitedMs: waitMs, drew: drew && waited };
+    if (frame.drew) pace.current.costMs = Math.max(0, frame.frameMs - waitMs);
+    if (loop.sample(frame)) setYieldRender(loop.active);
+    const photo = Boolean(runtime.current?.ride?.sim.photo);
+    if (!throttleRender && !photo) scale.sample(frame);
+    // A photo is worth a slow moment: it is saved as sharp as the screen allows.
+    const share = loop.active ? HOPELESS_SCALE : photo ? 1 : scale.value;
+    const pixelRatio = fullPixelRatio() * share;
+    if (Math.abs(gl.getPixelRatio() - pixelRatio) > 0.001) {
+      // Resized here, in front of the draw of this same frame, so no empty canvas shows. The
+      // canvas gets the value as a prop too, or its next React render would undo it.
+      setDpr(pixelRatio);
+      onPixelRatio(pixelRatio);
     }
     // Đọc số liệu frame trước để đo chi phí cảnh mà không tạo thêm lượt render.
     const telemetry = document.querySelector<HTMLElement>('[data-ride-speed]');
-    if (telemetry) telemetry.dataset.renderTriangles = String(gl.info.render.triangles);
-    runtime.current?.update(camera, dt, report, gl.info.render.calls);
+    if (telemetry) {
+      telemetry.dataset.renderTriangles = String(gl.info.render.triangles);
+      telemetry.dataset.renderScale = String(share);
+    }
+    runtime.current?.update(camera, dt, report, gl.info.render.calls, {
+      ...frame,
+      // Fewer pixels show far less than fewer trees and no shadows, so they go first.
+      hopeless: loop.hopeless,
+      spareScenery: !scale.exhausted && frame.frameMs - frame.waitedMs < HOPELESS_MS,
+    });
     positionRef.current = runtime.current?.ride?.state ?? null;
   });
   useFrame(({ gl, scene, camera }) => {
@@ -1458,18 +1544,31 @@ function Scene({
         ?.friends()
         .some((friend) => friend.motion.speedMps !== 0 || friend.motion.activity === 'crash');
     const animate = sim?.cutscene || sim?.photo || sim?.activeCrash || nowMs < last.animateUntilMs;
-    if (!yieldRender || moving || animate || nowMs - last.atMs >= 1000) {
+    // Nothing moves, so a frame that takes seconds need not take the whole thread as well.
+    const stillMs = Math.max(1000, 3 * pace.current.costMs);
+    if (moving || animate) last.still = 0;
+    // A few draws first, or a slow device would go unnoticed until the ride begins.
+    const mayRest = yieldRender || (throttleRender && last.still >= STILL_DRAWS);
+    const draws =
+      !document.hidden && (!mayRest || moving || animate || nowMs - last.atMs >= stillMs);
+    if (draws) {
       gl.render(scene, camera);
       runtime.current?.recordRender();
       last.atMs = nowMs;
+      last.still += 1;
       last.position.copy(camera.position);
       last.rotation.copy(camera.quaternion);
     }
     window.clearTimeout(nextFrame.current);
-    if (yieldRender || throttleRender)
+    const waitMs = throttleRender ? THROTTLE_WAIT_MS : yieldRender ? YIELD_WAIT_MS : 0;
+    Object.assign(pace.current, { waitMs, waited: waitMs === 0, drew: draws });
+    if (waitMs)
       // Schedule after submission completes, rather than keeping another RAF queued
       // throughout a long software-rendered frame. Input and network tasks get a turn.
-      nextFrame.current = window.setTimeout(() => invalidate(), throttleRender ? 200 : 50);
+      nextFrame.current = window.setTimeout(() => {
+        pace.current.waited = true;
+        invalidate();
+      }, waitMs);
   }, 1);
   return (
     <SkyWeather
@@ -1488,6 +1587,7 @@ export function World({ passport }: { passport?: PassportSink }) {
   );
   const worn = useKeepsakeStore((state) => state.worn);
   const worldRef = useRef<HTMLDivElement>(null);
+  const [pixelRatio, setPixelRatio] = useState(fullPixelRatio);
   useEffect(() => {
     // Lời mời chơi đôi có thể tới trước khi mở menu điểm dừng đầu tiên, nên phải nghe ngay từ đầu.
     getDuoClient();
@@ -1547,6 +1647,7 @@ export function World({ passport }: { passport?: PassportSink }) {
     lifeWaving: 0,
     lifeDodging: 0,
     lifeGreeting: '',
+    questPeople: 0,
     herdPhase: 'none',
     traffic: 0,
     trafficKinds: '',
@@ -1615,6 +1716,7 @@ export function World({ passport }: { passport?: PassportSink }) {
       data-life-waving={stats.lifeWaving}
       data-life-dodging={stats.lifeDodging}
       data-life-greeting={stats.lifeGreeting}
+      data-quest-people={stats.questPeople}
       data-herd-phase={stats.herdPhase}
       data-traffic={stats.traffic}
       data-traffic-kinds={stats.trafficKinds}
@@ -1626,7 +1728,9 @@ export function World({ passport }: { passport?: PassportSink }) {
       <Canvas
         data-testid="game-canvas"
         shadows
-        dpr={[1, 1.5]}
+        // The toon colours are final; filmic tone mapping would wash them out.
+        flat
+        dpr={pixelRatio}
         camera={{ near: 0.5, far: 2500, fov: 65 }}
         gl={{ antialias: true }}
       >
@@ -1637,6 +1741,7 @@ export function World({ passport }: { passport?: PassportSink }) {
             target={worldRef}
             positionRef={positionRef}
             passport={audiblePassport}
+            onPixelRatio={setPixelRatio}
           />
         )}
       </Canvas>

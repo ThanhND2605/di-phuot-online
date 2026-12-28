@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phượt Chibi: mô hình 3D, vòng 1</title>
+<meta name="claude:search" content="Mô hình 3D vòng 1 của game Phượt Chibi theo màn mở đầu đã duyệt: nhân vật nam nữ, người dân, xe máy, đường hai chiều có vạch kẻ, cọc tiêu, cột cây số QL4C. Xoay 360 độ, đổi giờ trong ngày, chạy thử trên đường đèo, đổi tóc, mũ, màu áo và góp ý theo mã.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800&display=swap">
+<link rel="stylesheet" href="trang.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body>
+<main id="khung">
+  <canvas id="ve" aria-label="Khung xem mô hình 3D. Kéo để xoay, cuộn hoặc chụm hai ngón để phóng to."></canvas>
+  <img id="tranh" alt="Tranh màn mở đầu đã duyệt: bạn trẻ đi xe máy đỏ qua đồi tam giác mạch, cạnh cột cây số QL4C Mèo Vạc 166 km" hidden>
+  <div id="nhan" aria-hidden="true"></div>
+</main>
+
+<header id="dau">
+  <h1>Phượt Chibi</h1>
+  <p>Mô hình 3D theo màn mở đầu, vòng 1</p>
+</header>
+
+<nav id="muc" aria-label="Chọn mô hình">
+  <button type="button" data-muc="canh" aria-pressed="true">Cả cảnh</button>
+  <button type="button" data-muc="nguoi" aria-pressed="false">Nhân vật</button>
+  <button type="button" data-muc="xe" aria-pressed="false">Xe máy</button>
+  <button type="button" data-muc="duong" aria-pressed="false">Đường</button>
+  <button type="button" data-muc="cot" aria-pressed="false">Cột cây số</button>
+</nav>
+
+<section id="bang" aria-label="Tuỳ chọn mô hình"></section>
+
+<footer id="dock">
+  <div id="gio-nut" role="group" aria-label="Chọn nhanh giờ trong ngày"></div>
+  <div id="gio-keo">
+    <div id="gio-chu" aria-hidden="true"><b>6:12</b><span>bình minh</span></div>
+    <input id="gio" type="range" min="4.6" max="21.4" step="0.1" value="6.2" aria-label="Giờ trong ngày">
+  </div>
+</footer>
+
+<div id="cho" role="status"><strong>Đang dựng mô hình</strong><span id="cho-chu">Tải bộ vẽ 3D…</span></div>
+<noscript><p class="loi">Trang này cần bật JavaScript để vẽ mô hình 3D.</p></noscript>
+<script type="module" src="js/trang.js"></script>
+</body>
+</html>

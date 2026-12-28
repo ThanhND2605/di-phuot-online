@@ -72,7 +72,7 @@ test('friends receive lobby character changes and retain them in 3D and group ph
   const map = b.getByTestId('big-map');
   await expect(map).toHaveAttribute('data-big-map-status', 'ready', { timeout: 60_000 });
   await expect(map.locator('.big-map-friend-name')).toHaveText('Minh', { timeout: 60_000 });
-  await expect(map.locator('.big-map-friend')).toHaveCSS('--friend-color', '#a5d9c2');
+  await expect(map.locator('.big-map-friend')).toHaveCSS('--friend-color', '#7cc98f');
   await b.keyboard.press('Escape');
   await b.screenshot({ path: 'screenshots/group-character.png' });
   // Group photos reuse these same models; verify the applied look while posing and capturing.

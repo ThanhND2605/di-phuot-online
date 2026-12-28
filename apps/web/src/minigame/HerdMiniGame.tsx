@@ -78,7 +78,12 @@ export function HerdMiniGame({ game, settled, onClose }: Props) {
   // Đọc một lần khi mở trò: dựng lại cảnh giữa ván sẽ làm hình giật.
   const [create] = useState(() => () => {
     const { look } = useCharacterStore.getState();
-    return new HerdScene(HERD_CONFIG.maxScore, look, useKeepsakeStore.getState().worn);
+    return new HerdScene(
+      HERD_CONFIG.maxScore,
+      look,
+      useKeepsakeStore.getState().worn,
+      game.session.bikeId,
+    );
   });
 
   function honk() {
