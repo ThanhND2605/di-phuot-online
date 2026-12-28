@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { vi } from '../src/i18n/vi';
-import { openPrep } from './open-prep';
+import { enterPrep, openPrep } from './open-prep';
 
+const saveKey = 'phuot-chibi:save:v1';
 const next = (page: Page) =>
   page.getByRole('button', { name: `${vi['prep.next']} →`, exact: true });
 const start = (page: Page) =>
@@ -104,3 +105,26 @@ for (const [width, height] of [
     await page.screenshot({ path: `screenshots/t39-0-prep-${width}-broke.png` });
   });
 }
+
+test('holding Enter on "new trip" does not run through the question that erases the trip', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await noMapTiles(page);
+  await openPrep(page);
+  for (let step = 0; step < 3; step++) await next(page).click();
+  await start(page).click();
+  await expect(page.locator('.prep-screen')).toBeHidden();
+  await page.reload();
+  await enterPrep(page);
+  await page.getByRole('button', { name: vi['prep.newTrip'], exact: true }).focus();
+  // Mỗi lần down khi phím chưa nhả là một lần lặp, như khi người chơi giữ phím.
+  for (let press = 0; press < 5; press++) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(page.getByText(vi['prep.eraseTrip'], { exact: true })).toBeVisible();
+  expect(await page.evaluate((key) => localStorage.getItem(key), saveKey)).not.toBeNull();
+  // Nhả ra rồi bấm lại thì vẫn xác nhận được bằng bàn phím.
+  await page.keyboard.press('Enter');
+  await expect(next(page)).toBeVisible();
+  expect(await page.evaluate((key) => localStorage.getItem(key), saveKey)).toBeNull();
+});

@@ -256,6 +256,8 @@ function PrepFlow({ session }: { session: SimSession }) {
         aria-modal="true"
         aria-labelledby="prep-title"
         onKeyDown={(event) => {
+          // Giữ Enter sinh ra một loạt lần bấm, trôi qua cả câu hỏi có xoá chuyến đang dở không.
+          if (event.key === 'Enter' && event.repeat) event.preventDefault();
           if (event.key !== 'Tab') return;
           const controls = Array.from(
             event.currentTarget.querySelectorAll<HTMLElement>(
