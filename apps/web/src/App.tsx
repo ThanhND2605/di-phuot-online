@@ -40,7 +40,8 @@ class LoadGuard extends Component<{ children: ReactNode }, { failed: boolean }> 
     return { failed: true };
   }
   componentDidCatch() {
-    useTitleStore.setState({ failed: true });
+    // Nửa nặng đã bị gỡ: để nguyên hai cờ này thì màn mở đầu đứng im chờ một hộp không bao giờ mở.
+    useTitleStore.setState({ failed: true, attached: false, passportOpen: false });
   }
   render() {
     if (!this.state.failed) return this.props.children;

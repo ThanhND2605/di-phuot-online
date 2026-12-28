@@ -29,7 +29,7 @@ import { useGameStore } from '../state/game-store';
 import { money } from '../hud/StopMenu';
 import { icons, PackTotals } from './Pack';
 import { startTrip } from './start-solo-trip';
-import { showTitle, useTitleStore } from '../title/title-store';
+import { refuseTrip, showTitle, useTitleStore } from '../title/title-store';
 import { clearSave, loadSave } from '../lib/save-storage';
 import type { SimSession } from '../ride/sim-session';
 import { TandemRuntime, pairRentalShareVnd } from '../net/tandem-runtime';
@@ -371,6 +371,7 @@ function PrepFlow({ session }: { session: SimSession }) {
                             className="poi-button prep-primary"
                             onClick={() => {
                               if (session.resume(save) === 'unavailable') {
+                                refuseTrip();
                                 setSave(null);
                                 setReason('prep.resumeUnavailable');
                               } else {

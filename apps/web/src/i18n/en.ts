@@ -817,7 +817,8 @@ export const en: Record<keyof typeof vi, string> = {
   'title.mood.sunset': 'sunset',
   'title.mood.evening': 'village lights',
   'title.loading': 'Opening the road, one moment…',
-  'title.failed': 'The road could not be loaded. Check your connection and try again.',
+  'title.failed':
+    'The road could not be opened. Check your connection and that 3D graphics (WebGL) are on, then try again.',
   'title.retry': 'Try again',
   'world.fps': 'FPS',
   'world.km': 'km',

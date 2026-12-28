@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type RefObject } from 'react';
 import { SEASON_IDS, timeOfDay, type SaveGame } from '@phuot/shared';
 import { t } from '../i18n';
 import { setLocale, useLocale } from '../i18n/locale-store';
@@ -8,7 +8,7 @@ import { Button } from '../ui/Button';
 import { sceneMood, scenePalette } from './scene-palette';
 import { SeasonIcon } from './season-icons';
 import { TitleScene } from './TitleScene';
-import { titleScene, useTitleStore, type TitleAction } from './title-store';
+import { refreshTrips, titleScene, useTitleStore, type TitleAction } from './title-store';
 import './title.css';
 
 // Thanh giờ của bản vẽ: 5 giờ sáng tới 9 giờ tối, mỗi nấc 6 phút.
@@ -31,37 +31,79 @@ function tripText(save: SaveGame) {
   return `${t('world.km')} ${km} · ${time} · ${t(`prep.${save.difficultyId}`)}`;
 }
 
+/** Nút đang tắt không nhận được tiêu điểm nên lấy nút đầu tiên còn bấm được. */
+function focusFirst(...buttons: RefObject<HTMLButtonElement | null>[]) {
+  buttons
+    .map((button) => button.current)
+    .find((button) => button && !button.disabled)
+    ?.focus({ preventScroll: true });
+}
+
+/** Lần bấm thứ hai của một cú bấm đúp là nhắm vào nút cũ, không phải nút vừa hiện ra dưới tay. */
+const single = (run: () => void) => (event: MouseEvent) => {
+  if (event.detail <= 1) run();
+};
+
 export function TitleScreen() {
   const locale = useLocale();
   const state = useTitleStore();
-  const { save, groupCode, action, plan, failed, friends, passportOpen, resumeUnavailable } = state;
+  const { save, tripKey, groupCode, action, plan, friends, passportOpen, resumeUnavailable } =
+    state;
+  const { failed, attached } = state;
   const { seasonId, clockMin } = titleScene(state);
-  const [confirmNew, setConfirmNew] = useState(false);
+  // Nhớ đúng chuyến mà câu hỏi xoá nói tới: tab khác đổi chuyến thì câu hỏi tự hết hiệu lực.
+  const [asked, setAsked] = useState<string | null>(null);
   // Tiêu điểm đặt sẵn lúc mở màn không cần viền; viền hiện ra ngay khi người chơi dùng bàn phím.
   const [quiet, setQuiet] = useState(true);
   const mainButton = useRef<HTMLButtonElement>(null);
   const inviteButton = useRef<HTMLButtonElement>(null);
   const passportButton = useRef<HTMLButtonElement>(null);
-  const confirmButton = useRef<HTMLButtonElement>(null);
-  const hasSave = save !== null;
+  const newTripButton = useRef<HTMLButtonElement>(null);
+  const cancelButton = useRef<HTMLButtonElement>(null);
+  const hasTrip = tripKey !== null;
+  const confirming = hasTrip && asked === tripKey;
+  // Phần tải sau đã hỏng và bị gỡ: những nút cần nó sẽ không bao giờ có ai làm.
+  const dead = failed && !attached;
   useEffect(() => {
     if (passportOpen) return;
     const { focus } = useTitleStore.getState();
-    const target = confirmNew
-      ? confirmButton
+    const target = confirming
+      ? cancelButton
       : focus === 'invite'
         ? inviteButton
         : focus === 'passport'
           ? passportButton
-          : mainButton;
-    target.current?.focus({ preventScroll: true });
-  }, [passportOpen, confirmNew, hasSave]);
+          : focus === 'newTrip'
+            ? newTripButton
+            : mainButton;
+    focusFirst(target, mainButton, newTripButton);
+  }, [passportOpen, confirming, hasTrip, resumeUnavailable]);
+  useEffect(() => {
+    // Nút vừa bấm bị tắt thì trình duyệt thả tiêu điểm; người dùng bàn phím không được mất chỗ đứng.
+    const held = document.activeElement;
+    if (friends === false && (held === document.body || held === inviteButton.current))
+      focusFirst(mainButton, newTripButton);
+  }, [friends]);
+  useEffect(() => {
+    window.addEventListener('storage', refreshTrips);
+    return () => window.removeEventListener('storage', refreshTrips);
+  }, []);
 
-  const ask = (next: TitleAction) => useTitleStore.setState({ action: next, focus: 'main' });
+  const ask = (next: TitleAction) =>
+    useTitleStore.setState({ action: next, focus: 'main', passportOpen: false });
+  const eraseTrip = () => {
+    refreshTrips();
+    setAsked(null);
+    // Chuyến trên máy không còn là chuyến vừa hỏi: giữ nguyên, màn hình đã hiện chuyến mới.
+    if (useTitleStore.getState().tripKey !== asked) return;
+    clearSave();
+    refreshTrips();
+    useTitleStore.setState({ action: null, focus: 'main' });
+  };
   const hour = clockMin / 60;
   const mood = t(`title.mood.${sceneMood(hour)}`);
   // Đã bấm mà phần 3D chưa tới: giữ lời hứa và nói rõ là đang chờ.
-  const waiting = !failed && (action !== null || (passportOpen && !state.attached));
+  const waiting = !failed && (action !== null || (passportOpen && !attached));
 
   return (
     <section
@@ -70,8 +112,12 @@ export function TitleScreen() {
       data-day={scenePalette(hour, seasonId).day || undefined}
       data-quiet={quiet || undefined}
       aria-labelledby="title-name"
-      inert={passportOpen && state.attached}
-      onKeyDown={() => setQuiet(false)}
+      inert={passportOpen && attached}
+      onKeyDown={(event) => {
+        setQuiet(false);
+        // Giữ Enter sinh ra một loạt lần bấm, trôi qua cả câu hỏi vừa hiện.
+        if (event.key === 'Enter' && event.repeat) event.preventDefault();
+      }}
     >
       <div className="title-view">
         <TitleScene hour={hour} seasonId={seasonId} />
@@ -83,12 +129,13 @@ export function TitleScreen() {
               ref={mainButton}
               variant="primary"
               aria-busy={action === 'go' || action === 'resume'}
-              onClick={() => ask(hasSave ? 'resume' : 'go')}
+              disabled={resumeUnavailable}
+              onClick={() => ask(hasTrip ? 'resume' : 'go')}
             >
               <svg className="title-play" aria-hidden="true" viewBox="0 0 26 26">
                 <path d="M5 3l17 10L5 23z" />
               </svg>
-              {t(hasSave ? 'title.resume' : 'title.go')}
+              {t(hasTrip ? 'title.resume' : 'title.go')}
             </Button>
             {waiting && (
               <p className="title-note" role="status">
@@ -111,12 +158,18 @@ export function TitleScreen() {
             )}
           </div>
           <div className="title-row">
-            <Button ref={inviteButton} disabled={friends === false} onClick={() => ask('lobby')}>
+            <Button
+              ref={inviteButton}
+              disabled={friends === false || dead}
+              onClick={() => ask('lobby')}
+            >
               {t('title.invite')}
             </Button>
             <Button
               ref={passportButton}
-              onClick={() => useTitleStore.setState({ passportOpen: true })}
+              disabled={dead}
+              // Mở hộ chiếu là đổi ý: việc bấm trước đó không được đóng hộ chiếu giữa chừng.
+              onClick={() => useTitleStore.setState({ passportOpen: true, action: null })}
             >
               {t('title.passport')}
             </Button>
@@ -126,37 +179,42 @@ export function TitleScreen() {
               </Button>
             )}
           </div>
-          {save && confirmNew ? (
-            <div className="title-plan">
+          {/* Khác key để nút của câu hỏi là nút mới, không thừa hưởng cú bấm của nút cũ. */}
+          {confirming ? (
+            <div key="question" className="title-plan">
               <p className="title-trip">{t('prep.eraseTrip')}</p>
               <button
-                ref={confirmButton}
+                ref={cancelButton}
                 type="button"
-                className="title-link"
-                onClick={() => {
-                  clearSave();
-                  setConfirmNew(false);
-                  useTitleStore.setState({ save: null, action: null, focus: 'main' });
-                }}
+                className="title-link title-cancel"
+                onClick={single(() => {
+                  useTitleStore.setState({ focus: 'newTrip' });
+                  setAsked(null);
+                })}
               >
-                {t('prep.confirmNew')}
-              </button>
-              <button type="button" className="title-link" onClick={() => setConfirmNew(false)}>
                 {t('prep.cancelNew')}
+              </button>
+              <button type="button" className="title-link" onClick={single(eraseTrip)}>
+                {t('prep.confirmNew')}
               </button>
             </div>
           ) : (
-            <div className="title-plan">
+            <div key="trip" className="title-plan">
               {save && <p className="title-trip">{tripText(save)}</p>}
-              {save && (
-                <button type="button" className="title-link" onClick={() => setConfirmNew(true)}>
+              {hasTrip && (
+                <button
+                  ref={newTripButton}
+                  type="button"
+                  className="title-link"
+                  onClick={() => setAsked(tripKey)}
+                >
                   {t('prep.newTrip')}
                 </button>
               )}
               <button type="button" className="title-link" onClick={() => ask('prepare')}>
                 {t('title.prepare')}
               </button>
-              {!save && plan && (
+              {!hasTrip && plan && (
                 <p>{`${t(`prep.${plan.difficultyId}`)} · ${t(`prep.${plan.bikeId}`)}`}</p>
               )}
             </div>

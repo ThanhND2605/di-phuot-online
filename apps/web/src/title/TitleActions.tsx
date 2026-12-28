@@ -14,7 +14,7 @@ import { usePassport } from '../passport/PassportProvider';
 import { PassportScreen } from '../passport/PassportScreen';
 import { startTrip } from '../prep/start-solo-trip';
 import { useGameStore } from '../state/game-store';
-import { useTitleStore } from './title-store';
+import { refreshTrips, refuseTrip, useTitleStore } from './title-store';
 
 const prepare = (seed: number) =>
   quickStart({
@@ -52,8 +52,16 @@ export function TitleActions() {
     });
   }, []);
   useEffect(() => {
+    if (action === 'lobby' && !groupAvailable()) {
+      // Bấm trước khi biết không có máy chủ: ở lại đây, lời báo hiện ngay trên màn này.
+      useTitleStore.setState({ action: null });
+      return;
+    }
     if (!action || !session) return;
-    const { save, seasonId, clockMin } = useTitleStore.getState();
+    refreshTrips();
+    const { action: current, save, seasonId, clockMin } = useTitleStore.getState();
+    // Bản lưu đã đổi từ lúc bấm nên việc này bị bỏ; màn mở đầu đang hiện chuyến vừa thấy.
+    if (current !== action) return;
     const ensureGuest = () => account.getState().ensureGuest();
     if (action === 'prepare' || action === 'lobby') {
       useTitleStore.setState({
@@ -64,12 +72,12 @@ export function TitleActions() {
     } else if (action === 'resume' && save) {
       // Mở lại trước rồi mới tải địa hình: chuyến cũ dừng ở chỗ khác với điểm xuất phát.
       if (session.resume(save) === 'unavailable') {
-        useTitleStore.setState({ action: null, save: null, resumeUnavailable: true });
+        refuseTrip();
         return;
       }
       void ensureGuest();
       useTitleStore.setState({ open: false, action: null });
-    } else if (action === 'go' && !save && worldReady) {
+    } else if (action === 'go' && worldReady) {
       // Chờ địa hình xong mới mở màn, để người chơi thấy con đường chứ không thấy khoảng trống.
       const { result, choice } = prepare(session.seed);
       startTrip(session, ensureGuest, { result, choice, seasonId, startClockMin: clockMin });

@@ -1,8 +1,10 @@
 .ui-button {
+  --ui-ring: 0 0 transparent;
   min-height: 48px;
   padding: 0 20px;
   border: 0;
   border-radius: 16px;
+  box-shadow: var(--ui-ring);
   font: 800 17px/1.2 var(--ui-font-body);
   cursor: pointer;
   transition:
@@ -10,7 +12,9 @@
     box-shadow 0.14s ease,
     background 0.14s ease;
 }
+/* Nét kem kẹp giữa hai nét chàm: một màu thì chìm mất trên trời sáng hoặc trên nền chàm. */
 .ui-button:focus-visible {
+  --ui-ring: 0 0 0 8px var(--ui-indigo);
   outline: 3px solid var(--ui-cream);
   outline-offset: 3px;
 }
@@ -42,6 +46,7 @@
   background: var(--ui-saffron);
   /* Bóng đặc làm nút trông dày; khi bấm nút lún xuống đúng phần bóng đó. */
   box-shadow:
+    var(--ui-ring),
     0 7px 0 var(--ui-saffron-shade),
     0 16px 30px rgb(20 27 64 / 30%);
   color: var(--ui-indigo);
@@ -52,7 +57,14 @@
 }
 .ui-button-primary:active:not(:disabled) {
   transform: translateY(5px);
-  box-shadow: 0 2px 0 var(--ui-saffron-shade);
+  box-shadow:
+    var(--ui-ring),
+    0 2px 0 var(--ui-saffron-shade);
+}
+.ui-button-primary:disabled {
+  --ui-saffron-shade: #343d66;
+  background: #4a5480;
+  color: var(--ui-muted-on-indigo);
 }
 .ui-brocade {
   flex: none;

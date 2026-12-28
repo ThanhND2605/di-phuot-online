@@ -27,6 +27,7 @@ import { getChatStore, getGroupRideSync, getRoomStore } from '../net/room-client
 import type { FriendRide, RideWarning } from '../net/group-ride-sync';
 import type { MessageKey } from '../i18n';
 import { useGameStore } from '../state/game-store';
+import { useTitleStore } from '../title/title-store';
 import type { AutopilotNotice } from '../state/game-store';
 import { FpsMeter } from '../world/FpsMeter';
 import type { WorldStats } from '../world/FpsMeter';
@@ -697,6 +698,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   const state = useGameStore();
   const [pinHost, setPinHost] = useState<HTMLDivElement | null>(null);
   const musicOpen = useMusicOpen();
+  const titleOpen = useTitleStore((title) => title.open);
   const chat =
     state?.session.group && getRoomStore()?.getState().status === 'started'
       ? getChatStore()
@@ -883,7 +885,11 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
           </div>
         )}
         {!fly && (
-          <MusicPanel pinHost={pinHost} visible={!photo && !finished && !cutscene && !miniGame} />
+          <MusicPanel
+            pinHost={pinHost}
+            // Các phím tắt khác tự ngủ khi chưa xuất phát; riêng phím M mở được cả lúc chuẩn bị.
+            visible={!titleOpen && !photo && !finished && !cutscene && !miniGame}
+          />
         )}
         {!fly && <EventCard />}
         <footer className="hud-footer">

@@ -804,7 +804,8 @@ export const vi = {
   'title.mood.sunset': 'hoàng hôn',
   'title.mood.evening': 'bản lên đèn',
   'title.loading': 'Đang mở đường, chờ một chút nhé…',
-  'title.failed': 'Chưa tải được cung đường. Bạn kiểm tra mạng rồi thử lại nhé.',
+  'title.failed':
+    'Chưa mở được cung đường. Bạn kiểm tra mạng và đồ hoạ 3D (WebGL) của trình duyệt rồi thử lại nhé.',
   'title.retry': 'Thử lại',
   'world.fps': 'FPS',
   'world.km': 'km',

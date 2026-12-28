@@ -1,4 +1,6 @@
 .title-screen {
+  /* Quầng chàm mờ quanh chữ kem: trời gần 7 giờ sáng quá nên chữ dễ chìm. */
+  --title-glow: 0 0 10px rgb(31 43 91 / 55%), 0 0 26px rgb(31 43 91 / 50%);
   position: absolute;
   inset: 0;
   /* Trên mọi lớp của HUD, dưới hộp hộ chiếu (100) mở từ chính màn này. */
@@ -40,7 +42,9 @@
   font: 800 104px/1.12 var(--ui-font-display);
   letter-spacing: -1px;
   white-space: nowrap;
-  text-shadow: 0 4px 0 rgb(20 27 64 / 45%);
+  text-shadow:
+    0 4px 0 rgb(20 27 64 / 45%),
+    var(--title-glow);
 }
 .title-screen[data-day] h1 {
   text-shadow: 0 3px 0 rgb(255 255 255 / 35%);
@@ -50,6 +54,10 @@
   font-size: 21px;
   font-weight: 700;
   line-height: 1.4;
+  text-shadow: var(--title-glow);
+}
+.title-screen[data-day] .title-tagline {
+  text-shadow: none;
 }
 .title-play {
   width: 26px;
@@ -76,6 +84,7 @@
   margin-top: 16px;
 }
 .title-screen[data-quiet] .ui-button-primary:focus-visible {
+  --ui-ring: 0 0 transparent;
   outline: none;
 }
 
@@ -131,6 +140,12 @@
   text-underline-offset: 4px;
   cursor: pointer;
 }
+/* Rộng ít nhất bằng nút "Đi chuyến mới" vừa ở đúng chỗ này: chạm đúp thì cú thứ hai rơi vào
+   "Huỷ" chứ không rơi vào "Xác nhận" (trình duyệt trên iPhone không báo đó là cú thứ hai). */
+.title-cancel {
+  min-width: 132px;
+  text-align: left;
+}
 .title-link:hover {
   color: #ffd777;
 }
@@ -140,6 +155,7 @@
   outline: 3px solid var(--ui-cream);
   outline-offset: 2px;
   border-radius: 12px;
+  box-shadow: 0 0 0 7px var(--ui-indigo);
 }
 
 .title-bar {
@@ -328,6 +344,19 @@
   }
 }
 
+/* Cửa sổ thấp: thu phần tên game để chuyến đang dở và dòng báo bên dưới không bị cắt. */
+@media (max-height: 600px) and (orientation: landscape) {
+  .title-main {
+    top: 20px;
+  }
+  .title-main h1 {
+    font-size: 72px;
+  }
+  .title-main .title-tagline {
+    margin-bottom: 14px;
+  }
+}
+
 /* Điện thoại cầm ngang. */
 @media (max-height: 520px) and (orientation: landscape) {
   .title-main {
@@ -336,7 +365,9 @@
   }
   .title-main h1 {
     font-size: 46px;
-    text-shadow: 0 2px 0 rgb(20 27 64 / 45%);
+    text-shadow:
+      0 2px 0 rgb(20 27 64 / 45%),
+      var(--title-glow);
   }
   .title-main .title-tagline {
     margin: 0 0 8px;
@@ -356,6 +387,7 @@
     padding: 0 24px 0 20px;
     gap: 10px;
     box-shadow:
+      var(--ui-ring),
       0 5px 0 var(--ui-saffron-shade),
       0 10px 20px rgb(20 27 64 / 30%);
     font-size: 23px;
@@ -387,7 +419,7 @@
     flex: 1 1 0;
     gap: 2px;
     margin-left: 0;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(min-content, 1fr));
   }
   .title-season {
     min-height: 52px;
@@ -556,7 +588,8 @@
     top: 8px;
   }
   .title-main h1 {
-    font-size: clamp(40px, 12.4vw, 60px);
+    /* Chừa góc phải cho nút đổi ngôn ngữ. */
+    font-size: clamp(34px, 11.1vw, 60px);
     line-height: 1.15;
   }
   :lang(en) .title-main h1 {
@@ -565,7 +598,6 @@
     white-space: normal;
   }
   .title-main .title-tagline {
-    /* Chừa góc phải cho nút đổi ngôn ngữ. */
     max-width: calc(100% - 100px);
     margin-bottom: 10px;
     font-size: 14px;
@@ -576,7 +608,8 @@
   }
   .title-seasons {
     gap: 0;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    /* Tên mùa dài ngắn khác nhau: chia đều sáu cột thì "Buckwheat" tràn khỏi ô. */
+    grid-template-columns: repeat(6, minmax(min-content, 1fr));
   }
   .title-season {
     flex-direction: column;
@@ -594,6 +627,14 @@
   .title-season-icon {
     width: 20px;
     height: 20px;
+  }
+}
+
+/* Máy nhỏ mà đang có lời báo: bỏ dòng giới thiệu để các nút bên dưới không bị đẩy khỏi màn hình. */
+@media (orientation: portrait) and (max-height: 700px),
+  (orientation: landscape) and (max-height: 340px) {
+  .title-main:has([role='alert']) .title-tagline {
+    display: none;
   }
 }
 
