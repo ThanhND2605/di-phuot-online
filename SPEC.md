@@ -482,9 +482,9 @@ Người dùng duyệt vòng 1 của bản demo và bảo đưa vào game ngày 
 - [x] Chuyến mới xuất phát ở làn bên phải (cách tim đường 1,6 m) thay vì giữa đường. Bản lưu cũ giữ nguyên chỗ đã lưu.
 - [x] Cảnh của hai trò lùa dê và chèo thuyền.
 - [ ] Người dùng chơi thử theo [checklist](docs/playtest-t39-3d.md).
-- [x] Sửa tốc độ khung hình ngày 2026-12-28: game từng kẹt dưới 15 fps sau vài giây tải chậm. Đo ở 1920×1080 trên Intel UHD 630, xe tự lái: km 3 từ 30–49 lên 48–59, km 45 từ 6–13 lên 37–59, km 138 giữ khoảng 43–49.
-- [x] Tự lái không còn lao khỏi đường ở km 59,39 và 43 khúc cua gắt khác.
-- Chưa đạt: mục tiêu 60 fps trên máy có card đồ họa tích hợp như UHD 630. Ở đó game tự giảm độ nét xuống 60% nên hình hơi mềm.
+- [x] Sửa tốc độ khung hình ngày 2026-12-28. Đo ở 1920×1080 trên Intel UHD 630, xe tự lái 30 giây, so với bản T39 ngay trước đó: km 3 từ 7–13 lên 50–58 fps, km 45 từ 5–11 lên 47–53, km 58,9 từ 26–36 lên 48–59, km 138 từ 30–34 lên 49–56.
+- [x] Tự lái không còn lao khỏi đường ở km 59,39 và các khúc cua gắt khác (trước đó 44 chỗ trên toàn mạng đường). Còn lại: khi phanh bị mòn, đoạn dốc nhất ở Mã Pí Lèng (km 152–156) vẫn có thể trôi khỏi đường vì phanh không đủ sức.
+- Chưa đạt: 60 fps ổn định trên máy chỉ có card đồ họa tích hợp như UHD 630. Ở đó game tự giảm độ nét xuống 60–72% nên hình hơi mềm.
 - Chưa đạt: mỗi người bạn trong nhóm (người và xe) tốn khoảng 17.000 tam giác, mục tiêu là dưới 8.000. Giảm bằng cách bớt cạnh thì bánh xe thành đa giác mà vẫn còn 11.000; muốn đạt phải dựng một mẫu riêng cho xe ở xa. Làm nếu chơi thử nhóm đông bị giật.
 - Chưa làm: xe của bạn trong nhóm vẫn vẽ là xe số, vì tin nhắn nhóm chưa mang loại xe. Người giao nhiệm vụ luôn đứng ở điểm dừng, kể cả khi việc đã xong; phần này làm cùng 8.3.
 
