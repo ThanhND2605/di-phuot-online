@@ -178,6 +178,184 @@ test('an unfinished trip is offered first and cannot be lost by accident', async
   await expect(hour(page)).toBeVisible();
 });
 
+/** Chuyến đang dở thật, do game tự ghi, để các ca dưới sửa đúng một chỗ rồi thử. */
+async function leaveTrip(page: Page) {
+  await page.goto('/');
+  await button(page, vi['title.go']).click();
+  await expect(title(page)).toHaveCount(0, { timeout: 60_000 });
+  await expect.poll(() => riding(page)).not.toBeNull();
+  // Rời trang trước khi sửa bản lưu, nếu không lần lưu lúc đóng trang sẽ ghi đè chỗ vừa sửa.
+  await page.goto('/?characters=1');
+  return (await stored(page, SAVE)) as SaveGame;
+}
+const keep = (page: Page, raw: string) =>
+  page.evaluate(([key, value]) => localStorage.setItem(key!, value!), [SAVE, raw]);
+const raw = (page: Page) => page.evaluate((key) => localStorage.getItem(key), SAVE);
+
+test('a double press on "new trip" does not erase the trip', async ({ page }) => {
+  const save = await leaveTrip(page);
+  await page.goto('/');
+  await button(page, vi['prep.newTrip']).dblclick();
+  await page.waitForTimeout(300);
+  expect(await stored(page, SAVE)).toMatchObject({ tripId: save.tripId });
+  await page.reload();
+  // Giữ phím Enter cũng sinh ra nhiều lần bấm liên tiếp.
+  await button(page, vi['prep.newTrip']).focus();
+  for (let press = 0; press < 5; press++) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  expect(await stored(page, SAVE)).toMatchObject({ tripId: save.tripId });
+});
+
+for (const [name, spoil] of [
+  [
+    'a bike the game no longer has',
+    (save: SaveGame) => JSON.stringify({ ...save, bikeId: 'gone' }),
+  ],
+  ['a newer version of the game', (save: SaveGame) => JSON.stringify({ ...save, version: 99 })],
+  ['a field this version does not know', (save: SaveGame) => JSON.stringify({ ...save, later: 1 })],
+  ['a damaged file', () => '{broken'],
+] as const)
+  test(`a trip that cannot be opened is not replaced without asking: ${name}`, async ({ page }) => {
+    const spoiled = spoil(await leaveTrip(page));
+    await keep(page, spoiled);
+    await page.goto('/');
+    const resume = button(page, vi['title.resume']);
+    if (await resume.isEnabled({ timeout: 1000 }).catch(() => false)) await resume.dblclick();
+    await expect(title(page).getByRole('alert')).toContainText(vi['prep.resumeUnavailable'], {
+      timeout: 60_000,
+    });
+    await expect(button(page, vi['title.go'])).toHaveCount(0);
+    expect(await raw(page)).toBe(spoiled);
+    await button(page, vi['prep.newTrip']).click();
+    expect(await raw(page)).toBe(spoiled);
+    await button(page, vi['prep.confirmNew']).click();
+    expect(await raw(page)).toBeNull();
+    await expect(title(page).getByRole('alert')).toHaveCount(0);
+    await button(page, vi['title.go']).click();
+    await expect(title(page)).toHaveCount(0, { timeout: 60_000 });
+  });
+
+test('a trip begun in another tab is offered, not overwritten', async ({ context, page }) => {
+  const save = await leaveTrip(page);
+  await page.evaluate((key) => localStorage.removeItem(key), SAVE);
+  await page.goto('/');
+  await expect(button(page, vi['title.go'])).toBeVisible();
+  // Ghi trong chính tab này không phát sự kiện storage: lúc bấm phải tự đọc lại.
+  await keep(page, JSON.stringify(save));
+  await button(page, vi['title.go']).click();
+  await expect(button(page, vi['title.resume'])).toBeVisible({ timeout: 60_000 });
+  expect(await stored(page, SAVE)).toMatchObject({ tripId: save.tripId });
+  // Tab khác chạy tiếp chuyến đó: màn mở đầu phải theo bản mới nhất.
+  const other = await context.newPage();
+  await other.route('**/blank', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<p>blank</p>' }),
+  );
+  await other.goto('/blank');
+  await keep(other, JSON.stringify({ ...save, ride: { ...save.ride, distM: 45_600 } }));
+  await expect(title(page)).toContainText('45.6');
+  await other.close();
+  await button(page, vi['title.resume']).click();
+  await expect(title(page)).toHaveCount(0, { timeout: 60_000 });
+  await expect(page.getByTestId('km')).toContainText('45.6');
+});
+
+test('the passport opened while the road loads is not closed by the earlier press', async ({
+  page,
+}) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/terrain/ha-giang/index.json*', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/');
+  await button(page, vi['title.go']).click();
+  await button(page, vi['title.passport']).click();
+  const dialog = page.getByRole('dialog', { name: vi['passport.title'] });
+  await expect(dialog).toBeVisible({ timeout: 60_000 });
+  release();
+  await expect(page.locator('[data-world-ready]')).toHaveAttribute('data-world-ready', 'true', {
+    timeout: 60_000,
+  });
+  await page.waitForTimeout(500);
+  await expect(dialog).toBeVisible();
+  expect(await riding(page)).toBeNull();
+  await button(page, vi['passport.close']).click();
+  await expect(title(page)).toBeVisible();
+});
+
+test('a browser without WebGL gets a message and a working retry, not a frozen screen', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      ...args: Parameters<typeof original>
+    ) {
+      return String(args[0]).startsWith('webgl') ? null : original.apply(this, args);
+    } as typeof original;
+  });
+  await page.goto('/');
+  await expect(title(page).getByRole('alert')).toBeVisible({ timeout: 60_000 });
+  const passport = button(page, vi['title.passport']);
+  if (await passport.isEnabled()) await passport.click();
+  await expect(button(page, vi['title.retry'])).toBeEnabled();
+  await Promise.all([
+    page.waitForEvent('framenavigated'),
+    button(page, vi['title.retry']).click({ timeout: 5_000 }),
+  ]);
+});
+
+test('riding shortcuts sleep under the title screen', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('[data-world-ready]')).toHaveAttribute('data-world-ready', 'true', {
+    timeout: 60_000,
+  });
+  await expect(button(page, vi['title.go'])).toBeFocused();
+  for (const key of ['m', 'b', 'l', 'h', 'v', 'j', 'n', 'p', 't', 'e'])
+    await page.keyboard.press(key);
+  await page.keyboard.press('Tab');
+  await expect(button(page, vi['title.go'])).not.toBeFocused();
+  expect(await title(page).evaluate((element) => element.contains(document.activeElement))).toBe(
+    true,
+  );
+  await expect(page.locator('.music-panel')).toHaveCount(0);
+  await button(page, vi['title.go']).click();
+  await expect(title(page)).toHaveCount(0, { timeout: 60_000 });
+  await expect(page.locator('.music-panel')).toHaveCount(0);
+});
+
+test('friends: a room opened from the title rides at the common hour and season', async ({
+  page,
+}) => {
+  await page.goto('/?net=local&title=1');
+  await hour(page).fill('1062');
+  await button(page, vi['title.invite']).click();
+  await page.getByLabel(vi['group.nickname']).fill('Minh', { timeout: 60_000 });
+  await page.locator('input[name="season"][value="lua-chin"]').check();
+  await button(page, vi['group.create']).click();
+  await expect(page.getByTestId('room-code')).toBeVisible();
+  await button(page, vi['group.start']).click();
+  await expect(page.getByTestId('prep-room-season')).toContainText(vi['season.lua-chin.name']);
+  await expect(title(page)).toHaveCount(0);
+  for (let step = 0; step < 3; step++) await button(page, `${vi['prep.next']} →`).click();
+  await button(page, `${vi['prep.start']} →`).click();
+  await expect.poll(async () => (await riding(page))?.clockMin ?? -1).toBeGreaterThanOrEqual(420);
+  expect((await riding(page))!.clockMin).toBeLessThan(480);
+  // Chuyến nhóm không được đổi lựa chọn dùng cho nút "Lên đường" một mình.
+  expect(await stored(page, CHOICE)).toBeNull();
+});
+
+test('a playtest link leaves the last choice alone', async ({ page }) => {
+  await page.goto('/?segment=lung-cu-cot-co');
+  await expect(page.locator('.prep-screen')).toBeVisible({ timeout: 60_000 });
+  for (let step = 0; step < 3; step++) await button(page, `${vi['prep.next']} →`).click();
+  await button(page, `${vi['prep.start']} →`).click();
+  await expect.poll(() => riding(page)).not.toBeNull();
+  expect(await stored(page, CHOICE)).toBeNull();
+});
+
 test('friends: the lobby opens from the title screen and returns to it', async ({ page }) => {
   await page.goto('/?net=local&title=1');
   await button(page, vi['title.invite']).click();
@@ -252,6 +430,7 @@ for (const viewport of [
   { width: 667, height: 375 },
   { width: 390, height: 844 },
   { width: 360, height: 640 },
+  { width: 320, height: 568 },
 ]) {
   test(`everything fits and can be touched at ${viewport.width}x${viewport.height}`, async ({
     page,
@@ -284,3 +463,37 @@ for (const viewport of [
     }
   });
 }
+
+for (const viewport of [
+  { width: 1280, height: 720 },
+  { width: 960, height: 540 },
+  { width: 844, height: 390 },
+  { width: 667, height: 375 },
+  { width: 360, height: 640 },
+  { width: 320, height: 568 },
+])
+  test(`an unfinished trip fits too at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    await leaveTrip(page);
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    for (const step of ['resume', 'confirm']) {
+      if (step === 'confirm') await button(page, vi['prep.newTrip']).click();
+      for (const control of await title(page).locator('button').all()) {
+        const name = (await control.textContent()) ?? '';
+        await expect(control, `${step}: ${name}`).toBeInViewport({ ratio: 1 });
+        const box = (await control.boundingBox())!;
+        // Nút phải bấm được ở chính giữa, không bị nút hay chữ khác đè lên.
+        expect(
+          await control.evaluate(
+            (element, [x, y]) => element.contains(document.elementFromPoint(x!, y!)),
+            [box.x + box.width / 2, box.y + box.height / 2],
+          ),
+          `${step}: ${name} is covered`,
+        ).toBe(true);
+        expect(box.height, `${step}: ${name}`).toBeGreaterThanOrEqual(44);
+      }
+      await page.screenshot({
+        path: `screenshots/t39-title-${step}-${viewport.width}x${viewport.height}.png`,
+      });
+    }
+  });
