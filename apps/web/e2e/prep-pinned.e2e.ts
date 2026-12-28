@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { en } from '../src/i18n/en';
 import { vi } from '../src/i18n/vi';
 import { enterPrep, openPrep } from './open-prep';
 
@@ -64,6 +65,17 @@ for (const [width, height, touch] of [
           .scrollIntoViewIfNeeded();
         await expect(forward).toBeInViewport({ ratio: 1 });
         if (step < 3) await forward.click();
+      }
+      // Chữ tiếng Anh dài hơn: cả khung không được rộng hơn màn hình, chữ không tràn khỏi nút.
+      for (const label of [vi['locale.enLabel'], en['locale.viLabel']]) {
+        const wide = await page.evaluate(() => ({
+          page: document.documentElement.scrollWidth - innerWidth,
+          buttons: Array.from(document.querySelectorAll('.prep-screen button'))
+            .filter((node) => node.checkVisibility() && node.scrollWidth > node.clientWidth)
+            .map((node) => node.textContent),
+        }));
+        expect(wide).toEqual({ page: 0, buttons: [] });
+        await page.getByRole('button', { name: label }).click();
       }
       await start(page).click();
       await expect(page.locator('.prep-screen')).toBeHidden();

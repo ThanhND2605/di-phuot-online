@@ -789,9 +789,16 @@
 .prep-extras {
   display: grid;
   flex-shrink: 0;
-  grid-template-columns: repeat(3, 1fr);
+  /* Not plain 1fr: the longest English word would widen the whole panel on a small phone. */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin-top: 8px;
+}
+@media (max-width: 600px) {
+  .prep-extras .poi-button {
+    padding: 6px 4px;
+    font-size: 14px;
+  }
 }
 .prep-primary {
   background: #dceacb;
