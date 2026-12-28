@@ -74,6 +74,8 @@ function PrepFlow({ session }: { session: SimSession }) {
   );
   const enteredRoom = useRef<string | undefined>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
+  const stepList = useRef<HTMLElement>(null);
+  const shownView = useRef(`0 ${groupOpen}`);
   const resumeButton = useRef<HTMLButtonElement>(null);
   const confirmButton = useRef<HTMLButtonElement>(null);
   const [save, setSave] = useState(() => {
@@ -174,6 +176,20 @@ function PrepFlow({ session }: { session: SimSession }) {
       : heading.current;
     target?.focus({ preventScroll: true });
   }, [step, s?.preparing, save, confirmNew, groupOpen]);
+  useEffect(() => {
+    const view = `${step} ${groupOpen}`;
+    if (shownView.current === view) return;
+    shownView.current = view;
+    // Nút ghim nên bấm được từ giữa trang: bước mới (và màn sau phòng chờ) phải mở ra từ đầu.
+    const list = stepList.current;
+    if (!list) return;
+    const margin = parseFloat(getComputedStyle(list).marginTop);
+    // Màn hình cao cuộn phần giữa, màn hình thấp cuộn cả khung.
+    for (const box of [list.closest('.prep-scroll'), list.closest('.prep-screen')])
+      if (box)
+        box.scrollTop +=
+          list.getBoundingClientRect().top - box.getBoundingClientRect().top - margin;
+  }, [step, groupOpen]);
   useEffect(
     () =>
       roomStore?.subscribe((state) => {
@@ -240,6 +256,8 @@ function PrepFlow({ session }: { session: SimSession }) {
         aria-modal="true"
         aria-labelledby="prep-title"
         onKeyDown={(event) => {
+          // Giữ Enter sinh ra một loạt lần bấm, trôi qua cả câu hỏi có xoá chuyến đang dở không.
+          if (event.key === 'Enter' && event.repeat) event.preventDefault();
           if (event.key !== 'Tab') return;
           const controls = Array.from(
             event.currentTarget.querySelectorAll<HTMLElement>(
@@ -390,7 +408,7 @@ function PrepFlow({ session }: { session: SimSession }) {
                   </div>
                 ) : (
                   <>
-                    <nav className="prep-steps">
+                    <nav className="prep-steps" ref={stepList}>
                       {steps.map((key, i) => (
                         <button
                           key={key}
@@ -597,20 +615,21 @@ function PrepFlow({ session }: { session: SimSession }) {
                           <small>
                             {t('prep.seed')}: {s.seed}
                           </small>
-                          {remaining < 0 && (
-                            <p className="prep-error" role="alert">
-                              {t('prep.insufficientFunds')}
-                            </p>
-                          )}
                         </>
+                      )}
+                    </div>
+                    <footer>
+                      {/* Cạnh nút bị khoá: nằm cuối danh sách thì người chơi không thấy vì sao. */}
+                      {step === 3 && remaining < 0 && (
+                        <p className="prep-error" role="alert">
+                          {t('prep.insufficientFunds')}
+                        </p>
                       )}
                       {reason && (
                         <p className="prep-error" role="status">
                           {t(reason)}
                         </p>
                       )}
-                    </div>
-                    <footer>
                       <button
                         className="poi-button"
                         disabled={step === 0 || loading}
@@ -657,17 +676,17 @@ function PrepFlow({ session }: { session: SimSession }) {
             </>
           )}
         </div>
-        <button
-          className="poi-button shrink-0"
-          aria-expanded={characterOpen}
-          aria-controls="character-picker"
-          onClick={() => setCharacterOpen(!characterOpen)}
-        >
-          {t(characterOpen ? 'character.close' : 'character.title')}
-        </button>
         {/* Append after existing controls to preserve resume/new-trip and wizard Tab order. */}
         {/* One shared row: an extra row would squeeze the scroll region and hide the rejoin button. */}
-        <div className="grid shrink-0 grid-cols-2 gap-2">
+        <div className="prep-extras">
+          <button
+            className="poi-button"
+            aria-expanded={characterOpen}
+            aria-controls="character-picker"
+            onClick={() => setCharacterOpen(!characterOpen)}
+          >
+            {t(characterOpen ? 'character.close' : 'character.title')}
+          </button>
           <button ref={passportButton} className="poi-button" onClick={() => setPassportOpen(true)}>
             {t('passport.title')}
           </button>

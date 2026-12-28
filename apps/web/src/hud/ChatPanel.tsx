@@ -130,7 +130,7 @@ export function ChatPanel({
       {variant === 'hud' && (
         <style>{`
           @media (min-width: 601px) and (min-height: 701px) and (max-height: 900px) {
-            .chat-panel-hud { left: 240px; top: 210px; bottom: 80px; width: min(340px, calc(100% - 264px)); }
+            .chat-panel-hud { left: 240px; top: 210px; bottom: var(--above-prompts); width: min(340px, calc(100% - 264px)); }
           }
         `}</style>
       )}

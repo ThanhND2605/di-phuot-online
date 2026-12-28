@@ -29,6 +29,7 @@ import type { MessageKey } from '../i18n';
 import { useGameStore } from '../state/game-store';
 import { useTitleStore } from '../title/title-store';
 import type { AutopilotNotice } from '../state/game-store';
+import { touchInput } from '../lib/touch-input';
 import { FpsMeter } from '../world/FpsMeter';
 import type { WorldStats } from '../world/FpsMeter';
 import { BigMap } from './BigMap';
@@ -351,7 +352,10 @@ function AutopilotNotice() {
       []
     ).find((stop) => stop.id === toast.stopId);
     if (!stop) return null;
-    text = t('hud.autopilot.arrived', locale).replace('{stop}', () => placeName(stop, locale));
+    text = t(touchInput() ? 'hud.autopilot.arrivedTouch' : 'hud.autopilot.arrived', locale).replace(
+      '{stop}',
+      () => placeName(stop, locale),
+    );
   } else {
     text =
       toast === 'unavailableReal'
@@ -893,8 +897,12 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
         )}
         {!fly && <EventCard />}
         <footer className="hud-footer">
-          {(fly || canDrive) && <span>{t(fly ? 'world.controls' : 'ride.controls')}</span>}
-          {!fly && canDrive && !realDifficulty && <span>{t('hud.autopilot.controls')}</span>}
+          {(fly || canDrive) && (
+            <span className="hud-keys">{t(fly ? 'world.controls' : 'ride.controls')}</span>
+          )}
+          {!fly && canDrive && !realDifficulty && (
+            <span className="hud-keys">{t('hud.autopilot.controls')}</span>
+          )}
           <FpsMeter stats={stats} />
           <DataCredits />
         </footer>

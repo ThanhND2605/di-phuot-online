@@ -162,7 +162,7 @@ export const TandemHud = memo(function TandemHud() {
           data-testid="tandem-swap-animation"
           style={{
             position: 'absolute',
-            bottom: 100,
+            bottom: 124,
             left: '50%',
             transform: 'translateX(-50%)',
             padding: 12,
@@ -174,7 +174,7 @@ export const TandemHud = memo(function TandemHud() {
       <style>{`
         .hud:has(.tandem-panel) .group-photo-entry:not(.group-photo-in-mode) {
           top: auto;
-          bottom: 72px;
+          bottom: var(--above-prompts);
         }
         .tandem-panel {
           position: absolute;

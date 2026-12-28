@@ -352,10 +352,11 @@ Người dùng thấy giao diện đổi rõ từ GĐ 2, và mọi màn cũ đư
 
 **GĐ 0: Sửa nhỏ**
 
-- [ ] 0.1 Ghim nút "Tiếp theo" luôn thấy ở màn chuẩn bị, mọi cỡ màn hình.
-- [ ] 0.2 Trên máy cảm ứng, ẩn gợi ý phím và dòng FPS.
-- [ ] 0.3 "Nhấn E để ghé" thành một nút chạm ở mép dưới, không che đầu nhân vật. Phím `E` vẫn dùng được.
+- [x] 0.1 Ghim nút "Tiếp theo" luôn thấy ở màn chuẩn bị, mọi cỡ màn hình.
+- [x] 0.2 Trên máy cảm ứng, ẩn gợi ý phím và dòng FPS.
+- [x] 0.3 "Nhấn E để ghé" thành một nút chạm ở mép dưới, không che đầu nhân vật. Phím `E` vẫn dùng được.
 - *Xong khi:* chụp 3 cỡ màn hình thấy đủ nút, đầu nhân vật không bị che; người chơi cảm ứng ghé được quán.
+- *Ghi chú (2026-12-28, nhánh `feat/t39-0-small-fixes`, nối tiếp `feat/t39-title`, chờ người dùng chơi thử theo `docs/playtest-t39-0.md`):* lý do không đi tiếp được (thiếu tiền, balo đầy) nằm ngay cạnh nút ghim; giữ phím Enter không còn trôi qua câu hỏi xoá chuyến đang dở ở màn chuẩn bị. Để lại: lời hướng dẫn trong mini game vẫn nhắc phím (làm ở 5.7–5.9); trên máy dọc rất nhỏ (360×640) đồng hồ tốc độ che người lái như trước (làm ở GĐ 4).
 
 **GĐ 1: Nền phong cách**
 
@@ -510,7 +511,7 @@ Chưa cần trả lời ngay. Mỗi câu chỉ chặn giai đoạn của nó; c�
 
 | Trước GĐ | Câu hỏi và đề xuất | Trạng thái |
 |---|---|---|
-| 0 | Ai viết code? Đề xuất **các agent Claude** như T36 và đợt B, C của T38, không dùng Codex | [ ] |
+| 0 | Ai viết code? Người dùng chốt 2026-12-28: GĐ 0 làm **hoàn toàn bằng Claude**, không dùng Codex | [x] |
 | 2 | "Lên đường" lần đầu dùng độ khó nào? Đề xuất **Thư giãn** vì xe tự ôm cua | [ ] |
 | 2 | Có giữ thanh chọn giờ xuất phát? Đề xuất **giữ**, mặc định giờ hiện tại của game | [ ] |
 | 3 | Trên điện thoại ở độ khó Phượt thủ có hỗ trợ ôm cua nhẹ không? Đề xuất **có**, còn "Thật" thì không | [ ] |
