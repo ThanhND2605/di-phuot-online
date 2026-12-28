@@ -408,8 +408,9 @@ Người dùng thấy giao diện đổi rõ từ GĐ 2, và mọi màn cũ đư
 
 **GĐ 6: Nhật ký chuyến đi**
 
-- [ ] 6.1 (test trước) Ghi thêm trong chuyến: đường đã đi, số lần ngã và chỗ ngã đau nhất, người đã giúp. Đều là mục tuỳ chọn để bản lưu cũ vẫn mở được.
-- [ ] 6.2 (test trước) Cất chuyến đã xong trên máy người chơi, trước khi xoá bản lưu đang chạy. Hiện nay về đích là mất hết.
+- [x] 6.1 (test trước) Ghi thêm trong chuyến: đường đã đi, số lần ngã và chỗ ngã đau nhất, người đã giúp. Đều là mục tuỳ chọn để bản lưu cũ vẫn mở được.
+- [x] 6.2 (test trước) Cất chuyến đã xong trên máy người chơi, trước khi xoá bản lưu đang chạy. Hiện nay về đích là mất hết.
+- *Ghi chú 6.1–6.2 (2026-12-29, nhánh `feat/t39-6-trip-history`):* làm trước vì chưa đụng giao diện; người chơi chưa thấy gì mới cho tới 6.3. Đường đi lưu thành từng đoạn, chính xác tới 50 m, tối đa 300 đoạn. Giữ 30 chuyến gần nhất; máy hết chỗ thì bỏ chuyến cũ nhất, không đụng bản lưu đang chạy. "Người đã giúp" lấy từ các nhiệm vụ đã xong. Chuyến thử bằng tham số trên địa chỉ (`?km=`...) không được cất. Còn lại: tài xế rơi vực thì người ngồi sau chưa được tính là ngã (máy tài xế chưa báo sang, có từ trước). Khi làm 6.3: chuyến bắt đầu từ trước bản này chỉ có nửa đường đi và có thể ghi thiếu lần ngã; nhận ra bằng cách so tổng các đoạn với `sim.odometerM`, đừng ghi chắc "0 lần ngã".
 - [ ] 6.3 Trang trái: tên chuyến, ba con số, bản đồ và dải độ cao vẽ theo đường thật đã đi, nút xem lại đường đi.
 - [ ] 6.4 Trang phải: ảnh kiểu polaroid, người đã gặp và câu họ nói, con dấu cuối tự tay đóng.
 - [ ] 6.5 Ảnh dọc để lưu về máy hoặc gửi cho bạn; máy không hỗ trợ gửi thì tải ảnh. Có ghi "© OpenStreetMap contributors".

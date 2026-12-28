@@ -5,6 +5,12 @@ import {
   type Quest,
   type SoundEffect,
   decideReward,
+  recordFall,
+  recordRide,
+  finishedTripFrom,
+  type FallKind,
+  type FinishedTrip,
+  type JournalPlace,
   RewardClaimSchema,
   type RewardClaim,
   type RoundOutcome,
@@ -205,6 +211,7 @@ import type {
 } from '../state/game-store';
 import { writeSave } from '../lib/save-storage';
 import { writeGroupSave } from '../lib/group-save-storage';
+import { archiveTrip } from '../journal/store';
 import { fetchWeather } from '../lib/weather';
 import { roomSeasonForClock } from '../net/room-transport';
 import { parseStartHour } from './start-hour';
@@ -341,6 +348,8 @@ export class SimSession {
   partnerCrashed(tier: CrashTier): void {
     if (this.tandemRole !== 'passenger') return;
     this.questLog = recordQuestCrash(this.questLog, this.content.quests, tier);
+    // The driver may ride on after this trip has ended and been put away.
+    if (!this.finished) this.noteFall(tier);
     this.finish({ ok: true, state: applyPassengerCrash(this.state, tier).state });
   }
   get supportReady() {
@@ -566,6 +575,7 @@ export class SimSession {
   private readonly storage: {
     write(save: SaveGame): boolean;
     writeGroup?(roomCode: string, save: SaveGame): boolean;
+    archive?(trip: FinishedTrip): boolean;
     loadKeepsakes?(): StorageResult<string[]>;
     addKeepsakes?(ids: readonly string[]): StorageResult<string[]>;
   };
@@ -981,6 +991,7 @@ export class SimSession {
     if (this.paused || !Number.isFinite(impactKmh) || impactKmh < 0) return false;
     const result = applyCrash(this.state, impactKmh, this.difficulty);
     this.questLog = recordQuestCrash(this.questLog, this.content.quests, result.tier);
+    this.noteFall(result.tier);
     this.activeCrash = {
       tier: result.tier,
       newFault: result.newFault,
@@ -1021,6 +1032,7 @@ export class SimSession {
     if (this.paused) return null;
     const result = applyCliffRescue(this.state, this.difficulty, rules);
     this.questLog = recordQuestCrash(this.questLog, this.content.quests, 'heavy');
+    this.noteFall('cliff');
     this.activeRescue = {
       paidVnd: result.paidVnd,
       minutes: rules.minutes,
@@ -1470,11 +1482,13 @@ export class SimSession {
     storage: {
       write(save: SaveGame): boolean;
       writeGroup?(roomCode: string, save: SaveGame): boolean;
+      archive?(trip: FinishedTrip): boolean;
       loadKeepsakes?(): StorageResult<string[]>;
       addKeepsakes?(ids: readonly string[]): StorageResult<string[]>;
     } = {
       write: writeSave,
       writeGroup: (code, save) => writeGroupSave({ version: 1, roomCode: code, save }),
+      archive: archiveTrip,
     },
     now: () => number = () => Date.now(),
   ) {
@@ -1800,14 +1814,39 @@ export class SimSession {
       return false;
     // Quest completion already tried once; only later saves retry its debt.
     if (retryKeepsakes) this.retryKeepsakes();
+    const save = this.toSave();
     if (this.group) {
       // A group snapshot owns only the group slot, even if its writer is unavailable.
-      this.saveFailed = !this.storage.writeGroup?.(this.group.code, this.toSave());
+      this.saveFailed = !this.storage.writeGroup?.(this.group.code, save);
     } else {
-      this.saveFailed = !this.storage.write(this.toSave());
+      this.saveFailed = !this.storage.write(save);
     }
+    this.putAway(save);
     this.publish(this.ride);
     return !this.saveFailed;
+  }
+  /** Keeps a copy of a trip that has ended, because the next trip clears the running save. */
+  private putAway(save: SaveGame) {
+    if (!save.stats.finished) return;
+    try {
+      const trip = finishedTripFrom(save, {
+        group: this.group !== undefined,
+        endedByCliff: this.endedByCliff,
+        stranded: this.tandemRole === 'walker',
+        titles: this.tripTitles,
+      });
+      if (trip) this.storage.archive?.(trip);
+    } catch {
+      // Losing a memory is a pity; stopping the finish or the next trip would be worse.
+    }
+  }
+
+  private noteRoad(place: JournalPlace, continuous = false) {
+    const journal = recordRide(this.stats.journal, place, { continuous });
+    if (journal !== this.stats.journal) this.stats = { ...this.stats, journal };
+  }
+  private noteFall(kind: FallKind) {
+    this.stats = { ...this.stats, journal: recordFall(this.stats.journal, this.ride, kind) };
   }
 
   toggleBackpack() {
@@ -1980,8 +2019,11 @@ export class SimSession {
     );
     if (!result.ok) return result.reason;
     this.arrivalBrakeHeld = false;
+    // The start first: the last place written down may be one the bike was since moved from.
+    this.noteRoad(this.ride);
     this.ride.odometerM += result.arrivedM - startDistM;
     this.ride.distM = result.arrivedM;
+    this.noteRoad(this.ride, true);
     this.rideSource.distM = result.arrivedM;
     this.rideSource.speedMps = 0;
     this.ride.speedMps = 0;
@@ -2192,6 +2234,10 @@ export class SimSession {
       nextFaults: result.state.faults,
       playDtS: dtS,
     });
+    // Where the step began differs from where the last one ended after placeRide or a resume.
+    // A passenger is still being driven while their own map or backpack pauses these steps.
+    this.noteRoad(prev, role === 'passenger');
+    this.noteRoad(next);
     this.state = result.state;
     if (role === 'driver') this.tandem?.publishBikeState(bikeShareOf(this.state));
     const tandem = this.tandem?.state();
