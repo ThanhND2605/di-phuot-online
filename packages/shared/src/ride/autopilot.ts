@@ -40,7 +40,14 @@ const BEND_WINDOW_M = 10;
 const BEND_MIN_MPS = 1.6;
 /** A tighter bend than this has no room for a bike on the inside, so it is ridden from outside. */
 const BEND_ROOM_M = 6;
+/** Swings out only as far as it must while somebody comes the other way. */
+const MEETING_BEND_ROOM_M = 4;
 const EDGE_SPARE_M = 0.6;
+/** Moves over this long before such a bend. */
+const BEND_NOTICE_M = 8;
+/** Part of the brakes the planner counts on, and the least it works with. */
+const BRAKE_SHARE = 0.75;
+const BRAKE_MIN_MPS2 = 0.4;
 /** Aims this far short of a line, which leaves room for the lag of the brakes. */
 const HOLD_SPARE_M = 1;
 /** A line this far behind has been crossed for good. */
@@ -205,9 +212,23 @@ export function autopilotLaneM(
   );
 }
 
+/** Sharpest turn from here to a little further on, to the right when positive. */
+function bendAhead(points: NetworkSegment['points'], { distM, dir }: NetPos): number {
+  let sharpest = 0;
+  for (let aheadM = 0; aheadM <= BEND_NOTICE_M; aheadM += BEND_NOTICE_M / 2) {
+    const bend = routeFrameAt(points, distM + aheadM * dir, BEND_WINDOW_M).curvaturePerM * dir;
+    if (Math.abs(bend) > Math.abs(sharpest)) sharpest = bend;
+  }
+  return sharpest;
+}
+
 /** Swings wide where the inside of a bend, on the right when positive, is too tight to turn. */
-function laneInBend(laneM: number, curvaturePerM: number, widestM: number): number {
-  const spareM = 1 / Math.abs(curvaturePerM) - BEND_ROOM_M;
+function laneInBend(
+  laneM: number,
+  curvaturePerM: number,
+  { roomM, widestM }: { roomM: number; widestM: number },
+): number {
+  const spareM = 1 / Math.abs(curvaturePerM) - roomM;
   const side = Math.sign(curvaturePerM);
   if (spareM >= laneM * side) return laneM;
   return side * Math.max(spareM, -widestM);
@@ -239,10 +260,14 @@ function targetSpeed(state: SteerRideState, ctx: AutopilotContext, known: Held |
   if (!known) validate(state, ctx);
   const cruise = Math.min(AUTOPILOT_CRUISE_MPS, ctx.params.maxSpeedMps);
   let targetSquared = cruise ** 2;
+  // Worn brakes on a steep descent hold back far less than the planner would like.
+  let steepestDown = 0;
   const brakingBound = (limit: number, distanceM: number): void => {
+    const heldBackMps2 = BRAKE_SHARE * (ctx.params.brakeDecelMps2 - 9.81 * steepestDown);
+    const decelMps2 = clamp(heldBackMps2, BRAKE_MIN_MPS2, AUTOPILOT_DECEL_MPS2);
     targetSquared = Math.min(
       targetSquared,
-      limit ** 2 + (2 * AUTOPILOT_DECEL_MPS2 * Math.max(0, distanceM)) / SPEED_SCALE,
+      limit ** 2 + (2 * decelMps2 * Math.max(0, distanceM)) / SPEED_SCALE,
     );
   };
   // Invert the monotone radius law using its zero-speed and unit-speed values.
@@ -289,13 +314,10 @@ function targetSpeed(state: SteerRideState, ctx: AutopilotContext, known: Held |
         : Math.sqrt(
             Math.max(BEND_MIN_MPS ** 2, (turnMargin / bend - baseRadius) / radiusPerSpeedSquared),
           );
+    const grade = ctx.gradeAt(road, pos.distM) * pos.dir;
+    steepestDown = Math.max(steepestDown, -grade);
     const gradeSpeed =
-      cruise *
-      clamp(
-        1 + AUTOPILOT_DOWNHILL_GAIN * ctx.gradeAt(road, pos.distM) * pos.dir,
-        AUTOPILOT_DOWNHILL_MIN,
-        1,
-      );
+      cruise * clamp(1 + AUTOPILOT_DOWNHILL_GAIN * grade, AUTOPILOT_DOWNHILL_MIN, 1);
     brakingBound(Math.min(cruise, curveSpeed, bendSpeed, gradeSpeed), d);
   }
   for (const stop of ctx.stops) {
@@ -358,11 +380,10 @@ export function autopilotCommand(state: SteerRideState, ctx: AutopilotContext): 
   const aim = advance(ctx.network, state, lookM, preferSameSegment(state.segmentId)).pos;
   const { points } = roadFor(ctx, aim.segmentId);
   const point = directedSampleAt(points, aim.distM, aim.dir);
-  const laneM = laneInBend(
-    autopilotLaneM(ctx),
-    routeFrameAt(points, aim.distM, BEND_WINDOW_M).curvaturePerM * aim.dir,
-    ctx.roadHalfWidthM - EDGE_SPARE_M,
-  );
+  const laneM = laneInBend(autopilotLaneM(ctx), bendAhead(points, aim), {
+    roomM: isMeeting(ctx) ? MEETING_BEND_ROOM_M : BEND_ROOM_M,
+    widestM: ctx.roadHalfWidthM - EDGE_SPARE_M,
+  });
   const dx = point.x + laneM * Math.cos(point.headingRad) - state.x;
   const dy = point.y - laneM * Math.sin(point.headingRad) - state.y;
   const right = dx * Math.cos(state.headingRad) - dy * Math.sin(state.headingRad);

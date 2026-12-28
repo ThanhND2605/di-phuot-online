@@ -109,7 +109,8 @@ describe('autopilot in the sharpest bends of the real roads', () => {
   it.each([
     ['rested', { dtS: 0.05, laneM: 1.75, shake: 0 }],
     ['worn out, with slow frames', { dtS: 0.1, laneM: 1.75, shake: 1 }],
-    ['in the middle of the road', { dtS: 0.05, laneM: 0, shake: 0 }],
+    ['along the right edge', { dtS: 0.05, laneM: 2.3, shake: 0 }],
+    ['along the left edge', { dtS: 0.05, laneM: -2.3, shake: 0 }],
   ])(
     'never leaves the road, %s',
     (_, rider) => {
