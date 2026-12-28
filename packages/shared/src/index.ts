@@ -288,6 +288,15 @@ export {
   tripSummary,
 } from './save/stats.ts';
 export type { TripStats, TripSummary } from './save/stats.ts';
+export { recordRide, recordFall } from './save/journal.ts';
+export type { FallKind, JournalPlace, TripJournal } from './save/journal.ts';
+export {
+  finishedTripFrom,
+  addFinishedTrip,
+  parseFinishedTrips,
+  serializeFinishedTrips,
+} from './save/finished-trip.ts';
+export type { FinishedTrip } from './save/finished-trip.ts';
 export {
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,

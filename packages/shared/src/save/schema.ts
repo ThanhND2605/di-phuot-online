@@ -3,6 +3,7 @@ import { QuestLogSchema } from '../quest/log.ts';
 import { CharacterLookSchema } from '../character/look.ts';
 import { SeasonIdSchema } from '../season/season.ts';
 import { SIM_CONSTANTS } from '../sim/types.ts';
+import { TripJournalSchema } from './journal.ts';
 
 export const SAVE_VERSION = 1;
 export const SAVE_MAX_PENDING_EVENTS = 10;
@@ -68,6 +69,8 @@ export const TripStatsSchema = z
     playS: nonnegative,
     finished: z.boolean(),
     finishKind: z.enum(['bus', 'loop']).optional(),
+    // Missing in trips started before journals; no default, so parsing leaves those as they are.
+    journal: TripJournalSchema.optional(),
   })
   .strict();
 
