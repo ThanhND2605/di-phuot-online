@@ -16,4 +16,5 @@ Mở game bằng `pnpm dev`. Dòng nào không đúng thì ghi số thứ tự v
 7. Màn chuẩn bị: "Tiếp theo" luôn thấy, bấm được tới lúc "Lên đường".
 8. Khi lái: không còn dòng gợi ý phím, chữ cái nhỏ trên các nút tròn và dòng FPS. Vẫn còn "© OpenStreetMap contributors".
 9. Vào `/?km=0`, chạm **"Ghé …"**: quán mở ra. Đầu người lái không bị che.
-10. Mở ☰ và 📸: không còn chữ nào nhắc bấm phím. (Lời hướng dẫn trong các mini game vẫn nhắc phím, sẽ sửa ở GĐ 5.7–5.9.)
+10. Cầm ngang, bật nhạc, thử cả khi đi một mình lẫn khi làm chủ phòng: thẻ đang phát không che người lái, nút "Chụp chung" và dòng nguồn bản đồ.
+11. Mở ☰ và 📸: không còn chữ nào nhắc bấm phím. (Lời hướng dẫn trong các mini game vẫn nhắc phím, sẽ sửa ở GĐ 5.7–5.9.)
