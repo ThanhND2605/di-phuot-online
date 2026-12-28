@@ -426,7 +426,7 @@ Người dùng thấy giao diện đổi rõ từ GĐ 2, và mọi màn cũ đư
 **GĐ 8: Dừng xe là gặp người**
 
 - [x] 8.1 Chỗ đứng và dáng của 12 người nhờ việc, khai báo trong `packages/content`.
-- [x] 8.2 Dựng 12 người ở điểm dừng bằng khung nhân vật đang có. Trang phục theo nghề và tuổi, còn chờ người dùng duyệt (mục 11.5).
+- [x] 8.2 Dựng 12 người ở điểm dừng bằng khung nhân vật đang có. Trang phục theo nghề và tuổi, người dùng duyệt ngày 2026-12-28.
 - [ ] 8.3 Máy quay hạ ngang tầm mắt; người nói từng câu trong bong bóng; chọn nhận hoặc để lúc khác. Bấm nhanh để bỏ qua.
 - [ ] 8.4 Đưa đồ tận tay khi nhận và khi giao. Các việc khác của điểm dừng thành một hàng nút phía dưới.
 - *Xong khi:* cả 12 nhiệm vụ nhận và trả được qua người; luật và phần thưởng của T34 không đổi.
@@ -478,7 +478,7 @@ Người dùng duyệt vòng 1 của bản demo và bảo đưa vào game ngày 
 - [x] Người lái, người ngồi sau, xe số; người trong hoạt cảnh; 8 màu áo đậm hơn.
 - [x] Người đi đường, đàn dê, trâu, chó, gà; 12 người giao nhiệm vụ đứng ở điểm dừng.
 - [x] Nhà, cây, ruộng, hoa, công trình ở điểm dừng và địa danh.
-- [x] Xe máy ngược chiều, xe tải, xe khách; Exciter 150 và XR150 có hình riêng.
+- [x] Xe máy ngược chiều, xe tải, xe khách; Exciter 150 và XR150 có hình riêng, người dùng duyệt ngày 2026-12-28.
 - [x] Chuyến mới xuất phát ở làn bên phải (cách tim đường 1,6 m) thay vì giữa đường. Bản lưu cũ giữ nguyên chỗ đã lưu.
 - [x] Cảnh của hai trò lùa dê và chèo thuyền.
 - [ ] Người dùng chơi thử theo [checklist](docs/playtest-t39-3d.md).
@@ -515,5 +515,5 @@ Chưa cần trả lời ngay. Mỗi câu chỉ chặn giai đoạn của nó; c�
 | 3 | Trên điện thoại ở độ khó Phượt thủ có hỗ trợ ôm cua nhẹ không? Đề xuất **có**, còn "Thật" thì không | [ ] |
 | 7 | Vào giữa chuyến được đi xe riêng không? Đề xuất **chưa**, đợt này chỉ ngồi sau | [ ] |
 | 7 | Duyệt ảnh xem trước của link | [ ] |
-| 8 | Duyệt trang phục 12 người. Đề xuất vẽ theo nghề và tuổi, không suy ra dân tộc từ tên | [ ] |
+| 8 | Duyệt trang phục 12 người. Đề xuất vẽ theo nghề và tuổi, không suy ra dân tộc từ tên | [x] |
 | 9 | Chờ nắng khi đi nhóm? Đồng hồ mỗi người chạy riêng, nên đề xuất **chỉ khi đi một mình** ở đợt đầu | [ ] |
