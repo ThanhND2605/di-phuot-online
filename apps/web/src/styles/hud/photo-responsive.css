@@ -1,0 +1,87 @@
+@media (max-width: 600px) {
+  .photo-entry {
+    right: 12px;
+    top: 184px;
+    font-size: 12px;
+  }
+  .photo-heading {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    padding: 10px 12px;
+    gap: 8px;
+    border-radius: 20px;
+  }
+  .photo-heading h2 {
+    font-size: 17px;
+  }
+  .photo-heading p {
+    font-size: 10px;
+    line-height: 1.5;
+  }
+  .photo-bottom {
+    width: calc(100% - 20px);
+    bottom: 35px;
+  }
+  .photo-options {
+    padding: 8px 10px;
+    border-radius: 20px;
+  }
+  .photo-option-row {
+    gap: 6px;
+  }
+  .photo-option-row > strong {
+    flex-basis: 40px;
+    font-size: 11px;
+  }
+  .photo-actions {
+    gap: 8px;
+    grid-template-columns: 1fr 80px 1fr;
+  }
+  .photo-caption {
+    font-size: 10px;
+    padding: 6px 8px;
+  }
+  .photo-actions > :last-child {
+    font-size: 12px;
+    padding: 10px;
+  }
+  .photo-toast {
+    top: 132px;
+  }
+  .photo-album {
+    padding: 14px;
+  }
+  .photo-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .photo-card-actions {
+    flex-wrap: wrap;
+  }
+  .photo-attribution {
+    display: flex;
+  }
+}
+.hud:has(.hud-clock [role='status']) .photo-entry {
+  top: 244px;
+}
+@media (max-width: 600px) {
+  .hud:has(.hud-clock [role='status']) .photo-entry {
+    top: 229px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .photo-flash {
+    animation: none;
+  }
+}
+@media (min-width: 900px) {
+  .photo-bottom {
+    width: calc(100% - 40px);
+  }
+  .photo-options {
+    width: 420px;
+    box-sizing: border-box;
+  }
+}
