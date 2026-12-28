@@ -89,9 +89,11 @@ describe('finishedTripFrom', () => {
   });
 
   it('works for a trip without photos, quests, journal or season from an old save', () => {
-    const { quests: _quests, seasonId: _seasonId, ...old } = finishedSave();
-    const { journal: _journal, ...stats } = old.stats;
-    const made = finishedTripFrom({ ...old, stats }, extra);
+    const old = finishedSave();
+    delete old.quests;
+    delete old.seasonId;
+    delete old.stats.journal;
+    const made = finishedTripFrom(old, extra);
     expect(made).toMatchObject({ tripId: 'trip-1', helpedQuestIds: [] });
     expect(made).not.toHaveProperty('seasonId');
     expect(made!.stats).not.toHaveProperty('journal');
