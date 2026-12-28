@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { tripSummary } from '@phuot/shared';
 import { money } from '../src/hud/StopMenu';
+import { enterPrep } from './open-prep';
 
 async function arrive(page: Page, photo: boolean) {
   await page.goto('/?km=165.5&hour=10&weather=clear');
@@ -72,6 +73,7 @@ test('arrival journal shows shared statistics, trip photos, focus and a fresh de
   await page.screenshot({ path: 'screenshots/summary-mobile.png' });
   await restart.click();
   await expect(page).toHaveURL(/\/$/);
+  await enterPrep(page);
   await expect(page.locator('.prep-screen')).toBeVisible();
 });
 
@@ -93,6 +95,7 @@ test('starting over after a dev arrival preserves the real trip save', async ({ 
   await arrive(page, false);
   await page.getByRole('button', { name: 'Đi chuyến mới', exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
+  await enterPrep(page);
   await expect(page.locator('.prep-screen')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('phuot-chibi:save:v1'))).toBe('keep-me');
 });

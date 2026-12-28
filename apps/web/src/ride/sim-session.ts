@@ -208,6 +208,7 @@ import { writeGroupSave } from '../lib/group-save-storage';
 import { fetchWeather } from '../lib/weather';
 import { roomSeasonForClock } from '../net/room-transport';
 import { parseStartHour } from './start-hour';
+import { PASSPORT_DEV_PARAMS, tripUrl } from './trip-url';
 
 export const SUPPORT_FAST_FORWARD_SCALE = 4;
 
@@ -223,28 +224,6 @@ export const RESCUE_SCREEN_MS = 4000;
 export interface PassportSink {
   recordArrival(key: StampKey): boolean | void;
 }
-
-const PASSPORT_DEV_PARAMS = [
-  'net',
-  'km',
-  'fuel',
-  'difficulty',
-  'seed',
-  'fly',
-  'event',
-  'hour',
-  'weather',
-  'skipPrep',
-  'segment',
-  'dir',
-  'cutscene',
-  'cliff',
-  'season',
-  'wall',
-  'tree',
-  'crash',
-  'speed',
-] as const;
 
 // Sự kiện dọc đường có trò chơi nhỏ đi kèm; chỉ những sự kiện này cần chốt ô đường.
 const MINI_GAME_EVENT_IDS: readonly string[] = ['corn-seller', 'flat-tyre', HERD_EVENT_ID];
@@ -1505,21 +1484,9 @@ export class SimSession {
     this.selectedSeasonId = this.debugSeasonId ?? seasonForMonth(this.currentMonth);
     this.storage = storage;
     this.difficulties = difficulties;
-    this.groupPersistentUrl = ![
-      'km',
-      'fuel',
-      'difficulty',
-      'seed',
-      'fly',
-      'event',
-      'hour',
-      'weather',
-      'skipPrep',
-      // Mùa debug không được đọc/ghi đè save thật, kể cả khi vào lại phòng.
-      'season',
-    ].some((key) => query.has(key));
-    // Local transport can resume group trips; solo persistence keeps its existing URL guard.
-    this.persistentUrl = this.groupPersistentUrl && !query.has('net');
+    const url = tripUrl(query);
+    this.groupPersistentUrl = url.groupPersistent;
+    this.persistentUrl = url.persistent;
     this.content = {
       ...content,
       quests: content.quests ?? quests,
@@ -1549,13 +1516,7 @@ export class SimSession {
     this.baseParams = baseParams;
     const id = query.get('difficulty');
     this.difficulty = difficulties[id === 'relaxed' || id === 'real' ? id : 'phuot'];
-    this.preparing =
-      query.get('skipPrep') === '0' ||
-      !(
-        ['km', 'fuel', 'difficulty', 'seed', 'fly', 'event', 'hour', 'weather'].some((key) =>
-          query.has(key),
-        ) || query.get('skipPrep') === '1'
-      );
+    this.preparing = url.preparing;
     const seed = Number(
       query.get('seed') ??
         (this.preparing
@@ -1630,7 +1591,13 @@ export class SimSession {
 
   startPrepared(
     result: Extract<FinalizePrepResult, { ok: true }>,
-    options: { bikeId?: string; realWeather?: boolean; seasonId?: SeasonId } = {},
+    options: {
+      bikeId?: string;
+      realWeather?: boolean;
+      seasonId?: SeasonId;
+      /** Minute of the day, 0 to 1439. A group always leaves together, at the default hour. */
+      startClockMin?: number;
+    } = {},
   ) {
     if (!this.preparing) return;
     this.retryKeepsakes();
@@ -1645,7 +1612,13 @@ export class SimSession {
     this.miniGameClaims = [];
     this.questNotice = null;
     this.state = result.state;
+    const clockMin = options.startClockMin;
     if (this.startHour !== undefined) this.state.clockMin = this.startHour * 60;
+    else if (!this.group && clockMin !== undefined && clockMin >= 0 && clockMin <= 1439) {
+      this.state.clockMin = Math.round(clockMin);
+      // Thời tiết đang giữ là của 7 giờ sáng; để nguyên thì vừa đi đã báo nhầm "trời đổ mưa".
+      this.weather = this.weatherAt();
+    }
     this.inventory = result.inventory;
     this.difficulty = result.difficulty;
     this.baseParams = result.params;

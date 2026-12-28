@@ -3,6 +3,7 @@ import { haGiangNetwork, haGiangPois, haGiangRoute } from '@phuot/content';
 import { poiSegmentId, type SeasonId } from '@phuot/shared';
 import { vi } from '../src/i18n/vi';
 import { freezeClock } from './freeze-clock';
+import { openPrep } from './open-prep';
 
 const storePath = '/src/state/game-store.ts';
 
@@ -71,7 +72,7 @@ export async function startTrip(page: Page) {
 export async function beginSolo(page: Page, season: SeasonId) {
   await stubExternal(page);
   await page.clock.install();
-  await page.goto('/');
+  await openPrep(page);
   await worldReady(page);
   await page.locator(`input[name="season"][value="${season}"]`).check();
   await startTrip(page);

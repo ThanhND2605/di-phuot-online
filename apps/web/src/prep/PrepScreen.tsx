@@ -21,13 +21,15 @@ import {
   timeOfDay,
   seasonForMonth,
 } from '@phuot/shared';
-import type { DifficultyId, Inventory, PartId, SeasonId } from '@phuot/shared';
+import type { BikeOption, DifficultyId, Inventory, PartId, SeasonId } from '@phuot/shared';
 import { t } from '../i18n';
 import { setLocale, useLocale } from '../i18n/locale-store';
 import type { MessageKey } from '../i18n';
 import { useGameStore } from '../state/game-store';
 import { money } from '../hud/StopMenu';
 import { icons, PackTotals } from './Pack';
+import { startTrip } from './start-solo-trip';
+import { refuseTrip, showTitle, useTitleStore } from '../title/title-store';
 import { clearSave, loadSave } from '../lib/save-storage';
 import type { SimSession } from '../ride/sim-session';
 import { TandemRuntime, pairRentalShareVnd } from '../net/tandem-runtime';
@@ -62,7 +64,9 @@ function PrepFlow({ session }: { session: SimSession }) {
     wasPassportOpen.current = passportOpen;
   }, [passportOpen]);
   const locale = useLocale();
-  const [groupOpen, setGroupOpen] = useState(false);
+  // Phòng chờ mở từ màn mở đầu thì khi bấm quay lại phải về đúng màn đó.
+  const [fromTitle] = useState(() => useTitleStore.getState().entry === 'lobby');
+  const [groupOpen, setGroupOpen] = useState(fromTitle);
   const [roomStore] = useState(getRoomStore);
   const roomStatus = useSyncExternalStore(
     (notify) => roomStore?.subscribe(notify) ?? (() => {}),
@@ -81,11 +85,13 @@ function PrepFlow({ session }: { session: SimSession }) {
   const [step, setStep] = useState(0);
   const [difficulty, setDifficulty] = useState<DifficultyId>('phuot');
   const currentSeasonId = seasonForMonth(new Date().getMonth() + 1);
-  const [selectedSeasonId, setSelectedSeasonId] = useState<SeasonId>(() => currentSeasonId);
+  const [selectedSeasonId, setSelectedSeasonId] = useState<SeasonId>(
+    () => useTitleStore.getState().seasonId,
+  );
   // Nhóm dùng mùa phiên chơi đã nhận từ phòng, kể cả phòng cũ thiếu seasonId.
   const seasonId = session.group ? session.seasonId : selectedSeasonId;
   const weatherAvailable = seasonId === currentSeasonId;
-  const [bikeId, setBikeId] = useState('wave');
+  const [bikeId, setBikeId] = useState<BikeOption['id']>('wave');
   const tandem = getTandemStore();
   const pairSession = useSyncExternalStore(
     (notify) => tandem?.subscribe(notify) ?? (() => {}),
@@ -152,6 +158,8 @@ function PrepFlow({ session }: { session: SimSession }) {
   const [realWeather, setRealWeather] = useState(false);
   const chooseSeason = (id: SeasonId) => {
     setSelectedSeasonId(id);
+    // Quay lại màn mở đầu thì cảnh núi vẫn đúng mùa vừa chọn.
+    useTitleStore.setState({ seasonId: id });
     // Dự báo là của hôm nay nên không giữ lựa chọn khi chuyển sang mùa khác.
     if (id !== currentSeasonId) setRealWeather(false);
   };
@@ -213,9 +221,13 @@ function PrepFlow({ session }: { session: SimSession }) {
         s.session.setForecast(forecast, forecast ? 'used' : 'fallback');
         setLoading(false);
       }
-      s.session.startPrepared(result, { bikeId: bike.id, realWeather: useRealWeather, seasonId });
-      // Arrival is queued first; auth must never delay the ride or lose its first stamp.
-      void account.getState().ensureGuest();
+      startTrip(s.session, () => account.getState().ensureGuest(), {
+        result,
+        choice: { difficultyId: difficulty, bikeId: bike.id, inventory, maintain },
+        seasonId,
+        startClockMin: useTitleStore.getState().clockMin,
+        realWeather: useRealWeather,
+      });
     } else setReason(`prep.${result.reason}`);
   };
   return (
@@ -273,6 +285,10 @@ function PrepFlow({ session }: { session: SimSession }) {
               seasonId={selectedSeasonId}
               onSeasonChange={chooseSeason}
               onBack={() => {
+                if (fromTitle) {
+                  showTitle('invite');
+                  return;
+                }
                 setGroupOpen(false);
                 heading.current?.focus();
               }}
@@ -355,6 +371,7 @@ function PrepFlow({ session }: { session: SimSession }) {
                             className="poi-button prep-primary"
                             onClick={() => {
                               if (session.resume(save) === 'unavailable') {
+                                refuseTrip();
                                 setSave(null);
                                 setReason('prep.resumeUnavailable');
                               } else {

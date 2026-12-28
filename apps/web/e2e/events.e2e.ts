@@ -2,12 +2,14 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import type * as Content from '@phuot/content';
 import { vi } from '../src/i18n/vi';
+import { openPrep } from './open-prep';
 
 const world = (page: Page) => page.locator('[data-sim-money]');
 const value = async (page: Page, key: string) =>
   Number(await world(page).getAttribute(`data-sim-${key}`));
 async function ready(page: Page, query: string) {
-  await page.goto(`/${query}`);
+  if (query) await page.goto(`/${query}`);
+  else await openPrep(page);
   await expect(page.locator('[data-world-ready]')).toHaveAttribute('data-world-ready', 'true', {
     timeout: 30000,
   });

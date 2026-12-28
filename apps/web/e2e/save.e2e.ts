@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { timeOfDay } from '@phuot/shared';
 import { vi } from '../src/i18n/vi';
+import { enterPrep, openPrep } from './open-prep';
 
 const saveKey = 'phuot-chibi:save:v1';
 const button = (page: Page, key: keyof typeof vi) =>
@@ -15,7 +16,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('https://tiles.openfreemap.org/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   );
-  await page.goto('/');
+  await openPrep(page);
   await expect(page.locator('[data-world-ready]')).toHaveAttribute('data-world-ready', 'true', {
     timeout: 30_000,
   });
@@ -67,6 +68,7 @@ test('hidden tab saves a ride, reload offers focused resume and restores progres
     ride: { distM: before.km * 1000 },
   });
   await page.reload();
+  await enterPrep(page);
   const card = page.getByTestId('resume-card');
   await expect(card).toBeVisible();
   await expect(button(page, 'prep.resume')).toBeFocused();
@@ -97,6 +99,7 @@ test('new trip requires confirmation, cancel preserves the save, confirm clears 
 }) => {
   await startDefaultTrip(page);
   await page.reload();
+  await enterPrep(page);
   await expect(page.getByTestId('resume-card')).toBeVisible();
   await button(page, 'prep.newTrip').click();
   await expect(page.getByTestId('resume-card')).toContainText(vi['prep.eraseTrip']);
@@ -117,6 +120,7 @@ test('malformed save enters normal preparation and leaves the stored value intac
 }) => {
   await page.evaluate((key) => localStorage.setItem(key, '{broken'), saveKey);
   await page.reload();
+  await enterPrep(page);
   await expect(button(page, 'prep.next')).toBeVisible();
   await expect(page.getByTestId('resume-card')).toBeHidden();
   expect(await page.evaluate((key) => localStorage.getItem(key), saveKey)).toBe('{broken');

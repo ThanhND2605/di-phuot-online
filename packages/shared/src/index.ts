@@ -170,6 +170,8 @@ export type {
   FinalizePrepResult,
   UseItemResult,
 } from './prep/types.ts';
+export { parsePrepChoice, quickStart } from './prep/quick-start.ts';
+export type { PrepChoice, QuickStart, QuickStartInput } from './prep/quick-start.ts';
 export { EventDefsSchema, parseEventDefs, ForecastSchema, parseForecast } from './events/schema.ts';
 export type {
   Trigger,

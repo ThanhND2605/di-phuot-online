@@ -1,26 +1,56 @@
-import { CharacterGallery } from './prep/CharacterPreview';
+import { Component, lazy, Suspense, type ReactNode } from 'react';
+import { t } from './i18n';
 import { useLocale } from './i18n/locale-store';
-import { PrepScreen } from './prep/PrepScreen';
-import { PassportProvider, usePassport } from './passport/PassportProvider';
-import { World } from './world/World';
+import { TitleScreen } from './title/TitleScreen';
+import { useTitleStore } from './title/title-store';
+
+const Game = lazy(() => import('./Game'));
+const CharacterGallery = lazy(() =>
+  import('./prep/CharacterPreview').then((module) => ({ default: module.CharacterGallery })),
+);
 
 export default function App() {
   if (new URLSearchParams(window.location.search).get('characters') === '1')
-    return <CharacterGallery />;
+    return (
+      <Suspense>
+        <CharacterGallery />
+      </Suspense>
+    );
   return (
-    <PassportProvider>
-      <Game />
-    </PassportProvider>
+    <main className="relative h-full w-full bg-sky-100">
+      <TitleGate />
+      <LoadGuard>
+        <Suspense>
+          <Game />
+        </Suspense>
+      </LoadGuard>
+    </main>
   );
 }
 
-function Game() {
+function TitleGate() {
   useLocale();
-  const { sink } = usePassport();
-  return (
-    <main className="relative h-full w-full bg-sky-100">
-      <World passport={sink} />
-      <PrepScreen />
-    </main>
-  );
+  return useTitleStore((state) => state.open) ? <TitleScreen /> : null;
+}
+
+/** Game giờ là gói tải sau nên có thể rớt mạng giữa chừng; báo lỗi thay vì để màn hình trống. */
+class LoadGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch() {
+    // Nửa nặng đã bị gỡ: để nguyên hai cờ này thì màn mở đầu đứng im chờ một hộp không bao giờ mở.
+    useTitleStore.setState({ failed: true, attached: false, passportOpen: false });
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    // Màn mở đầu tự hiện lỗi và nút thử lại của nó.
+    if (useTitleStore.getState().open) return null;
+    return (
+      <p role="alert" className="absolute inset-0 m-auto h-fit w-fit rounded bg-white p-5">
+        {t('title.failed')}
+      </p>
+    );
+  }
 }

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { vi } from '../src/i18n/vi';
 import { en } from '../src/i18n/en';
+import { enterPrep, openPrep } from './open-prep';
 
 test('character choices persist, translate, and fit desktop and mobile', async ({ page }) => {
   test.setTimeout(180000);
@@ -10,7 +11,7 @@ test('character choices persist, translate, and fit desktop and mobile', async (
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   );
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/');
+  await openPrep(page);
   await expect(page.locator('[data-world-ready]')).toHaveAttribute('data-world-ready', 'true', {
     timeout: 60000,
   });
@@ -38,6 +39,7 @@ test('character choices persist, translate, and fit desktop and mobile', async (
     await group.getByRole('button', { name: vi[`character.color.${color}`], exact: true }).click();
   }
   await page.reload();
+  await enterPrep(page);
   await page.getByRole('button', { name: vi['character.title'], exact: true }).click();
   for (const key of ['female', 'hair.twin-buns', 'helmet.adventure'] as const) {
     await expect(

@@ -11,7 +11,8 @@ for (const scenario of [
     page.on('console', (message) => {
       if (message.type() === 'error') errors.push(message.text());
     });
-    await page.goto(`/?${scenario.query}&skipPrep=1&seed=1&weather=clear`);
+    // Test chỉ giữ ga, không bẻ lái: thiếu trợ lái thì máy chậm sẽ lao khỏi cua trước khi đủ 100 m.
+    await page.goto(`/?${scenario.query}&skipPrep=1&seed=1&weather=clear&difficulty=relaxed`);
     const world = page.locator('[data-ride-speed]');
     await expect(world).toHaveAttribute('data-world-ready', 'true', { timeout: 30_000 });
     const start = Number(await page.getByTestId('km').textContent());

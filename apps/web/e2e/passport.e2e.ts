@@ -1,6 +1,7 @@
 import { expect as playwrightExpect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { vi } from '../src/i18n/vi';
+import { enterPrep, openPrep as openCleanPrep } from './open-prep';
 
 const expect = playwrightExpect.configure({ timeout: 15_000 });
 // Keep software-rendered WebGL affordable while exercising the same visible UI.
@@ -23,8 +24,10 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-async function openPrep(page: Page, url = '/') {
-  await page.goto(url);
+async function openPrep(page: Page, url?: string) {
+  // Link có tham số chơi thử vào thẳng màn chuẩn bị, chỉ "/" sạch mới đi qua lối vào chung.
+  if (url) await page.goto(url);
+  else await openCleanPrep(page);
   await expect(page.locator('[data-world-ready]')).toHaveAttribute('data-world-ready', 'true', {
     timeout: 60_000,
   });
@@ -69,8 +72,10 @@ test('real departure stamp survives two reloads and confirmed new trip', async (
   await openPrep(page);
   await startTrip(page);
   await page.reload();
+  await enterPrep(page);
   await expectDepartureStamp(await openPassport(page));
   await page.reload();
+  await enterPrep(page);
   await expectDepartureStamp(await openPassport(page));
   await button(page, 'passport.close').click();
   await button(page, 'prep.newTrip').click();

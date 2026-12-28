@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { placeName } from '../src/i18n/place-name';
 import { vi } from '../src/i18n/vi';
 import { freezeClock } from './freeze-clock';
+import { enterPrep } from './open-prep';
 
 async function contentDetails(page: Page, action?: 'meal' | 'fuel' | 'rest') {
   return page.evaluate(async (action) => {
@@ -138,6 +139,7 @@ test('reloading during rescue resumes on the road without another fall', async (
   // Remove the debug trigger before reload, preserving the save and exercising pagehide.
   await page.evaluate(() => history.replaceState(null, '', '/'));
   await page.reload();
+  await enterPrep(page);
   await expect(page.getByTestId('resume-card')).toBeVisible();
   const resume = page.getByRole('button', { name: vi['prep.resume'], exact: true });
   await expect(resume).toBeFocused();

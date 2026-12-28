@@ -2,6 +2,7 @@ import { expect, test, type Page, type Locator } from '@playwright/test';
 import { vi } from '../src/i18n/vi';
 import { t } from '../src/i18n';
 import { quests, haGiangRoute } from '@phuot/content';
+import { enterPrep, openPrep } from './open-prep';
 
 const letter = quests.find((q) => q.id === 'thu-len-cao-nguyen')!;
 const photo = quests.find((q) => q.id === 'nui-doi-cho-ba')!;
@@ -108,7 +109,7 @@ for (const mobile of [false, true])
     await page.route('https://tiles.openfreemap.org/**', (route) =>
       route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
     );
-    await page.goto('/');
+    await openPrep(page);
     await expect(page.locator('[data-world-ready]')).toHaveAttribute('data-world-ready', 'true', {
       timeout: 60_000,
     });
@@ -183,6 +184,7 @@ for (const mobile of [false, true])
     }
     await page.keyboard.press('Escape');
     await page.reload();
+    await enterPrep(page);
     await btn(page, 'prep.resume').click();
     await expect(page.locator('.prep-screen')).toBeHidden();
     await page.keyboard.press('KeyJ');

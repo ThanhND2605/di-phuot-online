@@ -10,6 +10,7 @@ import {
 import { SAVE_KEY } from '../src/lib/save-storage';
 import networkJson from '../../../packages/content/networks/ha-giang.json' with { type: 'json' };
 import { vi } from '../src/i18n/vi';
+import { enterPrep, openPrep } from './open-prep';
 
 const network = parseRoadNetwork(networkJson);
 const value = async (world: Locator, key: string) =>
@@ -171,7 +172,7 @@ test('a sharp turn at the QL34 junction joins Ha Giang City road westbound', asy
 test('a rider back on the main road after the loop finishes in Ha Giang City', async ({ page }) => {
   test.setTimeout(90_000);
   const errors = await observeRide(page);
-  await page.goto('/');
+  await openPrep(page);
   const world = page.locator('[data-world-ready]');
   await expect(world).toHaveAttribute('data-world-ready', 'true', { timeout: 30_000 });
   const prepButton = (key: 'prep.next' | 'prep.start') =>
@@ -203,6 +204,7 @@ test('a rider back on the main road after the loop finishes in Ha Giang City', a
     save,
   });
   await page.reload();
+  await enterPrep(page);
   await expect(world).toHaveAttribute('data-world-ready', 'true', { timeout: 30_000 });
   await expect(page.getByTestId('resume-card')).toBeVisible();
   await page.getByRole('button', { name: vi['prep.resume'], exact: true }).click();

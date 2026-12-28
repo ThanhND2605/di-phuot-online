@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { vi } from '../src/i18n/vi';
+import { openPrep } from './open-prep';
 
 for (const viewport of [
   { width: 844, height: 390 },
@@ -13,7 +14,7 @@ for (const viewport of [
       await page.route('https://tiles.openfreemap.org/**', (route) =>
         route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
       );
-      await page.goto('/');
+      await openPrep(page);
       await expect(page.locator('[data-world-ready]')).toHaveAttribute('data-world-ready', 'true', {
         timeout: 60_000,
       });

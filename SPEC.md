@@ -367,10 +367,11 @@ Người dùng thấy giao diện đổi rõ từ GĐ 2, và mọi màn cũ đư
 
 **GĐ 2: Mở game là thấy núi**
 
-- [ ] 2.1 Gom đường vào game của khoảng 30 file test e2e vào một hàm chung, làm trên màn chuẩn bị hiện tại và test vẫn xanh. Nhờ vậy khi có màn mở đầu chỉ sửa một chỗ. Không bớt phép kiểm tra nào.
-- [ ] 2.2 Cảnh Hà Giang vẽ bằng SVG: 6 mùa đổi màu thung lũng, thanh giờ đổi màu trời. Cảnh nhẹ nên hiện trước khi phần 3D tải xong.
-- [ ] 2.3 (test trước) Luật "đi ngay": xe, đồ và độ khó chọn sẵn, đủ tiền, đủ chỗ trong balo; người đã chơi thì lấy lựa chọn lần trước.
-- [ ] 2.4 Màn mở đầu: Lên đường, Rủ bạn đi cùng, Hộ chiếu của tôi, chọn mùa, chọn giờ. Có chuyến dở thì nút lớn là "Đi tiếp". Thêm lối nhỏ "Chuẩn bị kỹ".
+- [x] 2.1 Gom đường vào game của khoảng 30 file test e2e vào một hàm chung, làm trên màn chuẩn bị hiện tại và test vẫn xanh. Nhờ vậy khi có màn mở đầu chỉ sửa một chỗ. Không bớt phép kiểm tra nào.
+- [x] 2.2 Cảnh Hà Giang vẽ bằng SVG: 6 mùa đổi màu thung lũng, thanh giờ đổi màu trời. Cảnh nhẹ nên hiện trước khi phần 3D tải xong.
+- [x] 2.3 (test trước) Luật "đi ngay": xe, đồ và độ khó chọn sẵn, đủ tiền, đủ chỗ trong balo; người đã chơi thì lấy lựa chọn lần trước.
+- [x] 2.4 Màn mở đầu: Lên đường, Rủ bạn đi cùng, Hộ chiếu của tôi, chọn mùa, chọn giờ. Có chuyến dở thì nút lớn là "Đi tiếp". Thêm lối nhỏ "Chuẩn bị kỹ".
+- *Ghi chú 2.1–2.4 (2026-12-28, nhánh `feat/t39-title`, chờ người dùng chơi thử theo `docs/playtest-t39-2.md`):* làm trước GĐ 0 và GĐ 1 theo yêu cầu, chỉ lấy phần nền mà màn này cần (`styles/tokens.css`, `ui/Button`, `ui/BrocadeStrip`). Lần đầu bấm "Lên đường" là đi mức Thư giãn với Wave 110, mặc định 7:00. Thêm so với bản vẽ: nút VI/EN, lối "Chuẩn bị kỹ", dòng độ khó và xe sẽ dùng, quầng chàm mờ sau chữ để dễ đọc lúc bình minh. Phần 3D tải sau màn mở đầu.
 - [ ] 2.5 Màn chuẩn bị 4 bước và chọn nhân vật đổi sang giao diện mới, mở từ "Chuẩn bị kỹ".
 - *Xong khi:* từ lúc mở trang tới lúc xe lăn bánh chỉ cần một lần bấm; đổi mùa thì cả màn mở đầu và thế giới 3D cùng mùa; chuyến đang dở không bị mất.
 
@@ -426,7 +427,7 @@ Người dùng thấy giao diện đổi rõ từ GĐ 2, và mọi màn cũ đư
 **GĐ 8: Dừng xe là gặp người**
 
 - [x] 8.1 Chỗ đứng và dáng của 12 người nhờ việc, khai báo trong `packages/content`.
-- [x] 8.2 Dựng 12 người ở điểm dừng bằng khung nhân vật đang có. Trang phục theo nghề và tuổi, còn chờ người dùng duyệt (mục 11.5).
+- [x] 8.2 Dựng 12 người ở điểm dừng bằng khung nhân vật đang có. Trang phục theo nghề và tuổi, người dùng duyệt ngày 2026-12-28.
 - [ ] 8.3 Máy quay hạ ngang tầm mắt; người nói từng câu trong bong bóng; chọn nhận hoặc để lúc khác. Bấm nhanh để bỏ qua.
 - [ ] 8.4 Đưa đồ tận tay khi nhận và khi giao. Các việc khác của điểm dừng thành một hàng nút phía dưới.
 - *Xong khi:* cả 12 nhiệm vụ nhận và trả được qua người; luật và phần thưởng của T34 không đổi.
@@ -478,7 +479,7 @@ Người dùng duyệt vòng 1 của bản demo và bảo đưa vào game ngày 
 - [x] Người lái, người ngồi sau, xe số; người trong hoạt cảnh; 8 màu áo đậm hơn.
 - [x] Người đi đường, đàn dê, trâu, chó, gà; 12 người giao nhiệm vụ đứng ở điểm dừng.
 - [x] Nhà, cây, ruộng, hoa, công trình ở điểm dừng và địa danh.
-- [x] Xe máy ngược chiều, xe tải, xe khách; Exciter 150 và XR150 có hình riêng.
+- [x] Xe máy ngược chiều, xe tải, xe khách; Exciter 150 và XR150 có hình riêng, người dùng duyệt ngày 2026-12-28.
 - [x] Chuyến mới xuất phát ở làn bên phải (cách tim đường 1,6 m) thay vì giữa đường. Bản lưu cũ giữ nguyên chỗ đã lưu.
 - [x] Cảnh của hai trò lùa dê và chèo thuyền.
 - [ ] Người dùng chơi thử theo [checklist](docs/playtest-t39-3d.md).
@@ -515,5 +516,5 @@ Chưa cần trả lời ngay. Mỗi câu chỉ chặn giai đoạn của nó; c�
 | 3 | Trên điện thoại ở độ khó Phượt thủ có hỗ trợ ôm cua nhẹ không? Đề xuất **có**, còn "Thật" thì không | [ ] |
 | 7 | Vào giữa chuyến được đi xe riêng không? Đề xuất **chưa**, đợt này chỉ ngồi sau | [ ] |
 | 7 | Duyệt ảnh xem trước của link | [ ] |
-| 8 | Duyệt trang phục 12 người. Đề xuất vẽ theo nghề và tuổi, không suy ra dân tộc từ tên | [ ] |
+| 8 | Duyệt trang phục 12 người. Đề xuất vẽ theo nghề và tuổi, không suy ra dân tộc từ tên | [x] |
 | 9 | Chờ nắng khi đi nhóm? Đồng hồ mỗi người chạy riêng, nên đề xuất **chỉ khi đi một mình** ở đợt đầu | [ ] |

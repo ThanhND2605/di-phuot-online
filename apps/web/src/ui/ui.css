@@ -1,0 +1,79 @@
+.ui-button {
+  --ui-ring: 0 0 transparent;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 16px;
+  box-shadow: var(--ui-ring);
+  font: 800 17px/1.2 var(--ui-font-body);
+  cursor: pointer;
+  transition:
+    transform 0.14s ease,
+    box-shadow 0.14s ease,
+    background 0.14s ease;
+}
+/* Nét kem kẹp giữa hai nét chàm: một màu thì chìm mất trên trời sáng hoặc trên nền chàm. */
+.ui-button:focus-visible {
+  --ui-ring: 0 0 0 8px var(--ui-indigo);
+  outline: 3px solid var(--ui-cream);
+  outline-offset: 3px;
+}
+.ui-button:disabled {
+  cursor: default;
+}
+.ui-button-solid {
+  background: var(--ui-indigo);
+  color: var(--ui-cream);
+}
+.ui-button-solid:hover:not(:disabled) {
+  background: #2b3a75;
+}
+.ui-button-solid:active:not(:disabled) {
+  transform: translateY(2px);
+}
+.ui-button-solid:disabled {
+  background: #4a5480;
+  color: var(--ui-muted-on-indigo);
+}
+.ui-button-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 72px;
+  padding: 0 34px 0 30px;
+  border-radius: 22px;
+  background: var(--ui-saffron);
+  /* Bóng đặc làm nút trông dày; khi bấm nút lún xuống đúng phần bóng đó. */
+  box-shadow:
+    var(--ui-ring),
+    0 7px 0 var(--ui-saffron-shade),
+    0 16px 30px rgb(20 27 64 / 30%);
+  color: var(--ui-indigo);
+  font: 800 31px/1 var(--ui-font-display);
+}
+.ui-button-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+.ui-button-primary:active:not(:disabled) {
+  transform: translateY(5px);
+  box-shadow:
+    var(--ui-ring),
+    0 2px 0 var(--ui-saffron-shade);
+}
+.ui-button-primary:disabled {
+  --ui-saffron-shade: #343d66;
+  background: #4a5480;
+  color: var(--ui-muted-on-indigo);
+}
+.ui-brocade {
+  flex: none;
+  height: 18px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='18'%3E%3Cpath d='M0 0h44v18H0z' fill='%23D8447A'/%3E%3Cpath d='M22 1l12 8-12 8-12-8z' fill='%23FFC53D'/%3E%3Cpath d='M22 5l6 4-6 4-6-4z' fill='%231F2B5B'/%3E%3Cpath d='M0 2l8 7-8 7zM44 2l-8 7 8 7z' fill='%23FFF6E3'/%3E%3Cpath d='M0 5.5l4 3.5-4 3.5zM44 5.5l-4 3.5 4 3.5z' fill='%232F9C8A'/%3E%3C/svg%3E")
+    repeat-x;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-button {
+    transition: none;
+  }
+}

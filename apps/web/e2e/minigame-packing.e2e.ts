@@ -3,6 +3,7 @@ import { haGiangRoute } from '@phuot/content';
 import { PACKING_BONUS_VND } from '@phuot/shared';
 import { vi } from '../src/i18n/vi';
 import { freezeClock } from './freeze-clock';
+import { enterPrep, openPrep } from './open-prep';
 
 const storePath = '/src/state/game-store.ts';
 const stopOf = (id: string) => haGiangRoute.stops.find((stop) => stop.id === id)!;
@@ -35,7 +36,7 @@ const worldReady = (page: Page) =>
   });
 
 async function startTrip(page: Page) {
-  await page.goto('/');
+  await openPrep(page);
   await worldReady(page);
   for (let step = 0; step < 3; step++)
     await page.getByRole('button', { name: `${vi['prep.next']} →`, exact: true }).click();
@@ -181,6 +182,7 @@ test('desktop: neat packing earns the bonus, pays nothing now and survives a rel
   await page.keyboard.press('Escape');
 
   await page.reload();
+  await enterPrep(page);
   await page.getByRole('button', { name: vi['prep.resume'], exact: true }).click();
   await expect(page.locator('.prep-screen')).toBeHidden();
   await worldReady(page);

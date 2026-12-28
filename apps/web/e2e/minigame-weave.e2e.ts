@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { haGiangRoute, WEAVE_KEEPSAKE_ID, WEAVE_PLACE_ID } from '@phuot/content';
 import { vi } from '../src/i18n/vi';
 import { freezeClock } from './freeze-clock';
+import { enterPrep, openPrep } from './open-prep';
 
 const storePath = '/src/state/game-store.ts';
 const place = haGiangRoute.stops.find((stop) => stop.id === WEAVE_PLACE_ID)!;
@@ -36,7 +37,7 @@ const worldReady = (page: Page) =>
 
 /** A normal persisted trip: debug queries would disable the keepsake cabinet. */
 async function openQuanBaMenu(page: Page) {
-  await page.goto('/');
+  await openPrep(page);
   await worldReady(page);
   for (let step = 0; step < 3; step++)
     await page.getByRole('button', { name: `${vi['prep.next']} →`, exact: true }).click();
@@ -156,6 +157,7 @@ test('desktop: repeat the patterns, earn the scarf once and keep it after reload
   await page.screenshot({ path: 'screenshots/t38-mg8-desktop-cabinet.png' });
 
   await page.reload();
+  await enterPrep(page);
   await page.getByRole('button', { name: vi['prep.resume'], exact: true }).click();
   await expect(page.locator('.prep-screen')).toBeHidden();
   await worldReady(page);
@@ -208,6 +210,7 @@ test.describe('touch', () => {
     // Skipping does not save by itself; reloading writes a fresh save to inspect.
     await page.clock.resume();
     await page.reload();
+    await enterPrep(page);
     await expect(page.getByRole('button', { name: vi['prep.resume'], exact: true })).toBeVisible();
     const after = await stored(page);
     expect(after.distM).toBeCloseTo(place.distM, 0);

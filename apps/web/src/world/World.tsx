@@ -96,6 +96,7 @@ import { WorldAudio } from '../audio/world-audio';
 import { buildSoundScene } from '../audio/sound-scene';
 import { passportSoundSink } from '../audio/passport-sound';
 import { usePassport } from '../passport/PassportProvider';
+import { useTitleStore } from '../title/title-store';
 
 const RIDER_ROAD_LIFT_M = 0.15;
 
@@ -1685,9 +1686,17 @@ export function World({ passport }: { passport?: PassportSink }) {
       active = false;
     };
   }, []);
+  const titleOpen = useTitleStore((state) => state.open);
+  useEffect(() => {
+    // Màn mở đầu nằm ngoài World nhưng phải biết khi nào đường đã sẵn sàng hay tải hỏng.
+    useTitleStore.setState({ worldReady: stats.ready && !stats.failed, failed: stats.failed });
+  }, [stats.ready, stats.failed]);
   return (
     <div
       className="h-full w-full"
+      // Che bằng màn mở đầu chứ không gỡ ra: canvas phải vẽ để kịp nhận biết máy yếu.
+      inert={titleOpen}
+      aria-hidden={titleOpen || undefined}
       data-friends={stats.friends}
       data-friend-km={stats.friendKm}
       data-friend-activities={stats.friendActivities}

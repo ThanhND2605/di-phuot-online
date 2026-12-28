@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { vi } from '../src/i18n/vi';
 import type * as Content from '@phuot/content';
+import { openPrep } from './open-prep';
 const next = (page: Page) => page.getByRole('button', { name: vi['prep.next'] }).click();
 const add = (page: Page, id: string) =>
   page.getByTestId(`item-${id}`).getByRole('button', { name: /^Thêm/ }).click();
@@ -9,7 +10,7 @@ async function start(page: Page) {
   await page.route('https://tiles.openfreemap.org/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   );
-  await page.goto('/');
+  await openPrep(page);
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.locator('[data-world-ready]')).toHaveAttribute('data-world-ready', 'true', {
     timeout: 30000,

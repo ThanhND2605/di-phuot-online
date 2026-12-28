@@ -4,6 +4,7 @@ import { AUTOPILOT_STOP_WINDOW_M } from '@phuot/shared';
 import { vi } from '../src/i18n/vi';
 import { en } from '../src/i18n/en';
 import { placeName } from '../src/i18n/place-name';
+import { openPrep } from './open-prep';
 
 const km = async (world: Locator) => Number(await world.getAttribute('data-ride-km'));
 
@@ -75,7 +76,7 @@ test('autopilot stops at a landmark and L continues beyond it', async ({ page })
 for (const locale of ['vi', 'en'] as const) {
   test(`Real difficulty refuses autopilot (${locale})`, async ({ page }) => {
     if (locale === 'en') {
-      await page.goto('/');
+      await openPrep(page);
       await page.getByRole('button', { name: vi['locale.enLabel'], exact: true }).click();
     }
     const world = await start(page, 'km=0&difficulty=real');

@@ -13,6 +13,7 @@ import {
   watchErrors,
   worldReady,
 } from './rhythm-helpers';
+import { enterPrep } from './open-prep';
 
 const placeId = SHUTTLECOCK_PLACE_IDS[0]!;
 const playName = new RegExp(vi['minigame.shuttlecock.play']);
@@ -54,6 +55,7 @@ test('peach-blossom season: a won round earns the title, kept after reload', asy
 
   await page.clock.resume();
   await page.reload();
+  await enterPrep(page);
   await page.getByRole('button', { name: vi['prep.resume'], exact: true }).click();
   await expect(page.locator('.prep-screen')).toBeHidden();
   await worldReady(page);
