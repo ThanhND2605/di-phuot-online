@@ -1,0 +1,100 @@
+.hud-alerts {
+  position: absolute;
+  top: 32px;
+  left: 240px;
+  right: 250px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  gap: 8px;
+}
+.hud-autopilot {
+  display: block;
+  color: #476747;
+  font-weight: 800;
+}
+.hud-toast {
+  max-width: 360px;
+  border: 2px solid #c87957;
+  border-radius: 18px;
+  background: #fff0db;
+  padding: 12px 18px;
+  box-shadow: 0 4px 12px #65482c20;
+  font-size: 14px;
+  font-weight: 800;
+}
+.hud-toast > span {
+  color: #a14828;
+}
+/* What was hit and the crash tier are separate sentences; stack them. */
+.hud-crash > span {
+  display: block;
+}
+.hud-footer {
+  position: absolute;
+  bottom: 10px;
+  left: 24px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+}
+.hud-footer > * {
+  background: #fff9ebdc;
+  border-radius: 8px;
+  padding: 3px 7px;
+}
+.hud-credits {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hud-credits .hud-credits-toggle {
+  pointer-events: auto;
+  padding: 2px 6px;
+  font-size: inherit;
+}
+.hud-credits-popover {
+  position: fixed;
+  inset: auto auto 44px 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 14px 18px;
+  width: min(340px, calc(100vw - 24px));
+  max-height: calc(100dvh - 88px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.6;
+  pointer-events: auto;
+}
+.hud-credits-popover p {
+  margin: 8px 0 0;
+}
+.hud-credits a {
+  color: #8d472d;
+  text-decoration: underline;
+}
+.hud-debug {
+  font-size: 10px;
+  color: #62584e;
+}
+.hud-world-status {
+  position: absolute;
+  top: 48%;
+  width: 100%;
+  text-align: center;
+  font-weight: 800;
+  text-shadow: 0 1px 4px white;
+}
+.hud-vision {
+  position: absolute;
+  inset: 0;
+  background: #6b58733b;
+  mask-image: radial-gradient(ellipse, transparent 38%, black 100%);
+}

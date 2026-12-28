@@ -1,0 +1,82 @@
+/* Keep both entry buttons together; countdown never intercepts pose or camera input. */
+.group-photo-entry {
+  position: absolute;
+  top: 238px;
+  right: 24px;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  max-width: calc(100vw - 48px);
+  flex-wrap: wrap;
+}
+.group-photo-entry p {
+  margin: 0;
+  font-size: 13px;
+}
+.photo-option-row:has(.photo-pose-hint) {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.photo-option-row:has(.photo-pose-hint) .photo-chips {
+  flex: 1;
+  min-width: 0;
+}
+.photo-pose-hint {
+  flex-basis: 100%;
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+.photo-chips button:disabled,
+.group-photo-entry button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.hud:has(.hud-clock [role='status']) .group-photo-entry {
+  top: 288px;
+}
+.group-photo-entry.group-photo-in-mode {
+  top: 110px;
+}
+.group-photo-countdown {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  color: #fff9e9;
+  text-shadow: 0 3px 12px #593c2c;
+  pointer-events: none;
+}
+.group-photo-countdown strong {
+  font-size: clamp(80px, 15vw, 150px);
+  line-height: 1;
+}
+.group-photo-countdown span {
+  font-size: 24px;
+  font-weight: 700;
+}
+.group-photo-notice {
+  position: absolute;
+  top: 28%;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(90vw, 460px);
+  padding: 14px 20px;
+  text-align: center;
+}
+@media (max-width: 600px) {
+  .group-photo-entry {
+    right: 12px;
+    top: 226px;
+    font-size: 12px;
+  }
+  .hud:has(.hud-clock [role='status']) .group-photo-entry {
+    top: 271px;
+  }
+  .group-photo-entry.group-photo-in-mode {
+    top: 110px;
+  }
+}
