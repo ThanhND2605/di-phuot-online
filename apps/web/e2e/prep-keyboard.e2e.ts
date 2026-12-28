@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { vi } from '../src/i18n/vi';
+import { openPrep } from './open-prep';
 
 test('preparation hides ride HUD, then backpack traps focus and water works by keyboard', async ({
   page,
@@ -8,7 +9,7 @@ test('preparation hides ride HUD, then backpack traps focus and water works by k
   await page.route('https://tiles.openfreemap.org/**', (route) =>
     route.fulfill({ json: { version: 8, sources: {}, layers: [] } }),
   );
-  await page.goto('/');
+  await openPrep(page);
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.locator('[data-world-ready]')).toHaveAttribute('data-world-ready', 'true', {
     timeout: 30000,

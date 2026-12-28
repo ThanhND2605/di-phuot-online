@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import type * as Content from '@phuot/content';
 import { en } from '../src/i18n/en';
 import { vi } from '../src/i18n/vi';
+import { openPrep } from './open-prep';
 
 const contentPath = `/@fs${decodeURIComponent(new URL('../../../packages/content/src/index.ts', import.meta.url).pathname)}`;
 const world = (page: Page) => page.locator('[data-world-ready]');
@@ -85,7 +86,7 @@ test('English preparation, stop menu and live sign locale persist back to Vietna
 
 test('English upcoming HUD prefixes a real named food POI with Restaurant', async ({ page }) => {
   test.setTimeout(150_000);
-  await page.goto('/');
+  await openPrep(page);
   await ready(page);
   await page.getByRole('button', { name: vi['locale.enLabel'], exact: true }).click();
   const poi = await page.evaluate(async (path) => {

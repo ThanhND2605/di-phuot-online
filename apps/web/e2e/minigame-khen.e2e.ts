@@ -13,6 +13,7 @@ import {
   watchErrors,
   worldReady,
 } from './rhythm-helpers';
+import { enterPrep } from './open-prep';
 
 const playName = new RegExp(vi['minigame.khen.play']);
 const storePath = '/src/state/game-store.ts';
@@ -96,6 +97,7 @@ test('desktop: a won round at Đồng Văn gives +10 stamina and the keepsake, k
   );
 
   await page.reload();
+  await enterPrep(page);
   await page.getByRole('button', { name: vi['prep.resume'], exact: true }).click();
   await expect(page.locator('.prep-screen')).toBeHidden();
   await worldReady(page);

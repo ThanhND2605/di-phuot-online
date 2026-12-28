@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import type { SeasonId } from '@phuot/shared';
 import { vi } from '../src/i18n/vi';
+import { openPrep } from './open-prep';
 
 const season = (page: Page, id: SeasonId) => page.locator(`input[name="season"][value="${id}"]`);
 const next = (page: Page) => page.getByRole('button', { name: vi['prep.next'] }).click();
@@ -25,7 +26,7 @@ test('December defaults to mustard flowers and season cards fit desktop and mobi
 }) => {
   await mkdir('screenshots', { recursive: true });
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/');
+  await openPrep(page);
   await expect(season(page, 'hoa-cai')).toBeChecked();
   await expect(page.getByRole('radio')).toHaveCount(6);
   await page.locator('.season-picker').scrollIntoViewIfNeeded();
@@ -51,7 +52,7 @@ test('December defaults to mustard flowers and season cards fit desktop and mobi
 test('another season disables and clears real weather and is persisted in the solo save', async ({
   page,
 }) => {
-  await page.goto('/');
+  await openPrep(page);
   await receipt(page);
   const weather = page.getByRole('checkbox', { name: vi['weather.toggle'] });
   await expect(weather).toBeEnabled();

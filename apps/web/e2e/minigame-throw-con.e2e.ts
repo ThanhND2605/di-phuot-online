@@ -3,6 +3,7 @@ import { haGiangNetwork, THROW_CON_KEEPSAKE_ID, THROW_CON_PLACE_ID } from '@phuo
 import type { SeasonId } from '@phuot/shared';
 import { vi } from '../src/i18n/vi';
 import { freezeClock } from './freeze-clock';
+import { enterPrep, openPrep } from './open-prep';
 
 const storePath = '/src/state/game-store.ts';
 // Du Già lies on the loop, so the pose needs the segment as well as the distance.
@@ -38,7 +39,7 @@ const worldReady = (page: Page) =>
 
 /** A normal persisted trip: debug queries would disable the keepsake cabinet. */
 async function openDuGiaMenu(page: Page, season?: SeasonId) {
-  await page.goto('/');
+  await openPrep(page);
   await worldReady(page);
   if (season) await page.locator(`input[name="season"][value="${season}"]`).check();
   for (let step = 0; step < 3; step++)
@@ -169,6 +170,7 @@ test('desktop: three centred throws earn the ball once and keep it after reload'
   await page.screenshot({ path: 'screenshots/t38-mg7-desktop-cabinet.png' });
 
   await page.reload();
+  await enterPrep(page);
   await page.getByRole('button', { name: vi['prep.resume'], exact: true }).click();
   await expect(page.locator('.prep-screen')).toBeHidden();
   await worldReady(page);
@@ -225,6 +227,7 @@ test.describe('touch', () => {
 
     await page.clock.resume();
     await page.reload();
+    await enterPrep(page);
     await expect(page.getByRole('button', { name: vi['prep.resume'], exact: true })).toBeVisible();
     const after = await stored(page);
     expect(after.claims).toBe(0);
