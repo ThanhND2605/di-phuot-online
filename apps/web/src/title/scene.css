@@ -1,0 +1,171 @@
+/* Khung vẽ là 1280 × 616 của bản đã duyệt. Tranh luôn vừa bề ngang và bám cạnh dưới;
+   overflow visible để phần trời vẽ thêm phía trên lộ ra khi khung cao hơn bản vẽ. */
+.title-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+}
+.title-scene > svg {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  aspect-ratio: 1280 / 616;
+  overflow: visible;
+  font-family: 'Nunito', sans-serif;
+  --ts-arc: 1;
+}
+
+.ts-sun {
+  transform: translate(var(--ts-sun-x), calc(424px - (424px - var(--ts-sun-y)) * var(--ts-arc)));
+}
+.ts-moon {
+  transform: translate(var(--ts-moon-x), calc(424px - (424px - var(--ts-moon-y)) * var(--ts-arc)));
+}
+
+@keyframes ts-drift {
+  from {
+    transform: translateX(-14px);
+  }
+  to {
+    transform: translateX(22px);
+  }
+}
+@keyframes ts-wave {
+  from {
+    transform: skewY(-5deg) scaleX(1);
+  }
+  to {
+    transform: skewY(6deg) scaleX(0.94);
+  }
+}
+.ts-m1 {
+  animation: ts-drift 26s ease-in-out infinite alternate;
+}
+.ts-m2 {
+  animation: ts-drift 19s ease-in-out infinite alternate-reverse;
+}
+.ts-m3 {
+  animation: ts-drift 23s ease-in-out infinite alternate;
+}
+.ts-flag,
+.ts-scarf {
+  animation: ts-wave 0.9s ease-in-out infinite alternate;
+}
+.ts-flag {
+  transform-origin: -56px -196px;
+}
+.ts-scarf {
+  transform-origin: -18px -142px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ts-m1,
+  .ts-m2,
+  .ts-m3,
+  .ts-flag,
+  .ts-scarf {
+    animation: none;
+  }
+}
+
+/* Khung cao hơn bản vẽ: kéo dài dải màu trời lên trên, nếu không sẽ thấy một mảng phẳng ở đỉnh. */
+.ts-dome {
+  transform-origin: 0 470px;
+}
+@container (max-aspect-ratio: 205 / 100) {
+  .ts-dome {
+    transform: scaleY(1.12);
+  }
+}
+@container (max-aspect-ratio: 180 / 100) {
+  .ts-dome {
+    transform: scaleY(1.5);
+  }
+}
+@container (max-aspect-ratio: 130 / 100) {
+  .ts-dome {
+    transform: scaleY(2.2);
+  }
+}
+
+/* Khung rộng mà thấp cắt mất phần trời phía trên, nên vòng cung mặt trời, mặt trăng phải hạ xuống. */
+@container (min-aspect-ratio: 210 / 100) {
+  .title-scene > svg {
+    --ts-arc: 0.85;
+  }
+}
+@container (min-aspect-ratio: 240 / 100) {
+  .title-scene > svg {
+    --ts-arc: 0.55;
+  }
+}
+@container (min-aspect-ratio: 300 / 100) {
+  .title-scene > svg {
+    --ts-arc: 0.2;
+  }
+}
+
+/* Khung đứng: phóng lên cho 560 đơn vị vừa bề ngang rồi dời từng nhóm vào đó. Cắt thẳng tranh
+   ngang sẽ mất ruộng hoặc mất xe, mà ruộng là thứ người chơi nhìn để chọn mùa. */
+@container (max-aspect-ratio: 1 / 1) {
+  .title-scene > svg {
+    width: calc(100% * 1280 / 560);
+  }
+  .ts-dome {
+    transform: translateY(-90px) scaleY(1.5);
+  }
+  /* Khoảng trời giữa nút bấm và dãy núi rất hẹp, nên mặt trời, mặt trăng kể giờ bằng bề ngang
+     là chính; lên cao như bản ngang thì trưa và khuya sẽ nấp sau nút. */
+  .ts-sun {
+    transform: translate(
+      calc(160px + (var(--ts-sun-x) - 612px) * 0.42),
+      calc(285px + var(--ts-sun-y) * 0.08)
+    );
+  }
+  .ts-moon {
+    transform: translate(
+      calc(110px + (var(--ts-moon-x) - 640px) * 0.4),
+      calc(275px + var(--ts-moon-y) * 0.11)
+    );
+  }
+  .ts-far {
+    transform: translate(-450px, -90px);
+  }
+  .ts-river {
+    transform: translate(-10px, -68px);
+  }
+  .ts-cliff {
+    transform: translateX(-735px);
+  }
+  .ts-hill {
+    transform-origin: 0 556px;
+    transform: translateX(-150px) scale(1.4);
+  }
+  .ts-rider {
+    transform: translateX(-712px);
+  }
+  .ts-stone {
+    transform: translateX(-655px);
+  }
+
+  /* Giữa xe và cột cây số chỉ đủ chỗ cho một nhà và một cây hoa. */
+  .ts-house {
+    display: none;
+  }
+  .ts-house-up,
+  .ts-trees {
+    transform-origin: 445px 511px;
+    transform: translate(-65px, -13px) scale(0.85);
+  }
+  .ts-trees {
+    transform: translate(-55px, -13px) scale(0.85);
+  }
+  .ts-tree-lone {
+    transform: translate(-125px, -6px);
+  }
+  .ts-blossom {
+    transform-origin: 345px 520px;
+    transform: translate(-27px, 10px) scale(0.85);
+  }
+}
