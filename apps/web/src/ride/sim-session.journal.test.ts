@@ -24,6 +24,8 @@ import type {
   TripJournal,
 } from '@phuot/shared';
 import { useGameStore } from '../state/game-store';
+import { loadTrips } from '../journal/store';
+import { clearSave } from '../lib/save-storage';
 import { SimSession } from './sim-session';
 
 // Acceptance tests for T39 6.1 and 6.2, written before the code.
@@ -203,6 +205,15 @@ describe('what is written down on the way', () => {
     });
   });
 
+  it('fills the road a passenger was driven over with their own map open', () => {
+    const { session, rideTo, journal, from } = setup();
+    vi.spyOn(session, 'tandemRole', 'get').mockReturnValue('passenger');
+    rideTo(500);
+    from(7000);
+    rideTo(7100);
+    expect(journal()!.legs).toEqual([{ segmentId: 'test-route', fromM: 0, toM: 7100 }]);
+  });
+
   it('counts the driver falling for the passenger too, and only for a passenger', () => {
     const { session, rideTo, journal } = setup();
     rideTo(100);
@@ -225,7 +236,12 @@ describe('putting a finished trip away', () => {
     expect(archived.length).toBeGreaterThan(0);
     expect(new Set(archived.map((trip) => trip.tripId))).toEqual(new Set([session.tripId]));
     const trip = archived.at(-1)!;
-    expect(trip).toMatchObject({ group: false, endedByCliff: false, bikeId: 'wave' });
+    expect(trip).toMatchObject({
+      group: false,
+      endedByCliff: false,
+      stranded: false,
+      bikeId: 'wave',
+    });
     expect(trip.stats).toEqual(saved.at(-1)!.stats);
     expect(trip.stats.journal!.legs).toHaveLength(1);
     expect(trip.stats.finished).toBe(true);
@@ -275,6 +291,42 @@ describe('putting a finished trip away', () => {
     expect(session.finished).toBe(true);
     expect(session.saveFailed).toBe(false);
     expect(saved.at(-1)!.stats.finished).toBe(true);
+  });
+
+  it('really reaches the device in the game itself, once per trip', () => {
+    const data = new Map<string, string>();
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (key: string) => data.get(key) ?? null,
+        setItem: (key: string, value: string) => void data.set(key, value),
+        removeItem: (key: string) => void data.delete(key),
+      },
+    });
+    // No storage given: this is how the world builds its session.
+    const session = new SimSession(
+      defaultMotorbike,
+      difficulties,
+      new URLSearchParams(),
+      { distM: 0, lateralM: 0, speedMps: 0, leanRad: 0 },
+      { economy, haGiangPois: { ...route, routeId: route.id, pois: [] } },
+      route,
+    );
+    const save = setup().session.toSave();
+    expect(session.resume(save)).toBe('success');
+    expect(loadTrips()).toEqual([]);
+    const pose = { lateralM: 0, speedMps: 10, leanRad: 0 };
+    session.commit({ ...pose, distM: 9990 }, { ...pose, distM: 10_000 }, 1, 0, 0);
+    session.saveNow();
+    clearSave();
+    expect(loadTrips().map((trip) => trip.tripId)).toEqual([save.tripId]);
+  });
+
+  it('remembers that the trip ended without a bike', () => {
+    const { rideTo, archived, session } = setup();
+    rideTo(9900);
+    vi.spyOn(session, 'tandemRole', 'get').mockReturnValue('walker');
+    rideTo(10_000);
+    expect(archived.at(-1)).toMatchObject({ stranded: true, stats: { finished: true } });
   });
 
   it('works without an archive', () => {

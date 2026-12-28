@@ -1832,6 +1832,7 @@ export class SimSession {
       const trip = finishedTripFrom(save, {
         group: this.group !== undefined,
         endedByCliff: this.endedByCliff,
+        stranded: this.tandemRole === 'walker',
         titles: this.tripTitles,
       });
       if (trip) this.storage.archive?.(trip);
@@ -2234,7 +2235,8 @@ export class SimSession {
       playDtS: dtS,
     });
     // Where the step began differs from where the last one ended after placeRide or a resume.
-    this.noteRoad(prev);
+    // A passenger is still being driven while their own map or backpack pauses these steps.
+    this.noteRoad(prev, role === 'passenger');
     this.noteRoad(next);
     this.state = result.state;
     if (role === 'driver') this.tandem?.publishBikeState(bikeShareOf(this.state));

@@ -57,7 +57,7 @@ function finishedSave(patch: Partial<SaveGame> = {}): SaveGame {
   if (!read.ok) throw new Error(read.reason);
   return read.save;
 }
-const extra = { group: false, endedByCliff: false, titles: [] };
+const extra = { group: false, endedByCliff: false, stranded: false, titles: [] };
 function trip(tripId: string, savedAt = 1_700_000_000_000): FinishedTrip {
   const made = finishedTripFrom(finishedSave({ tripId, savedAt }), extra);
   if (!made) throw new Error('Expected a finished trip');
@@ -70,6 +70,7 @@ describe('finishedTripFrom', () => {
     const made = finishedTripFrom(save, {
       group: true,
       endedByCliff: false,
+      stranded: true,
       titles: ['shuttlecock-ace'],
     });
     expect(made).toEqual({
@@ -77,6 +78,7 @@ describe('finishedTripFrom', () => {
       finishedAt: save.savedAt,
       group: true,
       endedByCliff: false,
+      stranded: true,
       titles: ['shuttlecock-ace'],
       difficultyId: 'phuot',
       bikeId: 'wave',
@@ -131,13 +133,10 @@ describe('addFinishedTrip', () => {
     expect(trips.at(-1)!.tripId).toBe('trip-5');
   });
 
-  it('keeps one entry per trip, in its place, with the first finish time and the newest content', () => {
+  it('keeps the first copy of a trip: a late save or an old tab cannot rewrite its ending', () => {
     const before = [trip('new', 3000), trip('old', 1000)];
-    const again = { ...trip('old', 9000), titles: ['late-title'] };
-    const after = addFinishedTrip(before, again);
-    expect(after.map((entry) => entry.tripId)).toEqual(['new', 'old']);
-    expect(after[1]).toEqual({ ...again, finishedAt: 1000 });
-    expect(before[1]!.titles).toEqual([]);
+    const late = { ...trip('old', 9000), sim: { clockMin: 9999, odometerM: 1, moneyVnd: 0 } };
+    expect(addFinishedTrip(before, late)).toEqual(before);
   });
 });
 

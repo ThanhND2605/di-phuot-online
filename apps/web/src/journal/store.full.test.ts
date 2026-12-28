@@ -10,6 +10,7 @@ function trip(tripId: string, titles: string[] = []): FinishedTrip {
     finishedAt: 1000,
     group: false,
     endedByCliff: false,
+    stranded: false,
     titles,
     difficultyId: 'relaxed',
     bikeId: 'wave',
@@ -21,7 +22,7 @@ function trip(tripId: string, titles: string[] = []): FinishedTrip {
 
 afterEach(() => vi.unstubAllGlobals());
 
-it('gives up no newer trip to store more about the oldest one', () => {
+it('changes nothing when the oldest trip comes again on a full device', () => {
   const data = new Map<string, string>();
   let capacity = Number.POSITIVE_INFINITY;
   vi.stubGlobal('window', {
@@ -37,7 +38,7 @@ it('gives up no newer trip to store more about the oldest one', () => {
   archiveTrip(trip('new'));
   const before = data.get(TRIPS_KEY)!;
   capacity = before.length;
-  expect(archiveTrip(trip('old', ['a-title-that-does-not-fit']))).toBe(false);
+  expect(archiveTrip(trip('old', ['a-title-that-does-not-fit']))).toBe(true);
   expect(data.get(TRIPS_KEY)).toBe(before);
   expect(loadTrips().map((entry) => entry.tripId)).toEqual(['new', 'old']);
 });

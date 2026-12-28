@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { SaveGameSchema, SimStateSchema, TripStatsSchema, type SaveGame } from './schema.ts';
 
+// Raise this when a trip gets a new field: an older tab drops trips with fields it does not know.
 const FINISHED_TRIPS_VERSION = 1;
 /** With a full journal in each, this many still leave the browser plenty of room for the save. */
 export const FINISHED_TRIPS_MAX = 30;
@@ -14,6 +15,8 @@ export const FinishedTripSchema = z
     finishedAt: saved.savedAt,
     group: z.boolean(),
     endedByCliff: z.boolean(),
+    /** Went home by bus after losing the bike's driver; the ending alone looks like any bus trip. */
+    stranded: z.boolean(),
     titles: z.array(z.string().min(1)),
     difficultyId: saved.difficultyId,
     bikeId: saved.bikeId,
@@ -35,7 +38,12 @@ export type FinishedTrip = z.infer<typeof FinishedTripSchema>;
 /** What to remember of a trip that has ended, or null when it has not. Shares nothing with the save. */
 export function finishedTripFrom(
   save: SaveGame,
-  extra: { group: boolean; endedByCliff: boolean; titles: readonly string[] },
+  extra: {
+    group: boolean;
+    endedByCliff: boolean;
+    stranded: boolean;
+    titles: readonly string[];
+  },
 ): FinishedTrip | null {
   // Parsing also copies every nested object and list.
   const result = FinishedTripSchema.safeParse({
@@ -43,6 +51,7 @@ export function finishedTripFrom(
     finishedAt: save.savedAt,
     group: extra.group,
     endedByCliff: extra.endedByCliff,
+    stranded: extra.stranded,
     titles: extra.titles,
     difficultyId: save.difficultyId,
     bikeId: save.bikeId,
@@ -59,18 +68,16 @@ export function finishedTripFrom(
   return result.success ? result.data : null;
 }
 
-/** Newest first. The game saves more than once at the end, so the same trip replaces itself. */
+/**
+ * Newest first. The first copy of a trip stays: the game can save again after the end, and a
+ * second tab can still hold an older copy of the same trip.
+ */
 export function addFinishedTrip(
   trips: readonly FinishedTrip[],
   trip: FinishedTrip,
 ): FinishedTrip[] {
-  const known = trips.some((entry) => entry.tripId === trip.tripId);
-  const next = known
-    ? trips.map((entry) =>
-        entry.tripId === trip.tripId ? { ...trip, finishedAt: entry.finishedAt } : entry,
-      )
-    : [trip, ...trips];
-  return next.slice(0, FINISHED_TRIPS_MAX);
+  if (trips.some((entry) => entry.tripId === trip.tripId)) return [...trips];
+  return [trip, ...trips].slice(0, FINISHED_TRIPS_MAX);
 }
 
 /** A trip that cannot be read is left out, so it never takes the others with it. */

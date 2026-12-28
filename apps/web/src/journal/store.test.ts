@@ -29,6 +29,7 @@ function trip(tripId: string): FinishedTrip {
     finishedAt: 1000,
     group: false,
     endedByCliff: false,
+    stranded: false,
     titles: [],
     difficultyId: 'relaxed',
     bikeId: 'wave',
