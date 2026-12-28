@@ -23,10 +23,8 @@ import {
   InstancedMesh,
   Matrix4,
   Object3D,
-  Mesh,
   Vector3,
   InstancedBufferAttribute,
-  BufferGeometry,
 } from 'three';
 import type { PacedFrame } from './render-pace';
 import type { TerrainStreamer } from './streamers';
