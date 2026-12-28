@@ -374,8 +374,66 @@ function buildHouse(add: AddPart) {
   }
 }
 
+/** Models that are full of small parts and stand on every slope up to the horizon. */
+export const FAR_SCENERY: ReadonlySet<SceneryModel> = new Set(['tree', 'shrub', 'house', 'corn']);
+
+/** The same outline and colours in a tenth of the triangles, for pieces a few pixels high. */
+function buildFar(add: AddPart, kind: SceneryModel, season?: SeasonParams) {
+  const canopy = season?.palette.treeCanopy;
+  if (kind === 'tree') {
+    const green = new Color(canopy ?? VILLAGE.pine).lerp(new Color(VILLAGE.pine), 0.55);
+    add(new CylinderGeometry(0.36, 0.52, 4.6, 3, 1, true).translate(0, 0.3, 0), VILLAGE.bark);
+    for (const [y, radius, height, share] of [
+      [1.9, 3.3, 5.7, 1],
+      [5.5, 2.45, 5.2, 1.07],
+    ] as const)
+      add(
+        new ConeGeometry(radius, height, 5, 1, true).rotateY(y).translate(0, y + height / 2, 0),
+        `#${green.clone().multiplyScalar(share).getHexString()}`,
+        { canopy: true },
+      );
+  } else if (kind === 'shrub') {
+    const green = new Color(canopy ?? '#5F9A54').lerp(new Color('#5F9A54'), 0.6);
+    const crown = new OctahedronGeometry(1, 0).scale(1.25, 1.75, 1.25).rotateY(0.4);
+    add(crown.translate(0.12, 1.75, 0.08), `#${green.getHexString()}`);
+  } else if (kind === 'house') {
+    add(new BoxGeometry(7.3, 3.2, 5.5).translate(0, -1.3, 0.05), VILLAGE.stone);
+    add(new BoxGeometry(6.8, 3.2, 4.8).translate(0, 1.9, 0), VILLAGE.wall);
+    const [w, d, eave, ridge] = [4.1, 3.3, 3.02, 5.45];
+    add(
+      shape(
+        [
+          [-w, eave, d, w, eave, d, w, ridge, 0, -w, eave, d, w, ridge, 0, -w, ridge, 0],
+          [w, eave, -d, -w, eave, -d, -w, ridge, 0, w, eave, -d, -w, ridge, 0, w, ridge, 0],
+        ].flat(),
+      ),
+      VILLAGE.roof,
+    );
+    add(shape([3.4, 3.5, 2.4, 3.4, 3.5, -2.4, 3.4, 5.15, 0]), VILLAGE.wall);
+    add(shape([-3.4, 3.5, -2.4, -3.4, 3.5, 2.4, -3.4, 5.15, 0]), VILLAGE.wall);
+    add(new PlaneGeometry(1.2, 2.1).translate(-0.7, 1.45, 2.45), VILLAGE.door);
+    for (const x of [-2.5, 1.75])
+      add(new PlaneGeometry(1, 0.9).translate(x, 1.95, 2.45), VILLAGE.window, {
+        glow: WINDOW_GLOW,
+      });
+  } else {
+    add(new BoxGeometry(6.8, 3, 5.8).translate(0, -1.42, 0), '#9A7A4E');
+    const flowers = season?.flowerField?.colors[0];
+    const [top, side] = flowers ? [flowers, '#6B9A4C'] : ['#8DB458', '#6FA04C'];
+    const tall = flowers ? 0.68 : 2;
+    for (const z of [-1.87, 0, 1.87]) {
+      const row = (y0: number, z0: number, y1: number, z1: number) =>
+        shape([-3.3, y0, z0, 3.3, y0, z0, 3.3, y1, z1, -3.3, y0, z0, 3.3, y1, z1, -3.3, y1, z1]);
+      add(row(0.06, z + 0.93, tall * 0.6, z + 0.58), side);
+      add(row(tall * 0.6, z + 0.58, tall, z), top);
+      add(row(tall, z, tall * 0.6, z - 0.58), top);
+      add(row(tall * 0.6, z - 0.58, 0.06, z - 0.93), side);
+    }
+  }
+}
+
 // Vertex colours keep all parts of a model in a single draw call.
-export function createSceneryModel(kind: SceneryModel, season?: SeasonParams) {
+export function createSceneryModel(kind: SceneryModel, season?: SeasonParams, far = false) {
   const parts: BufferGeometry[] = [];
   const add = (
     source: BufferGeometry,
@@ -398,7 +456,8 @@ export function createSceneryModel(kind: SceneryModel, season?: SeasonParams) {
       geometry.setAttribute('glow', new BufferAttribute(new Float32Array(count).fill(glow), 1));
     parts.push(geometry);
   };
-  if (kind === 'karst') buildKarst(add);
+  if (far && FAR_SCENERY.has(kind)) buildFar(add, kind, season);
+  else if (kind === 'karst') buildKarst(add);
   else if (kind === 'spire') buildSpire(add);
   else if (kind === 'shrub') buildShrub(add, season?.palette.treeCanopy);
   else if (kind === 'terrace') {

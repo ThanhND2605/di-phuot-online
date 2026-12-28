@@ -16,7 +16,7 @@ import { Group } from 'three';
 import { createLedge } from '../people/ledge';
 import { QuestGiver } from '../people/quest-giver';
 import { wrapRad } from './life-body';
-import { hasSurfaceSampler, surfaceSamplerOf } from './SceneryLayer';
+import { hasSurfaceSampler, surfaceSamplerOf } from './surface-sampler';
 import type { TerrainStreamer } from './streamers';
 
 /** Beyond this a person is a few pixels tall. */

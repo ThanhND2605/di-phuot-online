@@ -1,9 +1,10 @@
 import type { Obstacle, PoiBuildingPlacement } from '@phuot/shared';
-import { Group, InstancedMesh, MeshLambertMaterial, Object3D, Raycaster, Vector3 } from 'three';
+import { Group, InstancedMesh, MeshLambertMaterial, Object3D } from 'three';
 import { createObstacleIndex } from './scenery-obstacles';
 import { buildingModels, createBuildingModel, type BuildingModel } from './buildings/models';
 import { buildingMaterial, foundationGeometry, buildingPalette } from './buildings/style';
 import { ToonMaterial } from '../look/toon';
+import { groundHeightAt, tilesUnder } from './surface-sampler';
 
 // Match stop landmarks' terrain standard: taller exposed retaining walls look
 // artificial on steep hillsides. Keep the POI sign when its building cannot fit.
@@ -54,7 +55,11 @@ export class PoiBuildingLayer {
     { core: InstancedMesh; detail?: InstancedMesh }
   >();
   private readonly foundation: InstancedMesh;
-  private readonly ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+  /** Ground under each building; it only changes with the tiles it stands on. */
+  private readonly grounds = new WeakMap<
+    PoiBuildingPlacement,
+    { tiles: string; heights: readonly number[] }
+  >();
   private readonly transform = new Object3D();
   private signature = '';
   private readonly rejected = new Set<Obstacle>();
@@ -96,7 +101,6 @@ export class PoiBuildingLayer {
     const signature = `${active.map((p) => p.poiId).join(',')}/${terrain.children.map((c) => c.id).join(',')}/${detail}`;
     if (signature === this.signature) return;
     this.signature = signature;
-    terrain.updateMatrixWorld(true);
     this.count = 0;
     for (const { core, detail } of this.batches.values()) {
       core.count = 0;
@@ -104,21 +108,8 @@ export class PoiBuildingLayer {
     }
     this.foundation.count = 0;
     for (const p of active) {
-      const heights: number[] = [];
+      const heights = this.groundUnder(p, terrain);
       const rotation = Math.PI - p.headingRad;
-      // Sample the centre and footprint edges; require all samples before drawing.
-      for (const u of [-1, -0.5, 0, 0.5, 1])
-        for (const v of [-1, -0.5, 0, 0.5, 1]) {
-          const x = u * p.halfWidthM,
-            z = v * p.halfDepthM;
-          this.ray.ray.origin.set(
-            p.x + Math.cos(rotation) * x + Math.sin(rotation) * z,
-            5000,
-            -p.y - Math.sin(rotation) * x + Math.cos(rotation) * z,
-          );
-          const hit = this.ray.intersectObjects(terrain.children, false)[0];
-          if (hit) heights.push(hit.point.y);
-        }
       // Unknown ground retains the previous collision decision (initially solid),
       // preventing terrain streaming from briefly letting riders enter buildings.
       if (heights.length !== 25) continue;
@@ -150,6 +141,28 @@ export class PoiBuildingLayer {
     this.group.children.forEach((mesh) => {
       if (mesh instanceof InstancedMesh) mesh.instanceMatrix.needsUpdate = true;
     });
+  }
+  /** Heights at the centre and the footprint edges; fewer than 25 while a tile is missing. */
+  private groundUnder(p: PoiBuildingPlacement, terrain: Group): readonly number[] {
+    const meshes = tilesUnder(terrain, p.x, -p.y, Math.hypot(p.halfWidthM, p.halfDepthM));
+    const tiles = meshes.map(({ id }) => id).join(',');
+    const known = this.grounds.get(p);
+    if (known?.tiles === tiles) return known.heights;
+    const heights: number[] = [];
+    const rotation = Math.PI - p.headingRad;
+    for (const u of [-1, -0.5, 0, 0.5, 1])
+      for (const v of [-1, -0.5, 0, 0.5, 1]) {
+        const x = u * p.halfWidthM,
+          z = v * p.halfDepthM;
+        const height = groundHeightAt(
+          meshes,
+          p.x + Math.cos(rotation) * x + Math.sin(rotation) * z,
+          -p.y - Math.sin(rotation) * x + Math.cos(rotation) * z,
+        );
+        if (height !== undefined) heights.push(height);
+      }
+    this.grounds.set(p, { tiles, heights });
+    return heights;
   }
   dispose() {
     const materials = new Set<MeshLambertMaterial>();

@@ -1,10 +1,11 @@
 import { createLocalProjection, sampleRouteAt, type Route, type RoadNetwork } from '@phuot/shared';
 import { stopLandmarks, stopLandmarkSites, type LandmarkDef } from '@phuot/content';
 import type { Obstacle } from '@phuot/shared';
-import { Box3, Group, Raycaster, Vector3, type BufferGeometry, type Mesh } from 'three';
+import { Box3, Group, type BufferGeometry, type Mesh, type Vector3 } from 'three';
 import type { MeshLambertMaterial } from 'three';
 import { createLandmarkModel } from './landmark-models';
 import { createObstacleIndex } from './scenery-obstacles';
+import { groundHeightAt } from './surface-sampler';
 
 const stopIds = new Set(stopLandmarks.map((p) => p.id));
 const stopBounds = new Map<string, Box3>();
@@ -151,7 +152,6 @@ type Active = { mesh: Mesh<BufferGeometry, MeshLambertMaterial>; placed: boolean
 export class LandmarkLayer {
   readonly group = new Group();
   private readonly active = new Map<string, Active>();
-  private readonly ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
   private terrainVersion = '';
 
   private readonly placements: readonly LandmarkPlacement[];
@@ -227,7 +227,7 @@ export class LandmarkLayer {
       const entry = this.active.get(p.id);
       if (!entry) continue;
       const { ringM: ring = 10, plinthM = 0, roadLevel = false } = FOOTPRINT[p.id] ?? {};
-      const center = this.ground(p.x, -p.y, terrain);
+      const center = groundHeightAt(terrain, p.x, -p.y);
       // No floating fallback: stay hidden until the terrain under the centre is loaded.
       if (center === undefined) {
         entry.placed = false;
@@ -239,7 +239,11 @@ export class LandmarkLayer {
       let samples = 1;
       for (let i = 0; i < 8; i++) {
         const angle = (i * Math.PI) / 4;
-        const h = this.ground(p.x + Math.cos(angle) * ring, -p.y + Math.sin(angle) * ring, terrain);
+        const h = groundHeightAt(
+          terrain,
+          p.x + Math.cos(angle) * ring,
+          -p.y + Math.sin(angle) * ring,
+        );
         if (h !== undefined) {
           ground = Math.min(ground, h);
           high = Math.max(high, h);
@@ -264,11 +268,6 @@ export class LandmarkLayer {
       entry.mesh.visible = true;
       entry.placed = true;
     }
-  }
-
-  private ground(x: number, z: number, terrain: Group): number | undefined {
-    this.ray.ray.origin.set(x, 5000, z);
-    return this.ray.intersectObjects(terrain.children, false)[0]?.point.y;
   }
 
   dispose() {

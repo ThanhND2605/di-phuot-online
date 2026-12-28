@@ -11,9 +11,7 @@ import {
   MeshBasicMaterial,
   MeshLambertMaterial,
   Object3D,
-  Raycaster,
   SRGBColorSpace,
-  Vector3,
 } from 'three';
 import type { Camera } from 'three';
 import { getLocale, subscribe, type Locale } from '../i18n/locale-store';
@@ -22,6 +20,7 @@ import type { PoiBuildingPlacement } from '@phuot/shared';
 import { buildingSign } from './PoiBuildingLayer';
 import { TERRAIN_CARVE } from './terrain-config';
 import { ToonMaterial } from '../look/toon';
+import { groundHeightAt } from './surface-sampler';
 
 const colors: Record<PoiKind, string> = {
   food: '#ffc49e',
@@ -166,7 +165,6 @@ export class PoiMarkers {
   private readonly unsubscribe: () => void;
   private readonly telemetry: HTMLElement | null | undefined;
   private readonly transform = new Object3D();
-  private readonly ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
   private active: Marker[] = [];
   private heights: number[] = [];
   private readonly selected: Marker[] = [];
@@ -262,13 +260,8 @@ export class PoiMarkers {
       this.active.length = 0;
       for (const marker of active) this.active.push(marker);
       this.heights = [];
-      terrain.updateMatrixWorld(true);
-      for (const p of active) {
-        this.ray.ray.origin.set(p.x, p.elevM + 1000, p.z);
-        const hit = this.ray.intersectObjects(terrain.children, false)[0];
-        // No floating fallback: wait for terrain before displaying this sign.
-        this.heights.push(hit?.point.y ?? NaN);
-      }
+      // No floating fallback: wait for terrain before displaying this sign.
+      for (const p of active) this.heights.push(groundHeightAt(terrain, p.x, p.z) ?? NaN);
     }
     const counts = { food: 0, fuel: 0, lodging: 0, repair: 0 };
     let postCount = 0;

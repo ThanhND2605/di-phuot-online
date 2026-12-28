@@ -28,91 +28,29 @@ import {
   InstancedBufferAttribute,
   BufferGeometry,
 } from 'three';
+import type { PacedFrame } from './render-pace';
 import type { TerrainStreamer } from './streamers';
-import { createSceneryModel, sceneryKinds, expandScenerySpawn } from './scenery-models';
+import {
+  createSceneryModel,
+  expandScenerySpawn,
+  FAR_SCENERY,
+  sceneryKinds,
+} from './scenery-models';
 import type { SceneryModel, SceneryPiece } from './scenery-models';
 import { SceneryDetail, sceneryDetailKeeps } from './scenery-detail';
 import { createObstacleIndex, sceneryObstacle } from './scenery-obstacles';
+import { surfaceSamplerOf } from './surface-sampler';
 import type { SceneryObstacleEntry } from './scenery-obstacles';
+
+export { createSurfaceSampler, surfaceSamplerOf } from './surface-sampler';
 
 // The shadow region spans ±70 m around the bike, with the chase camera about 8 m away.
 // Keep nearby off-screen casters so turning the camera does not make road shadows pop.
 const SHADOW_CASTER_KEEP_DISTANCE_M = 90;
-
-// Terrain meshes are translated local geometry. Bucket their actual triangles once,
-// so grounding thousands of cluster pieces does not raycast the full mesh each time.
-export function createSurfaceSampler(mesh: Mesh) {
-  const positions = mesh.geometry.getAttribute('position');
-  const index = mesh.geometry.index;
-  const buckets = new Map<string, number[][]>();
-  for (let i = 0; i < (index?.count ?? positions.count); i += 3) {
-    const triangle: number[] = [];
-    for (let j = 0; j < 3; j++) {
-      const vertex = index ? index.getX(i + j) : i + j;
-      triangle.push(positions.getX(vertex), positions.getY(vertex), positions.getZ(vertex));
-    }
-    const [ax, , az, bx, , bz, cx, , cz] = triangle as [
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-    ];
-    for (
-      let x = Math.floor(Math.min(ax, bx, cx) / 16);
-      x <= Math.floor(Math.max(ax, bx, cx) / 16);
-      x++
-    ) {
-      for (
-        let z = Math.floor(Math.min(az, bz, cz) / 16);
-        z <= Math.floor(Math.max(az, bz, cz) / 16);
-        z++
-      ) {
-        const key = `${x}:${z}`;
-        let bucket = buckets.get(key);
-        if (!bucket) buckets.set(key, (bucket = []));
-        bucket.push(triangle);
-      }
-    }
-  }
-  return (worldX: number, worldZ: number): number | undefined => {
-    const x = worldX - mesh.position.x,
-      z = worldZ - mesh.position.z;
-    for (const t of buckets.get(`${Math.floor(x / 16)}:${Math.floor(z / 16)}`) ?? []) {
-      const [ax, ay, az, bx, by, bz, cx, cy, cz] = t as [
-        number,
-        number,
-        number,
-        number,
-        number,
-        number,
-        number,
-        number,
-        number,
-      ];
-      const denominator = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
-      if (Math.abs(denominator) < 1e-12) continue;
-      const a = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / denominator;
-      const b = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / denominator;
-      if (a >= -1e-7 && b >= -1e-7 && a + b <= 1 + 1e-7)
-        return a * ay + b * by + (1 - a - b) * cy + mesh.position.y;
-    }
-    return undefined;
-  };
-}
-
-const samplers = new WeakMap<BufferGeometry, ReturnType<typeof createSurfaceSampler>>();
-/** One sampler per terrain mesh, shared by every layer that stands things on the ground. */
-export function surfaceSamplerOf(mesh: Mesh): ReturnType<typeof createSurfaceSampler> {
-  let sample = samplers.get(mesh.geometry);
-  if (!sample) samplers.set(mesh.geometry, (sample = createSurfaceSampler(mesh)));
-  return sample;
-}
-export const hasSurfaceSampler = (mesh: Mesh): boolean => samplers.has(mesh.geometry);
+// With the light at its lowest, a tall tree this far away can still reach into that region.
+const SHADOW_REACH_M = 220;
+/** From here on a tree is under thirty pixels high. */
+const FAR_M = 280;
 
 type RoadSource = { points: Route['points']; cells: Map<string, number[]> };
 
@@ -125,13 +63,23 @@ type Entry = {
   blossomStyle: number;
   obstacle: Obstacle;
 };
+type BatchKey = SceneryModel | `far-${SceneryModel}`;
 type Block = {
   group: Group;
-  meshes: Map<SceneryModel, InstancedMesh>;
+  meshes: Map<BatchKey, InstancedMesh>;
   tiles: Map<string, Entry[]>;
+  /** What the drawn pieces were chosen from; empty when that changed. */
   signature: string;
+  viewVersion: number;
+  /** Pieces at the front of each batch that can cast a shadow into view. */
+  casting: Map<InstancedMesh, number>;
   unfinished: Map<string, Work[]>;
 };
+
+export interface SceneryPace extends PacedFrame {
+  /** Something else can still make these frames faster, so the scenery stays whole. */
+  spareScenery: boolean;
+}
 
 export class SceneryLayer {
   readonly group = new Group();
@@ -165,6 +113,8 @@ export class SceneryLayer {
   private viewMatrix = new Matrix4();
   private bounds = new Sphere(new Vector3(), 24);
   private viewVersion = 0;
+  private viewServed = true;
+  private readonly far: { entry: Entry; mesh: InstancedMesh }[] = [];
   private nextCull = 0;
   private lastUpdate = performance.now();
   readonly detail = new SceneryDetail();
@@ -240,13 +190,17 @@ export class SceneryLayer {
     this.seed = seed;
   }
 
-  update(terrain: Pick<TerrainStreamer, 'tiles' | 'meshes'>, camera: Camera) {
+  update(terrain: Pick<TerrainStreamer, 'tiles' | 'meshes'>, camera: Camera, pace?: SceneryPace) {
     const frameMs = performance.now() - this.lastUpdate;
     this.lastUpdate = performance.now();
     // Judge the device only once scenery is on screen, not during the initial load.
-    if (this.count > 0 && this.detail.sample(frameMs))
+    // The waits of a paused game are not work: they used to strip the trees behind every menu.
+    const costMs = pace ? pace.frameMs - pace.waitedMs : frameMs;
+    const judged = !pace || (pace.drew && !pace.spareScenery);
+    if (this.count > 0 && judged && this.detail.sample(costMs))
       for (const block of this.blocks.values()) block.signature = '';
-    if (performance.now() >= this.nextCull) {
+    // A view is left behind only once every block has been sorted for it.
+    if (performance.now() >= this.nextCull && this.viewServed) {
       camera.updateMatrixWorld();
       this.frustum.setFromProjectionMatrix(
         this.viewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
@@ -288,6 +242,8 @@ export class SceneryLayer {
             meshes: new Map(),
             tiles: new Map(),
             signature: '',
+            viewVersion: 0,
+            casting: new Map(),
             unfinished: new Map(),
           };
           this.blocks.set(id, block);
@@ -438,69 +394,49 @@ export class SceneryLayer {
     }
     this.count = 0;
     for (const kind of sceneryKinds) this.counts[kind] = 0;
+    // A new view re-sorts thousands of pieces. New tiles cannot wait for that, but blocks that are
+    // only seen from another side take turns: all at once was a hitch four times a second.
+    const sortUntil = performance.now() + Math.min(8, Math.max(2, frameMs * 0.1));
+    let sorted = false;
+    this.viewServed = true;
     for (const [id, block] of this.blocks) {
       const tiles = active.get(id)!;
-      const signature = [...tiles.keys()].join(',') + ':' + this.viewVersion;
-      if (block.signature !== signature) {
+      const signature = [...tiles.keys()].join(',');
+      const turned = block.viewVersion !== this.viewVersion;
+      if (block.signature !== signature || (turned && (!sorted || performance.now() < sortUntil))) {
+        sorted = true;
         // Size each instanced mesh from what the block really holds: a fixed worst-case
         // capacity would reserve tens of MB per block now that tiles carry ~400 spawns.
         const need = new Map<SceneryModel, number>();
         for (const entries of block.tiles.values())
           for (const entry of entries) need.set(entry.model, (need.get(entry.model) ?? 0) + 1);
-        for (const [kind, count] of need) {
-          const current = block.meshes.get(kind);
-          if (current && current.instanceMatrix.count >= count) continue;
-          if (current) this.discard(block, current);
-          const model = createSceneryModel(kind, this.season);
-          // Headroom so tiles finishing one by one do not rebuild the mesh every time.
-          const mesh = new InstancedMesh(model.geometry, model.material, Math.ceil(count * 1.5));
-          if (kind === 'terrace')
-            for (let row = 0; row < 3; row++)
-              mesh.geometry.setAttribute(
-                `terrain${row}`,
-                new InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3),
-              );
-          if (kind === 'tree' || kind === 'shrub')
-            mesh.geometry.setAttribute(
-              'blossomStyle',
-              new InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count), 1),
-            );
-          mesh.frustumCulled = true;
-          mesh.castShadow = kind !== 'terrace' && kind !== 'corn';
-          mesh.receiveShadow = kind === 'terrace' || kind === 'corn';
-          block.meshes.set(kind, mesh);
-          block.group.add(mesh);
-        }
+        for (const [kind, count] of need) this.batch(block, kind, count, false);
         for (const mesh of block.meshes.values()) mesh.count = 0;
+        this.far.length = 0;
+        // Without perspective a distant piece is as large as a near one.
+        const shrinks = 'isPerspectiveCamera' in camera;
         for (const [key, entries] of block.tiles) {
           if (!tiles.has(key)) continue;
           for (const [ordinal, entry] of entries.entries()) {
             if (!sceneryDetailKeeps(entry.model, ordinal, this.detail.level)) continue;
             this.bounds.center.setFromMatrixPosition(entry.matrix).add(block.group.position);
             this.bounds.radius = entry.model === 'terrace' ? 40 : 24;
-            const mesh = block.meshes.get(entry.model)!;
             const distanceSquared = this.bounds.center.distanceToSquared(camera.position);
+            const far = shrinks && distanceSquared > FAR_M ** 2 && FAR_SCENERY.has(entry.model);
+            const mesh = this.batch(block, entry.model, need.get(entry.model)!, far);
             if (
               (!this.frustum.intersectsSphere(this.bounds) &&
                 !(mesh.castShadow && distanceSquared <= SHADOW_CASTER_KEEP_DISTANCE_M ** 2)) ||
               distanceSquared > 1200 ** 2
             )
               continue;
-            if (entry.model === 'terrace')
-              for (let row = 0; row < 3; row++)
-                mesh.geometry
-                  .getAttribute(`terrain${row}`)
-                  .setXYZ(
-                    mesh.count,
-                    entry.heights[row * 3]!,
-                    entry.heights[row * 3 + 1]!,
-                    entry.heights[row * 3 + 2]!,
-                  );
-            const blossom = mesh.geometry.getAttribute('blossomStyle');
-            if (blossom) blossom.setX(mesh.count, entry.blossomStyle);
-            mesh.setMatrixAt(mesh.count++, entry.matrix);
+            if (mesh.castShadow && distanceSquared > SHADOW_REACH_M ** 2)
+              this.far.push({ entry, mesh });
+            else this.draw(mesh, entry);
           }
         }
+        for (const mesh of block.meshes.values()) block.casting.set(mesh, mesh.count);
+        for (const { entry, mesh } of this.far) this.draw(mesh, entry);
         for (const mesh of block.meshes.values()) {
           mesh.instanceMatrix.needsUpdate = true;
           const blossom = mesh.geometry.getAttribute('blossomStyle');
@@ -512,8 +448,11 @@ export class SceneryLayer {
           mesh.computeBoundingSphere();
         }
         block.signature = signature;
+        block.viewVersion = this.viewVersion;
       }
-      for (const [model, mesh] of block.meshes) {
+      if (block.viewVersion !== this.viewVersion) this.viewServed = false;
+      for (const [key, mesh] of block.meshes) {
+        const model = key.replace('far-', '') as SceneryModel;
         this.count += mesh.count;
         this.counts[model === 'spire' ? 'karst' : model === 'shrub' ? 'tree' : model] += mesh.count;
       }
@@ -576,7 +515,59 @@ export class SceneryLayer {
     return last < 0 ? [] : points.slice(first, last + 1);
   }
 
+  /** The batch of a model in a block, made or enlarged when it cannot hold `count` pieces. */
+  private batch(block: Block, kind: SceneryModel, count: number, far: boolean): InstancedMesh {
+    const key: BatchKey = far ? `far-${kind}` : kind;
+    const current = block.meshes.get(key);
+    if (current && current.instanceMatrix.count >= count) return current;
+    if (current) this.discard(block, current);
+    const model = createSceneryModel(kind, this.season, far);
+    // Headroom so tiles finishing one by one do not rebuild the mesh every time.
+    const mesh = new InstancedMesh(model.geometry, model.material, Math.ceil(count * 1.5));
+    mesh.count = 0;
+    if (kind === 'terrace')
+      for (let row = 0; row < 3; row++)
+        mesh.geometry.setAttribute(
+          `terrain${row}`,
+          new InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count * 3), 3),
+        );
+    if (kind === 'tree' || kind === 'shrub')
+      mesh.geometry.setAttribute(
+        'blossomStyle',
+        new InstancedBufferAttribute(new Float32Array(mesh.instanceMatrix.count), 1),
+      );
+    mesh.frustumCulled = true;
+    mesh.castShadow = !far && kind !== 'terrace' && kind !== 'corn';
+    mesh.receiveShadow = !far && (kind === 'terrace' || kind === 'corn');
+    // Pieces that can cast into view come first in the batch, so the shadow pass stops there.
+    let drawn = 0;
+    mesh.onBeforeShadow = () => {
+      drawn = mesh.count;
+      mesh.count = block.casting.get(mesh) ?? drawn;
+    };
+    mesh.onAfterShadow = () => {
+      mesh.count = drawn;
+    };
+    block.meshes.set(key, mesh);
+    block.group.add(mesh);
+    return mesh;
+  }
+
+  private draw(mesh: InstancedMesh, entry: Entry) {
+    const { count, geometry } = mesh;
+    const { heights } = entry;
+    if (entry.model === 'terrace')
+      for (let row = 0; row < 3; row++)
+        geometry
+          .getAttribute(`terrain${row}`)
+          .setXYZ(count, heights[row * 3]!, heights[row * 3 + 1]!, heights[row * 3 + 2]!);
+    else geometry.getAttribute('blossomStyle')?.setX(count, entry.blossomStyle);
+    mesh.setMatrixAt(count, entry.matrix);
+    mesh.count = count + 1;
+  }
+
   private discard(block: Block, mesh: InstancedMesh) {
+    block.casting.delete(mesh);
     block.group.remove(mesh);
     mesh.dispose();
     mesh.geometry.dispose();

@@ -7,10 +7,10 @@ import {
   type GuardRailFile,
   type RoadNetwork,
 } from '@phuot/shared';
-import { Group, InstancedMesh, Object3D, Color, type BufferGeometry } from 'three';
+import { Group, InstancedMesh, Object3D, Color } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { guardRailPieces, type GuardRailPiece } from './guard-rail-pieces';
-import { createSurfaceSampler } from './SceneryLayer';
+import { surfaceSamplerOf } from './surface-sampler';
 import type { TerrainStreamer } from './streamers';
 import { PAINT } from '../look/paint';
 import { ToonMaterial } from '../look/toon';
@@ -31,7 +31,6 @@ export class GuardRailLayer {
   private readonly transform = new Object3D();
   private readonly sampler: ReturnType<typeof createGroundSampler>;
   private loaded = new Set<string>();
-  private surfaces = new WeakMap<BufferGeometry, ReturnType<typeof createSurfaceSampler>>();
 
   constructor(network: RoadNetwork, file: GuardRailFile, terrain: TerrainStreamer) {
     this.sampler = createGroundSampler((key) => terrain.tiles.get(key), {
@@ -106,11 +105,7 @@ export class GuardRailLayer {
       if (!this.loaded.has(tile)) continue;
       // Sampling waits for the carved terrain tile; absent tiles never create floating barriers.
       const mesh = terrain.meshes.get(tile)!;
-      let surface = this.surfaces.get(mesh.geometry);
-      if (!surface) {
-        surface = createSurfaceSampler(mesh);
-        this.surfaces.set(mesh.geometry, surface);
-      }
+      const surface = surfaceSamplerOf(mesh);
       // The rendered triangles interpolate the carved grid; use that surface to avoid
       // floating or buried stones where the analytic carver crosses a hairpin.
       const base = surface(p.x, -p.y) ?? this.sampler.groundElevM(p.x, p.y, 0);

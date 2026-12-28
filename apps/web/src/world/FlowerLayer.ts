@@ -11,7 +11,8 @@ import {
   Object3D,
 } from 'three';
 import type { TerrainStreamer } from './streamers';
-import { createSurfaceSampler, type SceneryLayer } from './SceneryLayer';
+import type { SceneryLayer } from './SceneryLayer';
+import { surfaceSamplerOf } from './surface-sampler';
 import { ToonMaterial } from '../look/toon';
 
 // Một instance là mười cụm bông chóp thấp, to nhỏ và đậm nhạt khác nhau: 40 tam giác, không
@@ -51,8 +52,7 @@ export class FlowerLayer {
   private tiles = new Map<string, FlowerTile>();
   private geometry = flowerTuft();
   private material = new ToonMaterial({ vertexColors: true, flatShading: true });
-  // Cache theo mesh đất: LOD đổi không cần phân bucket tam giác và đặt mảng lại.
-  private surfaces = new WeakMap<Mesh, ReturnType<typeof createSurfaceSampler>>();
+  // Cache theo mesh đất: LOD đổi không cần đặt mảng lại.
   private patches = new WeakMap<Mesh, ReturnType<typeof placeFlowers>>();
   private signature = '';
   count = 0;
@@ -95,11 +95,7 @@ export class FlowerLayer {
         if (old?.signature === viewSignature) continue;
         const ground = terrain.meshes.get(key);
         if (!ground) continue;
-        let sample = this.surfaces.get(ground);
-        if (!sample) {
-          sample = createSurfaceSampler(ground);
-          this.surfaces.set(ground, sample);
-        }
+        const sample = surfaceSamplerOf(ground);
         let patches = this.patches.get(ground);
         if (!patches) {
           patches = placeFlowers(scenery.placementInput(tile), season.flowerField);

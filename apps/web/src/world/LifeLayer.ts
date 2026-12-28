@@ -58,7 +58,7 @@ import {
 } from './life-crowd';
 import { lifeModels } from './life-models';
 import { LifeBatch, LifeMaterials } from './life-rig';
-import { hasSurfaceSampler, surfaceSamplerOf } from './SceneryLayer';
+import { hasSurfaceSampler, surfaceSamplerOf } from './surface-sampler';
 import type { TerrainStreamer } from './streamers';
 
 /** Room for the fullest street on the map plus two herds; life-layer.test.ts measures it. */

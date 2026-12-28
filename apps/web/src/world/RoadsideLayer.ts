@@ -40,7 +40,7 @@ import {
   createWildflowerGeometry,
   STONE_LABEL,
 } from './roadside-models';
-import { hasSurfaceSampler, surfaceSamplerOf } from './SceneryLayer';
+import { hasSurfaceSampler, surfaceSamplerOf } from './surface-sampler';
 
 const CELL_M = 64;
 const POST_REACH_M = 190;
