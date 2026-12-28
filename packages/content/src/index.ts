@@ -6,6 +6,7 @@ export { eventDefs, eventRatePerKm } from './events.ts';
 export { haGiangPois } from './pois.ts';
 export { items, packLimits } from './items.ts';
 export { bikes } from './bikes.ts';
+export { quickStartPreset } from './quick-start.ts';
 export { maintenanceVnd } from './economy.ts';
 export { branchLandmarks, landmarks, LandmarkSchema } from './landmarks.ts';
 export type { LandmarkDef } from './landmarks.ts';

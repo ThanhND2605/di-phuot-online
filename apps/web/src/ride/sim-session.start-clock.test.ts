@@ -9,8 +9,16 @@ import {
   items,
   maintenanceVnd,
   packLimits,
+  seasonById,
 } from '@phuot/content';
-import { finalizePrep, isNight, type RideState, type Room, type SaveGame } from '@phuot/shared';
+import {
+  finalizePrep,
+  isNight,
+  seededWeather,
+  type RideState,
+  type Room,
+  type SaveGame,
+} from '@phuot/shared';
 import { useGameStore } from '../state/game-store';
 import { SimSession } from './sim-session';
 
@@ -100,4 +108,20 @@ it('does not let one rider of a group leave at their own hour', () => {
   expect(session.enterGroup(room)).toBe(true);
   start(session, 1062);
   expect(session.state.clockMin).toBe(420);
+});
+
+it('has the weather of the chosen hour from the first metre, not that of seven o’clock', () => {
+  const fogCenterM = haGiangRoute.stops.find((stop) => stop.id === 'ma-pi-leng')?.distM;
+  if (fogCenterM === undefined) throw new Error('Thiếu Mã Pí Lèng');
+  let changed = 0;
+  for (let seed = 1; seed <= 80; seed++) {
+    const { session } = setup(`seed=${seed}&skipPrep=0&season=he-lua-xanh`);
+    const at = (clockMin: number) =>
+      seededWeather(seed, clockMin, 0, fogCenterM, seasonById('he-lua-xanh'));
+    start(session, 1062);
+    expect(session.weather).toEqual(at(1062));
+    if (at(420).raining !== at(1062).raining) changed++;
+  }
+  // Nếu không mã nào đổi trời giữa hai giờ thì phép thử ở trên chẳng chứng minh được gì.
+  expect(changed).toBeGreaterThan(5);
 });

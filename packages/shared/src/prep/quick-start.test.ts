@@ -7,6 +7,11 @@ import { parsePrepChoice, quickStart } from './quick-start.ts';
 import type { PrepChoice, QuickStartInput } from './quick-start.ts';
 import type { BikeOption, ItemDef } from './types.ts';
 
+// Node provides structuredClone; shared's ES2022 lib omits its global type.
+const { structuredClone } = globalThis as typeof globalThis & {
+  structuredClone: <T>(value: T) => T;
+};
+
 const difficulty = (id: DifficultyId, startMoneyVnd: number): DifficultyParams =>
   parseDifficultyParams({
     id,
