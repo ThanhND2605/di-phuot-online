@@ -1426,6 +1426,7 @@ class WorldRuntime {
 const HOPELESS_MS = 100;
 /** Share of the pixels per side it draws, whatever covers the world. */
 const HOPELESS_SCALE = 0.5;
+const STILL_DRAWS = 10;
 const fullPixelRatio = () => Math.min(1.5, Math.max(1, window.devicePixelRatio));
 
 function Scene({
@@ -1462,6 +1463,8 @@ function Scene({
     rotation: new Quaternion(),
     role: '',
     animateUntilMs: 0,
+    /** Draws in a row of a view that had not changed. */
+    still: 0,
   });
   useEffect(() => registerPhotoRenderer(() => ({ gl, scene, camera })), [gl, scene, camera]);
   const throttleRender = useGameStore((state) =>
@@ -1516,6 +1519,7 @@ function Scene({
     runtime.current?.update(camera, dt, report, gl.info.render.calls, {
       ...frame,
       // Fewer pixels show far less than fewer trees and no shadows, so they go first.
+      hopeless: loop.hopeless,
       spareScenery: !scale.exhausted && frame.frameMs - frame.waitedMs < HOPELESS_MS,
     });
     positionRef.current = runtime.current?.ride?.state ?? null;
@@ -1542,13 +1546,16 @@ function Scene({
     const animate = sim?.cutscene || sim?.photo || sim?.activeCrash || nowMs < last.animateUntilMs;
     // Nothing moves, so a frame that takes seconds need not take the whole thread as well.
     const stillMs = Math.max(1000, 3 * pace.current.costMs);
-    const mayRest = yieldRender || throttleRender;
+    if (moving || animate) last.still = 0;
+    // A few draws first, or a slow device would go unnoticed until the ride begins.
+    const mayRest = yieldRender || (throttleRender && last.still >= STILL_DRAWS);
     const draws =
       !document.hidden && (!mayRest || moving || animate || nowMs - last.atMs >= stillMs);
     if (draws) {
       gl.render(scene, camera);
       runtime.current?.recordRender();
       last.atMs = nowMs;
+      last.still += 1;
       last.position.copy(camera.position);
       last.rotation.copy(camera.quaternion);
     }

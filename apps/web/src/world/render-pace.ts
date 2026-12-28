@@ -31,6 +31,8 @@ export interface PacedFrame {
  */
 export class RenderYield {
   active = false;
+  /** Far beyond what loading does to any device. */
+  hopeless = false;
   private elapsedMs = 0;
   private frames = 0;
   private hits = 0;
@@ -57,6 +59,7 @@ export class RenderYield {
     else if (averageMs > HOPELESS_FRAME_MS)
       this.patience = Math.max(this.patience, HOPELESS_PATIENCE);
     this.active = !this.active;
+    this.hopeless = this.active && averageMs > HOPELESS_FRAME_MS;
     return true;
   }
 }

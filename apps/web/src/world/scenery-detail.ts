@@ -26,6 +26,13 @@ export class SceneryDetail {
   private frames = 0;
   private slow = 0;
 
+  /** Takes everything away that may go; returns true when the level changed. */
+  strip(): boolean {
+    const changed = this.level > SCENERY_DETAIL_MIN;
+    this.level = SCENERY_DETAIL_MIN;
+    return changed;
+  }
+
   /** Returns true when the level changed. */
   sample(frameMs: number): boolean {
     if (this.level <= SCENERY_DETAIL_MIN) return false;

@@ -77,6 +77,8 @@ type Block = {
 export interface SceneryPace extends PacedFrame {
   /** Something else can still make these frames faster, so the scenery stays whole. */
   spareScenery: boolean;
+  /** Nothing will make this device fast. */
+  hopeless: boolean;
 }
 
 export class SceneryLayer {
@@ -195,8 +197,12 @@ export class SceneryLayer {
     // The waits of a paused game are not work: they used to strip the trees behind every menu.
     const costMs = pace ? pace.frameMs - pace.waitedMs : frameMs;
     const judged = !pace || (pace.drew && !pace.spareScenery);
-    if (this.count > 0 && judged && this.detail.sample(costMs))
-      for (const block of this.blocks.values()) block.signature = '';
+    // Trees that vanish in front of the rider look worse than trees that were never there, so a
+    // hopeless device loses them all at once, most often while the trip is still being prepared.
+    const thinner =
+      this.count > 0 &&
+      (pace?.hopeless ? this.detail.strip() : judged && this.detail.sample(costMs));
+    if (thinner) for (const block of this.blocks.values()) block.signature = '';
     // A view is left behind only once every block has been sorted for it.
     if (performance.now() >= this.nextCull && this.viewServed) {
       camera.updateMatrixWorld();
