@@ -1,0 +1,107 @@
+@media (max-width: 600px) {
+  .hud-map-area {
+    left: 12px;
+    top: 12px;
+  }
+  .hud h1 {
+    font-size: 17px;
+    margin-bottom: 8px;
+  }
+  .hud-map {
+    width: 124px;
+    height: 124px;
+    border-radius: 20px;
+  }
+  .hud-map strong {
+    font-size: 12px;
+  }
+  .hud-map small {
+    font-size: 10px;
+  }
+  .hud-clock {
+    right: 12px;
+    top: 12px;
+    padding: 9px 12px;
+    gap: 8px;
+    border-radius: 20px;
+  }
+  .hud-clock strong {
+    font-size: 24px;
+  }
+  .hud-clock small {
+    font-size: 10px;
+  }
+  .hud-sun {
+    font-size: 27px;
+  }
+  .hud-dashboard {
+    left: 12px;
+    bottom: 118px;
+    width: 286px;
+    min-height: 190px;
+  }
+  .hud-speed {
+    left: 58px;
+    width: 150px;
+    padding: 6px 6px 10px;
+    border-radius: 22px;
+  }
+  .hud-dial {
+    height: 100px;
+  }
+  .hud-speed-value {
+    top: 30px;
+  }
+  .hud-speed-value strong {
+    font-size: 38px;
+  }
+  .hud-distance {
+    font-size: 15px;
+  }
+  .hud-gauge {
+    width: 48px;
+    height: 48px;
+  }
+  .gauge-icon {
+    font-size: 22px;
+  }
+  .hud-gauge.stamina,
+  .hud-gauge.hydration {
+    top: 80px;
+  }
+  .hud-dashboard-details {
+    margin-top: 164px;
+  }
+  .hud-dashboard:has(.hud-limit, .hud-autopilot) .hud-dashboard-details {
+    margin-top: 202px;
+  }
+  .hud-alerts {
+    /* Below both rows of buttons, which would cover the text. */
+    top: 292px;
+    left: 20px;
+    right: 20px;
+  }
+  .hud-toast {
+    font-size: 12px;
+    padding: 10px 14px;
+  }
+  .hud-footer {
+    bottom: 8px;
+    left: 12px;
+    right: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3px 8px;
+    font-size: 10px;
+  }
+  .hud-footer > :first-child {
+    width: 100%;
+    text-align: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud-gauge[data-level='low'] .gauge-fill {
+    animation: none;
+    transition: none;
+  }
+}
