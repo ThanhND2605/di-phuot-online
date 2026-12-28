@@ -66,6 +66,8 @@ const EventDefSchema = z
         message: 'Season IDs must be unique within an event',
       })
       .optional(),
+    // Waits beside the road for riders who stop, instead of popping up on the way.
+    roadside: z.literal(true).optional(),
     choices: z.array(ChoiceSchema).min(2).max(4),
   })
   .strict()
@@ -92,6 +94,17 @@ const EventDefSchema = z
         code: 'custom',
         path: ['choices'],
         message: 'An event needs a choice requiring no items and no money payment',
+      });
+    }
+    // Riding past is the same as declining, so there has to be a way to decline for nothing.
+    const canPass = event.choices.some(
+      ({ requires, effects }) => (requires?.length ?? 0) === 0 && effects.length === 0,
+    );
+    if (event.roadside && (event.trigger.kind !== 'random' || !canPass)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['roadside'],
+        message: 'A roadside event needs a random trigger and a choice without effects or items',
       });
     }
   });

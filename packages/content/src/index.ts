@@ -3,6 +3,8 @@ export { defaultMotorbike } from './motorbike.ts';
 export { difficulties, laneAssist, cliffRules } from './difficulty.ts';
 export { economy } from './economy.ts';
 export { eventDefs, eventRatePerKm } from './events.ts';
+export { haGiangRoadsideEvents } from './roadside-events.ts';
+export type { RoadsideTrip } from './roadside-events.ts';
 export { haGiangPois } from './pois.ts';
 export { items, packLimits } from './items.ts';
 export { bikes } from './bikes.ts';

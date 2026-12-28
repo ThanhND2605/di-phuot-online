@@ -187,6 +187,13 @@ export { availableChoices, applyChoice } from './events/apply.ts';
 export type { ChoiceLock, AvailableChoice, ApplyChoiceResult } from './events/apply.ts';
 export { initEventState, nextEvent } from './events/scheduler.ts';
 export {
+  ROADSIDE_SNAP_M,
+  roadsideEventSpots,
+  roadsideSpotAhead,
+  roadsideSpotNear,
+} from './events/roadside.ts';
+export type { RoadsideEventInput, RoadsideEventSpot } from './events/roadside.ts';
+export {
   SCENERY_CELL_M,
   ROAD_CLEAR_M,
   MAX_SPAWNS_PER_TILE,
@@ -266,6 +273,7 @@ export type { PhotoMeta } from './photo/album.ts';
 export {
   SAVE_VERSION,
   SAVE_MAX_PENDING_EVENTS,
+  SAVE_MAX_EVENT_SPOTS,
   SimStateSchema,
   InventorySchema,
   EventStateSchema,
@@ -591,7 +599,9 @@ export { questMapMarks, questTalksAt } from './quest/marks.ts';
 export { parseQuestPeople, type QuestPerson } from './quest/people.ts';
 export {
   STANDING,
+  createStandingGround,
   standingSpots,
+  type StandingGround,
   type StandingInput,
   type StandingPerson,
   type StandingSpot,
