@@ -6,7 +6,7 @@ import {
   type Dir,
   type NetPos,
 } from '../network/position.ts';
-import { directedSampleAt } from '../world/route-frame.ts';
+import { directedSampleAt, routeFrameAt } from '../world/route-frame.ts';
 import { SPEED_SCALE } from './motorbike.ts';
 import { preferSameSegment } from './network-ride.ts';
 import { minTurnRadiusM } from './steer-ride.ts';
@@ -32,6 +32,15 @@ const ONCOMING_NEAR_M = 120;
 /** Bends are cut at touring speed; slower, the bike stays in its half while others pass. */
 const MEETING_TURN_MARGIN = 0.35;
 const MEETING_MIN_MPS = 2.5;
+/**
+ * The ride smooths the road over thirty metres, which hides how sharp a hairpin really is.
+ * Its true shape decides the speed, down to a walking pace the bike can always turn at.
+ */
+const BEND_WINDOW_M = 10;
+const BEND_MIN_MPS = 1.6;
+/** A tighter bend than this has no room for a bike on the inside, so it is ridden from outside. */
+const BEND_ROOM_M = 6;
+const EDGE_SPARE_M = 0.6;
 /** Aims this far short of a line, which leaves room for the lag of the brakes. */
 const HOLD_SPARE_M = 1;
 /** A line this far behind has been crossed for good. */
@@ -190,7 +199,18 @@ export function autopilotLaneM(
   ctx: Pick<AutopilotContext, 'laneOffsetM' | 'roadHalfWidthM' | 'oncomingM'>,
 ): number {
   if (!isMeeting(ctx)) return ctx.laneOffsetM;
-  return Math.max(ctx.laneOffsetM, Math.min(AUTOPILOT_KEEP_RIGHT_M, ctx.roadHalfWidthM - 0.6));
+  return Math.max(
+    ctx.laneOffsetM,
+    Math.min(AUTOPILOT_KEEP_RIGHT_M, ctx.roadHalfWidthM - EDGE_SPARE_M),
+  );
+}
+
+/** Swings wide where the inside of a bend, on the right when positive, is too tight to turn. */
+function laneInBend(laneM: number, curvaturePerM: number, widestM: number): number {
+  const spareM = 1 / Math.abs(curvaturePerM) - BEND_ROOM_M;
+  const side = Math.sign(curvaturePerM);
+  if (spareM >= laneM * side) return laneM;
+  return side * Math.max(spareM, -widestM);
 }
 
 function nearestStop(state: SteerRideState, ctx: AutopilotContext) {
@@ -262,6 +282,13 @@ function targetSpeed(state: SteerRideState, ctx: AutopilotContext, known: Held |
               (turnMargin / curvature - baseRadius) / radiusPerSpeedSquared,
             ),
           );
+    const bend = Math.abs(routeFrameAt(road.points, pos.distM, BEND_WINDOW_M).curvaturePerM);
+    const bendSpeed =
+      bend === 0
+        ? cruise
+        : Math.sqrt(
+            Math.max(BEND_MIN_MPS ** 2, (turnMargin / bend - baseRadius) / radiusPerSpeedSquared),
+          );
     const gradeSpeed =
       cruise *
       clamp(
@@ -269,7 +296,7 @@ function targetSpeed(state: SteerRideState, ctx: AutopilotContext, known: Held |
         AUTOPILOT_DOWNHILL_MIN,
         1,
       );
-    brakingBound(Math.min(cruise, curveSpeed, gradeSpeed), d);
+    brakingBound(Math.min(cruise, curveSpeed, bendSpeed, gradeSpeed), d);
   }
   for (const stop of ctx.stops) {
     const distanceM = (stop.distM - state.distM) * state.dir;
@@ -326,11 +353,16 @@ export function autopilotCommand(state: SteerRideState, ctx: AutopilotContext): 
       waitingFor: null,
     };
   }
-  const laneM = autopilotLaneM(ctx);
   // A shorter aim cuts bends less.
   const lookM = isMeeting(ctx) ? 3 + 0.3 * state.speedMps : 4 + 0.5 * state.speedMps;
   const aim = advance(ctx.network, state, lookM, preferSameSegment(state.segmentId)).pos;
-  const point = directedSampleAt(roadFor(ctx, aim.segmentId).points, aim.distM, aim.dir);
+  const { points } = roadFor(ctx, aim.segmentId);
+  const point = directedSampleAt(points, aim.distM, aim.dir);
+  const laneM = laneInBend(
+    autopilotLaneM(ctx),
+    routeFrameAt(points, aim.distM, BEND_WINDOW_M).curvaturePerM * aim.dir,
+    ctx.roadHalfWidthM - EDGE_SPARE_M,
+  );
   const dx = point.x + laneM * Math.cos(point.headingRad) - state.x;
   const dy = point.y - laneM * Math.sin(point.headingRad) - state.y;
   const right = dx * Math.cos(state.headingRad) - dy * Math.sin(state.headingRad);
