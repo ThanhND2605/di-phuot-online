@@ -8,7 +8,7 @@ Mở game bằng `pnpm dev` rồi vào `/` (không thêm gì sau địa chỉ). 
 4. **Bấm "Lên đường" đúng một lần**: vào thẳng đường ở TP Hà Giang, đúng mùa và giờ vừa chọn. Balo có sẵn nước, lương khô, áo mưa, bộ vá săm, túi cứu thương, máy ảnh.
 5. **Tải lại trang giữa chuyến**: nút lớn thành "Đi tiếp", có dòng km và giờ. Bấm thì về đúng chỗ cũ.
 6. **"Đi chuyến mới"**: phải hỏi lại trước khi xoá; bấm "Huỷ" thì chuyến cũ còn nguyên.
-7. **"Chuẩn bị kỹ"**: chọn độ khó Phượt thủ và Exciter rồi xuất phát. Lần sau mở game, dưới nút "Lên đường" ghi "Phượt thủ · Exciter 150" và bấm là đi đúng như vậy.
-8. **"Rủ bạn đi cùng"**: mở phòng chờ; bấm "Quay lại" thì về màn mở đầu. Tạo phòng, xuất phát cùng một máy khác như trước.
+7. **"Chuẩn bị kỹ"**: nếu đang có chuyến dở thì bấm "Đi chuyến mới" → "Xác nhận" trước. Chọn độ khó Phượt thủ và Exciter rồi xuất phát. Tải lại trang, bấm "Đi chuyến mới" → "Xác nhận": dưới nút "Lên đường" phải ghi "Phượt thủ · Exciter 150", và bấm là đi đúng như vậy.
+8. **"Rủ bạn đi cùng"**: mở phòng chờ; bấm "Quay lại" thì về màn mở đầu. Tạo phòng, xuất phát cùng một máy khác như trước. Thử cả khi đang có chuyến một mình dở: nhóm vẫn đi được, chuyến một mình còn nguyên.
 9. **"Hộ chiếu của tôi"**: mở và đóng được, dấu cũ còn đủ.
 10. **Điện thoại**, cầm dọc rồi cầm ngang: mọi nút thấy đủ, không phải cuộn, chữ đọc rõ. Nếu có iPhone thì thử bằng Safari một lần, vì mới kiểm tra trên Chromium.
