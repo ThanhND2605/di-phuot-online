@@ -481,7 +481,10 @@ Người dùng duyệt vòng 1 của bản demo và bảo đưa vào game ngày 
 - [x] Xe máy ngược chiều, xe tải, xe khách; Exciter 150 và XR150 có hình riêng.
 - [x] Chuyến mới xuất phát ở làn bên phải (cách tim đường 1,6 m) thay vì giữa đường. Bản lưu cũ giữ nguyên chỗ đã lưu.
 - [x] Cảnh của hai trò lùa dê và chèo thuyền.
-- [ ] Người dùng chơi thử theo [checklist](docs/playtest-t39-3d.md), xem tốc độ khung hình trên máy thật (máy của Claude không có GPU nên không đo được).
+- [ ] Người dùng chơi thử theo [checklist](docs/playtest-t39-3d.md).
+- [x] Sửa tốc độ khung hình ngày 2026-12-28: game từng kẹt dưới 15 fps sau vài giây tải chậm. Đo ở 1920×1080 trên Intel UHD 630, xe tự lái: km 3 từ 30–49 lên 48–59, km 45 từ 6–13 lên 37–59, km 138 giữ khoảng 43–49.
+- [x] Tự lái không còn lao khỏi đường ở km 59,39 và 43 khúc cua gắt khác.
+- Chưa đạt: mục tiêu 60 fps trên máy có card đồ họa tích hợp như UHD 630. Ở đó game tự giảm độ nét xuống 60% nên hình hơi mềm.
 - Chưa đạt: mỗi người bạn trong nhóm (người và xe) tốn khoảng 17.000 tam giác, mục tiêu là dưới 8.000. Giảm bằng cách bớt cạnh thì bánh xe thành đa giác mà vẫn còn 11.000; muốn đạt phải dựng một mẫu riêng cho xe ở xa. Làm nếu chơi thử nhóm đông bị giật.
 - Chưa làm: xe của bạn trong nhóm vẫn vẽ là xe số, vì tin nhắn nhóm chưa mang loại xe. Người giao nhiệm vụ luôn đứng ở điểm dừng, kể cả khi việc đã xong; phần này làm cùng 8.3.
 
