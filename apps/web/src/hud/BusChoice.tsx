@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { t } from '../i18n';
+import { touchInput } from '../lib/touch-input';
 import { useGameStore } from '../state/game-store';
 
 export function BusChoice() {
@@ -45,7 +46,7 @@ export function BusChoice() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="bus-choice-title"
-        aria-describedby="bus-choice-body bus-choice-keys"
+        aria-describedby={touchInput() ? 'bus-choice-body' : 'bus-choice-body bus-choice-keys'}
         data-testid="bus-choice"
       >
         <span className="event-emoji" aria-hidden="true">
@@ -59,7 +60,9 @@ export function BusChoice() {
         <button className="poi-button" onClick={() => session.chooseContinue()}>
           {t('busChoice.continue').replace('{km}', km)}
         </button>
-        <p id="bus-choice-keys">{t('busChoice.keys')}</p>
+        <p id="bus-choice-keys" className="hud-keys">
+          {t('busChoice.keys')}
+        </p>
       </div>
     </div>
   );

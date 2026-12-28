@@ -138,6 +138,7 @@ export function StopMenu() {
   const { session, nearbyPoi, nearbyStop, speedKmh, sim } = snapshot;
   const { economy, menuPrices } = session;
   const ownsBike = session.tandemRole !== 'passenger' && session.tandemRole !== 'walker';
+  const keyPlace = nearbyPoi ?? nearbyStop;
   const closeGame = (kind: StopGameKind, message?: string) => {
     returning.current = kind;
     setGame(undefined);
@@ -195,6 +196,7 @@ export function StopMenu() {
                   <button
                     className="hud-panel poi-button"
                     key={place.id}
+                    aria-keyshortcuts={place === keyPlace ? 'E' : undefined}
                     onClick={() => session.openMenu(place)}
                   >
                     {session.questMark(place) && (
@@ -202,7 +204,11 @@ export function StopMenu() {
                         {session.questMark(place) === 'target' ? '★' : '❗'}
                       </span>
                     )}
-                    {t('poi.prompt')} {placeName(place, locale)}
+                    <span className="poi-prompt-text">
+                      {t('poi.prompt')} {placeName(place, locale)}
+                    </span>
+                    {/* Có hai nơi cùng lúc thì chỉ nơi phím E thật sự mở mới mang dấu phím. */}
+                    {place === keyPlace && <kbd aria-hidden="true">E</kbd>}
                   </button>
                 ),
             )}
@@ -211,7 +217,9 @@ export function StopMenu() {
               className="hud-panel poi-button"
               onClick={() => act(() => session.callRescue(), 'poi.refueled')}
             >
-              {t('poi.rescue')} ({money(economy.rescueFuelVnd)})
+              <span className="poi-prompt-text">
+                {t('poi.rescue')} ({money(economy.rescueFuelVnd)})
+              </span>
             </button>
           )}
         </div>

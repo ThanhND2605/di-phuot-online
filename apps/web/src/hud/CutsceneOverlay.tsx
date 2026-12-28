@@ -45,7 +45,7 @@ export function CutsceneOverlay() {
           aria-label={t('cutscene.skip')}
           onClick={() => useGameStore.getState()?.session.endCutscene()}
         >
-          {t('cutscene.skip')} <small>{t('cutscene.skipHint')}</small>
+          {t('cutscene.skip')} <small className="hud-keys">{t('cutscene.skipHint')}</small>
         </button>
       </div>
     </div>

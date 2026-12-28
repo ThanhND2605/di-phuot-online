@@ -127,7 +127,7 @@ test('boat at route stop spends money and advances three hours', async ({ page }
   await ready(page, `?km=${km}`);
   // A fog event can occur naturally at this stop; resolve it before opening the menu.
   const fog = page.getByRole('button', { name: vi['event.fog-ma-pi-leng.lights'] });
-  const stop = page.getByRole('button', { name: /Nhấn E.*Mã Pí Lèng/ });
+  const stop = page.getByRole('button', { name: new RegExp(`^${vi['poi.prompt']} .*Mã Pí Lèng`) });
   await expect(stop.or(fog).first()).toBeVisible();
   if (await fog.isVisible()) await fog.click();
   await stop.click();

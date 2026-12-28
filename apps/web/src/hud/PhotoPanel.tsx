@@ -209,7 +209,9 @@ export function PhotoPanel() {
         <header className="photo-heading hud-panel">
           <div>
             <h2>{t('photo.title')}</h2>
-            <p>{t('photo.controls').replace('{n}', String(photoOptions.poses.length))}</p>
+            <p className="hud-keys">
+              {t('photo.controls').replace('{n}', String(photoOptions.poses.length))}
+            </p>
           </div>
           <button className="poi-button" onClick={() => session?.exitPhoto()}>
             {t('photo.exit')}
