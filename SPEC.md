@@ -360,7 +360,7 @@ Người dùng thấy giao diện đổi rõ từ GĐ 2, và mọi màn cũ đư
 
 **GĐ 1: Nền phong cách**
 
-- [ ] 1.1 Tách `hud.css` (hơn 3.100 dòng) thành file theo từng màn. Chỉ chuyển chỗ, hình ảnh phải y như cũ.
+- [x] 1.1 Tách `hud.css` (hơn 3.100 dòng) thành file theo từng màn. Chỉ chuyển chỗ, hình ảnh phải y như cũ. *(2026-12-29: 25 file trong `styles/hud/`, `hud.css` chỉ còn danh sách import theo đúng thứ tự; CSS sau build giống bản cũ từng byte.)*
 - [ ] 1.2 Bảng màu, hai font mới, nút dày có bóng, thẻ, ô nhập, thanh trượt.
 - [ ] 1.3 Dải thổ cẩm, cột cây số QL4C và bộ hình vẽ nét thay emoji.
 - [ ] 1.4 Trang xem thử `?ui=1` bày đủ các món trên. **Dừng để người dùng xem** rồi mới làm tiếp.

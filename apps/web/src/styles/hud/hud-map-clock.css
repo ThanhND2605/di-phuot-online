@@ -1,0 +1,125 @@
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #51443c;
+  font-family: 'Nunito', sans-serif;
+  font-variant-numeric: tabular-nums;
+  /* The row of visit buttons, and the first free line above it for passing messages. */
+  --prompts-bottom: 64px;
+  --above-prompts: 124px;
+}
+.hud-panel {
+  background: #fff9ebf5;
+  border: 3px solid #d2b99d;
+  border-radius: 26px;
+  box-shadow:
+    0 5px 0 #6d574221,
+    inset 0 1px 0 white;
+}
+.hud-map-area {
+  position: absolute;
+  top: 22px;
+  left: 24px;
+}
+.hud h1 {
+  margin: 0 0 10px;
+  font-size: 21px;
+  font-weight: 900;
+  text-shadow: 0 1px 4px #fff;
+}
+.hud h1 span {
+  color: #b9613b;
+}
+.hud-map {
+  position: relative;
+  overflow: hidden;
+  width: 180px;
+  height: 180px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #f2f1dcf2;
+  outline: 2px dashed #c8ccb4;
+  outline-offset: -12px;
+}
+.hud-map-canvas,
+.hud-map-placeholder {
+  position: absolute;
+  inset: 0;
+}
+.hud-map .hud-map-canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  visibility: hidden;
+  pointer-events: none;
+}
+.hud-map .maplibregl-ctrl-bottom-right {
+  width: 100%;
+}
+.hud-map .maplibregl-ctrl-attrib {
+  max-width: calc(100% - 20px);
+  max-height: 100px;
+  overflow-y: auto;
+  font-size: 10px;
+  line-height: 14px;
+  pointer-events: auto;
+}
+.hud-map[data-minimap-status='ready'] .hud-map-canvas {
+  visibility: visible;
+}
+.hud-map[data-minimap-status='ready'] {
+  outline: none;
+}
+.hud-map-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  text-align: center;
+}
+.hud-map-player {
+  width: 15px;
+  height: 15px;
+  border: 3px solid white;
+  border-radius: 50%;
+  background: #b6533e;
+  box-shadow: 0 1px 6px #51443c80;
+}
+.hud-map-placeholder > span {
+  font-size: 42px;
+  color: #829581;
+  line-height: 1;
+}
+.hud-map strong {
+  font-size: 14px;
+  margin-top: 10px;
+}
+.hud-map small {
+  font-size: 11px;
+  margin-top: 3px;
+}
+.hud-clock {
+  position: absolute;
+  right: 24px;
+  top: 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+}
+.hud-clock strong {
+  font-size: 30px;
+  line-height: 1.1;
+  font-weight: 900;
+}
+.hud small {
+  display: block;
+}
+.hud-sun {
+  font-size: 38px;
+  color: #a75a24;
+}

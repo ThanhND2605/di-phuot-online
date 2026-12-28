@@ -39,7 +39,7 @@ Tài liệu cho người viết code. Danh sách việc và thứ tự nằm ở
 | Thư mục (trong `apps/web/src`) | Nội dung |
 |---|---|
 | `ui/` | Nút, thẻ, ô nhập, thanh trượt, dải thổ cẩm, cột cây số, hình vẽ. Không biết gì về luật game |
-| `styles/` | Biến màu, font; CSS từng màn tách từ `hud.css` |
+| `styles/` | Biến màu, font; CSS từng màn tách từ `hud.css` nằm trong `styles/hud/`. File sau ghi đè file trước nên không đổi thứ tự import |
 | `title/` | Màn mở đầu và cảnh SVG |
 | `journal/` | Nhật ký, ảnh dọc, kho chuyến đã xong |
 | `invite/` | Màn lời mời |
