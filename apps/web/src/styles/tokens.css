@@ -1,0 +1,12 @@
+/* Màu và chữ của giao diện T39 (docs/ui-v2-design.md, mục 2). */
+:root {
+  --ui-indigo: #1f2b5b;
+  --ui-saffron: #ffc53d;
+  --ui-saffron-shade: #b5760f;
+  --ui-cream: #fff6e3;
+  --ui-pink: #d8447a;
+  --ui-teal-deep: #2f9c8a;
+  --ui-muted-on-indigo: #c9d2f0;
+  --ui-font-display: 'Baloo 2', 'Nunito', sans-serif;
+  --ui-font-body: 'Nunito', 'Segoe UI', sans-serif;
+}

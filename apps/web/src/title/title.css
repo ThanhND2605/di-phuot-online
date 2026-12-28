@@ -1,0 +1,604 @@
+.title-screen {
+  position: absolute;
+  inset: 0;
+  /* Trên mọi lớp của HUD, dưới hộp hộ chiếu (100) mở từ chính màn này. */
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--ui-indigo);
+  color: var(--ui-cream);
+  font-family: var(--ui-font-body);
+  font-variant-numeric: tabular-nums;
+}
+.title-screen p {
+  margin: 0;
+}
+.title-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.title-main {
+  position: absolute;
+  top: 52px;
+  left: max(64px, env(safe-area-inset-left));
+  right: max(20px, env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  color: var(--ui-cream);
+}
+/* Trời ban ngày sáng nên chữ phải đổi sang chàm mới đọc được. */
+.title-screen[data-day] .title-main {
+  color: #17204d;
+}
+.title-main h1 {
+  margin: 0;
+  font: 800 104px/1.12 var(--ui-font-display);
+  letter-spacing: -1px;
+  white-space: nowrap;
+  text-shadow: 0 4px 0 rgb(20 27 64 / 45%);
+}
+.title-screen[data-day] h1 {
+  text-shadow: 0 3px 0 rgb(255 255 255 / 35%);
+}
+.title-main .title-tagline {
+  margin: 2px 0 26px;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.title-play {
+  width: 26px;
+  height: 26px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.title-start {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+/* Lời báo bên cạnh dài mấy cũng không được bóp nút chính thành hai dòng. */
+.title-start .ui-button {
+  flex: none;
+  white-space: nowrap;
+}
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+.title-screen[data-quiet] .ui-button-primary:focus-visible {
+  outline: none;
+}
+
+.title-plan,
+.title-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 460px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: rgb(31 43 91 / 88%);
+  color: var(--ui-cream);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.title-plan {
+  column-gap: 16px;
+  margin-top: 12px;
+}
+/* Chuyến đang dở hay câu hỏi xoá chuyến đứng riêng một hàng, các nút nằm hàng dưới. */
+.title-plan:has(.title-trip) {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  justify-items: start;
+}
+.title-trip {
+  grid-column: 1 / -1;
+  padding-top: 10px;
+}
+.title-note {
+  padding-block: 6px;
+}
+.title-main > .title-note {
+  margin-top: 8px;
+  font-size: 13px;
+}
+.title-note[role='alert'] {
+  column-gap: 16px;
+}
+.title-link {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-saffron);
+  font: 800 15px/1.2 var(--ui-font-body);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.title-link:hover {
+  color: #ffd777;
+}
+.title-link:focus-visible,
+.title-season:focus-visible,
+.title-locale button:focus-visible {
+  outline: 3px solid var(--ui-cream);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+.title-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 40px;
+  box-sizing: border-box;
+  min-height: 86px;
+  padding: 8px max(64px, env(safe-area-inset-right)) 8px max(64px, env(safe-area-inset-left));
+}
+.title-seasons {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 108px));
+  gap: 4px;
+  flex: 0 1 668px;
+  margin-left: -16px;
+}
+.title-season {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 66px;
+  padding: 4px 2px 0;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--ui-cream);
+  font: 700 14px/1.1 var(--ui-font-body);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    transform 0.14s ease,
+    background 0.14s ease;
+}
+.title-season:hover {
+  transform: translateY(-3px);
+}
+.title-season[aria-pressed='true'] {
+  background: var(--ui-cream);
+  color: var(--ui-indigo);
+}
+.title-season-saved {
+  flex-direction: row;
+  gap: 10px;
+  padding: 0;
+  font-size: 18px;
+  cursor: default;
+}
+.title-season-saved:hover {
+  transform: none;
+}
+.title-season-icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+}
+
+.title-time {
+  display: flex;
+  flex: 0 1 444px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 18px;
+}
+.title-time p {
+  flex: none;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: right;
+}
+.title-time strong {
+  display: block;
+  font: 800 25px/1.1 var(--ui-font-display);
+}
+.title-time input {
+  flex: 0 1 250px;
+  min-width: 120px;
+  height: 44px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: grab;
+}
+.title-time input::-webkit-slider-runnable-track {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    #b7739b,
+    #ffdf9e 9%,
+    #a5dcf0 24%,
+    #86cdf0 46%,
+    #bfd6da 68%,
+    #f0866c 79%,
+    #6d66ac 88%,
+    #6476be
+  );
+}
+.title-time input::-moz-range-track {
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    #b7739b,
+    #ffdf9e 9%,
+    #a5dcf0 24%,
+    #86cdf0 46%,
+    #bfd6da 68%,
+    #f0866c 79%,
+    #6d66ac 88%,
+    #6476be
+  );
+}
+.title-time input::-webkit-slider-thumb {
+  width: 34px;
+  height: 34px;
+  margin-top: -11px;
+  appearance: none;
+  border: 4px solid var(--ui-cream);
+  border-radius: 50%;
+  background: var(--ui-saffron);
+  box-shadow: 0 3px 8px rgb(10 16 48 / 45%);
+}
+.title-time input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  border: 4px solid var(--ui-cream);
+  border-radius: 50%;
+  background: var(--ui-saffron);
+  box-shadow: 0 3px 8px rgb(10 16 48 / 45%);
+}
+.title-time input:focus-visible {
+  outline: 3px solid var(--ui-cream);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+.title-locale {
+  position: absolute;
+  top: max(20px, env(safe-area-inset-top));
+  right: max(24px, env(safe-area-inset-right));
+  display: flex;
+  border-radius: 14px;
+  background: rgb(31 43 91 / 88%);
+}
+.title-locale button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ui-cream);
+  font: 800 14px/1 var(--ui-font-body);
+  cursor: pointer;
+}
+.title-locale button[aria-pressed='true'] {
+  background: var(--ui-cream);
+  color: var(--ui-indigo);
+}
+
+/* Màn hình lớn: phóng theo cảnh để giữ tỉ lệ của bản vẽ 1280×720. */
+@media (min-width: 1600px) and (min-height: 860px) {
+  .title-main,
+  .title-bar,
+  .title-locale,
+  .title-screen .ui-brocade {
+    zoom: 1.3;
+  }
+}
+
+/* Máy tính bảng và cửa sổ hẹp: thanh mùa và thanh giờ cùng co lại. */
+@media (max-width: 1180px) and (orientation: landscape) {
+  .title-bar {
+    gap: 20px;
+    padding-inline: max(28px, env(safe-area-inset-left)) max(28px, env(safe-area-inset-right));
+  }
+  .title-main {
+    left: max(32px, env(safe-area-inset-left));
+  }
+}
+
+/* Điện thoại cầm ngang. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .title-main {
+    top: 10px;
+    left: max(20px, env(safe-area-inset-left));
+  }
+  .title-main h1 {
+    font-size: 46px;
+    text-shadow: 0 2px 0 rgb(20 27 64 / 45%);
+  }
+  .title-main .title-tagline {
+    margin: 0 0 8px;
+    font-size: 15px;
+  }
+  .title-start {
+    gap: 14px;
+  }
+  .title-main .ui-button {
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 14px;
+    font-size: 15px;
+  }
+  .title-main .ui-button-primary {
+    min-height: 52px;
+    padding: 0 24px 0 20px;
+    gap: 10px;
+    box-shadow:
+      0 5px 0 var(--ui-saffron-shade),
+      0 10px 20px rgb(20 27 64 / 30%);
+    font-size: 23px;
+  }
+  .title-play {
+    width: 20px;
+    height: 20px;
+  }
+  .title-row {
+    gap: 8px;
+    margin-top: 13px;
+  }
+  .title-plan {
+    margin-top: 8px;
+  }
+  .title-trip {
+    padding-top: 6px;
+  }
+  .ui-brocade {
+    height: 10px;
+    background-size: auto 10px;
+  }
+  .title-bar {
+    gap: 12px;
+    min-height: 60px;
+    padding: 4px max(12px, env(safe-area-inset-right)) 4px max(12px, env(safe-area-inset-left));
+  }
+  .title-seasons {
+    flex: 1 1 0;
+    gap: 2px;
+    margin-left: 0;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .title-season {
+    min-height: 52px;
+    padding: 2px 0;
+    gap: 2px;
+    border-radius: 12px;
+    font-size: 12px;
+    line-height: 1;
+  }
+  .title-season-saved {
+    font-size: 15px;
+  }
+  .title-season-icon {
+    width: 22px;
+    height: 22px;
+  }
+  .title-time {
+    flex: 0 0 auto;
+    gap: 10px;
+  }
+  .title-time p {
+    width: 82px;
+    font-size: 12px;
+    line-height: 1.1;
+  }
+  .title-season-saved + .title-time p {
+    width: auto;
+  }
+  .title-time strong {
+    font-size: 19px;
+  }
+  .title-time input {
+    flex: none;
+    width: clamp(120px, 24vw, 210px);
+  }
+  .title-locale {
+    top: 10px;
+    right: max(12px, env(safe-area-inset-right));
+  }
+}
+
+/* Máy thấp nhất vẫn phải đủ chỗ cho chuyến đang dở lẫn dòng báo chưa chơi nhóm được. */
+@media (max-height: 380px) and (orientation: landscape) {
+  .title-main {
+    top: 8px;
+  }
+  .title-main h1 {
+    font-size: 40px;
+  }
+  .title-main .title-tagline {
+    margin-bottom: 6px;
+  }
+  .title-plan,
+  .title-main > .title-note {
+    margin-top: 6px;
+  }
+  .title-note {
+    padding-block: 3px;
+  }
+}
+
+/* Cầm dọc: tên game ở trên, hai hàng mùa và thanh giờ ở dưới tầm ngón cái. */
+@media (orientation: portrait) {
+  .title-main {
+    top: calc(max(10px, env(safe-area-inset-top)) + 48px);
+    left: 20px;
+    right: 20px;
+  }
+  .title-main h1 {
+    font-size: clamp(46px, 16.4vw, 112px);
+    line-height: 1.1;
+  }
+  :lang(en) .title-main h1 {
+    font-size: clamp(36px, 11.8vw, 84px);
+  }
+  .title-main .title-tagline {
+    margin: 0 0 14px;
+    font-size: 16px;
+    line-height: 1.3;
+  }
+  .title-start {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .title-main .ui-button {
+    padding: 0 16px;
+    font-size: 16px;
+  }
+  .title-main .ui-button-primary {
+    min-height: 60px;
+    padding: 0 30px 0 26px;
+    font-size: 27px;
+  }
+  .title-row {
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .title-plan {
+    margin-top: 8px;
+  }
+  .title-locale {
+    top: max(10px, env(safe-area-inset-top));
+    right: 14px;
+  }
+  .ui-brocade {
+    height: 14px;
+    background-size: auto 14px;
+  }
+  .title-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    min-height: 0;
+    padding: 8px 12px max(8px, env(safe-area-inset-bottom));
+  }
+  .title-seasons {
+    flex: none;
+    margin-left: 0;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .title-season {
+    flex-direction: row;
+    gap: 6px;
+    min-height: 46px;
+    padding: 0 4px;
+    border-radius: 12px;
+  }
+  .title-season-icon {
+    width: 24px;
+    height: 24px;
+  }
+  .title-time {
+    flex: none;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 0 4px;
+  }
+  .title-time p {
+    text-align: left;
+    font-size: 14px;
+  }
+  .title-time strong {
+    font-size: 21px;
+  }
+  .title-time input {
+    flex: 1 1 auto;
+    max-width: 420px;
+  }
+}
+
+/* Chuyến đang dở chỉ có mùa và giờ để đọc nên nằm gọn một hàng. */
+@media (orientation: portrait) {
+  .title-bar:has(.title-season-saved) {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .title-season-saved + .title-time p {
+    text-align: right;
+  }
+}
+
+/* Điện thoại nhỏ: dồn sáu mùa vào một hàng để nhường chỗ cho cảnh. */
+@media (orientation: portrait) and (max-height: 700px) {
+  .title-main {
+    top: 8px;
+  }
+  .title-main h1 {
+    font-size: clamp(40px, 12.4vw, 60px);
+    line-height: 1.15;
+  }
+  :lang(en) .title-main h1 {
+    max-width: calc(100% - 100px);
+    font-size: clamp(28px, 8.2vw, 48px);
+    white-space: normal;
+  }
+  .title-main .title-tagline {
+    /* Chừa góc phải cho nút đổi ngôn ngữ. */
+    max-width: calc(100% - 100px);
+    margin-bottom: 10px;
+    font-size: 14px;
+  }
+  .title-main .ui-button-primary {
+    min-height: 54px;
+    font-size: 24px;
+  }
+  .title-seasons {
+    gap: 0;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .title-season {
+    flex-direction: column;
+    gap: 2px;
+    min-height: 52px;
+    padding: 2px 0;
+    font-size: 11px;
+    line-height: 1.05;
+  }
+  .title-season-saved {
+    flex-direction: row;
+    gap: 8px;
+    font-size: 15px;
+  }
+  .title-season-icon {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .title-season {
+    transition: none;
+  }
+}
