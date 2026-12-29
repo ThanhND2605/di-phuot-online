@@ -50,6 +50,15 @@ export const laneAssist: Record<DifficultyId, number> = {
   real: assist(0), // Không hỗ trợ lái, như Phượt; off-road luôn tắt hỗ trợ ở mọi độ khó.
 };
 
+/**
+ * Lái bằng ngón tay khó chính xác bằng phím, nên Phượt thủ được đỡ bằng nửa mức Thư giãn: cua thoải
+ * xe tự bám được một đoạn, cua gắt vẫn phải tự lái (người dùng chốt 2026-12-29). Thật thì không.
+ */
+export const touchLaneAssist: Record<DifficultyId, number> = {
+  ...laneAssist,
+  phuot: assist(0.5),
+};
+
 type CliffRule = { mode: 'barrier' | 'fall'; rescueMinutes: number; rescuePriceVnd: number };
 
 export function validateCliffRule(value: {
