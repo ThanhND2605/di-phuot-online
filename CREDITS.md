@@ -13,7 +13,10 @@
 
 ## Font
 
-- **Nunito** — [Google Fonts](https://fonts.google.com/specimen/Nunito), nạp từ Google Fonts trong `apps/web/index.html`. Giấy phép **SIL Open Font License 1.1**; xem [tệp OFL của Nunito](https://github.com/googlefonts/nunito/blob/main/OFL.txt). Không có font bên thứ ba nào khác được phát hiện.
+- **Nunito** — [Google Fonts](https://fonts.google.com/specimen/Nunito), nạp từ Google Fonts trong `apps/web/index.html`. Giấy phép **SIL Open Font License 1.1**; xem [tệp OFL của Nunito](https://github.com/googlefonts/nunito/blob/main/OFL.txt).
+- **Baloo 2** — [Google Fonts](https://fonts.google.com/specimen/Baloo+2), Ek Type; chữ tiêu đề và nút. Nạp cùng chỗ với Nunito. Giấy phép **SIL Open Font License 1.1**; xem [tệp OFL của Baloo 2](https://github.com/google/fonts/blob/main/ofl/baloo2/OFL.txt).
+- **Patrick Hand** — [Google Fonts](https://fonts.google.com/specimen/Patrick+Hand), Patrick Wagesreiter; chữ viết tay trong nhật ký. Nạp cùng chỗ với Nunito. Giấy phép **SIL Open Font License 1.1**; xem [tệp OFL của Patrick Hand](https://github.com/google/fonts/blob/main/ofl/patrickhand/OFL.txt).
+- Không có font bên thứ ba nào khác được phát hiện.
 
 ## Mô hình và hình ảnh
 
