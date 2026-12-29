@@ -13,6 +13,13 @@ const onPhone = (viewport: { width: number; height: number }) => ({
 // An open stretch, so the driving tests do not end in a wall.
 const CALM = 'difficulty=relaxed&skipPrep=1&seed=1&hour=10&weather=clear';
 const OPEN_ROAD = `/?km=1&${CALM}`;
+/** Straight for 350 m, with no place to stop at and no guard rail. */
+const STRAIGHT_ROAD = `/?km=38.35&${CALM}`;
+/**
+ * A light hand on the pad. CI draws one or two frames a second, and between two of them a full
+ * lock throws the bike off the road into a crash, which rightly lets go of every control.
+ */
+const LIGHT_PX = 25;
 
 const world = (page: Page) => page.locator('[data-world-ready]');
 const controls = (page: Page) => page.locator('.touch-controls');
@@ -119,55 +126,38 @@ test.describe('driving with two thumbs', () => {
     await expect(brake(page)).toHaveAttribute('data-held', 'false');
   });
 
-  test('one thumb steers to its own side while the other keeps the gas', async ({ page }) => {
-    test.setTimeout(180_000);
-    await open(page, OPEN_ROAD);
-    const hand = await fingers(page);
-    await hand.press(1, gas(page));
-    await expect.poll(() => ride(page, 'speed'), { timeout: 40_000 }).toBeGreaterThan(5);
-    // The D key tells which way is right, so the pad is not measured against itself.
-    const start = await ride(page, 'lateral');
-    await page.keyboard.down('KeyD');
-    await expect
-      .poll(async () => (await ride(page, 'lateral')) - start, {
-        timeout: 30_000,
-        intervals: [50],
-      })
-      .toBeGreaterThan(0.3);
-    await page.keyboard.up('KeyD');
+  // One side per ride: a bike that has already left the road one way cannot show the other.
+  for (const [name, side, reading] of [
+    ['left', -1, /^-[1-9]\d$/],
+    ['right', 1, /^[1-9]\d$/],
+  ] as const) {
+    test(`one thumb steers to the ${name} while the other keeps the gas`, async ({ page }) => {
+      test.setTimeout(180_000);
+      await open(page, STRAIGHT_ROAD);
+      const hand = await fingers(page);
+      const start = await ride(page, 'lateral');
+      const thumb = await middleOf(pad(page));
+      // From standstill: on a slow page every extra step here is seconds of gas before the check.
+      await hand.press(1, gas(page));
+      await hand.press(2, { x: thumb.x + side * LIGHT_PX, y: thumb.y });
+      await expect(pad(page)).toHaveAttribute('aria-valuenow', reading);
+      // Metres right of the middle line, so the pad is not measured against itself.
+      await expect
+        .poll(async () => ((await ride(page, 'lateral')) - start) * side, {
+          timeout: 30_000,
+          intervals: [50],
+        })
+        .toBeGreaterThan(0.3);
+      await expect(gas(page)).toHaveAttribute('data-held', 'true');
 
-    await hand.press(2, pad(page));
-    await hand.move(2, -80);
-    await expect(pad(page)).toHaveAttribute('aria-valuenow', '-100');
-    const right = await ride(page, 'lateral');
-    await expect
-      .poll(async () => (await ride(page, 'lateral')) - right, {
-        timeout: 30_000,
-        intervals: [50],
-      })
-      .toBeLessThan(-0.3);
-    await hand.move(2, 160);
-    await expect(pad(page)).toHaveAttribute('aria-valuenow', '100');
-    await page.screenshot({ path: 'screenshots/t39-3-2-steer-844x390.png' });
-    let left = Infinity;
-    await expect
-      .poll(
-        async () => {
-          const now = await ride(page, 'lateral');
-          left = Math.min(left, now);
-          return now - left;
-        },
-        { timeout: 30_000, intervals: [50] },
-      )
-      .toBeGreaterThan(0.3);
-
-    await hand.lift(2);
-    await expect(pad(page)).toHaveAttribute('aria-valuenow', '0');
-    await expect(pad(page)).toHaveAttribute('data-held', 'false');
-    await expect(gas(page)).toHaveAttribute('data-held', 'true');
-    await hand.lift(1);
-    await expect(gas(page)).toHaveAttribute('data-held', 'false');
-  });
+      await hand.lift(2);
+      await expect(pad(page)).toHaveAttribute('aria-valuenow', '0');
+      await expect(pad(page)).toHaveAttribute('data-held', 'false');
+      await expect(gas(page)).toHaveAttribute('data-held', 'true');
+      await hand.lift(1);
+      await expect(gas(page)).toHaveAttribute('data-held', 'false');
+    });
+  }
 
   test('the knob stays under the thumb and a touch at the end of the pad grabs it', async ({
     page,
