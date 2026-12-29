@@ -1,5 +1,6 @@
 import { useGameStore } from '../state/game-store';
 import type { RideInput } from '@phuot/shared';
+import { touchDrive } from './touch-drive';
 
 const controls = new Set([
   'KeyW',
@@ -12,8 +13,11 @@ const controls = new Set([
   'ArrowRight',
 ]);
 
+/** Keys and fingers together: the ride does not need to know which one is driving. */
 export class RideKeyboard {
   readonly input: RideInput = { throttle: 0, brake: 0, steer: 0 };
+  /** Raw mix before smoothing, reused because update() runs on every simulation step. */
+  private readonly target: RideInput = { throttle: 0, brake: 0, steer: 0 };
   private pressed = new Set<string>();
 
   constructor() {
@@ -50,22 +54,28 @@ export class RideKeyboard {
     this.publishKeys();
   };
 
+  private held(letter: string, arrow: string): number {
+    return Number(this.pressed.has(letter) || this.pressed.has(arrow));
+  }
+
   private publishKeys() {
+    const touch = touchDrive.read();
+    this.target.throttle = Math.max(this.held('KeyW', 'ArrowUp'), touch.throttle);
+    this.target.brake = Math.max(this.held('KeyS', 'ArrowDown'), touch.brake);
+    const steer = this.held('KeyD', 'ArrowRight') - this.held('KeyA', 'ArrowLeft') + touch.steer;
+    this.target.steer = Math.max(-1, Math.min(1, steer));
     useGameStore
       .getState()
       ?.session.setAutopilotKeys(
-        Number(this.pressed.has('KeyD') || this.pressed.has('ArrowRight')) -
-          Number(this.pressed.has('KeyA') || this.pressed.has('ArrowLeft')),
-        this.pressed.has('KeyW') ||
-          this.pressed.has('ArrowUp') ||
-          this.pressed.has('KeyS') ||
-          this.pressed.has('ArrowDown'),
+        this.target.steer,
+        this.target.throttle > 0 || this.target.brake > 0,
       );
   }
 
   release = () => {
-    // A lost keyup must never leave the throttle held after switching windows.
+    // A lost keyup or finger lift must never leave the throttle held after switching windows.
     this.pressed.clear();
+    touchDrive.release();
     this.publishKeys();
     this.input.throttle = this.input.brake = this.input.steer = 0;
   };
@@ -76,11 +86,7 @@ export class RideKeyboard {
 
   update(dtS: number): RideInput {
     this.publishKeys();
-    const throttle = Number(this.pressed.has('KeyW') || this.pressed.has('ArrowUp'));
-    const brake = Number(this.pressed.has('KeyS') || this.pressed.has('ArrowDown'));
-    const steer =
-      Number(this.pressed.has('KeyD') || this.pressed.has('ArrowRight')) -
-      Number(this.pressed.has('KeyA') || this.pressed.has('ArrowLeft'));
+    const { throttle, brake, steer } = this.target;
     // Exponential response feels the same at different frame rates; braking reacts fastest.
     this.input.throttle += (throttle - this.input.throttle) * -Math.expm1(-10 * dtS);
     this.input.brake += (brake - this.input.brake) * -Math.expm1(-18 * dtS);

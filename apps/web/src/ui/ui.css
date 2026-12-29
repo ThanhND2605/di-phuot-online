@@ -1,7 +1,39 @@
+/* Nền mà món đồ đang đứng trên đó. Nút, ô nhập và hình vẽ lấy màu từ đây nên đặt đâu cũng đọc được. */
+.ui-on-indigo {
+  --ui-text: var(--ui-cream);
+  --ui-text-muted: var(--ui-muted-on-indigo);
+  --ui-text-error: var(--ui-pink-soft);
+  --ui-accent: var(--ui-saffron);
+  --ui-icon-pink: var(--ui-pink);
+  --ui-tint: var(--ui-indigo-light);
+  --ui-line: var(--ui-indigo-off);
+  --ui-shade: var(--ui-indigo-shade);
+  --ui-field-edge: transparent;
+  --ui-field-off: var(--ui-indigo-off);
+  background: var(--ui-indigo);
+  color: var(--ui-text);
+}
+.ui-on-cream {
+  --ui-text: var(--ui-indigo);
+  --ui-text-muted: var(--ui-muted-on-cream);
+  --ui-text-error: var(--ui-pink-text);
+  --ui-accent: var(--ui-pink);
+  --ui-icon-pink: var(--ui-pink);
+  --ui-tint: var(--ui-cream-deep);
+  --ui-line: var(--ui-cream-shade);
+  --ui-shade: var(--ui-cream-shade);
+  --ui-field-edge: var(--ui-muted-on-cream);
+  --ui-field-off: var(--ui-cream-deep);
+  background: var(--ui-cream);
+  color: var(--ui-text);
+}
+
 .ui-button {
   --ui-ring: 0 0 transparent;
+  max-width: 100%;
+  overflow-wrap: break-word;
   min-height: 48px;
-  padding: 0 20px;
+  padding: 6px 20px;
   border: 0;
   border-radius: 16px;
   box-shadow: var(--ui-ring);
@@ -26,13 +58,13 @@
   color: var(--ui-cream);
 }
 .ui-button-solid:hover:not(:disabled) {
-  background: #2b3a75;
+  background: var(--ui-indigo-light);
 }
 .ui-button-solid:active:not(:disabled) {
   transform: translateY(2px);
 }
 .ui-button-solid:disabled {
-  background: #4a5480;
+  background: var(--ui-indigo-off);
   color: var(--ui-muted-on-indigo);
 }
 .ui-button-primary {
@@ -52,6 +84,18 @@
   color: var(--ui-indigo);
   font: 800 31px/1 var(--ui-font-display);
 }
+/*
+ * Chữ dài phải xuống dòng được mà không mất dấu. Nút của màn mở đầu mang hình riêng và không bao giờ
+ * xuống dòng: chừa nó ra, vì đổi chiều cao dòng làm chữ của nó lệch một điểm ảnh trên điện thoại nhỏ.
+ */
+.ui-button-primary:where(:not(:has(> svg:not(.ui-icon)))) {
+  padding-block: 8px;
+  line-height: 1.2;
+}
+/* Lề trái hẹp hơn là để bù cho hình tam giác; không có hình thì chữ phải nằm giữa. */
+.ui-button-primary:where(:not(:has(> svg))) {
+  padding-inline: 32px;
+}
 .ui-button-primary:hover:not(:disabled) {
   transform: translateY(-2px);
 }
@@ -62,10 +106,358 @@
     0 2px 0 var(--ui-saffron-shade);
 }
 .ui-button-primary:disabled {
-  --ui-saffron-shade: #343d66;
-  background: #4a5480;
+  --ui-saffron-shade: var(--ui-indigo-off-shade);
+  background: var(--ui-indigo-off);
   color: var(--ui-muted-on-indigo);
 }
+/* Bản gọn của nút chính, cho chỗ đã có tiêu đề lớn hoặc nhiều nút cùng hàng. */
+.ui-button-compact {
+  min-height: 48px;
+  padding: 6px 24px;
+  border-radius: var(--ui-radius-button);
+  font: 800 19px/1.15 var(--ui-font-display);
+}
+.ui-button-primary.ui-button-compact {
+  gap: 10px;
+}
+.ui-button-primary:is(.ui-button-compact, .ui-button-tile) {
+  box-shadow:
+    var(--ui-ring),
+    0 var(--ui-depth) 0 var(--ui-saffron-shade);
+}
+.ui-button-primary:is(.ui-button-compact, .ui-button-tile):active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow:
+    var(--ui-ring),
+    0 1px 0 var(--ui-saffron-shade);
+}
+
+/* Ba nút dày cùng một khuôn, chỉ khác màu: chàm (Phanh), hồng (Thả tim), ngọc (Chụp ảnh). */
+.ui-button-thick,
+.ui-button-pink,
+.ui-button-teal {
+  padding-block: 6px;
+  background: var(--ui-face);
+  box-shadow:
+    var(--ui-ring),
+    0 var(--ui-depth) 0 var(--ui-face-shade);
+}
+.ui-button-thick {
+  --ui-face: var(--ui-indigo);
+  --ui-face-shade: var(--ui-indigo-shade);
+  color: var(--ui-cream);
+}
+.ui-button-pink {
+  --ui-face: var(--ui-pink-text);
+  --ui-face-shade: var(--ui-pink-shade);
+  color: var(--ui-cream);
+}
+.ui-button-teal {
+  --ui-face: var(--ui-teal);
+  --ui-face-shade: var(--ui-teal-shade);
+  color: var(--ui-indigo);
+}
+.ui-button-thick:hover:not(:disabled),
+.ui-button-pink:hover:not(:disabled),
+.ui-button-teal:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+.ui-button-thick:active:not(:disabled),
+.ui-button-pink:active:not(:disabled),
+.ui-button-teal:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow:
+    var(--ui-ring),
+    0 1px 0 var(--ui-face-shade);
+}
+.ui-button-thick:disabled,
+.ui-button-pink:disabled,
+.ui-button-teal:disabled {
+  --ui-face: var(--ui-indigo-off);
+  --ui-face-shade: var(--ui-indigo-off-shade);
+  color: var(--ui-muted-on-indigo);
+}
+
+.ui-button-outline {
+  padding-block: 6px;
+  border: 2px solid currentcolor;
+  background: transparent;
+  color: var(--ui-text);
+}
+.ui-button-outline:hover:not(:disabled) {
+  background: var(--ui-tint);
+}
+.ui-button-outline:active:not(:disabled) {
+  transform: translateY(2px);
+}
+.ui-button-outline:disabled {
+  border-color: var(--ui-line);
+  color: var(--ui-text-muted);
+}
+
+/* Ô vuông có hình ở trên, chữ ở dưới; ba ô một hàng vẫn vừa màn hình 390 px. */
+.ui-button-tile {
+  --ui-depth: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  /* Canh từ trên xuống để ba hình vẫn thẳng hàng khi chỉ một ô có chữ hai dòng. */
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  min-height: 112px;
+  padding: 23px 8px 14px;
+  border-radius: var(--ui-radius-tile);
+  font: 800 17px/1.2 var(--ui-font-body);
+}
+.ui-button-icon,
+.ui-button-round {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  min-height: 0;
+  padding: 0;
+}
+.ui-button-round {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+}
+.ui-button:where(
+  :not(.ui-button-primary, .ui-button-tile, .ui-button-icon, .ui-button-round):has(> .ui-icon)
+) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ui-icon {
+  display: block;
+  flex: none;
+}
+/* Trên nút màu, màu nhấn chìm vào nền nên hình chỉ dùng một màu với chữ. */
+.ui-button-primary,
+.ui-button-pink,
+.ui-button-teal,
+.ui-button:disabled {
+  --ui-accent: currentcolor;
+  --ui-icon-pink: currentcolor;
+}
+.ui-button-solid:not(:disabled),
+.ui-button-thick:not(:disabled) {
+  --ui-accent: var(--ui-saffron);
+  --ui-icon-pink: var(--ui-pink);
+}
+
+.ui-card {
+  box-sizing: border-box;
+  padding: 20px;
+  border-radius: var(--ui-radius-card);
+  box-shadow: 0 var(--ui-depth) 0 var(--ui-shade);
+  font-family: var(--ui-font-body);
+}
+
+.ui-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  color: var(--ui-text);
+  font-family: var(--ui-font-body);
+}
+.ui-field label {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.ui-field input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 48px;
+  padding: 0 14px;
+  border: 2px solid var(--ui-field-edge);
+  border-radius: var(--ui-radius-field);
+  background: var(--ui-cream);
+  color: var(--ui-indigo);
+  font: 700 18px/1.3 var(--ui-font-body);
+}
+.ui-field input::placeholder {
+  color: var(--ui-muted-on-cream);
+  opacity: 1;
+}
+.ui-field input[aria-invalid] {
+  padding: 0 13px;
+  border-width: 3px;
+  border-color: var(--ui-pink);
+}
+.ui-field input:disabled {
+  background: var(--ui-field-off);
+  color: var(--ui-text-muted);
+}
+.ui-field input:focus-visible,
+.ui-slider input:focus-visible {
+  outline: 3px solid var(--ui-cream);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px var(--ui-indigo);
+}
+.ui-field p {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  color: var(--ui-text-muted);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.ui-field .ui-field-error {
+  --ui-accent: currentcolor;
+  color: var(--ui-text-error);
+}
+
+.ui-slider {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  color: var(--ui-text);
+  font-family: var(--ui-font-body);
+}
+.ui-slider label {
+  flex: 0 1 auto;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.ui-slider strong {
+  display: block;
+  font: 800 25px/1.15 var(--ui-font-display);
+  font-variant-numeric: tabular-nums;
+}
+.ui-slider input {
+  flex: 1 1 200px;
+  min-width: 0;
+  height: 44px;
+  margin: 0;
+  border-radius: 12px;
+  appearance: none;
+  background: transparent;
+  cursor: grab;
+}
+.ui-slider-fill {
+  /* Đầu dải màu nằm giữa núm: núm rộng 34 px và dừng lại khi mép nó chạm mép rãnh. */
+  --ui-slider-end: calc(17px + (100% - 34px) * var(--ui-slider-at));
+  --ui-slider-track: linear-gradient(
+    90deg,
+    var(--ui-accent) var(--ui-slider-end),
+    var(--ui-line) var(--ui-slider-end)
+  );
+}
+.ui-slider-day {
+  --ui-slider-track: var(--ui-day-track);
+}
+.ui-slider input::-webkit-slider-runnable-track {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--ui-slider-track);
+}
+.ui-slider input::-moz-range-track {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--ui-slider-track);
+}
+.ui-slider input::-webkit-slider-thumb {
+  width: 34px;
+  height: 34px;
+  margin-top: -11px;
+  appearance: none;
+  border: 4px solid var(--ui-text);
+  border-radius: 50%;
+  background: var(--ui-saffron);
+  box-shadow: 0 3px 8px rgb(10 16 48 / 45%);
+}
+.ui-slider input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  border: 4px solid var(--ui-text);
+  border-radius: 50%;
+  background: var(--ui-saffron);
+  box-shadow: 0 3px 8px rgb(10 16 48 / 45%);
+}
+.ui-slider:has(input:disabled) {
+  --ui-accent: var(--ui-text-muted);
+  color: var(--ui-text-muted);
+}
+.ui-slider input:disabled {
+  cursor: default;
+}
+.ui-slider input:disabled::-webkit-slider-thumb {
+  border-color: var(--ui-text-muted);
+  background: var(--ui-line);
+  box-shadow: none;
+}
+.ui-slider input:disabled::-moz-range-thumb {
+  border-color: var(--ui-text-muted);
+  background: var(--ui-line);
+  box-shadow: none;
+}
+
+/* Bề ngang cột là 6em nên đổi cỡ chữ gốc là cả cột to nhỏ theo. */
+.ui-km-stone {
+  display: inline-flex;
+  flex: none;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 6em;
+  min-height: 9.375em;
+  border-radius: 3em 3em 0 0;
+  overflow: hidden;
+  background: linear-gradient(90deg, var(--ui-cream) 83%, var(--ui-cream-deep) 83%);
+  color: var(--ui-indigo);
+  font-family: var(--ui-font-display);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+.ui-km-stone-road {
+  display: grid;
+  place-items: end center;
+  height: 3.5em;
+  padding-bottom: 0.5em;
+  background: linear-gradient(90deg, transparent 83%, rgb(27 35 71 / 20%) 83%), var(--ui-red-text);
+  color: var(--ui-cream);
+}
+.ui-km-stone-road b {
+  font-size: 1.375em;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.ui-km-stone-place {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: 0.5em 0.1em 0.1em;
+}
+.ui-km-stone-place b {
+  max-width: 100%;
+  font-size: 1.1875em;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.ui-km-stone-km {
+  padding-bottom: 0.4em;
+}
+.ui-km-stone-km b {
+  display: block;
+  font-size: 1.9375em;
+  font-weight: 800;
+  line-height: 1.05;
+}
+
 .ui-brocade {
   flex: none;
   height: 18px;

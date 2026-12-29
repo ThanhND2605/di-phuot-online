@@ -67,6 +67,7 @@ import { Quaternion, Vector3 } from 'three';
 import { t } from '../i18n';
 import { useGameStore } from '../state/game-store';
 import { registerPhotoRenderer, requestGroupCapture } from '../photo/photo-service';
+import { touchInput } from '../lib/touch-input';
 import { RideKeyboard } from '../ride/input';
 import { CRASH_RECOVERY_MS, RESCUE_SCREEN_MS, SimSession } from '../ride/sim-session';
 import type { PassportSink } from '../ride/sim-session';
@@ -151,6 +152,7 @@ type Data = Awaited<ReturnType<typeof loadWorld>> & {
     | 'haGiangNetwork'
     | 'cliffRules'
     | 'laneAssist'
+    | 'touchLaneAssist'
     | 'cutscenes'
     | 'mealCutscenes'
     | 'haGiangTrip'
@@ -344,7 +346,7 @@ class RideSession {
       polylines: content.haGiangNetwork.segments.map((segment) => segment.points),
       ...TERRAIN_CARVE,
     });
-    this.laneAssist = content.laneAssist;
+    this.laneAssist = touchInput() ? content.touchLaneAssist : content.laneAssist;
     this.cliffRules = content.cliffRules;
     this.photoCamera = new PhotoCamera(canvas);
     window.addEventListener('keydown', this.photoKey);
