@@ -23,7 +23,7 @@ test('group entry, shared lobby, departure and presence', async ({ page: a, cont
   const code = (await a.getByTestId('room-code').textContent())!;
   expect(code).toMatch(/^[A-Z2-9]{6}$/);
   await expect(a.locator('.group-members li').first()).toContainText('Minh');
-  await expect(a.locator('.group-members li').first()).toContainText('👑');
+  await expect(a.locator('.group-members li').first()).toContainText(vi['group.host']);
   await expect(a.locator('.group-members li').first()).toContainText(vi['group.you']);
   await b.getByLabel(vi['group.nickname']).fill('Lan');
   await b
@@ -36,7 +36,8 @@ test('group entry, shared lobby, departure and presence', async ({ page: a, cont
   for (const page of [a, b]) {
     await expect(page.getByTestId('member-count')).toHaveText('2/10 người');
     await expect(page.locator('.group-members li')).toHaveCount(2);
-    await expect(page.locator('.group-members li').nth(0)).toContainText('👑');
+    await expect(page.locator('.group-members li').nth(0)).toContainText(vi['group.host']);
+    await expect(page.locator('.group-members li').nth(1)).not.toContainText(vi['group.host']);
     await expect(page.locator('.group-members li').nth(0)).toContainText('Minh');
     await expect(page.locator('.group-members li').nth(1)).toContainText('Lan');
   }
