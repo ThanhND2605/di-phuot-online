@@ -5,6 +5,8 @@ import { useDuo, useDuoMembers } from '../net/duo-client';
 import type { SimSession } from '../ride/sim-session';
 import { invitesHere } from './duo-round';
 import { partnerName } from './useRhythmGame';
+import { Icon } from '../ui/icons';
+import './duo-lobby.css';
 
 interface CardProps {
   invite: DuoInvite;
@@ -24,7 +26,7 @@ function InviteCard({ invite, onJoin, focusMenu }: CardProps) {
   return (
     <div className="duo-card" data-testid="duo-invite">
       <p>
-        <span aria-hidden="true">{offer.gameId === 'pound-cake' ? '🍡 ' : '🏸 '}</span>
+        <Icon name={offer.gameId === 'pound-cake' ? 'mortar' : 'shuttlecock'} size={30} />
         {t(`minigame.duo.offer.${offer.gameId}`).replace('{name}', () => partnerName(from))}
         {offer.easy && <small>{t('minigame.easy')}</small>}
       </p>
@@ -54,5 +56,15 @@ export function DuoInvites({
         <InviteCard key={invite.roundId} {...{ invite, onJoin, focusMenu }} />
       ))}
     </div>
+  );
+}
+
+/** Chỉ vẽ lời chờ; thời hạn và thao tác huỷ vẫn do ván chơi quyết định. */
+export function DuoWaiting({ message }: { message: string }) {
+  return (
+    <p role="status" className="minigame-notice minigame-waiting">
+      <Icon name="hourglass" size={44} />
+      <span>{message}</span>
+    </p>
   );
 }

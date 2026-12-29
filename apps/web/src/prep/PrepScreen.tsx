@@ -225,8 +225,6 @@ function PrepFlow({ session }: { session: SimSession }) {
     ? { seasonId, clockMin: SIM_CONSTANTS.startClockMin }
     : titleScene({ ...title, save });
   const hour = scene.clockMin / 60;
-  // Phòng chờ còn giao diện cũ tới việc 5.x; chọn nhân vật mở từ đó thì đã là giao diện mới.
-  const lobbyOpen = groupOpen && !!roomStore && !characterOpen;
   const bike = bikes.find((b) => b.id === selectedBikeId) ?? bikes[0]!;
   const condition = rentalCondition(s.seed);
   const costs = {
@@ -275,7 +273,7 @@ function PrepFlow({ session }: { session: SimSession }) {
     <div className="prep-backdrop z-10">
       <section
         inert={passportOpen || cabinetOpen}
-        className={`prep-screen ${lobbyOpen ? 'prep-old hud-panel' : 'prep-sheet ui-on-indigo'}`}
+        className="prep-screen prep-sheet ui-on-indigo"
         data-view={characterOpen ? 'character' : undefined}
         role="dialog"
         aria-modal="true"
@@ -305,28 +303,17 @@ function PrepFlow({ session }: { session: SimSession }) {
           }
         }}
       >
-        {!lobbyOpen && (
-          <>
-            <div className="prep-scene">
-              <TitleScene hour={hour} seasonId={scene.seasonId} />
-            </div>
-            <div className="prep-edge">
-              <BrocadeStrip />
-            </div>
-          </>
-        )}
-        <div
-          role="group"
-          aria-label={t('locale.label')}
-          className={lobbyOpen ? undefined : 'prep-locale'}
-        >
+        <div className="prep-scene">
+          <TitleScene hour={hour} seasonId={scene.seasonId} />
+        </div>
+        <div className="prep-edge">
+          <BrocadeStrip />
+        </div>
+        <div role="group" aria-label={t('locale.label')} className="prep-locale">
           {(['vi', 'en'] as const).map((value) => (
             <button
               key={value}
               type="button"
-              className={
-                lobbyOpen ? `poi-button${locale === value ? ' prep-primary' : ''}` : undefined
-              }
               aria-label={t(`locale.${value}Label`)}
               aria-pressed={locale === value}
               onClick={() => setLocale(value)}
@@ -362,7 +349,7 @@ function PrepFlow({ session }: { session: SimSession }) {
               {/* One scroll region keeps both saved-trip cards and preparation controls reachable. */}
               <div className="prep-scroll">
                 {session.groupPersistent && roomStore && !session.group && (
-                  <div className="prep-paper">
+                  <div className="prep-rejoin">
                     <GroupRejoinCard
                       store={roomStore}
                       onRejoin={async (groupSave, nickname) => {
@@ -551,39 +538,33 @@ function PrepFlow({ session }: { session: SimSession }) {
         </div>
         {/* Append after existing controls to preserve resume/new-trip and wizard Tab order. */}
         {/* One shared row: an extra row would squeeze the scroll region and hide the rejoin button. */}
-        <div className={lobbyOpen ? 'prep-extras' : 'prep-tools'}>
+        <div className="prep-tools">
           <button
             type="button"
-            className={
-              lobbyOpen
-                ? 'poi-button'
-                : characterOpen
-                  ? 'ui-button ui-button-primary ui-button-compact'
-                  : TOOL
-            }
+            className={characterOpen ? 'ui-button ui-button-primary ui-button-compact' : TOOL}
             aria-expanded={characterOpen}
             aria-controls="character-picker"
             onClick={() => setCharacterOpen(!characterOpen)}
           >
-            {!lobbyOpen && <Icon name={characterOpen ? 'arrow-left' : 'helmet'} size={26} />}
+            <Icon name={characterOpen ? 'arrow-left' : 'helmet'} size={26} />
             {t(characterOpen ? 'character.close' : 'character.title')}
           </button>
           <button
             ref={passportButton}
             type="button"
-            className={lobbyOpen ? 'poi-button' : TOOL}
+            className={TOOL}
             onClick={() => setPassportOpen(true)}
           >
-            {!lobbyOpen && <Icon name="stamp" size={26} />}
+            <Icon name="stamp" size={26} />
             {t('passport.title')}
           </button>
           <button
             ref={cabinetButton}
             type="button"
-            className={lobbyOpen ? 'poi-button' : TOOL}
+            className={TOOL}
             onClick={() => setCabinetOpen(true)}
           >
-            {!lobbyOpen && <Icon name="star" size={26} />}
+            <Icon name="star" size={26} />
             {t('cabinet.title')}
           </button>
         </div>

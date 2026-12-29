@@ -1,3 +1,6 @@
+import { DuoWaiting } from './DuoLobby';
+import { Icon } from '../ui/icons';
+import { BrocadeStrip } from '../ui/BrocadeStrip';
 import { useEffect, useId, useRef } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { MiniGameGrade } from '@phuot/shared';
@@ -128,17 +131,22 @@ export function MiniGameDialog(props: MiniGameDialogProps) {
       <div
         ref={dialog}
         tabIndex={-1}
-        className="hud-panel minigame-dialog"
+        className={`hud-panel minigame-dialog${phase === 'waiting' ? ' duo-lobby ui-on-indigo' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={`${id}-title`}
         aria-describedby={`${id}-help`}
         onKeyDown={onKeyDown}
       >
+        {phase === 'waiting' && (
+          <div className="duo-edge">
+            <BrocadeStrip />
+          </div>
+        )}
         <header className="minigame-header">
           {props.icon && (
             <span className="minigame-icon" aria-hidden="true">
-              {props.icon}
+              {phase === 'waiting' ? <Icon name="group" size={32} /> : props.icon}
             </span>
           )}
           <h2 id={`${id}-title`}>{props.title}</h2>
@@ -198,9 +206,7 @@ export function MiniGameDialog(props: MiniGameDialogProps) {
 
         {props.phase === 'waiting' && (
           <>
-            <p role="status" className="minigame-notice minigame-waiting">
-              {props.message}
-            </p>
+            <DuoWaiting message={props.message} />
             <button ref={primary} type="button" className="poi-button" onClick={props.onCancel}>
               {t('minigame.duo.cancel')}
             </button>
