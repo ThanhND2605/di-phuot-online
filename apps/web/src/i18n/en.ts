@@ -834,6 +834,9 @@ export const en: Record<keyof typeof vi, string> = {
   'ride.controls':
     'H: Honk · V: Wave · W/↑ throttle · S/↓ brake · A/D steer · Drag or Z/C to look around',
   'ride.speedUnit': 'km/h',
+  'ride.touch.gas': 'Gas',
+  'ride.touch.brake': 'Brake',
+  'ride.touch.steer': 'Drag to steer left or right',
   'world.attribution': '© OpenStreetMap contributors',
   'app.loading': 'Loading...',
   'weather.toggle': 'Use today’s real weather in Ha Giang',

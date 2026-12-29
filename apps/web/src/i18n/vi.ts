@@ -821,6 +821,9 @@ export const vi = {
   'ride.controls':
     'H: Còi · V: Vẫy tay · W/↑ ga · S/↓ phanh · A/D lái · Kéo chuột hoặc Z/C để ngắm cảnh',
   'ride.speedUnit': 'km/h',
+  'ride.touch.gas': 'Ga',
+  'ride.touch.brake': 'Phanh',
+  'ride.touch.steer': 'Kéo để lái trái, phải',
   'world.attribution': '© OpenStreetMap contributors',
   'app.loading': 'Đang tải...',
   'weather.toggle': 'Dùng thời tiết thật hôm nay ở Hà Giang',

@@ -379,8 +379,10 @@ Người dùng thấy giao diện đổi rõ từ GĐ 2, và mọi màn cũ đư
 
 **GĐ 3: Lái trên điện thoại**
 
-- [ ] 3.1 (test trước) Ghép điều khiển chạm với bàn phím: ga, phanh, lái; nhấc tay là nhả; đổi tab hay có cuộc gọi thì không kẹt ga.
-- [ ] 3.2 Nút Ga, Phanh và bệ lái theo bản vẽ, cho máy cầm ngang. Kéo ở nửa trên màn hình vẫn là nhìn quanh.
+- [x] 3.1 (test trước) Ghép điều khiển chạm với bàn phím: ga, phanh, lái; nhấc tay là nhả; đổi tab hay có cuộc gọi thì không kẹt ga.
+- [x] 3.2 Nút Ga, Phanh và bệ lái theo bản vẽ, cho máy cầm ngang. Kéo ở nửa trên màn hình vẫn là nhìn quanh.
+  - Ghi chú 3.1 và 3.2: ngón thứ hai bấm nút khác khi đang giữ ga vẫn ăn, đúng một lần. Cầm ngang thì bản đồ nhỏ tạm ẩn; mở YouTube thì khung chat che mất đồng hồ; vài nút nhỏ hơn 44 px. Ba chỗ này sửa ở GĐ 4.
+  - Đã sửa kèm: hết đường ngay giữa một bước chạy (quay đầu ở km 0, đi quá cột cờ Lũng Cú) từng làm hình đứng cứng, bàn phím cũng bị.
 - [ ] 3.3 Bản cầm dọc: vẽ thử, người dùng xem, rồi làm.
 - [ ] 3.4 Nút vẫy tay, còi, chụp ảnh nằm vừa tầm ngón cái.
 - *Xong khi:* trên điện thoại thật đi được từ TP Hà Giang tới Dốc Bắc Sum chỉ bằng chạm, dùng hai ngón cùng lúc được, đạt 30 fps.
@@ -516,7 +518,7 @@ Chưa cần trả lời ngay. Mỗi câu chỉ chặn giai đoạn của nó; c�
 | 0 | Ai viết code? Người dùng chốt 2026-12-28: GĐ 0 làm **hoàn toàn bằng Claude**, không dùng Codex | [x] |
 | 2 | "Lên đường" lần đầu dùng độ khó nào? Đề xuất **Thư giãn** vì xe tự ôm cua | [ ] |
 | 2 | Có giữ thanh chọn giờ xuất phát? Đề xuất **giữ**, mặc định giờ hiện tại của game | [ ] |
-| 3 | Trên điện thoại ở độ khó Phượt thủ có hỗ trợ ôm cua nhẹ không? Đề xuất **có**, còn "Thật" thì không | [ ] |
+| 3 | Trên điện thoại ở độ khó Phượt thủ có hỗ trợ ôm cua nhẹ không? Người dùng chốt 2026-12-29: **có**, còn "Thật" thì không. Mức đỡ bằng nửa Thư giãn (`touchLaneAssist`) | [x] |
 | 7 | Vào giữa chuyến được đi xe riêng không? Đề xuất **chưa**, đợt này chỉ ngồi sau | [ ] |
 | 7 | Duyệt ảnh xem trước của link | [ ] |
 | 8 | Duyệt trang phục 12 người. Đề xuất vẽ theo nghề và tuổi, không suy ra dân tộc từ tên | [x] |
