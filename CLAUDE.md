@@ -50,6 +50,7 @@
 - Tạo lại dữ liệu địa hình: `pnpm data:terrain` (chạy sau `data:route`; kết quả commit vào `packages/content/terrain`)
 - Tạo lại dữ liệu sông: `pnpm data:water` (chạy sau `data:terrain`; kết quả commit vào `packages/content/water`)
 - Tạo lại dữ liệu tường chắn ven vực: `pnpm data:guardrails` (chạy sau `data:network` và `data:terrain`; kết quả commit vào `packages/content/guardrails`)
+- Tạo lại danh sách bãi đất rộng cho chợ Tết, mùa gặt, thả diều: `pnpm data:meadows` (chạy sau `data:network`, `data:terrain` và `data:guardrails`; kết quả commit vào `packages/content/meadows`)
 - Test unit: `pnpm test`
 - Test e2e: `pnpm test:e2e`
 - Lint / type-check: `pnpm lint && pnpm typecheck`
@@ -158,6 +159,7 @@ BÁO CÁO (≤ 20 dòng): file đã sửa, lệnh đã chạy và kết quả, q
 - `packages/content/terrain/**`: chỉ tạo lại bằng `pnpm data:terrain`, không sửa tay
 - `packages/content/water/*.json`: chỉ tạo lại bằng `pnpm data:water`, không sửa tay
 - `packages/content/guardrails/*.json`: chỉ tạo lại bằng `pnpm data:guardrails`, không sửa tay
+- `packages/content/meadows/*.json`: chỉ tạo lại bằng `pnpm data:meadows`, không sửa tay
 - `assets/`: không sửa hay ghi đè file GLB, ảnh, âm thanh. Chỉ thêm khi được giao.
 - Thêm dependency mới (đặc biệt thư viện 3D hay vật lý): phải hỏi trước
 - `<.env*>`: không đọc, không sửa
