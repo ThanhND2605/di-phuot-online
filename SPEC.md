@@ -374,7 +374,7 @@ Người dùng thấy giao diện đổi rõ từ GĐ 2, và mọi màn cũ đư
 - [x] 2.3 (test trước) Luật "đi ngay": xe, đồ và độ khó chọn sẵn, đủ tiền, đủ chỗ trong balo; người đã chơi thì lấy lựa chọn lần trước.
 - [x] 2.4 Màn mở đầu: Lên đường, Rủ bạn đi cùng, Hộ chiếu của tôi, chọn mùa, chọn giờ. Có chuyến dở thì nút lớn là "Đi tiếp". Thêm lối nhỏ "Chuẩn bị kỹ".
 - *Ghi chú 2.1–2.4 (2026-12-28, nhánh `feat/t39-title`, chờ người dùng chơi thử theo `docs/playtest-t39-2.md`):* làm trước GĐ 0 và GĐ 1 theo yêu cầu, chỉ lấy phần nền mà màn này cần (`styles/tokens.css`, `ui/Button`, `ui/BrocadeStrip`). Lần đầu bấm "Lên đường" là đi mức Thư giãn với Wave 110, mặc định 7:00. Thêm so với bản vẽ: nút VI/EN, lối "Chuẩn bị kỹ", dòng độ khó và xe sẽ dùng, quầng chàm mờ sau chữ để dễ đọc lúc bình minh. Phần 3D tải sau màn mở đầu.
-- [ ] 2.5 Màn chuẩn bị 4 bước và chọn nhân vật đổi sang giao diện mới, mở từ "Chuẩn bị kỹ".
+- [x] 2.5 Màn chuẩn bị 4 bước và chọn nhân vật đổi sang giao diện mới, mở từ "Chuẩn bị kỹ".
 - *Xong khi:* từ lúc mở trang tới lúc xe lăn bánh chỉ cần một lần bấm; đổi mùa thì cả màn mở đầu và thế giới 3D cùng mùa; chuyến đang dở không bị mất.
 
 **GĐ 3: Lái trên điện thoại**
@@ -399,7 +399,7 @@ Người dùng thấy giao diện đổi rõ từ GĐ 2, và mọi màn cũ đư
 
 - [ ] 5.1 Ở điểm dừng: menu điểm dừng, phần nhận nhiệm vụ, thẻ sự kiện, thuê xe, chọn xe khách.
 - [ ] 5.2 Đồ và nhiệm vụ: balo, sổ nhiệm vụ, thông báo nhiệm vụ, tủ kỷ vật.
-- [ ] 5.3 Hộ chiếu và tài khoản; vẽ 11 con dấu khác nhau, mỗi địa danh một hình.
+- [x] 5.3 Hộ chiếu và tài khoản; vẽ 11 con dấu khác nhau, mỗi địa danh một hình.
 - [ ] 5.4 Bản đồ lớn, bản đồ nhỏ, dấu trên đường; chụp ảnh và chụp nhóm.
 - [ ] 5.5 Nhạc, YouTube, trò chuyện.
 - [ ] 5.6 Phòng nhóm, vào lại phòng, chờ chơi đôi, màn hoạt cảnh.

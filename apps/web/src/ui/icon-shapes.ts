@@ -34,6 +34,8 @@ export const iconShapes = {
   menu: [sign('M-10.5-8.5h21M-10.5 0h21M-10.5 8.5h21')],
   close: [sign('M-8-8L8 8M8-8L-8 8')],
   check: [sign('M-10 1l6.5 7L10-7.5')],
+  plus: [sign('M-10 0h20M0-10v20')],
+  minus: [sign('M-10 0h20')],
   play: [
     solid('M-8-11a2.2 2.2 0 0 1 3.3-1.9L12-1.9a2.2 2.2 0 0 1 0 3.8L-4.7 12.9A2.2 2.2 0 0 1-8 11z'),
   ],
@@ -135,6 +137,10 @@ export const iconShapes = {
     solid(circle(0, 0, 13.5) + circle(0, 0, 8.7)),
     line('M0 0V-5M0 0L4.3 2.5M0 0L-4.3 2.5', 'accent'),
   ],
+  chain: [
+    line('M-7.5-6h15a6 6 0 0 1 0 12h-15a6 6 0 0 1 0-12z'),
+    solid(circle(-7, 0, 2.2) + circle(7, 0, 2.2), 'accent'),
+  ],
   wrench: [
     solid(
       'M12.8-9.5l-5.2 5.2-3.6-1-1-3.6 5.2-5.2A8.3 8.3 0 0 0-2-3.7L-13 7a3.9 3.9 0 0 0 0 5.5l.5.5a3.9 3.9 0 0 0 5.5 0L3.7 2A8.3 8.3 0 0 0 12.8-9.5z',
@@ -180,6 +186,10 @@ export const iconShapes = {
       'M-4.5-12L-12.8-7.5V5h3M4.5-12l8.3 4.5V5h-3M-6.7-3v15.5H6.7V-3M-4.5-12c.8 4.5 8.2 4.5 9 0',
     ),
     line('M0-1.5v7.5', 'accent'),
+  ],
+  helmet: [
+    line('M11.5-1A12 12 0 0 0-12 1.5V11H-3.5c0-7 4-12 15-12z'),
+    line('M4 7.5h8.5', 'accent'),
   ],
   'first-aid': [
     line(rect(-12.5, -7, 25, 19, 3) + 'M-5-7v-2.5a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3V-7'),

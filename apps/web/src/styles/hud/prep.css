@@ -1,49 +1,41 @@
+/* The old look: the lobby (.prep-old), the rejoin card inside the new screen (.prep-paper) and the
+   backpack in the ride. The preparation steps themselves are in prep/prep.css. */
 .prep-backdrop {
   position: absolute;
   inset: 0;
+  /* The passport and the cabinet open inside this box and take their text colour and font from it. */
+  color: #51443c;
+  font-family: 'Nunito', sans-serif;
+}
+.prep-backdrop:has(> .prep-old) {
   display: grid;
   place-items: center;
   padding: 72px 20px 24px;
   background: #51443c35;
-  color: #51443c;
-  font-family: 'Nunito', sans-serif;
 }
-.prep-screen {
+.prep-old {
   width: min(900px, 100%);
   max-height: 100%;
   display: flex;
   flex-direction: column;
   padding: 22px;
 }
-.prep-screen header {
+:is(.prep-old, .prep-paper) header {
   text-align: center;
 }
-.prep-screen h2 {
+:is(.prep-old, .prep-paper) h2 {
   font-size: 26px;
   font-weight: 900;
 }
-.prep-screen h3 {
+:is(.prep-old, .prep-paper) h3 {
   font-size: 20px;
   font-weight: 800;
   margin-bottom: 14px;
 }
-.prep-mascot {
-  font-size: 32px;
-}
-.prep-steps {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-  margin: 18px 0;
-}
-.prep-body {
+/* :where keeps these as weak as before, so .group-lobby can still override them. */
+:where(.prep-old, .prep-paper) .prep-body {
   overflow: auto;
   padding: 4px;
-}
-.prep-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
 }
 .prep-card {
   display: flex;
@@ -61,19 +53,6 @@
 .prep-card p {
   font-weight: 400;
 }
-.prep-card[aria-pressed='true'],
-.prep-steps [aria-current] {
-  background: #dceacb;
-  border-color: #7d946b;
-}
-.prep-maintenance,
-.prep-items {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-  margin-top: 16px;
-}
-.prep-maintenance label,
 .prep-item {
   background: #f5ebda;
   border-radius: 16px;
@@ -105,21 +84,10 @@
 .prep-meters strong {
   display: block;
 }
-.prep-screen progress,
 .poi-menu progress {
   width: 100%;
   accent-color: #7d946b;
   height: 12px;
-}
-.prep-screen footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  padding-top: 18px;
-}
-.prep-screen footer .prep-error {
-  flex-basis: 100%;
-  padding: 0 0 8px;
 }
 .prep-extras {
   display: grid;
@@ -138,17 +106,6 @@
 .prep-primary {
   background: #dceacb;
 }
-.prep-receipt {
-  padding: 20px;
-  background: #fffdf7;
-  border-radius: 16px;
-}
-.prep-receipt p {
-  display: flex;
-  justify-content: space-between;
-  padding: 12px 0;
-  border-bottom: 1px dashed #d2b99d;
-}
 .prep-error {
   color: #a12d2d;
   font-weight: 800;
@@ -161,27 +118,15 @@
   pointer-events: auto;
 }
 @media (max-width: 600px) {
-  .prep-backdrop {
+  .prep-backdrop:has(> .prep-old) {
     padding: 56px 8px 10px;
   }
-  .prep-screen {
+  .prep-old {
     padding: 12px;
     border-radius: 20px;
   }
-  .prep-screen h2 {
+  :is(.prep-old, .prep-paper) h2 {
     font-size: 21px;
-  }
-  .prep-mascot {
-    display: none;
-  }
-  .prep-steps {
-    grid-template-columns: repeat(2, 1fr);
-    margin: 12px 0;
-  }
-  .prep-grid,
-  .prep-maintenance,
-  .prep-items {
-    grid-template-columns: 1fr;
   }
   .prep-card {
     gap: 6px;
@@ -196,20 +141,14 @@
   }
 }
 
-.prep-screen {
+.prep-old {
   max-height: calc(100dvh - 96px);
   min-height: 0;
   background: #fff9eb;
 }
-.prep-screen > header,
-.prep-screen > nav,
-.prep-screen > footer {
-  flex-shrink: 0;
-}
-.prep-body {
+:where(.prep-old, .prep-paper) .prep-body {
   min-height: 0;
 }
-.prep-screen progress,
 .poi-menu progress {
   appearance: none;
   border: 0;
@@ -217,72 +156,35 @@
   overflow: hidden;
   background: #e5dccb;
 }
-.prep-screen progress::-webkit-progress-bar,
 .poi-menu progress::-webkit-progress-bar {
   background: #e5dccb;
 }
-.prep-screen progress::-webkit-progress-value,
 .poi-menu progress::-webkit-progress-value {
   background: #91ad85;
   border-radius: 8px;
 }
 @media (max-width: 600px) {
-  .prep-screen {
+  .prep-old {
     max-height: calc(100dvh - 66px);
-  }
-}
-.prep-scroll {
-  overflow-y: auto;
-  min-height: 0;
-  /* Controls reached with Tab must stop above the pinned buttons. */
-  scroll-padding-bottom: 80px;
-}
-/* The way forward stays in sight however long the step is. */
-.prep-scroll > footer {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  padding: 10px 0 4px;
-  background: #fff9eb;
-  box-shadow: 0 -8px 10px -4px #fff9eb;
-}
-@media (max-height: 800px) {
-  .prep-screen .prep-mascot {
-    display: none;
-  }
-}
-@media (min-width: 820px) and (max-height: 800px) {
-  /* The title shares the line of the language buttons; the choices get the height. */
-  .prep-screen > div > header {
-    margin-top: -48px;
-    pointer-events: none;
   }
 }
 /* Low windows and phones held sideways: the fixed rows alone fill the panel, so the whole panel
    scrolls instead. */
 @media (max-height: 680px) {
-  .prep-backdrop {
+  .prep-backdrop:has(> .prep-old) {
     padding: 8px;
   }
-  .prep-screen {
+  .prep-old {
     max-height: calc(100dvh - 16px);
     padding: 12px 16px;
     overflow-y: auto;
     scroll-padding-bottom: 80px;
   }
-  .prep-screen > *,
-  .prep-screen > div > * {
+  .prep-old > *,
+  .prep-old > div > * {
     flex-shrink: 0;
   }
-  .prep-steps {
-    margin: 8px 0;
-  }
-  .prep-scroll,
-  .prep-body {
+  :where(.prep-old, .prep-paper) .prep-body {
     overflow: visible;
-  }
-  .prep-scroll > footer {
-    bottom: -12px;
-    padding: 8px 0;
   }
 }
