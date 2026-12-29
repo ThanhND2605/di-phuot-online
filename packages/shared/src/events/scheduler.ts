@@ -73,7 +73,10 @@ export function nextEvent(
   let threshold = selection.value * totalWeight;
   for (const event of pool) {
     threshold -= event.weight;
-    if (threshold < 0) return emit(event);
+    if (threshold >= 0) continue;
+    const picked = emit(event);
+    // tại sao: vẫn rút từ cả nhóm rồi mới im lặng; bỏ khỏi nhóm thì sự kiện chặn xe sẽ dày hơn trước.
+    return event.roadside ? { eventState: picked.eventState } : picked;
   }
   return { eventState };
 }

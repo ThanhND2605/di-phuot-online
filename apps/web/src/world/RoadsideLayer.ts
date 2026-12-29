@@ -8,6 +8,7 @@ import {
 import type {
   KmStone,
   Obstacle,
+  PlacedScene,
   PlantKind,
   Roadside,
   RoadNetwork,
@@ -245,6 +246,7 @@ export class RoadsideLayer {
   private readonly stoneLabel = createStoneLabelGeometry();
   private readonly figures = new Map<KmStone, StoneFigure>();
   private readonly planted = new Group();
+  private scenes: readonly PlacedScene[] = [];
   private petals: Color[] = [];
   private seasonId: string | undefined;
   private readonly frustum = new Frustum();
@@ -334,6 +336,14 @@ export class RoadsideLayer {
         radiusM: STONE_RADIUS_M - 0.05,
       })),
     ];
+  }
+
+  /** Nothing grows where people have put up a stall; the same array changes nothing. */
+  leaveRoomFor(scenes: readonly PlacedScene[]): void {
+    if (scenes === this.scenes) return;
+    this.scenes = scenes;
+    this.chunks.clear();
+    this.changed = true;
   }
 
   update({ dtS, windS = dtS, camera, terrain, season, detail }: RoadsideFrame): void {
@@ -438,7 +448,13 @@ export class RoadsideLayer {
         continue;
       }
       const grounded: Record<PlantKind, GroundedPlant[]> = { grass: [], flower: [], rock: [] };
+      const taken = this.scenes
+        .filter(
+          (scene) => Math.hypot(scene.x - spot.x, scene.y - spot.y) < scene.reachM + CHUNK_RADIUS_M,
+        )
+        .flatMap(({ clear }) => clear);
       for (const [i, { kind, x, y, turnRad, scale, tint }] of plants.entries()) {
+        if (taken.some((area) => Math.hypot(area.x - x, area.y - y) < area.radiusM)) continue;
         const elevM = grounds.get(tileKey(tileCoordAt({ x, y })))?.(x, -y);
         if (elevM === undefined) continue;
         // Many plants close by, thinning out evenly towards the last few in the distance.

@@ -262,7 +262,9 @@ it.each(['nuoc-do', 'hoa-dao'] satisfies SeasonId[])(
     }
     const seasonal = eventDefs.filter((event) => event.seasons?.includes(season));
     expect(seasonal.some((event) => seen.has(event.id))).toBe(true);
-    if (season === 'nuoc-do') expect(seen.has('cho-tet')).toBe(false);
-    else expect(seen.has('cho-tet')).toBe(true);
+    // Since T39 10.1 a market or a stall waits beside the road instead of stopping the bike.
+    const roadside = eventDefs.filter((event) => event.roadside);
+    expect(roadside.map(({ id }) => id)).toContain('cho-tet');
+    for (const { id } of roadside) expect(seen.has(id), id).toBe(false);
   },
 );

@@ -646,16 +646,19 @@ export const vi = {
   'event.fog-ma-pi-leng.jacket': 'Mặc áo ấm chờ sương tan',
   'event.fog-ma-pi-leng.continue': 'Đi tiếp cẩn thận',
   'event.corn-seller.title': 'Gánh ngô nướng bên đường',
+  'event.corn-seller.place': 'gánh ngô nướng',
   'event.corn-seller.body':
     'Hương ngô nướng thơm bên đường, người bán niềm nở mời bạn ghé. Một món ăn nhỏ có thể tiếp thêm sức cho chặng sau.',
   'event.corn-seller.buy': 'Mua ngô nướng',
   'event.corn-seller.pass': 'Cảm ơn rồi đi',
   'event.tea-invite.title': 'Chén trà ven đường',
+  'event.tea-invite.place': 'quán trà',
   'event.tea-invite.body':
     'Một lời mời uống trà thân tình giúp bạn có dịp nghỉ chân. Hãy thong thả trò chuyện hoặc xin phép đi tiếp.',
   'event.tea-invite.join': 'Ngồi uống trà',
   'event.tea-invite.pass': 'Cảm ơn, xin phép đi tiếp',
   'event.photo-kids.title': 'Lời chào bên đường',
+  'event.photo-kids.place': 'các em nhỏ',
   'event.photo-kids.body':
     'Các em nhỏ vui vẻ chào bạn khi bạn đi qua. Nếu muốn chụp ảnh, hãy hỏi ý kiến và tôn trọng sự riêng tư của các em.',
   'event.photo-kids.photo': 'Chụp ảnh cùng',
@@ -666,6 +669,7 @@ export const vi = {
   'event.lost-way.map': 'Mở bản đồ điện thoại',
   'event.lost-way.ask': 'Hỏi đường bà con',
   'event.cho-tet.title': 'Chợ phiên ngày Tết',
+  'event.cho-tet.place': 'chợ phiên ngày Tết',
   'event.cho-tet.body':
     'Cành đào hồng khoe sắc bên chợ phiên vùng cao. Một quán nhỏ mời bạn ghé ăn bát cháo nóng trước khi lên đường.',
   'event.cho-tet.ghe': 'Ghé ăn cháo, nghỉ chân',
@@ -686,12 +690,14 @@ export const vi = {
   'event.sat-lo-nho.cho': 'Nghỉ chờ dọn đường',
   'event.sat-lo-nho.giup-don': 'Phụ dọn đá nhỏ',
   'event.mua-gat.title': 'Lời mời giữa mùa gặt',
+  'event.mua-gat.place': 'ruộng đang gặt',
   'event.mua-gat.body':
     'Những thửa ruộng vàng đang vào vụ gặt. Người dân mời bạn uống nước bên bờ ruộng; nếu muốn chụp ảnh, hãy hỏi ý kiến trước.',
   'event.mua-gat.uong-nuoc': 'Ngồi uống nước cùng bà con',
   'event.mua-gat.chup-anh': 'Xin phép chụp ảnh mùa gặt',
   'event.mua-gat.di-tiep': 'Cảm ơn rồi đi tiếp',
   'event.banh-tam-giac-mach.title': 'Bánh nóng bên đồi hoa',
+  'event.banh-tam-giac-mach.place': 'hàng bánh tam giác mạch',
   'event.banh-tam-giac-mach.body':
     'Bên đồi tam giác mạch, hương bánh nướng thơm từ một quán ven đường. Bạn có thể mua chiếc bánh nóng để lót dạ.',
   'event.banh-tam-giac-mach.mua': 'Mua bánh tam giác mạch',

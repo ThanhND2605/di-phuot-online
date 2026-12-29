@@ -134,6 +134,7 @@ export const eventDefs = parseEventDefs([
     trigger: { kind: 'random' },
     weight: 3,
     maxPerTrip: 2,
+    roadside: true,
     choices: [
       {
         id: 'buy',
@@ -150,6 +151,7 @@ export const eventDefs = parseEventDefs([
     trigger: { kind: 'random' },
     weight: 2,
     maxPerTrip: 2,
+    roadside: true,
     choices: [
       {
         id: 'join',
@@ -167,6 +169,7 @@ export const eventDefs = parseEventDefs([
     trigger: { kind: 'random' },
     weight: 2,
     maxPerTrip: 1,
+    roadside: true,
     choices: [
       { id: 'photo', requires: ['camera'], effects: [{ type: 'stamina', delta: 5 }] },
       { id: 'wave', effects: [] },
@@ -189,6 +192,7 @@ export const eventDefs = parseEventDefs([
     trigger: { kind: 'random' },
     weight: 2,
     maxPerTrip: 1,
+    roadside: true,
     choices: [
       {
         id: 'ghe',
@@ -259,6 +263,7 @@ export const eventDefs = parseEventDefs([
     trigger: { kind: 'random' },
     weight: 2,
     maxPerTrip: 2,
+    roadside: true,
     choices: [
       {
         id: 'uong-nuoc',
@@ -284,6 +289,7 @@ export const eventDefs = parseEventDefs([
     trigger: { kind: 'random' },
     weight: 3,
     maxPerTrip: 2,
+    roadside: true,
     choices: [
       {
         id: 'mua',

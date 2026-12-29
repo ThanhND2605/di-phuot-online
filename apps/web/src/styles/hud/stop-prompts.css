@@ -30,6 +30,32 @@
   background: #dceacb;
   transform: translateY(2px);
 }
+/*
+ * On the way to a place beside the road. The mark hangs on the corner and the ring lies inside, so
+ * the button keeps its size and a second press lands where the first one did.
+ */
+.poi-prompts .poi-button[aria-pressed='true'] {
+  position: relative;
+  background: #dceacb;
+  border-color: #4c7a35;
+  box-shadow: inset 0 0 0 2px #4c7a35;
+}
+.poi-prompts .poi-button[aria-pressed='true']::after {
+  content: '✓';
+  content: '✓' / '';
+  position: absolute;
+  top: -9px;
+  right: -7px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #4c7a35;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1;
+}
 .poi-prompt-text {
   display: -webkit-box;
   -webkit-box-orient: vertical;
