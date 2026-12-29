@@ -186,4 +186,8 @@ Gọi bằng `<Icon name="..." />` từ `ui/icons.tsx`; toạ độ nằm trong 
 
 Có trong bản vẽ đã duyệt nhưng chưa màn nào dùng: `flag` (Về đích), `drop` (thẻ "Xăng còn 38%"), `replay` (Xem lại đường đi), `pin` (bản đồ nhật ký).
 
+Thêm ở việc 2.5, không thay emoji nào: `plus` `minus` (thêm bớt đồ), `chain` (xích xe), `helmet` (nút Nhân vật).
+
+Lựa chọn dùng `ChoiceButton`, `ChoiceInput`, `Swatch` trong `ui/Choice.tsx`: ô đang chọn vừa đổi sang nền kem vừa có dấu tích, nên không phải nhìn màu mới biết. Thanh đo dùng `ui/Meter.tsx`.
+
 Để lại là chữ: mũi tên, ☰ và ▶ nằm giữa câu trong file i18n (`prep.subtitle`, `weather.fallback`, `hud.autopilot.arrivedTouch`, `music.youtubeBlocked`, `music.blocked`, hướng dẫn mini game); dấu × đứng trước số lượng; dấu `·`. Khi thay emoji nằm trong chuỗi i18n (`music.entry`, `photo.entry`...) phải bỏ emoji khỏi chuỗi ở cả hai ngôn ngữ rồi đặt `Icon` cạnh chữ. Biểu cảm người chơi gửi trong trò chuyện (`packages/content/src/chat.ts`) giữ nguyên.

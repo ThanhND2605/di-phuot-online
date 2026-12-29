@@ -6,6 +6,7 @@ export const TEXT_PAIRS: readonly (readonly [text: string, background: string])[
   ['cream', 'indigo'],
   ['cream', 'indigo-light'],
   ['muted-on-indigo', 'indigo'],
+  ['muted-on-indigo', 'indigo-light'],
   ['muted-on-indigo', 'indigo-off'],
   ['saffron', 'indigo'],
   ['pink-soft', 'indigo'],

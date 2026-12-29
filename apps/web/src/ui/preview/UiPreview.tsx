@@ -1,15 +1,17 @@
 import { useState, type ReactNode } from 'react';
-import { SEASON_IDS } from '@phuot/shared';
+import { CHARACTER_COLORS, SEASON_IDS } from '@phuot/shared';
 import { t } from '../../i18n';
 import { setLocale, useLocale } from '../../i18n/locale-store';
 import { SeasonIcon } from '../../title/season-icons';
 import { BrocadeStrip } from '../BrocadeStrip';
 import { Button } from '../Button';
 import { Card } from '../Card';
+import { ChoiceButton, ChoiceInput, Swatch } from '../Choice';
 import { TEXT_PAIRS } from '../color-pairs';
 import { ICON_NAMES } from '../icon-shapes';
 import { Icon } from '../icons';
 import { KmStone } from '../KmStone';
+import { Meter } from '../Meter';
 import { Slider } from '../Slider';
 import { TextField } from '../TextField';
 import './ui-preview.css';
@@ -277,6 +279,86 @@ function Fields() {
   );
 }
 
+const cards = [
+  ['relaxed', 'flower'],
+  ['phuot', 'tent'],
+  ['real', 'mountain'],
+] as const;
+
+/** Thẻ để chọn chỉ có trên nền chàm: thẻ đang chọn là giấy kem nên đặt trên kem thì chìm mất. */
+function Choices() {
+  const [card, setCard] = useState<string>('phuot');
+  const [chip, setChip] = useState<string>('female');
+  const [color, setColor] = useState<string>(CHARACTER_COLORS[0].id);
+  const [chain, setChain] = useState(true);
+  return (
+    <Section title={t('uiPreview.choices')}>
+      <div className="ui-preview-panel ui-on-indigo">
+        <div className="ui-preview-choices">
+          {cards.map(([id, icon]) => (
+            <ChoiceButton key={id} selected={card === id} onClick={() => setCard(id)}>
+              <Icon name={icon} size={32} />
+              {t(`prep.${id}`)}
+            </ChoiceButton>
+          ))}
+          {/* Hai ô radio chung một nhóm chỉ có một chỗ dừng của phím Tab; ở đây chỉ để nhìn. */}
+          <div className="ui-preview-still" inert>
+            {(['lua-chin', 'hoa-cai'] as const).map((id) => (
+              <ChoiceInput
+                key={id}
+                type="radio"
+                name="ui-preview-season"
+                checked={id === 'lua-chin'}
+                readOnly
+              >
+                {t(`season.${id}.name`)}
+              </ChoiceInput>
+            ))}
+          </div>
+          <ChoiceInput
+            type="checkbox"
+            checked={chain}
+            onChange={(event) => setChain(event.target.checked)}
+          >
+            {t('prep.chain')}
+          </ChoiceInput>
+          <ChoiceInput type="checkbox" disabled>
+            {t('uiPreview.state.disabled')}
+          </ChoiceInput>
+          <ChoiceButton selected disabled>
+            {t('uiPreview.state.selected')} · {t('uiPreview.state.disabled')}
+          </ChoiceButton>
+        </div>
+        <div className="ui-preview-row">
+          {(['female', 'male'] as const).map((id) => (
+            <ChoiceButton key={id} shape="chip" selected={chip === id} onClick={() => setChip(id)}>
+              {t(`character.${id}`)}
+            </ChoiceButton>
+          ))}
+          {CHARACTER_COLORS.map(({ id, hex }) => (
+            <Swatch
+              key={id}
+              label={t(`character.color.${id}`)}
+              color={hex}
+              selected={color === id}
+              onClick={() => setColor(id)}
+            />
+          ))}
+        </div>
+      </div>
+      <h3>{t('uiPreview.meter')}</h3>
+      <div className="ui-preview-surfaces">
+        {surfaces.map((surface) => (
+          <div key={surface} className={`ui-preview-panel ui-on-${surface}`}>
+            <p>{t('prep.weight')} · 60%</p>
+            <Meter max={100} value={60} aria-label={t('prep.weight')} />
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
 function Sliders() {
   const [hour, setHour] = useState(372);
   const [volume, setVolume] = useState(60);
@@ -432,6 +514,7 @@ export function UiPreview() {
         <Buttons />
         <Cards />
         <Fields />
+        <Choices />
         <Sliders />
         <Section title={t('uiPreview.strip')}>
           <BrocadeStrip />

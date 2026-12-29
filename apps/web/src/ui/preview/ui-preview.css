@@ -241,6 +241,13 @@
   text-align: center;
 }
 
+.ui-preview-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
 /* Trạng thái đứng yên để nhìn. e2e so từng cái với nút thật nên lệch khỏi ui.css là test đỏ. */
 .look-hover.ui-button-solid {
   background: var(--ui-indigo-light);
