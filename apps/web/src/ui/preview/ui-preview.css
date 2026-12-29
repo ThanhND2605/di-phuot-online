@@ -193,6 +193,14 @@
 .ui-preview-stones {
   align-items: flex-end;
 }
+.ui-preview-paper.ui-on-cream {
+  background: var(--ui-paper);
+}
+.ui-preview-stamps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
 .ui-preview .ui-preview-icons {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));

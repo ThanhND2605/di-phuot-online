@@ -1090,6 +1090,7 @@ export const en: Record<keyof typeof vi, string> = {
   'uiPreview.colorsPink': 'Buckwheat pink',
   'uiPreview.colorsTeal': 'Teal',
   'uiPreview.colorsRed': 'Milestone red',
+  'uiPreview.colorsInk': 'Stamp ink',
   'uiPreview.pairs': 'Text on backgrounds',
   'uiPreview.pairSample': 'Mau Due junction',
   'uiPreview.type': 'Lettering',
@@ -1141,6 +1142,9 @@ export const en: Record<keyof typeof vi, string> = {
   'uiPreview.slider.volume': 'Music volume',
   'uiPreview.strip': 'Brocade strip',
   'uiPreview.stone': 'Kilometre stone',
+  'uiPreview.stamps': 'Passport stamps',
+  'uiPreview.stampsNote':
+    'Visited places at 160 px and 72 px; the last ones are empty slots for places still ahead.',
   'uiPreview.icons': 'Drawings',
   'uiPreview.iconsNote': 'Each drawing at 32 px and 20 px, first on indigo, then on cream.',
   'uiPreview.seasons': 'The six season drawings from the title screen, unchanged',

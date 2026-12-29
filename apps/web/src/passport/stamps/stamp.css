@@ -1,0 +1,35 @@
+.stamp {
+  /* Chỗ không dính mực lộ ra nền; nền khác giấy thì màn đó đặt lại biến này. */
+  --stamp-paper: var(--ui-paper);
+  display: block;
+  flex: none;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.stamp-outline {
+  stroke: currentcolor;
+  stroke-width: 4.4;
+}
+/* Vệt ngắn đầu tròn, để giống chỗ thiếu mực chứ không giống ô vuông. */
+.stamp-wear {
+  stroke: var(--stamp-paper);
+  stroke-width: 1.7;
+}
+.stamp text {
+  font-family: var(--ui-font-display);
+  font-weight: 800;
+  text-anchor: middle;
+  /* Không làm tròn bề ngang từng chữ: ở 72 px sai số đó nuốt mất khoảng cách giữa hai từ. */
+  text-rendering: geometricPrecision;
+}
+/* Ô in sẵn: viền được phép nhạt, tên thì vẫn phải đọc được. */
+.stamp-empty {
+  color: var(--ui-muted-on-cream);
+}
+.stamp-empty .stamp-outline {
+  stroke: var(--ui-cream-shade);
+  stroke-width: 2.6;
+  stroke-dasharray: 6 5;
+}
