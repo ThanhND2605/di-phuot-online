@@ -187,6 +187,47 @@ export { availableChoices, applyChoice } from './events/apply.ts';
 export type { ChoiceLock, AvailableChoice, ApplyChoiceResult } from './events/apply.ts';
 export { initEventState, nextEvent } from './events/scheduler.ts';
 export {
+  PLACES_APART_M,
+  ROADSIDE_SNAP_M,
+  roadsideEventSpots,
+  roadsideSpotAhead,
+  roadsideSpotNear,
+} from './events/roadside.ts';
+export type { RoadPlace, RoadsideEventInput, RoadsideEventSpot } from './events/roadside.ts';
+export {
+  cutEdgeM,
+  GROUND_KINDS,
+  GROUND_SIZE,
+  groundFrame,
+  MEADOW_ROAD_GAP_M,
+  onGround,
+  parseOpenGroundFile,
+} from './events/open-ground.ts';
+export type { GroundFrame, GroundKind, OpenGround, OpenGroundFile } from './events/open-ground.ts';
+export { closedStretches, isClosed } from './events/closed-stretches.ts';
+export type { ClosedStretch } from './events/closed-stretches.ts';
+export { roadsideVisitAt, VISIT_MAX_KMH } from './events/visit.ts';
+export type { RoadsideVisit, VisitRider } from './events/visit.ts';
+export {
+  SCENE_PERSON_RADIUS_M,
+  SCENE_ROAD_GAP_M,
+  SCENE_THINGS,
+  createScenePlacer,
+  parseRoadsideScenes,
+} from './events/roadside-scene.ts';
+export { createWideScenePlacer } from './events/wide-scene.ts';
+export type {
+  PlacedScene,
+  RoadsideScene,
+  RoadsideSceneInput,
+  ScenePerson,
+  ScenePlace,
+  SceneSmoke,
+  SceneThing,
+  SceneThingKind,
+  WideScene,
+} from './events/roadside-scene.ts';
+export {
   SCENERY_CELL_M,
   ROAD_CLEAR_M,
   MAX_SPAWNS_PER_TILE,
@@ -266,6 +307,7 @@ export type { PhotoMeta } from './photo/album.ts';
 export {
   SAVE_VERSION,
   SAVE_MAX_PENDING_EVENTS,
+  SAVE_MAX_EVENT_SPOTS,
   SimStateSchema,
   InventorySchema,
   EventStateSchema,
@@ -591,7 +633,9 @@ export { questMapMarks, questTalksAt } from './quest/marks.ts';
 export { parseQuestPeople, type QuestPerson } from './quest/people.ts';
 export {
   STANDING,
+  createStandingGround,
   standingSpots,
+  type StandingGround,
   type StandingInput,
   type StandingPerson,
   type StandingSpot,

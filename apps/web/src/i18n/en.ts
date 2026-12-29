@@ -659,16 +659,19 @@ export const en: Record<keyof typeof vi, string> = {
   'event.fog-ma-pi-leng.jacket': 'Wait for the fog in a warm jacket',
   'event.fog-ma-pi-leng.continue': 'Continue with care',
   'event.corn-seller.title': 'Roasted corn by the road',
+  'event.corn-seller.place': 'the corn stall',
   'event.corn-seller.body':
     'The smell of roasted corn drifts from a friendly roadside stall. A small snack may give you energy for the next stretch.',
   'event.corn-seller.buy': 'Buy roasted corn',
   'event.corn-seller.pass': 'Thank them and continue',
   'event.tea-invite.title': 'Tea by the roadside',
+  'event.tea-invite.place': 'the tea stall',
   'event.tea-invite.body':
     'A kind invitation for tea gives you a chance to rest. Stay for a quiet chat or politely ask to continue.',
   'event.tea-invite.join': 'Stop for tea',
   'event.tea-invite.pass': 'Thank them and continue',
   'event.photo-kids.title': 'A greeting along the road',
+  'event.photo-kids.place': 'the children',
   'event.photo-kids.body':
     'Children happily greet you as you pass. If you would like a photo, ask first and respect their privacy.',
   'event.photo-kids.photo': 'Take a photo together',
@@ -679,6 +682,7 @@ export const en: Record<keyof typeof vi, string> = {
   'event.lost-way.map': 'Open the phone map',
   'event.lost-way.ask': 'Ask a local for directions',
   'event.cho-tet.title': 'A Tet market',
+  'event.cho-tet.place': 'the Tet market',
   'event.cho-tet.body':
     'Pink peach blossoms brighten the mountain market. A small food stall invites you to stop for a warm bowl of porridge before riding on.',
   'event.cho-tet.ghe': 'Stop for porridge and a rest',
@@ -699,12 +703,14 @@ export const en: Record<keyof typeof vi, string> = {
   'event.sat-lo-nho.cho': 'Rest while the road is cleared',
   'event.sat-lo-nho.giup-don': 'Help move small rocks',
   'event.mua-gat.title': 'An invitation at harvest time',
+  'event.mua-gat.place': 'the rice harvest',
   'event.mua-gat.body':
     'The golden terraces are ready for harvest. Farmers invite you to share some water by the field; ask permission before taking photos.',
   'event.mua-gat.uong-nuoc': 'Sit and share some water',
   'event.mua-gat.chup-anh': 'Ask to take a harvest photo',
   'event.mua-gat.di-tiep': 'Thank them and continue',
   'event.banh-tam-giac-mach.title': 'Warm cakes by the flower hills',
+  'event.banh-tam-giac-mach.place': 'the buckwheat cake stall',
   'event.banh-tam-giac-mach.body':
     'The scent of buckwheat cakes drifts from a roadside stall beside the flower hills. You can buy a warm cake for a snack.',
   'event.banh-tam-giac-mach.mua': 'Buy a buckwheat cake',

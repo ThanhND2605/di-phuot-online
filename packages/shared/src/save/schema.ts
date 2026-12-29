@@ -7,6 +7,7 @@ import { TripJournalSchema } from './journal.ts';
 
 export const SAVE_VERSION = 1;
 export const SAVE_MAX_PENDING_EVENTS = 10;
+export const SAVE_MAX_EVENT_SPOTS = 64;
 
 // Keep identifiers compatible with route and content identifiers.
 const slug = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Must be a lowercase slug');
@@ -139,6 +140,8 @@ export const SaveGameSchema = z
     inventory: InventorySchema,
     eventState: EventStateSchema,
     pendingEventIds: z.array(slug).max(SAVE_MAX_PENDING_EVENTS),
+    // Missing in saves from before roadside events; no default, so parsing leaves those as they are.
+    usedEventSpotIds: z.array(slug).max(SAVE_MAX_EVENT_SPOTS).optional(),
     stats: TripStatsSchema,
   })
   .strict()

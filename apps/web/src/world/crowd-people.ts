@@ -36,8 +36,8 @@ export const HEAD_PIVOT_M = 1.36;
 export const HIP_Y = 0.72;
 export const FARMER_ARM_RAD = 0.7;
 export const SITTER_ARM_RAD = 0.8;
-const SHOULDER_Y = 1.24;
-const SITTER_SHOULDER_Y = 0.88;
+export const SHOULDER_Y = 1.24;
+export const SITTER_SHOULDER_Y = 0.88;
 const SIDES = [-1, 1] as const;
 const DEG = Math.PI / 180;
 
@@ -99,9 +99,10 @@ export function hood({ a, b, c, edge, around = 12, rows = 3 }: Hood): BufferGeom
 }
 export const shortHair = (deg: number) =>
   mix(50, 112, smooth(38, 100, deg)) + 34 * smooth(105, 160, deg);
-const longHair = (deg: number) => mix(50, 128, smooth(38, 100, deg)) + 18 * smooth(110, 165, deg);
+export const longHair = (deg: number) =>
+  mix(50, 128, smooth(38, 100, deg)) + 18 * smooth(110, 165, deg);
 /** What a scarf leaves free; a whole head of hair would poke through its coarse shell. */
-const fringe = (deg: number) => mix(50, 24, smooth(40, 100, deg));
+export const fringe = (deg: number) => mix(50, 24, smooth(40, 100, deg));
 
 /** Hair of whoever wears the other outfit than the scarf, and the fringe under the scarf. */
 function hair(f: Figure, put: OnHead, paint: string = PAINT.hair) {
@@ -148,7 +149,7 @@ export function face(f: Figure, put: OnHead) {
   f.add(put(decal(0, -0.212, smile, faceZ, lift, 1)), '#8a2c3c');
 }
 
-function legs(f: Figure, trousers: string) {
+export function legs(f: Figure, trousers: string) {
   for (const side of SIDES) {
     f.on(side < 0 ? JOINT.legA : JOINT.legB, [side * 0.12, HIP_Y, 0]);
     const x = side * 0.12;
@@ -173,7 +174,7 @@ export function shoe(f: Figure, x: number, z: number, soleM = 0) {
   f.add(loft([step(0, 0.1, 0.16), step(0.045, 0.104, 0.165)], { capStart: false }), PAINT.cream);
 }
 
-function arms(f: Figure, y: number, reach: number) {
+export function arms(f: Figure, y: number, reach: number) {
   for (const side of SIDES) {
     f.on(side < 0 ? JOINT.armLeft : JOINT.armRight, [side * 0.27, y, 0]);
     const x = side * 0.28;
@@ -210,7 +211,7 @@ function arms(f: Figure, y: number, reach: number) {
 }
 
 /** Coat from its hem to the collar, with a button band and a bright shirt at the neck. */
-function coat(f: Figure, hemY: number, shoulderY: number) {
+export function coat(f: Figure, hemY: number, shoulderY: number) {
   const at = (share: number) => mix(hemY, shoulderY + 0.08, share);
   f.on(JOINT.body);
   f.add(
@@ -259,7 +260,7 @@ function coat(f: Figure, hemY: number, shoulderY: number) {
 }
 
 /** Tied at the chin, with some hair showing in front. */
-function headscarf(f: Figure, put: OnHead) {
+export function headscarf(f: Figure, put: OnHead) {
   f.add(
     put(
       hood({
@@ -286,7 +287,7 @@ function headscarf(f: Figure, put: OnHead) {
       { ...accent, option: 1 },
     );
 }
-function beret(f: Figure, put: OnHead, paint = '#2e3d6b') {
+export function beret(f: Figure, put: OnHead, paint = '#2e3d6b') {
   f.add(
     put(
       place(
@@ -484,9 +485,8 @@ export function farmer(): BufferGeometry {
   return f.finish(0.04);
 }
 
-/** On a low plastic stool with a cup of tea, as in front of every noodle shop. */
-export function sitter(): BufferGeometry {
-  const f = new Figure();
+/** Knees bent on a low plastic stool. */
+export function seat(f: Figure, trousers: string) {
   f.add(
     shell(
       [
@@ -506,9 +506,15 @@ export function sitter(): BufferGeometry {
       vec(side * 0.14, 0.42, -0.25),
       vec(side * 0.14, 0.12, -0.27),
     ];
-    f.add(tube(points, [0.12, 0.105, 0.09], { segments: 6, steps: 3, capSteps: 1 }), '#4a4f6b');
+    f.add(tube(points, [0.12, 0.105, 0.09], { segments: 6, steps: 3, capSteps: 1 }), trousers);
     shoe(f, side * 0.14, -0.31);
   }
+}
+
+/** On a low plastic stool with a cup of tea, as in front of every noodle shop. */
+export function sitter(): BufferGeometry {
+  const f = new Figure();
+  seat(f, '#4a4f6b');
   coat(f, 0.33, SITTER_SHOULDER_Y);
   arms(f, SITTER_SHOULDER_Y, 0.85);
   f.on(JOINT.armLeft, [-0.27, SITTER_SHOULDER_Y, 0], SITTER_ARM_RAD);

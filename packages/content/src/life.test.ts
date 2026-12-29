@@ -59,7 +59,8 @@ beforeAll(() => {
       herds.push(...life.herds(segment.id, i));
     }
   }
-});
+  // One second at home, but ten on a slow CI machine; hooks do not share the longer test limit.
+}, 30_000);
 
 describe('life on the real Hà Giang roads', () => {
   it('spreads people, animals and herds along every segment', () => {
