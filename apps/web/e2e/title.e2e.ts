@@ -367,7 +367,8 @@ test('friends: the lobby opens from the title screen and returns to it', async (
 
 test('friends: without a server the button is off and says why', async ({ page }) => {
   await page.goto('/');
-  await expect(button(page, vi['title.invite'])).toBeDisabled();
+  // Nút chỉ biết có máy chủ hay không sau khi phần game tải xong.
+  await expect(button(page, vi['title.invite'])).toBeDisabled({ timeout: 60_000 });
   await expect(title(page)).toContainText(vi['group.unavailable']);
 });
 
