@@ -515,7 +515,7 @@ Chưa cần trả lời ngay. Mỗi câu chỉ chặn giai đoạn của nó; c�
 | 0 | Ai viết code? Người dùng chốt 2026-12-28: GĐ 0 làm **hoàn toàn bằng Claude**, không dùng Codex | [x] |
 | 2 | "Lên đường" lần đầu dùng độ khó nào? Đề xuất **Thư giãn** vì xe tự ôm cua | [ ] |
 | 2 | Có giữ thanh chọn giờ xuất phát? Đề xuất **giữ**, mặc định giờ hiện tại của game | [ ] |
-| 3 | Trên điện thoại ở độ khó Phượt thủ có hỗ trợ ôm cua nhẹ không? Đề xuất **có**, còn "Thật" thì không | [ ] |
+| 3 | Trên điện thoại ở độ khó Phượt thủ có hỗ trợ ôm cua nhẹ không? Người dùng chốt 2026-12-29: **có**, còn "Thật" thì không. Mức đỡ bằng nửa Thư giãn (`touchLaneAssist`) | [x] |
 | 7 | Vào giữa chuyến được đi xe riêng không? Đề xuất **chưa**, đợt này chỉ ngồi sau | [ ] |
 | 7 | Duyệt ảnh xem trước của link | [ ] |
 | 8 | Duyệt trang phục 12 người. Đề xuất vẽ theo nghề và tuổi, không suy ra dân tộc từ tên | [x] |
