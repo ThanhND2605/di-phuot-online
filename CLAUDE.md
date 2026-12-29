@@ -50,7 +50,7 @@
 - Tạo lại dữ liệu địa hình: `pnpm data:terrain` (chạy sau `data:route`; kết quả commit vào `packages/content/terrain`)
 - Tạo lại dữ liệu sông: `pnpm data:water` (chạy sau `data:terrain`; kết quả commit vào `packages/content/water`)
 - Tạo lại dữ liệu tường chắn ven vực: `pnpm data:guardrails` (chạy sau `data:network` và `data:terrain`; kết quả commit vào `packages/content/guardrails`)
-- Tạo lại danh sách bãi đất rộng cho chợ Tết, mùa gặt, thả diều: `pnpm data:meadows` (chạy sau `data:network`, `data:terrain` và `data:guardrails`; kết quả commit vào `packages/content/meadows`)
+- Tạo lại danh sách bãi đất rộng cho chợ Tết, mùa gặt, thả diều: `pnpm data:meadows` (chạy sau tất cả các lệnh dữ liệu ở trên và `data:poi`; kết quả commit vào `packages/content/meadows`)
 - Test unit: `pnpm test`
 - Test e2e: `pnpm test:e2e`
 - Lint / type-check: `pnpm lint && pnpm typecheck`
