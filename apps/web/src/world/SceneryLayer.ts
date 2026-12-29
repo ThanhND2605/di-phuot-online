@@ -60,8 +60,6 @@ const REACH_M: Record<SceneryModel, number> = {
   tree: 3.3,
   shrub: 1.2,
 };
-/** Furthest somebody or something stands from the middle of a roadside scene. */
-const SCENE_REACH_M = 20;
 
 type RoadSource = { points: Route['points']; cells: Map<string, number[]> };
 
@@ -207,8 +205,10 @@ export class SceneryLayer {
     const reachM = REACH_M[model] * Math.max(sx, sz);
     return this.scenes.some(
       (scene) =>
-        Math.hypot(scene.x - x, scene.y - z) < SCENE_REACH_M + reachM &&
-        scene.clear.some((area) => Math.hypot(area.x - x, area.y - z) < area.radiusM + reachM),
+        Math.hypot(scene.x - x, scene.y - z) < scene.reachM + reachM &&
+        [scene.clear, scene.view].some((areas) =>
+          areas.some((area) => Math.hypot(area.x - x, area.y - z) < area.radiusM + reachM),
+        ),
     );
   }
 

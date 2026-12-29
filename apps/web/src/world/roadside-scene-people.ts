@@ -25,7 +25,7 @@ import {
 import { Figure } from './figure';
 import type { FigureStyle } from './figure';
 import { wrapRad } from './life-body';
-import { JOINT, LifeBatch, restPose, TINT } from './life-rig';
+import { JOINT, LifeBatch, restPose, TINT, walkLegs } from './life-rig';
 import type { LifeMaterials } from './life-rig';
 
 /**
@@ -41,14 +41,16 @@ const GRILL_RAD = 0.95;
 const KITE_RAD = 1.9;
 const WAVE_RAD = 2.5;
 const HARVEST_LEAN_RAD = 0.95;
+/** Tools of the right hand; everything else is held out with the left one. */
+const RIGHT_HAND: readonly ScenePerson['holds'][] = ['fan', 'sickle', 'sheaf'];
 
 const isSeated = ({ does }: ScenePerson): boolean => does === 'grill' || does === 'sit';
 
 function hold(f: Figure, person: ScenePerson, shoulderY: number, reach: number): void {
   const { holds } = person;
   if (!holds) return;
-  const right = holds === 'fan' || holds === 'sickle';
-  const rad = holds === 'fan' ? GRILL_RAD : holds === 'sickle' ? 0 : OFFER_RAD;
+  const right = RIGHT_HAND.includes(holds);
+  const rad = holds === 'fan' ? GRILL_RAD : right ? 0 : OFFER_RAD;
   const x = right ? 0.28 : -0.28;
   f.on(right ? JOINT.armRight : JOINT.armLeft, [right ? 0.27 : -0.27, shoulderY, 0], rad);
   const armM = 0.5 * reach;
@@ -65,6 +67,53 @@ function hold(f: Figure, person: ScenePerson, shoulderY: number, reach: number):
       return vec(0, -0.2 - Math.sin(t) * 0.17, -0.2 + Math.cos(t) * 0.2);
     });
     add(tube(blade, [0.03, 0.028, 0.012], { segments: 5, steps: 5, capSteps: 1 }), PAINT.chrome);
+  } else if (holds === 'sheaf') {
+    // Beaten with both hands, so it points on along the arm.
+    add(
+      shell(
+        [
+          [-0.98, 0.02],
+          [-0.88, 0.19],
+          [-0.6, 0.16],
+          [-0.1, 0.05],
+          [0.16, 0.07],
+        ],
+        7,
+      ),
+      '#e8bd4a',
+      -0.1,
+    );
+  } else if (holds === 'peach-branch') {
+    const tips = [
+      [0, 0.95, 0],
+      [0.24, 0.72, -0.1],
+      [-0.2, 0.78, 0.12],
+    ] as const;
+    for (const [x, y, z] of tips) {
+      add(
+        tube([vec(0, -0.12, 0), vec(x * 0.5, y * 0.5, z * 0.5), vec(x, y, z)], 0.018, {
+          segments: 3,
+          steps: 2,
+          capSteps: 1,
+        }),
+        '#6b4a3a',
+        0.04,
+        0,
+        -0.04,
+      );
+      for (const [share, paint] of [
+        [1, '#ff8fb4'],
+        [0.72, '#ff6f9f'],
+        [0.5, '#ffc3d6'],
+      ] as const)
+        add(
+          ellipsoid(0.1, 0.085, 0.1, 5, 3),
+          paint,
+          0.04 + x * share,
+          y * share,
+          -0.04 + z * share,
+        );
+    }
   } else if (holds === 'corn') {
     add(ellipsoid(0.055, 0.15, 0.055, 7, 5), '#ffc53d', 0, 0.12, -0.03);
     add(cylinder(0.07, 0.03, 0.14, 6), '#7fae5c', 0, 0.02, -0.03);
@@ -209,6 +258,13 @@ const NECK_PER_S = 5;
 const TURN_PER_S = 3;
 const GREET_PER_S = 3.5;
 const MAX_NECK_RAD = 1;
+const STEP_PER_S = 8;
+/** Between two stalls people take their time; children run everywhere. */
+const PACE = {
+  grown: { walkMps: 0.9, strideM: 0.27 },
+  child: { walkMps: 2.6, strideM: 0.42 },
+};
+const REST_S = 4;
 
 const position = new Vector3();
 const spin = new Quaternion();
@@ -216,66 +272,115 @@ const lean = new Quaternion();
 const scale = new Vector3();
 const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
-const base = new Matrix4();
 const hips = new Matrix4();
+/** Clockwise from -Z, which is forward for every body. */
+const headingOf = (dx: number, dz: number): number => Math.atan2(dx, -dz);
 
-/** One person of a scene. Nothing here allocates while the game runs. */
-export class SceneActor {
-  private readonly person: ScenePerson;
-  private readonly batch: LifeBatch;
+/** What one person of a scene does right now. Nothing here allocates while the game runs. */
+export class SceneBody {
+  readonly person: ScenePerson;
+  readonly pose = restPose();
+  readonly matrix = new Matrix4();
+  /** Which headwear a figure shared by several people shows. */
+  readonly option: number;
+  readonly cloth: Color;
+  readonly accent: Color;
+  /** Where the feet are now. */
+  readonly feet = new Vector3();
   private readonly at: Vector3;
   private readonly headingRad: number;
   private readonly phaseS: number;
-  private readonly pose = restPose();
-  private readonly cloth: Color;
-  private readonly accent: Color;
   private readonly sizeM: number;
+  private readonly groundM: ((x: number, z: number) => number) | undefined;
+  private readonly pace: (typeof PACE)['grown'];
   /** 0 busy with the work, 1 greeting the rider. */
   private greet = 0;
   private neckRad = 0;
-  private turnRad = 0;
+  private facingRad: number;
+  private walkS: number;
+  /** 0 at the usual place, 1 where a runner meets the rider. */
+  private run = 0;
+  private walkedM = 0;
+  private step = 0;
 
   constructor(
     person: ScenePerson,
-    materials: LifeMaterials,
     /** Feet within the scene, y up. */
     at: Vector3,
     headingRad: number,
     phaseS: number,
+    /** Needed by whoever walks: height of the ground anywhere in the scene. */
+    groundM?: (x: number, z: number) => number,
   ) {
     this.person = person;
     this.at = at;
-    this.headingRad = headingRad;
-    this.phaseS = phaseS;
+    this.headingRad = this.facingRad = headingRad;
+    this.phaseS = this.walkS = phaseS;
+    this.groundM = groundM;
     this.sizeM = person.size ?? 1;
+    this.pace = person.age === 'child' ? PACE.child : PACE.grown;
     this.cloth = new Color(person.coat);
     this.accent = new Color(person.headwear?.paint ?? PAINT.saffron);
-    this.batch = new LifeBatch(scenePersonGeometry(person), materials, 1, true);
-    this.update(0, 0, 0, false);
-  }
-
-  get object(): Object3D {
-    return this.batch.mesh;
+    this.option = person.headwear?.kind === 'headscarf' ? 1 : 2;
+    this.feet.copy(at);
+    this.update(0, 0, 0, false, false);
   }
 
   get greeting(): number {
     return this.greet;
   }
 
-  /** bearingRad is the way to the rider, clockwise from north. */
-  update(timeS: number, dtS: number, bearingRad: number, greets: boolean): void {
+  /** Moves the feet and returns the way the body wants to face, or undefined when it stands. */
+  private move(dtS: number, greets: boolean, comes: boolean): number | undefined {
+    const { person, feet, at, pace } = this;
+    const { walkTo, runTo } = person;
+    const [x, z] = [feet.x, feet.z];
+    let [toX, toZ] = [at.x, at.z];
+    if (walkTo) {
+      const [dx, dz] = [walkTo.rightM - at.x, walkTo.outM - at.z];
+      const legS = Math.hypot(dx, dz) / pace.walkMps;
+      if (!greets && this.run === 0) this.walkS += dtS;
+      const s = this.walkS % (2 * (legS + REST_S));
+      const there =
+        s < legS ? s / legS : s < legS + REST_S ? 1 : Math.max(0, 1 - (s - legS - REST_S) / legS);
+      toX += dx * there;
+      toZ += dz * there;
+    }
+    if (runTo) {
+      const [dx, dz] = [runTo.rightM - toX, runTo.outM - toZ];
+      const share = (pace.walkMps * dtS) / Math.max(0.1, Math.hypot(dx, dz));
+      this.run = Math.max(0, Math.min(1, this.run + (comes ? share : -share)));
+      toX += dx * this.run;
+      toZ += dz * this.run;
+    }
+    const movedM = Math.hypot(toX - x, toZ - z);
+    feet.set(toX, this.groundM?.(toX, toZ) ?? at.y, toZ);
+    const moves = movedM > 1e-5;
+    this.walkedM += movedM / this.sizeM;
+    this.step += ((moves ? 1 : 0) - this.step) * Math.min(1, dtS * STEP_PER_S);
+    return moves ? headingOf(toX - x, toZ - z) : undefined;
+  }
+
+  /**
+   * bearingRad is the way to the rider, clockwise from -Z. A guest is a rider who has stopped, and
+   * some children come running to meet one.
+   */
+  update(timeS: number, dtS: number, bearingRad: number, greets: boolean, guest = false): void {
     const { pose, person } = this;
+    const { does } = person;
     const seated = isSeated(person);
     const t = timeS + this.phaseS;
-    this.greet += ((greets ? 1 : 0) - this.greet) * Math.min(1, dtS * GREET_PER_S);
+    const wayRad = this.groundM && this.move(dtS, greets, guest);
+    const waves = greets && wayRad === undefined;
+    this.greet += ((waves ? 1 : 0) - this.greet) * Math.min(1, dtS * GREET_PER_S);
     const { greet } = this;
-    // Positive to the left of the body, as rotations around the upright axis are.
-    const wantedRad = greets ? this.headingRad - bearingRad : 0;
     // Whoever stands turns the feet too, the shorter way round, and waves at the rider in front.
     // The string of a kite would not follow the hand.
-    if (!seated && person.does !== 'kite')
-      this.turnRad += wrapRad(wantedRad - this.turnRad) * Math.min(1, dtS * TURN_PER_S);
-    const leftRad = greets ? wrapRad(wantedRad - this.turnRad) : 0;
+    const fixed = seated || does === 'kite';
+    const wantedRad = wayRad ?? (waves && !fixed ? bearingRad : this.headingRad);
+    this.facingRad += wrapRad(wantedRad - this.facingRad) * Math.min(1, dtS * TURN_PER_S);
+    // Positive to the left of the body, as rotations around the upright axis are.
+    const leftRad = greets ? wrapRad(this.facingRad - bearingRad) : 0;
     const neckRad = Math.max(-MAX_NECK_RAD, Math.min(MAX_NECK_RAD, leftRad));
     this.neckRad += (neckRad - this.neckRad) * Math.min(1, dtS * NECK_PER_S);
 
@@ -283,34 +388,52 @@ export class SceneActor {
     let left = 0.06 + 0.04 * Math.sin(t * 1.3);
     let right = 0.06 - 0.04 * Math.sin(t * 1.3);
     let nodRad = 0.03 * Math.sin(t * 0.9);
-    if (person.does === 'grill') {
+    if (does === 'grill') {
       left = 0.8 + 0.08 * Math.sin(t * 1.1);
       right = GRILL_RAD + 0.24 * Math.sin(t * 8);
       nodRad = -0.24 + 0.05 * Math.sin(t * 0.7);
-    } else if (person.does === 'sit') {
+    } else if (does === 'sit') {
       left = right = 0.8;
       nodRad = -0.08 + 0.05 * Math.sin(t * 0.8);
-    } else if (person.does === 'offer') {
+    } else if (does === 'offer') {
       left = OFFER_RAD + 0.05 * Math.sin(t * 1.6);
       right = 0.5 + 0.05 * Math.sin(t * 1.4);
-    } else if (person.does === 'kite') {
+    } else if (does === 'kite') {
       left = KITE_RAD + 0.14 * Math.sin(t * 1.9);
       right = 1.2 + 0.2 * Math.sin(t * 1.9 + 1);
       nodRad = 0.3;
-    } else if (person.does === 'harvest') {
+    } else if (does === 'haggle') {
+      left = 0.85 + 0.35 * Math.sin(t * 2.1);
+      right = 0.95 + 0.4 * Math.sin(t * 2.1 + 2);
+      nodRad = 0.1 * Math.sin(t * 2.3);
+    } else if (does === 'point') {
+      right = 2.35 + 0.12 * Math.sin(t * 2.2);
+      nodRad = 0.35;
+    } else if (does === 'thresh') {
+      // Slow up and quick down onto the edge of the tub.
+      const lift = Math.sin(t * 3 + 0.5 * Math.sin(t * 3));
+      bendRad = (0.3 - 0.22 * lift) * (1 - greet);
+      left = right = 1.65 + 0.95 * lift;
+      nodRad = -0.1;
+    } else if (does === 'harvest') {
       const swing = Math.sin(t * 2.6);
       bendRad = (HARVEST_LEAN_RAD + 0.07 * swing) * (1 - greet);
       left = 0.55 + 0.12 * swing;
       right = 0.6 + 0.5 * swing;
       nodRad = 0.2;
     }
+    const sinkM = walkLegs(pose, this.walkedM, this.pace.strideM, HIP_Y, this.step);
+    if (this.step > 0.01) {
+      left = mix(left, 0.1 - pose.legA * 1.1, this.step);
+      right = mix(right, 0.1 + pose.legA * 1.1, this.step);
+    }
     // Whatever the left hand holds out stays level.
-    if (person.holds && person.does !== 'grill' && person.does !== 'harvest')
-      left = Math.max(left, OFFER_RAD);
-    pose.armLeft = left + (person.does === 'harvest' ? bendRad - left * greet * 0.8 : 0);
-    pose.armRight = mix(right + (person.does === 'harvest' ? bendRad : 0), 0, greet);
+    if (person.holds && !RIGHT_HAND.includes(person.holds)) left = Math.max(left, OFFER_RAD);
+    pose.armLeft = left + (does === 'harvest' ? bendRad - left * greet * 0.8 : 0);
+    pose.armRight = mix(right + (does === 'harvest' ? bendRad : 0), 0, greet);
     pose.armRightOut = (WAVE_RAD + 0.32 * Math.sin(t * 8.5)) * greet;
-    pose.legA = pose.legB = bendRad;
+    pose.legA += bendRad;
+    pose.legB += bendRad;
     pose.headPitch = mix(nodRad, 0.05, greet);
     pose.headYaw = this.neckRad;
     pose.tail = t * 5;
@@ -320,25 +443,53 @@ export class SceneActor {
     const hop = seated
       ? 0
       : 0.05 * greet * Math.abs(Math.sin(t * 4.25)) * (person.age === 'child' ? 2 : 1);
-    position.copy(this.at);
-    position.y += hop * sizeM;
-    spin.setFromAxisAngle(Y, -this.headingRad + this.turnRad);
-    base.compose(position, spin, scale.setScalar(sizeM));
+    position.copy(this.feet);
+    position.y += (hop - sinkM) * sizeM;
+    spin.setFromAxisAngle(Y, -this.facingRad);
+    this.matrix.compose(position, spin, scale.setScalar(sizeM));
     if (bendRad > 1e-3) {
       lean.setFromAxisAngle(X, -bendRad);
       // The hips move back over the feet as somebody bends.
       position.set(0, HIP_Y, 0.12 * bendRad);
-      base.multiply(hips.compose(position, lean, scale.setScalar(1)));
-      base.multiply(hips.makeTranslation(0, -HIP_Y, 0));
+      this.matrix.multiply(hips.compose(position, lean, scale.setScalar(1)));
+      this.matrix.multiply(hips.makeTranslation(0, -HIP_Y, 0));
     }
+  }
+
+  addTo(batch: LifeBatch): void {
+    batch.add(this.matrix, this.pose, this.option, this.cloth, this.accent);
+  }
+}
+
+/** One person of a small scene, with a figure of their own. */
+export class SceneActor {
+  private readonly body: SceneBody;
+  private readonly batch: LifeBatch;
+
+  constructor(
+    person: ScenePerson,
+    materials: LifeMaterials,
+    at: Vector3,
+    headingRad: number,
+    phaseS: number,
+  ) {
+    this.body = new SceneBody(person, at, headingRad, phaseS);
+    this.batch = new LifeBatch(scenePersonGeometry(person), materials, 1, true);
+    this.show();
+  }
+
+  get object(): Object3D {
+    return this.batch.mesh;
+  }
+
+  update(timeS: number, dtS: number, bearingRad: number, greets: boolean): void {
+    this.body.update(timeS, dtS, bearingRad, greets);
+    this.show();
+  }
+
+  private show(): void {
     this.batch.begin();
-    this.batch.add(
-      base,
-      pose,
-      person.headwear?.kind === 'headscarf' ? 1 : 2,
-      this.cloth,
-      this.accent,
-    );
+    this.body.addTo(this.batch);
     this.batch.end();
   }
 

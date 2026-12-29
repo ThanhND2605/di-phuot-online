@@ -1,11 +1,4 @@
-import {
-  besideRoad,
-  SCENE_PERSON_RADIUS_M,
-  SCENE_THINGS,
-  sampleRouteAt,
-  tileCoordAt,
-  tileKey,
-} from '@phuot/shared';
+import { besideRoad, SCENE_PERSON_RADIUS_M, SCENE_THINGS, sampleRouteAt } from '@phuot/shared';
 import type { PlacedScene, ScenePlace, Vec2 } from '@phuot/shared';
 import { haGiangNetwork, haGiangRoadsideScenes } from '@phuot/content';
 import type { HaGiangSites, RoadsideTrip } from '@phuot/content';
@@ -16,6 +9,7 @@ import { ToonMaterial } from '../look/toon';
 import { LifeMaterials } from './life-rig';
 import {
   createSceneMaterial,
+  createScenePlantMaterial,
   createSmokeGeometry,
   createSmokeMaterial,
 } from './roadside-scene-material';
@@ -23,8 +17,11 @@ import { sceneThingGeometry } from './roadside-scene-models';
 import { SceneActor } from './roadside-scene-people';
 import { createTerraceGeometry } from './roadside-scene-terrace';
 import type { TerraceStation } from './roadside-scene-terrace';
-import type { TerrainStreamer } from './streamers';
-import { hasSurfaceSampler, surfaceSamplerOf } from './surface-sampler';
+import { createUnseenMaterials } from './roadside-scene-crowd';
+import { groundAt, groundReady } from './roadside-scene-ground';
+import type { SceneTerrain } from './roadside-scene-ground';
+import { WIDE_DROP_M, WIDE_PREPARE_M, WIDE_SHOW_M, WideSceneModel } from './roadside-wide-scene';
+import type { WideShared } from './roadside-wide-scene';
 
 /** Smoke and kites are for riders who are still ten seconds away. */
 const SHOW_M = 560;
@@ -52,7 +49,9 @@ export interface RoadsideSceneFrame {
   /** 0 while the ride is paused. */
   dtS: number;
   rider: Vec2 & { headingRad: number; speedMps: number };
-  terrain: Pick<TerrainStreamer, 'meshes'>;
+  terrain: SceneTerrain;
+  /** Share of the plants that this machine can draw, see scenery-detail.ts. */
+  detail?: number;
   hidden?: boolean;
 }
 
@@ -95,12 +94,7 @@ class SceneModel {
     const ground = (at: Vec2) => groundAt(this.terrain, at);
     // Tiles around the rider arrive in their own time, and reading one for the first time is work.
     const reach = [...placed.people, ...placed.things, ...terraceEdges(placed)];
-    for (const at of reach)
-      while (!isGrounded(this.terrain, at)) {
-        const mesh = this.terrain.meshes.get(tileKey(tileCoordAt(at)));
-        if (mesh) surfaceSamplerOf(mesh);
-        yield;
-      }
+    yield* groundReady(() => this.terrain, reach);
     const dropM = Math.max(
       ...[...placed.people, ...placed.things].map((at) => at.roadM - (ground(at) ?? at.roadM)),
     );
@@ -197,11 +191,8 @@ class SceneModel {
   }
 }
 
-interface Shared {
-  readonly life: LifeMaterials;
-  readonly things: ToonMaterial;
+interface Shared extends WideShared {
   readonly stone: ToonMaterial;
-  readonly smoke: BufferGeometry;
 }
 
 /** What waits beside the road on this trip: stalls, children, harvesters, and their smoke. */
@@ -213,10 +204,13 @@ export class RoadsideSceneLayer {
   count = 0;
   private readonly sites: HaGiangSites;
   private trip: RoadsideTrip | undefined;
-  private readonly models = new Map<PlacedScene, SceneModel>();
+  private readonly models = new Map<PlacedScene, SceneModel | WideSceneModel>();
   private readonly shared: Shared = {
     life: new LifeMaterials(),
+    unseen: createUnseenMaterials(),
     things: createSceneMaterial(),
+    fields: createSceneMaterial(true),
+    plants: createScenePlantMaterial(),
     stone: new ToonMaterial({ vertexColors: true }),
     smoke: createSmokeGeometry(),
   };
@@ -247,12 +241,17 @@ export class RoadsideSceneLayer {
     for (const scene of this.scenes) {
       const awayM = Math.hypot(rider.x - scene.x, rider.y - scene.y);
       let model = this.models.get(scene);
+      const [showM, prepareM, dropM] = scene.ground
+        ? [WIDE_SHOW_M, WIDE_PREPARE_M, WIDE_DROP_M]
+        : [SHOW_M, PREPARE_M, DROP_M];
       if (!model) {
-        if (awayM > PREPARE_M) continue;
-        model = new SceneModel(scene, this.shared, terrain);
+        if (awayM > prepareM || !this.trip) continue;
+        model = scene.ground
+          ? new WideSceneModel(scene, this.shared, terrain, this.trip.seasonId)
+          : new SceneModel(scene, this.shared, terrain);
         this.models.set(scene, model);
         this.group.add(model.group);
-      } else if (awayM > DROP_M) {
+      } else if (awayM > dropM) {
         model.dispose();
         this.models.delete(scene);
         continue;
@@ -261,7 +260,7 @@ export class RoadsideSceneLayer {
         mayBuild = false;
         model.step(terrain);
       }
-      model.group.visible = model.ready && awayM < SHOW_M;
+      model.group.visible = model.ready && awayM < showM;
       if (model.group.visible) this.count += model.update(this.timeS, frame, awayM);
     }
   }
@@ -274,23 +273,11 @@ export class RoadsideSceneLayer {
 
   dispose(): void {
     this.clear();
-    this.shared.life.dispose();
-    this.shared.things.dispose();
-    this.shared.stone.dispose();
-    this.shared.smoke.dispose();
+    for (const part of Object.values(this.shared)) part.dispose();
   }
 }
 
 const UP = new Vector3(0, 1, 0);
-
-function groundAt(terrain: RoadsideSceneFrame['terrain'], at: Vec2): number | undefined {
-  const mesh = terrain.meshes.get(tileKey(tileCoordAt(at)));
-  return mesh && hasSurfaceSampler(mesh) ? surfaceSamplerOf(mesh)(at.x, -at.y) : undefined;
-}
-function isGrounded(terrain: RoadsideSceneFrame['terrain'], at: Vec2): boolean {
-  const mesh = terrain.meshes.get(tileKey(tileCoordAt(at)));
-  return mesh !== undefined && hasSurfaceSampler(mesh);
-}
 
 /** Outline of the room a thing takes up on the ground. */
 function corners({ x, y, headingRad, thing }: PlacedScene['things'][number]): Vec2[] {

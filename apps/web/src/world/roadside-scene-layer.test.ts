@@ -20,8 +20,6 @@ const SITES = { buildings: [], landmarks: [], signs: [] };
 const ASPHALT_M = 3.86;
 /** The way of the bike, up to the helmet of a rider who stands on the pegs. */
 const [BIKE_M, RIDER_TOP_M] = [4.9, 2.4];
-/** Above the tallest lorry a kite may fly wherever the wind takes it. */
-const SKY_M = 6;
 /** Furthest an arm and the thing in its hand reach from the middle of the body. */
 const ARM_M = 0.95;
 
@@ -37,6 +35,8 @@ const bendOf = (scene: PlacedScene) => {
   const turn = headingAt(scene, scene.distM + 9) - headingAt(scene, scene.distM - 9);
   return Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)));
 };
+/** The scenes that fit on the verge; roadside-wide-scene.test.ts looks after the wide ones. */
+const small = roadsideScenes.filter(({ ground }) => !ground);
 /** Every scene on both sides of the road, on its tightest bends and wherever it came first. */
 const cases = ((): Case[] => {
   const found = new Map<string, Case[]>();
@@ -44,6 +44,7 @@ const cases = ((): Case[] => {
     for (let seed = 1; seed <= 60; seed++) {
       const trip: SceneTrip = { seed, seasonId, difficulty: { id: 'phuot' } };
       for (const scene of haGiangRoadsideScenes({ seed, seasonId, difficultyId: 'phuot' }, SITES)) {
+        if (scene.ground) continue;
         const key = `${scene.spot.eventId} ${scene.spot.side}`;
         found.set(key, [...(found.get(key) ?? []), { trip, scene }]);
       }
@@ -147,8 +148,8 @@ function roadDistance(scene: PlacedScene): (x: number, y: number) => number {
 
 describe('scenes beside the road', () => {
   it('leave the asphalt and the way of the bike free on both sides of the tightest bends', () => {
-    // Six events on two sides, three places each.
-    expect(cases).toHaveLength(36);
+    // Three events on two sides, three places each.
+    expect(cases).toHaveLength(18);
     expect(Math.max(...cases.map(({ scene }) => bendOf(scene)))).toBeGreaterThan(0.8);
     const at = new Vector3();
     for (const one of cases) {
@@ -166,11 +167,9 @@ describe('scenes beside the road', () => {
       let [low, high] = [Infinity, Infinity];
       for (let i = 0; i < position.count; i++) {
         at.fromBufferAttribute(position, i).applyMatrix4(matrixWorld);
-        // Cloth moves by its looseness in the wind; a kite and its string by about twice that.
-        const flies = cloth.getX(i) > 1.5;
-        const swayM = cloth.getY(i) * (flies ? 2 : 1.3);
+        // Cloth moves by its looseness in the wind.
+        const swayM = cloth.getY(i) * 1.3;
         const heightM = at.y - scene.roadM;
-        if (flies && heightM - swayM > SKY_M) continue;
         const gapM = gapAt(at.x, -at.z) - swayM;
         if (heightM < RIDER_TOP_M) low = Math.min(low, gapM);
         else high = Math.min(high, gapM);
@@ -182,7 +181,7 @@ describe('scenes beside the road', () => {
   });
 
   it('are light enough for a phone, terrace and smoke included', () => {
-    for (const { eventId } of roadsideScenes) {
+    for (const { eventId } of small) {
       const { meshes, people } = ready(caseOf(eventId), 6);
       const triangles = meshes.reduce((sum, mesh) => sum + trianglesOf(mesh), 0);
       expect(triangles, eventId).toBeGreaterThan(2000);
@@ -193,7 +192,7 @@ describe('scenes beside the road', () => {
   });
 
   it('are built one piece per frame, long before anybody can see them', () => {
-    const { layer, scene, run } = setup(caseOf('cho-tet'));
+    const { layer, scene, run } = setup(caseOf('banh-tam-giac-mach'));
     const far = { rider: riderAt(scene, 700) };
     run(1, { rider: riderAt(scene, 800) });
     expect(layer.group.children).toHaveLength(0);
@@ -215,7 +214,7 @@ describe('scenes beside the road', () => {
   });
 
   it('look the same for everybody on the same trip', () => {
-    for (const eventId of ['cho-tet', 'mua-gat', 'photo-kids']) {
+    for (const { eventId } of small) {
       const [mine, yours] = [ready(caseOf(eventId)), ready(caseOf(eventId))];
       expect(yours.model.position.toArray()).toEqual(mine.model.position.toArray());
       expect(yours.meshes).toHaveLength(mine.meshes.length);
@@ -231,14 +230,14 @@ describe('scenes beside the road', () => {
   });
 
   it('change with the season and with the trip, and only then', () => {
-    const golden = caseOf('mua-gat');
+    const golden = caseOf('banh-tam-giac-mach');
     const { layer, run } = ready(golden);
     expect(layer.count).toBe(golden.scene.people.length);
     const before = layer.scenes;
     expect(layer.follow({ ...golden.trip })).toBe(before);
-    expect(before.map(({ spot }) => spot.eventId)).toContain('mua-gat');
+    expect(before.map(({ spot }) => spot.eventId)).toContain('banh-tam-giac-mach');
     const after = layer.follow({ ...golden.trip, seasonId: 'nuoc-do' });
-    expect(after.map(({ spot }) => spot.eventId)).not.toContain('mua-gat');
+    expect(after.map(({ spot }) => spot.eventId)).not.toContain('banh-tam-giac-mach');
     expect(layer.group.children).toHaveLength(0);
     layer.follow(golden.trip);
     run(60);
@@ -262,7 +261,7 @@ describe('scenes beside the road', () => {
   });
 
   it('wave at a rider who comes near, face to face, and stop once the bike is past', () => {
-    for (const { eventId } of roadsideScenes) {
+    for (const { eventId } of small) {
       const { scene, people, run } = ready(caseOf(eventId));
       const waves = () => people.map((person) => waveOf(person));
       run(80, { rider: riderAt(scene, 220) });
@@ -290,7 +289,7 @@ describe('scenes beside the road', () => {
   });
 
   it('stand still while the ride is paused', () => {
-    const { people, run } = ready(caseOf('mua-gat'));
+    const { people, run } = ready(caseOf('corn-seller'));
     const pose = () =>
       people.map((person) => [
         ...matrixOf(person).toArray(),
@@ -307,7 +306,7 @@ describe('scenes beside the road', () => {
     const near = ready(caseOf('corn-seller'), 0.8);
     expect(near.walls).toHaveLength(0);
     expect(feetOf(near.people[0]!).y).toBeCloseTo(near.scene.roadM - 0.8, 5);
-    for (const eventId of ['corn-seller', 'cho-tet']) {
+    for (const eventId of ['corn-seller', 'banh-tam-giac-mach']) {
       const { scene, people, walls } = ready(caseOf(eventId), 6);
       expect(Math.abs(feetOf(people[0]!).y - scene.people[0]!.roadM)).toBeLessThan(0.15);
       const position = walls[0]!.geometry.getAttribute('position');
@@ -334,7 +333,7 @@ describe('scenes beside the road', () => {
   });
 
   it('free everything they made', () => {
-    const { layer, meshes } = ready(caseOf('cho-tet'), 6);
+    const { layer, meshes } = ready(caseOf('banh-tam-giac-mach'), 6);
     const parts = new Set<BufferGeometry | Material>(
       meshes.flatMap(({ geometry, material }) => [geometry, ...[material].flat()]),
     );
@@ -370,7 +369,7 @@ describe('things of a roadside scene', () => {
           expect(x, label).toBeLessThanOrEqual(rightM + 0.1);
           expect(front, label).toBeLessThanOrEqual(roadM + 0.1);
           // Everything reaches into the ground; only the string of a kite is in somebody's hand.
-          expect(lowest, label).toBeLessThan(thing.kind === 'kite' ? 1.3 : 0.02);
+          expect(lowest, label).toBeLessThan(thing.kind === 'high-kite' ? 1.3 : 0.02);
           geometry.dispose();
         }
       }

@@ -6,6 +6,8 @@ import type { RoadNetwork } from '../network/schema.ts';
 import { bounds, rectangle, roadGap, roadIndex } from '../poi/building-geometry.ts';
 import type { Obstacle } from '../ride/obstacles.ts';
 import { sampleRouteAt } from '../world/route-sampling.ts';
+import { GROUND_KINDS, GROUND_SIZE } from './open-ground.ts';
+import type { GroundFrame, GroundKind } from './open-ground.ts';
 import type { RoadsideEventSpot } from './roadside.ts';
 import type { EventDef } from './schema.ts';
 
@@ -26,22 +28,32 @@ export const SCENE_THINGS = {
   'tea-table': { rightM: 0.6, roadM: 0.55 },
   'kettle-stove': { rightM: 0.45, roadM: 0.4 },
   'thatch-roof': { rightM: 1.9, roadM: 1.3 },
-  kite: { rightM: 0.2, roadM: 0.2 },
-  'tied-kite': { rightM: 0.2, roadM: 0.2 },
-  'flower-tubs': { rightM: 0.75, roadM: 0.35 },
-  'porridge-stall': { rightM: 1.6, roadM: 1.2 },
   'cake-stall': { rightM: 1.6, roadM: 1.2 },
   'goods-stall': { rightM: 1.6, roadM: 1.2 },
-  'peach-tree': { rightM: 0.95, roadM: 0.95 },
   'new-year-pole': { rightM: 0.45, roadM: 0.45 },
   'straw-stack': { rightM: 1.25, roadM: 1.25 },
   'straw-fire': { rightM: 0.7, roadM: 0.65 },
-  sheaves: { rightM: 0.95, roadM: 0.55 },
-  'rice-stand': { rightM: 1.85, roadM: 0.8 },
   'bird-banner': { rightM: 0.4, roadM: 0.4 },
   'water-mat': { rightM: 0.75, roadM: 0.5 },
   'cake-griddle': { rightM: 0.5, roadM: 0.5 },
   buckwheat: { rightM: 1.3, roadM: 0.65 },
+  'peach-stall': { rightM: 1.65, roadM: 1.35 },
+  'orange-stall': { rightM: 1.65, roadM: 1.35 },
+  'brocade-stall': { rightM: 1.65, roadM: 1.35 },
+  'pot-stall': { rightM: 1.65, roadM: 1.35 },
+  'sweet-stall': { rightM: 1.65, roadM: 1.35 },
+  'piglet-baskets': { rightM: 1.15, roadM: 0.5 },
+  cauldron: { rightM: 0.75, roadM: 0.75 },
+  'low-table': { rightM: 0.6, roadM: 0.6 },
+  'blossom-tree': { rightM: 1.05, roadM: 1.05 },
+  'parked-bike': { rightM: 0.45, roadM: 1 },
+  'market-gate': { rightM: 2.75, roadM: 0.3 },
+  /** Only the pole stands on the ground; the string runs to the next one. */
+  'flag-line': { rightM: 0.2, roadM: 0.2 },
+  'thresh-mat': { rightM: 2.6, roadM: 1.9 },
+  'buffalo-cart': { rightM: 1, roadM: 1.9 },
+  /** Its string ends in the hand of the child who stands here. */
+  'high-kite': { rightM: 0.8, roadM: 0.8 },
 } as const;
 export type SceneThingKind = keyof typeof SCENE_THINGS;
 
@@ -56,8 +68,7 @@ const place = {
 };
 
 /** Dressed by work and age, nothing else. */
-const ScenePersonSchema = z.strictObject({
-  ...place,
+const looks = {
   age: z.enum(['child', 'adult', 'elder']),
   female: z.boolean(),
   /** Share of a grown-up's height. */
@@ -69,35 +80,85 @@ const ScenePersonSchema = z.strictObject({
     .strictObject({ kind: z.enum(['beret', 'headscarf', 'cap', 'straw-hat']), paint: HexSchema })
     .optional(),
   /** What the body is busy with until a rider comes near. */
-  does: z.enum(['grill', 'sit', 'stand', 'offer', 'harvest', 'kite']),
+  does: z.enum(['grill', 'sit', 'stand', 'offer', 'harvest', 'kite', 'haggle', 'thresh', 'point']),
   /** A tool of the right hand, or something held out with the left one. */
-  holds: z.enum(['fan', 'corn', 'cup', 'bowl', 'sickle', 'flowers', 'pinwheel', 'cake']).optional(),
-});
-export type ScenePerson = z.infer<typeof ScenePersonSchema>;
+  holds: z
+    .enum([
+      'fan',
+      'corn',
+      'cup',
+      'bowl',
+      'sickle',
+      'flowers',
+      'pinwheel',
+      'cake',
+      'peach-branch',
+      'sheaf',
+    ])
+    .optional(),
+};
+const ScenePersonSchema = z.strictObject({ ...place, ...looks });
 
-const SceneThingSchema = z.strictObject({
-  ...place,
+/** Beside a wide piece of ground everything is measured from the middle of its front edge. */
+const widePlace = {
+  rightM: z.number().min(-45).max(45),
+  outM: z.number().min(0).max(40),
+  turnDeg: place.turnDeg,
+};
+const spotOnGround = z.strictObject({ rightM: widePlace.rightM, outM: widePlace.outM });
+const WidePersonSchema = z.strictObject({
+  ...widePlace,
+  ...looks,
+  /** Walks there and back all day long. */
+  walkTo: spotOnGround.optional(),
+  /** Runs there to greet a rider who has stopped. */
+  runTo: spotOnGround.optional(),
+});
+export type ScenePerson = z.infer<typeof WidePersonSchema>;
+
+const thingParts = {
   kind: z.enum(Object.keys(SCENE_THINGS) as [SceneThingKind, ...SceneThingKind[]]),
   /** The colour that tells this place from others at a distance, and its partner. */
   paint: HexSchema.optional(),
   trim: HexSchema.optional(),
   /** Metres above the ground, for what flies or towers. */
   heightM: z.number().min(2).max(30).optional(),
+};
+const SceneThingSchema = z.strictObject({ ...place, ...thingParts });
+const WideThingSchema = z.strictObject({
+  ...widePlace,
+  ...thingParts,
+  /** How far a kite has drifted from the hand, or where the string of flags ends. */
+  driftRightM: z.number().min(-40).max(40).optional(),
+  driftOutM: z.number().min(-40).max(40).optional(),
+  shape: z.enum(['flute', 'bird', 'fish']).optional(),
 });
-export type SceneThing = z.infer<typeof SceneThingSchema>;
+export type SceneThing = z.infer<typeof WideThingSchema>;
 
-const SceneSmokeSchema = z.strictObject({
-  rightM: place.rightM,
-  outM: place.outM,
+const smokeParts = {
   /** Where it leaves the fire or the pot, metres above the ground. */
   fromM: z.number().min(0).max(4),
   paint: HexSchema,
   /** 1 is a wood fire; steam is thinner. */
   size: z.number().min(0.4).max(1.2),
+};
+const SceneSmokeSchema = z.strictObject({
+  rightM: place.rightM,
+  outM: place.outM,
+  ...smokeParts,
 });
-export type SceneSmoke = z.infer<typeof SceneSmokeSchema>;
+const WideSmokeSchema = z.strictObject({
+  rightM: widePlace.rightM,
+  outM: widePlace.outM,
+  ...smokeParts,
+  size: z.number().min(0.2).max(1.2),
+  /** What can be seen from afar as a whole needs no column above the trees. */
+  tallM: z.number().min(3).max(30),
+});
+export type SceneSmoke = z.infer<typeof SceneSmokeSchema> &
+  Partial<Pick<z.infer<typeof WideSmokeSchema>, 'tallM'>>;
 
-const RoadsideSceneSchema = z.strictObject({
+const SmallSceneSchema = z.strictObject({
   eventId: z.string().min(1),
   /** The first one is the host, who is there wherever the scene ends up. */
   people: z.array(ScenePersonSchema).min(1).max(5),
@@ -105,17 +166,31 @@ const RoadsideSceneSchema = z.strictObject({
   /** A slow column above the fire that riders see before anything else. */
   smoke: SceneSmokeSchema.optional(),
 });
-export type RoadsideScene = z.infer<typeof RoadsideSceneSchema>;
+const WideSceneSchema = z.strictObject({
+  eventId: z.string().min(1),
+  /** The wide piece of ground that all of this fills. */
+  ground: z.enum(GROUND_KINDS),
+  people: z.array(WidePersonSchema).min(1).max(32),
+  things: z.array(WideThingSchema).min(1).max(90),
+  smoke: WideSmokeSchema.optional(),
+});
+export type WideScene = z.infer<typeof WideSceneSchema>;
+export type RoadsideScene = (z.infer<typeof SmallSceneSchema> & { ground?: undefined }) | WideScene;
 
 /** Every event that waits beside the road has exactly one scene, and every scene its event. */
 export function parseRoadsideScenes(data: unknown, events: readonly EventDef[]): RoadsideScene[] {
-  const scenes = z.array(RoadsideSceneSchema).parse(data);
+  const scenes: RoadsideScene[] = z.array(z.union([SmallSceneSchema, WideSceneSchema])).parse(data);
   const waiting = new Set(events.filter(({ roadside }) => roadside).map(({ id }) => id));
   const seen = new Set<string>();
-  for (const { eventId, people, things } of scenes) {
+  for (const scene of scenes) {
+    const { eventId, people, things } = scene;
     if (!waiting.has(eventId)) throw new Error(`Scene without a roadside event: ${eventId}`);
     if (seen.has(eventId)) throw new Error(`Two scenes for one event: ${eventId}`);
     seen.add(eventId);
+    if (scene.ground) {
+      staysOnGround(scene);
+      continue;
+    }
     for (const { outM, reachM } of [
       ...people.map((person) => ({ ...person, reachM: SCENE_PERSON_RADIUS_M })),
       ...things.map((thing) => ({ ...thing, reachM: roadReachM(thing) })),
@@ -126,10 +201,27 @@ export function parseRoadsideScenes(data: unknown, events: readonly EventDef[]):
   for (const id of waiting) if (!seen.has(id)) throw new Error(`Event without a scene: ${id}`);
   return scenes;
 }
-function roadReachM({ kind, turnDeg = 0 }: SceneThing): number {
+function roadReachM({ kind, turnDeg = 0 }: Pick<SceneThing, 'kind' | 'turnDeg'>): number {
   const room = SCENE_THINGS[kind];
   const turn = (turnDeg * Math.PI) / 180;
   return Math.abs(Math.sin(turn)) * room.rightM + Math.abs(Math.cos(turn)) * room.roadM;
+}
+/** The list of open ground promises room for its size and not a step further. */
+function staysOnGround({ eventId, ground, people, things }: WideScene): void {
+  const { alongM, deepM } = GROUND_SIZE[ground];
+  const reach = SCENE_PERSON_RADIUS_M;
+  for (const { rightM, outM, sideM, deep } of [
+    ...people
+      .flatMap((person) => [person, person.walkTo, person.runTo])
+      .flatMap((at) => (at ? [{ ...at, sideM: reach, deep: reach }] : [])),
+    ...things.map((thing) => ({
+      ...thing,
+      sideM: roadReachM({ ...thing, turnDeg: (thing.turnDeg ?? 0) + 90 }),
+      deep: roadReachM(thing),
+    })),
+  ])
+    if (Math.abs(rightM) + sideM > alongM / 2 || outM - deep < 0 || outM + deep > deepM)
+      throw new Error(`Scene of ${eventId} leaves its ground at ${rightM}, ${outM}`);
 }
 
 /** Local metres, x east and y north. */
@@ -147,8 +239,20 @@ export interface PlacedScene extends ScenePlace {
   readonly things: readonly (ScenePlace & { readonly thing: SceneThing })[];
   readonly smoke?: (ScenePlace & { readonly smoke: SceneSmoke }) | undefined;
   /** Ground that plants and passers-by leave free. */
-  readonly clear: readonly { readonly x: number; readonly y: number; readonly radiusM: number }[];
+  readonly clear: readonly SceneCircle[];
+  /** Ground without trees and houses, which would hide a wide scene from the road. */
+  readonly view: readonly SceneCircle[];
+  /** All circles lie within this distance of the scene. */
+  readonly reachM: number;
+  /** The wide piece of ground that this scene fills, if it needs one. */
+  readonly ground?: (GroundFrame & { readonly kind: GroundKind }) | undefined;
 }
+export interface SceneCircle extends Vec2 {
+  readonly radiusM: number;
+}
+/** How far the circles of a scene reach, so that others can pass it by quickly. */
+export const reachOf = (at: Vec2, circles: readonly SceneCircle[]): number =>
+  Math.max(0, ...circles.map(({ x, y, radiusM }) => Math.hypot(x - at.x, y - at.y) + radiusM));
 export interface RoadsideSceneInput {
   readonly network: RoadNetwork;
   readonly scenes: readonly RoadsideScene[];
@@ -214,7 +318,7 @@ export function createScenePlacer({
     const { segmentId, side } = spot;
     const road = roads.get(segmentId);
     const scene = scenes.find(({ eventId }) => eventId === spot.eventId);
-    if (!road || !scene) throw new Error(`Nothing to show at ${spot.id}`);
+    if (!road || !scene || scene.ground) throw new Error(`Nothing to show at ${spot.id}`);
 
     const placeAt = (
       middleM: number,
@@ -287,19 +391,22 @@ export function createScenePlacer({
     const { people, things } = best!;
     const { smoke } = scene;
     const middle = placeAt(middleM, { rightM: 0, outM: SCENE_ROAD_GAP_M });
+    const clear = [
+      ...people.map(({ x, y }) => ({ x, y, radiusM: SCENE_PERSON_RADIUS_M + CLEAR_EXTRA_M })),
+      ...things.map(({ x, y, thing }) => {
+        const { rightM, roadM } = SCENE_THINGS[thing.kind];
+        return { x, y, radiusM: Math.hypot(rightM, roadM) + CLEAR_EXTRA_M };
+      }),
+    ];
     return {
       ...middle,
       spot,
       people,
       things,
       smoke: smoke && { ...placeAt(middleM, smoke), smoke },
-      clear: [
-        ...people.map(({ x, y }) => ({ x, y, radiusM: SCENE_PERSON_RADIUS_M + CLEAR_EXTRA_M })),
-        ...things.map(({ x, y, thing }) => {
-          const { rightM, roadM } = SCENE_THINGS[thing.kind];
-          return { x, y, radiusM: Math.hypot(rightM, roadM) + CLEAR_EXTRA_M };
-        }),
-      ],
+      clear,
+      view: [],
+      reachM: reachOf(middle, clear),
     };
   };
 }

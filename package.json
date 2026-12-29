@@ -22,7 +22,8 @@
     "data:terrain": "pnpm --filter @phuot/scripts data:terrain",
     "data:poi": "pnpm --filter @phuot/scripts data:poi",
     "data:water": "pnpm --filter @phuot/scripts data:water",
-    "data:guardrails": "pnpm --filter @phuot/scripts data:guardrails"
+    "data:guardrails": "pnpm --filter @phuot/scripts data:guardrails",
+    "data:meadows": "pnpm --filter @phuot/scripts data:meadows"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

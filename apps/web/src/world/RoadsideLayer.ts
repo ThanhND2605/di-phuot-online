@@ -47,8 +47,6 @@ const CELL_M = 64;
 const POST_REACH_M = 190;
 const PLANT_REACH_M = 95;
 const CHUNK_RADIUS_M = 16;
-/** Longest half of a roadside scene and one chunk of plants. */
-const SCENE_REACH_M = 40;
 /** Built a little before it is needed and kept a little longer, so turning round costs nothing. */
 const KEEP_CHUNK_M = 240;
 const STONE_BUILD_M = 260;
@@ -451,7 +449,9 @@ export class RoadsideLayer {
       }
       const grounded: Record<PlantKind, GroundedPlant[]> = { grass: [], flower: [], rock: [] };
       const taken = this.scenes
-        .filter((scene) => Math.hypot(scene.x - spot.x, scene.y - spot.y) < SCENE_REACH_M)
+        .filter(
+          (scene) => Math.hypot(scene.x - spot.x, scene.y - spot.y) < scene.reachM + CHUNK_RADIUS_M,
+        )
         .flatMap(({ clear }) => clear);
       for (const [i, { kind, x, y, turnRad, scale, tint }] of plants.entries()) {
         if (taken.some((area) => Math.hypot(area.x - x, area.y - y) < area.radiusM)) continue;
