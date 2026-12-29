@@ -1,202 +1,388 @@
-/* Match the preparation panels so the passport feels like another page in the travel kit. */
+/* Cuốn hộ chiếu nhỏ: bìa chàm, dải thổ cẩm, bên trái là trang thông tin, bên phải là các con dấu. */
 .passport-backdrop {
   position: fixed;
   inset: 0;
   z-index: 100;
   display: grid;
   place-items: center;
-  padding: 16px;
-  background: #30291fb3;
+  /* Dưới chừa thêm chỗ cho phần dày của bìa. */
+  padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  background: rgb(18 26 61 / 80%);
   pointer-events: auto;
 }
+/* Chính hộp này cuộn, vì tiêu điểm đặt ở đây lúc mở nên phím mũi tên và PageDown cuộn được ngay. */
 .passport-panel {
+  --passport-gap: 28px;
+  --passport-stamp: 100px;
   box-sizing: border-box;
-  width: min(760px, 100%);
-  max-height: calc(100dvh - 32px);
-  overflow-y: auto;
-  padding: 24px;
-  color: #51443c;
-  background: #fff9eb;
-  border: 3px solid #d2b99d;
-  border-radius: 26px;
+  width: min(1160px, 100%);
+  max-height: 100%;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scroll-padding: 80px 0 24px;
+  scrollbar-color: var(--ui-muted-on-cream) var(--ui-cream-deep);
+  border: solid var(--ui-indigo);
+  border-width: 0 8px 8px;
+  border-radius: 24px;
+  background: var(--ui-indigo);
   box-shadow:
-    0 6px 0 #30291f40,
-    inset 0 2px 0 #fff;
-  font-family: 'Nunito', sans-serif;
+    0 8px 0 var(--ui-indigo-shade),
+    0 24px 50px rgb(8 12 34 / 45%);
+  color: var(--ui-indigo);
+  font-family: var(--ui-font-body);
   font-variant-numeric: tabular-nums;
-  line-height: 1.5;
+  line-height: 1.4;
 }
-.passport-panel h2 {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 900;
-}
-.passport-panel h3 {
-  margin: 0;
-  font-size: 18px;
+.passport-panel:focus-visible {
+  outline: 3px solid var(--ui-cream);
+  outline-offset: 3px;
 }
 .passport-panel p {
-  margin: 8px 0;
+  margin: 0;
 }
-.passport-heading,
+
+.passport-heading {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px var(--passport-gap);
+}
+.passport-heading h2 {
+  margin: 0;
+  color: var(--ui-saffron);
+  font: 800 28px/1.15 var(--ui-font-display);
+  text-wrap: balance;
+}
+.passport-heading .ui-button {
+  flex: none;
+}
+
+/* Vân sóng mờ in chìm trên giấy hộ chiếu. */
+.passport-pages.ui-on-cream {
+  display: grid;
+  grid-template-columns: 344px minmax(0, 1fr);
+  background: var(--ui-paper)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='28' fill='none' stroke='%23F5E9D0' stroke-width='1.3'%3E%3Cpath d='M0 7q30-14 60 0t60 0M0 14q30-14 60 0t60 0M0 21q30-14 60 0t60 0M0 28q30-14 60 0t60 0'/%3E%3C/svg%3E");
+}
+.passport-page {
+  min-width: 0;
+  padding: 18px var(--passport-gap);
+}
+.passport-page h3 {
+  margin: 0;
+  font: 800 23px/1.2 var(--ui-font-display);
+}
+
+.passport-account {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  /* Gáy sách: hai trang cùng tối dần về phía nếp gấp. */
+  background: linear-gradient(270deg, rgb(31 43 91 / 15%), transparent 26px);
+}
+.passport-visas {
+  background: linear-gradient(90deg, rgb(31 43 91 / 15%), transparent 34px);
+}
+
+.passport-holder {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.passport-holder > div {
+  flex: 1;
+  min-width: 0;
+}
+.passport-photo {
+  box-sizing: border-box;
+  flex: none;
+  width: 108px;
+  height: 133px;
+  border: 5px solid var(--ui-cream);
+  border-radius: 6px;
+  background: var(--ui-cream);
+  box-shadow: 0 3px 10px rgb(31 43 91 / 28%);
+}
+/* Tên người giữ hộ chiếu viết tay trên dòng kẻ. */
+.passport-panel .passport-identity {
+  margin-top: 4px;
+  padding-bottom: 2px;
+  border-bottom: 2px dotted var(--ui-muted-on-cream);
+  font: 400 24px/1.2 var(--ui-font-hand);
+  overflow-wrap: anywhere;
+}
+/* Email dài hơn tên nhiều nên viết nhỏ hơn. */
+.passport-panel .passport-identity:has(wbr) {
+  font-size: 20px;
+}
 .passport-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
+  gap: 14px 12px;
 }
-.passport-heading {
-  justify-content: space-between;
-  margin-bottom: 20px;
-}
-.passport-panel button,
-.passport-form button {
-  min-height: 44px;
-  padding: 10px 18px;
-  border: 2px solid #54715c;
-  border-radius: 16px;
-  background: #e0edcd;
-  color: #304c38;
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-}
-.passport-panel .passport-secondary,
-.passport-form .passport-secondary {
-  border-color: #bda185;
-  background: #fffaf1;
-  color: #51443c;
-}
-.passport-panel button:disabled,
-.passport-form button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.passport-panel button:not(:disabled):hover,
-.passport-form button:not(:disabled):hover {
-  filter: brightness(0.96);
-}
-.passport-panel :focus-visible,
-.passport-form :focus-visible {
-  outline: 3px solid #9b4e30;
-  outline-offset: 3px;
-}
-.passport-account {
-  padding: 16px;
-  border: 2px solid #e0ceb5;
-  border-radius: 20px;
-  background: #f7efdf;
-}
-.passport-identity {
-  font-weight: 800;
-  overflow-wrap: anywhere;
+.passport-actions .ui-button {
+  flex: 1 1 auto;
 }
 .passport-note {
+  color: var(--ui-muted-on-cream);
   font-size: 14px;
-  color: #65594e;
+  font-weight: 600;
 }
-.passport-warning {
-  padding: 12px;
-  border-left: 4px solid #aa5834;
-  border-radius: 8px;
-  background: #ffebd5;
-  color: #743c26;
+.passport-warning,
+.passport-done {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 2px solid var(--ui-pink);
+  border-radius: var(--ui-radius-field);
+  background: var(--ui-cream);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.passport-warning .ui-icon {
+  color: var(--ui-pink-text);
+}
+.passport-done {
+  border-color: var(--ui-teal-deep);
+}
+.passport-done .ui-icon {
+  color: var(--ui-teal-shade);
+}
+.passport-machine {
+  display: block;
+  width: 100%;
+  margin-top: auto;
+  fill: var(--ui-muted-on-cream);
+  font:
+    600 15px/1 ui-monospace,
+    'DejaVu Sans Mono',
+    monospace;
+}
+
+.passport-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.passport-visas-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 20px;
 }
 .passport-totals {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 20px;
-  padding: 20px 0 8px;
+  gap: 2px 18px;
+  color: var(--ui-muted-on-cream);
+  font-size: 15px;
+  font-weight: 700;
 }
 .passport-totals strong {
-  color: #365b44;
+  color: var(--ui-plum);
+  font-weight: 800;
 }
+.passport-sync {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.passport-sync:not(:empty) {
+  margin-top: 12px;
+}
+/* Câu trạng thái và nút Thử lại đứng chung một hàng, lý do nằm hàng dưới. */
+.passport-sync .passport-warning {
+  flex: 1 1 260px;
+  order: 1;
+}
+.passport-sync:has(.passport-warning)::after {
+  content: '';
+  flex-basis: 100%;
+}
+
 .passport-stamps {
-  list-style: none;
-  padding: 0;
-  margin: 16px 0 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 12px 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
 }
 .passport-entry {
   display: flex;
-  gap: 16px;
-  align-items: center;
-  padding: 16px;
-  border: 1px solid #ddcbb3;
-  border-radius: 20px;
-  background: #fffdf6;
-}
-.passport-entry > div {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.passport-entry p {
-  font-size: 13px;
-}
-.passport-stamp {
-  box-sizing: border-box;
-  flex: 0 0 86px;
-  min-height: 86px;
-  border: 2px dotted #b1a38f;
-  border-radius: 50%;
-  display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 8px;
+  min-width: 0;
   text-align: center;
-  font-size: 12px;
+}
+.passport-entry .stamp {
+  width: var(--passport-stamp);
+  height: var(--passport-stamp);
+}
+.passport-entry h4 {
+  margin: 6px 0 0;
+  font-size: 16px;
   font-weight: 800;
   line-height: 1.25;
-  color: #736654;
+  text-wrap: balance;
 }
-.passport-stamp > span {
-  font-size: 26px;
+.passport-panel .passport-visited {
+  font: 400 17px/1.25 var(--ui-font-hand);
 }
-/* Double rings and a flower keep the ink stamp playful without an image asset. */
+.passport-visited time {
+  white-space: nowrap;
+}
+.passport-stamp {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ui-muted-on-cream);
+  font-size: 14px;
+  font-weight: 700;
+}
+.passport-stamp .ui-icon {
+  --ui-accent: currentcolor;
+}
 .passport-stamp--saved {
-  border: 5px double #52745b;
-  background: #edf4df;
-  color: #365b44;
-  transform: rotate(-8deg);
+  color: var(--ui-teal-shade);
 }
-.passport-stamp--pending,
-.passport-stamp--local {
-  border-style: dashed;
-  background: #f5f0e5;
-  color: #776648;
+
+/* Đang điền biểu mẫu: nhường chỗ để nút gửi nằm gọn trong màn hình. */
+.passport-account:has(.passport-form) {
+  gap: 12px;
 }
-.passport-form {
-  display: grid;
-  gap: 8px;
-  margin-top: 20px;
-  font-family: 'Nunito', sans-serif;
-  color: #51443c;
+.passport-account:has(.passport-form) .passport-photo {
+  width: 46px;
+  height: 56px;
+  border-width: 3px;
 }
-.passport-form label {
-  font-weight: 800;
+.passport-account:has(.passport-form) .passport-machine {
+  display: none;
 }
-.passport-form input {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
-  border: 2px solid #bda185;
-  border-radius: 12px;
-  background: #fffdf6;
-  color: #51443c;
-  font: inherit;
+
+/* Laptop thấp: có thêm lời báo lỗi thì nút gửi vẫn phải hiện trọn, không cần cuộn. */
+@media (min-width: 700px) and (max-height: 760px) {
+  .passport-account:has(.passport-form) {
+    gap: 8px;
+    padding-top: 10px;
+  }
+  .passport-form {
+    gap: 6px;
+  }
 }
-@media (max-width: 600px) {
+
+/* Màn rộng có đúng 11 dấu trong ba hàng bốn cột, vừa một màn hình 1280x720. */
+@media (min-width: 1000px) {
+  .passport-stamps {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1000px) and (min-height: 800px) {
   .passport-panel {
-    padding: 16px;
+    --passport-stamp: 124px;
+  }
+  .passport-page {
+    padding-block: 26px 28px;
   }
   .passport-stamps {
-    grid-template-columns: 1fr;
+    row-gap: 22px;
+  }
+}
+
+/* Điện thoại nằm ngang: vẫn mở hai trang, mọi thứ gọn lại. */
+@media (max-width: 999px) {
+  .passport-panel {
+    --passport-gap: 20px;
+  }
+  .passport-pages.ui-on-cream {
+    grid-template-columns: 270px minmax(0, 1fr);
+  }
+  .passport-photo {
+    width: 78px;
+    height: 96px;
+  }
+  .passport-holder {
+    gap: 14px;
+  }
+}
+@media (max-height: 500px) {
+  .passport-panel {
+    --passport-stamp: 96px;
+    scroll-padding-top: 64px;
+  }
+  .passport-heading {
+    padding-block: 4px;
+  }
+  .passport-heading h2 {
+    font-size: 24px;
+  }
+  .passport-page {
+    padding-block: 14px 18px;
+  }
+  .passport-account {
+    gap: 14px;
+  }
+}
+
+/* Điện thoại cầm dọc: trang thông tin nằm trên, trang dấu nằm dưới. */
+@media (max-width: 699px) {
+  .passport-panel {
+    --passport-gap: 16px;
+    --passport-stamp: 116px;
+    border-width: 0 5px 5px;
+    border-radius: 20px;
   }
   .passport-heading h2 {
     font-size: 21px;
+  }
+  .passport-heading .ui-button {
+    padding-inline: 14px;
+  }
+  .passport-pages.ui-on-cream {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .passport-account {
+    gap: 14px;
+    border-bottom: 2px dashed var(--ui-cream-shade);
+    background: linear-gradient(0deg, rgb(31 43 91 / 12%), transparent 20px);
+  }
+  .passport-visas {
+    background: linear-gradient(180deg, rgb(31 43 91 / 12%), transparent 20px);
+  }
+  .passport-actions .ui-button {
+    padding-inline: 16px;
+  }
+  .passport-stamps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 18px;
+  }
+  .passport-panel .passport-visited {
+    font-size: 16px;
+  }
+  .passport-machine {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .passport-panel {
+    animation: passport-open 0.24s ease-out;
+  }
+}
+@keyframes passport-open {
+  from {
+    transform: translateY(18px) rotate(-1deg);
+    opacity: 0;
   }
 }

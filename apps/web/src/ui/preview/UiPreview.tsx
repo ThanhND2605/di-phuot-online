@@ -2,6 +2,8 @@ import { useState, type ReactNode } from 'react';
 import { SEASON_IDS } from '@phuot/shared';
 import { t } from '../../i18n';
 import { setLocale, useLocale } from '../../i18n/locale-store';
+import { Stamp } from '../../passport/stamps/Stamp';
+import { stampDrawings } from '../../passport/stamps/stamp-drawings';
 import { SeasonIcon } from '../../title/season-icons';
 import { BrocadeStrip } from '../BrocadeStrip';
 import { Button } from '../Button';
@@ -24,6 +26,7 @@ const colorGroups = [
   ['uiPreview.colorsPink', ['pink', 'pink-text', 'pink-shade', 'pink-soft', 'plum']],
   ['uiPreview.colorsTeal', ['teal', 'teal-deep', 'teal-shade']],
   ['uiPreview.colorsRed', ['red', 'red-text']],
+  ['uiPreview.colorsInk', ['ink-blue', 'ink-clay', 'ink-moss']],
 ] as const;
 
 // Nút chàm chìm mất trên nền chàm nên chỉ bày trên cảnh và trên kem, đúng như bản vẽ dùng nó.
@@ -401,6 +404,30 @@ function SampleCard() {
   );
 }
 
+// Cỡ to để ngắm, cỡ nhỏ nhất còn phải đọc được, rồi ô trống khi chưa tới nơi.
+const stampLooks = [
+  { size: 160, earned: true },
+  { size: 72, earned: true },
+  { size: 110, earned: false },
+] as const;
+
+function Stamps() {
+  return (
+    <Section title={t('uiPreview.stamps')}>
+      <p>{t('uiPreview.stampsNote')}</p>
+      <div className="ui-preview-panel ui-preview-paper ui-on-cream">
+        {stampLooks.map((look) => (
+          <div key={look.size} className="ui-preview-stamps">
+            {Object.keys(stampDrawings).map((id) => (
+              <Stamp key={id} id={id} {...look} />
+            ))}
+          </div>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
 /** Trang ?ui=1: bày mọi món của giao diện mới để duyệt trước khi thay vào các màn chơi. */
 export function UiPreview() {
   const locale = useLocale();
@@ -443,6 +470,7 @@ export function UiPreview() {
             <KmStone road="QL4C" place={t('uiPreview.place.haGiang')} km={0} />
           </div>
         </Section>
+        <Stamps />
         <Icons />
         <SampleCard />
       </div>
