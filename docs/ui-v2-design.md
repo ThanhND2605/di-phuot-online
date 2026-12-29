@@ -13,6 +13,7 @@ Tài liệu cho người viết code. Danh sách việc và thứ tự nằm ở
 | Nhật ký | `nhat-ky.png`, `nhat-ky-anh-doc.png` | `NhatKy.dc.html.txt` | 1280×720 |
 | Lời mời | `loi-moi.png`, `loi-moi-len-xe.png` | `LoiMoi.dc.html.txt` | 390×844 |
 
+- Màn lái xe cầm dọc và máy tính (duyệt 2026-12-29) nằm trong `lai-xe-doc-va-may-tinh/`: ba lúc đang chạy, gần chỗ ghé, đang dừng. Số đo ở `ve.css.txt`, `doc.mjs.txt`, `may.mjs.txt`.
 - Màn lái xe chỉ là chuẩn cho **cách đặt nút**. Cảnh phía sau vẫn là 3D của game.
 - Tên người, số km và câu nói trong bản vẽ là ví dụ, không đưa vào game.
 
