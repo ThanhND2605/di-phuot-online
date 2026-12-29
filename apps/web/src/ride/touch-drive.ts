@@ -11,6 +11,7 @@ const STEER_DEAD = 0.1;
 /** Fingers on the glass, oldest first: the last one on the steering pad wins. */
 const fingers = new Map<number, Hold>();
 const state: RideInput = { throttle: 0, brake: 0, steer: 0 };
+const releaseListeners = new Set<() => void>();
 
 /** Counts from the edge of the dead middle, so leaving it does not kick the handlebar. */
 function shapeSteer(value: number): number {
@@ -29,24 +30,26 @@ function mix() {
   }
 }
 
-function hold(pointerId: number, next: Hold) {
+function hold(pointerId: number, next: Hold): boolean {
   // A press made on a paused game must not drive off by itself once the game goes on.
-  if (useGameStore.getState()?.session.paused) return;
+  if (useGameStore.getState()?.session.paused) return false;
   // Deleting first moves a finger that comes back to the end, so it counts as the last one.
   fingers.delete(pointerId);
   fingers.set(pointerId, next);
   mix();
+  return true;
 }
 
 /** What the fingers ask for. RideKeyboard mixes it with the keys; the buttons only call this. */
 export const touchDrive = {
-  pressPedal(pointerId: number, pedal: TouchPedal) {
-    hold(pointerId, { control: pedal });
+  /** False when the game does not take the press, so the button must not look pressed. */
+  pressPedal(pointerId: number, pedal: TouchPedal): boolean {
+    return hold(pointerId, { control: pedal });
   },
 
-  /** value: -1 is full left, 1 is full right. */
-  grabSteer(pointerId: number, value: number) {
-    hold(pointerId, { control: 'steer', value });
+  /** value: -1 is full left, 1 is full right. False when the game does not take the grab. */
+  grabSteer(pointerId: number, value: number): boolean {
+    return hold(pointerId, { control: 'steer', value });
   },
 
   moveSteer(pointerId: number, value: number) {
@@ -62,8 +65,19 @@ export const touchDrive = {
   },
 
   release() {
+    // The world releases on every paused frame; only a real let-go is news for the buttons.
+    if (fingers.size === 0) return;
     fingers.clear();
     mix();
+    releaseListeners.forEach((listener) => listener());
+  },
+
+  /** Tells the buttons that the game let go of every finger, so they can go back to rest. */
+  onRelease(listener: () => void): () => void {
+    releaseListeners.add(listener);
+    return () => {
+      releaseListeners.delete(listener);
+    };
   },
 
   /** Always the same object, updated in place: read it, do not keep it. */

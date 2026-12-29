@@ -378,8 +378,8 @@ Người dùng thấy giao diện đổi rõ từ GĐ 2, và mọi màn cũ đư
 
 **GĐ 3: Lái trên điện thoại**
 
-- [ ] 3.1 (test trước) Ghép điều khiển chạm với bàn phím: ga, phanh, lái; nhấc tay là nhả; đổi tab hay có cuộc gọi thì không kẹt ga.
-- [ ] 3.2 Nút Ga, Phanh và bệ lái theo bản vẽ, cho máy cầm ngang. Kéo ở nửa trên màn hình vẫn là nhìn quanh.
+- [x] 3.1 (test trước) Ghép điều khiển chạm với bàn phím: ga, phanh, lái; nhấc tay là nhả; đổi tab hay có cuộc gọi thì không kẹt ga.
+- [x] 3.2 Nút Ga, Phanh và bệ lái theo bản vẽ, cho máy cầm ngang. Kéo ở nửa trên màn hình vẫn là nhìn quanh.
 - [ ] 3.3 Bản cầm dọc: vẽ thử, người dùng xem, rồi làm.
 - [ ] 3.4 Nút vẫy tay, còi, chụp ảnh nằm vừa tầm ngón cái.
 - *Xong khi:* trên điện thoại thật đi được từ TP Hà Giang tới Dốc Bắc Sum chỉ bằng chạm, dùng hai ngón cùng lúc được, đạt 30 fps.
