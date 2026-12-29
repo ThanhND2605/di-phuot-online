@@ -8,7 +8,7 @@ const wave = () => void getWaveClient().send();
 export function WaveButton() {
   return (
     <SignalButton
-      icon="👋"
+      icon="wave"
       letter="V"
       label={t('hud.wave')}
       className="wave-entry"

@@ -1,58 +1,80 @@
-/* One reserved row keeps pinned actions clear of the clock and music controls. */
+/* The round-cornered buttons of the ride: pinned actions, horn, hand and menu. */
 .hud-pinbar {
-  position: absolute;
-  top: 180px;
-  right: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.hud-hand {
   display: flex;
   gap: 8px;
-  pointer-events: auto;
 }
-.hud .hud-pinbar .hud-pin {
+.hud .hud-pin {
   position: relative;
   inset: auto;
-  width: 48px;
-  height: 48px;
+  width: var(--pin);
+  height: var(--pin);
+  min-width: 44px;
   min-height: 44px;
-  padding: 4px;
-  border-radius: 17px;
-  font-size: 23px;
+  --ui-accent: var(--ui-saffron);
+  pointer-events: auto;
 }
+.hud-pin[aria-pressed='true'],
+.signal-entry.signal-pressed {
+  outline: 3px solid var(--ui-saffron);
+  outline-offset: -3px;
+}
+.signal-entry.signal-pressed {
+  transform: scale(0.94);
+}
+/* The letter hangs from the lower edge, so the picture makes room for it. */
 .hud-pin kbd {
   position: absolute;
-  right: 2px;
-  bottom: 1px;
-  background: #f4e7cf;
-  border-radius: 5px;
-  padding: 0 3px;
-  font:
-    800 10px 'Nunito',
-    sans-serif;
+  left: 50%;
+  bottom: -11px;
+  transform: translateX(-50%);
 }
-.hud-pin[aria-pressed='true'] {
-  background: #dceacb;
-  border-color: #77996a;
+.hud-pin:has(> kbd) .ui-icon {
+  transform: translateY(-4px);
 }
 .hud-pin-tooltip {
   display: none;
   position: absolute;
-  bottom: 54px;
+  z-index: 40;
+  top: calc(100% + 16px);
   right: 0;
   width: max-content;
-  padding: 6px 10px;
-  border-radius: 9px;
-  background: #51443c;
-  color: #fff9eb;
-  font-size: 12px;
-  z-index: 40;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: var(--ui-cream);
+  box-shadow: 0 4px 14px rgb(10 16 48 / 35%);
+  color: var(--ui-indigo);
+  font: 700 13px/1.3 var(--ui-font-body);
   pointer-events: none;
 }
-.hud-pin:hover .hud-pin-tooltip,
-.hud-pin:focus-visible .hud-pin-tooltip {
+.hud-pin:is(:hover, :focus-visible) .hud-pin-tooltip {
   display: block;
 }
-.hud-pinbar .poi-backdrop {
-  position: fixed;
+.hud-pin > :is(.hud-menu-badge, .chat-badge),
+.hud-menu-dialog .hud-action-badge {
+  box-sizing: border-box;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ui-cream);
+  border-radius: 11px;
+  background: var(--ui-pink-text);
+  color: var(--ui-cream);
+  font: 800 12px/1 var(--ui-font-body);
 }
+.hud-pin > :is(.hud-menu-badge, .chat-badge) {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+}
+
 .hud-menu-backdrop {
   z-index: 60;
   padding: 16px;
@@ -96,7 +118,8 @@
   width: 100%;
   background: #e4ecd8;
 }
-.hud-settings-pins label {
+.hud-settings-pins label,
+.hud-gauges-always {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -122,10 +145,12 @@
   margin: 0;
   accent-color: #66825b;
 }
-.hud-settings-pins label span:nth-child(2) {
+.hud-settings-pins label span:nth-child(2),
+.hud-gauges-always span {
   flex: 1;
 }
-.hud-settings-pins input {
+.hud-settings-pins input,
+.hud-gauges-always input {
   width: 22px;
   height: 22px;
   accent-color: #66825b;
@@ -147,75 +172,10 @@
   font: inherit;
 }
 @media (max-width: 600px) {
-  .hud-pinbar {
-    right: 12px;
-    gap: 6px;
-  }
   .hud-menu-dialog {
     padding: 18px;
   }
 }
-.hud:has(.youtube-frame:not([hidden])) .hud-pinbar {
-  right: 254px;
-}
-@media (max-width: 600px) {
-  .hud:has(.youtube-frame:not([hidden])) .hud-pinbar {
-    left: 12px;
-    right: auto;
-    width: 102px;
-    flex-wrap: wrap;
-  }
-  .hud:has(.youtube-frame:not([hidden])) .hud-upcoming {
-    top: 410px;
-  }
-}
-/* Legacy weather/video offsets belong to the old standalone buttons. */
-.hud .hud-pinbar .hud-pin.backpack-toggle,
-.hud .hud-pinbar .hud-pin.photo-entry {
-  inset: auto;
-}
 .hud-menu-dialog {
   background: #fff9eb;
-}
-@media (max-width: 600px) {
-  /* The upcoming card is a static child: move its container into the left column. */
-  .hud-group-notices {
-    top: 180px;
-    left: 12px;
-    transform: none;
-    width: 134px;
-    max-width: 134px;
-  }
-}
-
-/* Playback stays below the entire pin row, even when its own pin is removed. */
-.hud .hud-pinbar .hud-pin.music-entry {
-  inset: auto;
-}
-.hud .hud-pinbar .music-playing-compact {
-  top: calc(100% + 8px);
-  right: 0;
-}
-.hud-pinbar {
-  max-width: calc(100% - 48px);
-  flex-wrap: wrap;
-}
-.hud-menu-badge,
-.hud-action-badge {
-  border-radius: 12px;
-  background: #a45138;
-  color: #fff9eb;
-  font-size: 12px;
-  padding: 2px 5px;
-}
-.hud-menu-badge {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-}
-@media (max-width: 600px) {
-  /* Three touch targets per row leave the upcoming card its own left column. */
-  .hud-pinbar {
-    width: 156px;
-  }
 }

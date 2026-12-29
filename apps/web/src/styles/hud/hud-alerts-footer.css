@@ -1,61 +1,107 @@
-.hud-alerts {
-  position: absolute;
-  top: 32px;
-  left: 240px;
-  right: 250px;
+/* Everything the ride has to say, in one column: two messages can never cover each other. */
+.hud-messages {
   display: flex;
-  justify-content: center;
-  align-items: center;
   flex-direction: column;
+  align-items: flex-start;
   gap: 8px;
 }
-.hud-autopilot {
-  display: block;
-  color: #476747;
-  font-weight: 800;
+.hud-messages .hud-alerts {
+  display: contents;
 }
-.hud-toast {
-  max-width: 360px;
-  border: 2px solid #c87957;
+.hud-note {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   border-radius: 18px;
-  background: #fff0db;
-  padding: 12px 18px;
-  box-shadow: 0 4px 12px #65482c20;
-  font-size: 14px;
+  background: var(--ui-cream);
+  box-shadow: 0 6px 18px rgb(20 27 64 / 28%);
+  color: var(--ui-indigo);
+  font: 700 15px/1.35 var(--ui-font-body);
+  overflow-wrap: anywhere;
+}
+.hud-danger-note {
+  padding-left: 12px;
+  background: var(--ui-pink-text);
+  color: var(--ui-cream);
+  --ui-accent: currentcolor;
+}
+/* What was hit, the crash tier and the damage are separate sentences; stack them. */
+.hud-crash,
+.hud-group-lag {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+}
+.hud-crash {
+  padding-left: 16px;
+}
+.hud-note small {
+  font-size: 13px;
+  line-height: 1.3;
+}
+.cliff-warning,
+.brush-hint {
+  display: none;
+  order: -1;
+}
+.cliff-warning {
+  font-size: 18px;
   font-weight: 800;
 }
-.hud-toast > span {
-  color: #a14828;
+[data-cliff-warn='1'] .cliff-warning,
+[data-dense-brush='1'] .brush-hint {
+  display: flex;
 }
-/* What was hit and the crash tier are separate sentences; stack them. */
-.hud-crash > span {
-  display: block;
+/* On the road the word is enough; what to do about it can be read at rest. */
+.hud[data-rest='false'] .hud-injury small {
+  display: none;
 }
+
+/* The credits stand on the screen at any time; behind the sign are the makers of all other data. */
 .hud-footer {
   position: absolute;
-  bottom: 10px;
-  left: 24px;
-  right: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 11px;
-}
-.hud-footer > * {
-  background: #fff9ebdc;
-  border-radius: 8px;
-  padding: 3px 7px;
+  color: var(--ui-cream);
 }
 .hud-credits {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  position: relative;
 }
-.hud-credits .hud-credits-toggle {
+.hud-credits > span,
+.photo-attribution > span {
+  display: block;
+  padding: 1px 8px;
+  border-radius: 9px;
+  background: rgb(31 43 91 / 78%);
+  color: var(--ui-cream);
+  font: 700 13px/18px var(--ui-font-body);
+  white-space: nowrap;
+}
+.hud-footer .hud-credits .hud-credits-toggle {
+  position: absolute;
+  bottom: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
   pointer-events: auto;
-  padding: 2px 6px;
-  font-size: inherit;
+  /* Only the sign shows; the words stay for screen readers. */
+  font-size: 0;
+}
+.hud-credits .hud-credits-toggle::before {
+  content: 'i';
+  position: absolute;
+  bottom: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgb(31 43 91 / 78%);
+  color: var(--ui-cream);
+  font: 800 13px/20px var(--ui-font-body);
 }
 .hud-credits-popover {
   position: fixed;
@@ -67,7 +113,7 @@
   max-height: calc(100dvh - 88px);
   overflow-y: auto;
   box-sizing: border-box;
-  color: inherit;
+  color: #51443c;
   font: inherit;
   font-size: 12px;
   line-height: 1.6;
@@ -80,9 +126,40 @@
   color: #8d472d;
   text-decoration: underline;
 }
+.photo-attribution {
+  right: 24px;
+  bottom: 10px;
+}
+
+/* The keys, for a rider with a keyboard who has a moment to read. */
+.hud-key-line {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 30px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: rgb(31 43 91 / 88%);
+  font: 700 14px/1 var(--ui-font-body);
+  white-space: nowrap;
+}
+.hud-keys,
+.hud-key-hint {
+  display: flex;
+  align-items: center;
+}
+.hud-keys {
+  gap: 16px;
+}
+.hud-key-hint {
+  gap: 5px;
+}
 .hud-debug {
-  font-size: 10px;
-  color: #62584e;
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: rgb(31 43 91 / 78%);
+  font: 700 11px/16px var(--ui-font-body);
+  white-space: nowrap;
 }
 .hud-world-status {
   position: absolute;

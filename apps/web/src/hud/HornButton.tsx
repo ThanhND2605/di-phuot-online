@@ -8,7 +8,7 @@ const honk = () => void getHornClient().honk();
 export function HornButton() {
   return (
     <SignalButton
-      icon="📣"
+      icon="horn"
       letter="H"
       label={t('hud.honk')}
       className="horn-entry"

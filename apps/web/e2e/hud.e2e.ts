@@ -60,6 +60,10 @@ for (const scenario of ['day', 'low-fuel', 'out-of-fuel', 'mobile'] as const) {
           .toBeGreaterThan(20);
       }
       await page.keyboard.up('ArrowUp');
+      // Levels, clock and map only show while the bike stands.
+      await page.keyboard.down('ArrowDown');
+      await expect(page.locator('.hud')).toHaveAttribute('data-rest', 'true', { timeout: 60_000 });
+      await page.keyboard.up('ArrowDown');
     }
     if (scenario === 'low-fuel') {
       await expect(page.getByTestId('hud-fuelL')).toHaveText('0.30');

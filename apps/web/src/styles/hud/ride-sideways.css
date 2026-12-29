@@ -1,0 +1,665 @@
+/* The ride on a phone held sideways: one line along the top, the thumbs in the two lower corners and
+   one free column on the left, between the edge and the rider. The numbers are those of
+   docs/ui-v2/lai-xe.png, drawn at 844 x 390. */
+[data-layout='sideways'] {
+  --edge-left: max(28px, var(--safe-left));
+  --edge-right: max(24px, var(--safe-right));
+  --edge-top: max(12px, var(--safe-top));
+  --edge-bottom: var(--safe-bottom);
+  --pad-width: 184px;
+  --pad-height: 92px;
+  --pad-bottom: calc(24px + var(--edge-bottom));
+  --ring: 128px;
+  --ring-bottom: calc(18px + var(--edge-bottom));
+  --brake-width: 72px;
+  --brake-height: 62px;
+  --brake-right: calc(var(--edge-right) + var(--ring) + 18px);
+  --brake-bottom: var(--pad-bottom);
+  --speed-width: 72px;
+  --speed-height: 62px;
+  --speed-size: 36px;
+  --hand-bottom: calc(var(--ring-bottom) + var(--ring) + 12px);
+  --visit-bottom: calc(var(--hand-bottom) + var(--hand) + 8px);
+  /* The first line under the sign, and the free column left of the rider. */
+  --line-2: calc(var(--edge-top) + 56px);
+  --column: calc(45% - var(--edge-left) - 8px);
+  --column-bottom: calc(var(--pad-bottom) + var(--pad-height) + 8px);
+  /* The card at rest: the map on the left, the clock and four levels beside it. */
+  --card: 134px;
+  --card-width: none;
+  --card-pad: 9px 12px 9px calc(var(--map) + 18px);
+  --map: 118px;
+  --map-shown: visible;
+  --levels: 1fr;
+  --levels-gap: 4px;
+  --level-columns: 18px auto minmax(12px, 1fr) 4.7ch;
+  --level-name: block;
+  --percent-area: 1 / 4;
+  --track-area: 1 / 3;
+  --track-height: 7px;
+  /* Passing messages stand above the rider's head, never on the rider. */
+  --above-prompts: calc(55% + 4px);
+}
+[data-layout='sideways']:is([data-touch='false'], [data-seat='passenger']) {
+  --column-bottom: calc(8px + var(--edge-bottom));
+}
+/* A low window with a mouse: no pad and no pedals, only the dial. */
+[data-layout='sideways'][data-touch='false'] {
+  --ring: 112px;
+  --ring-bottom: calc(33px + var(--edge-bottom));
+  --hand-bottom: calc(var(--ring-bottom) + var(--ring) + 8px);
+}
+
+[data-layout='sideways'] .hud-top {
+  position: absolute;
+  top: var(--edge-top);
+  left: var(--edge-left);
+  right: var(--edge-right);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+[data-layout='sideways'] .hud-sign {
+  flex: 0 1 auto;
+}
+[data-layout='sideways'] .hud-strip {
+  flex: 1 1 60px;
+  min-width: 0;
+  max-width: 332px;
+  margin-top: -6px;
+}
+[data-layout='sideways'] .hud-pinbar {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  margin-left: auto;
+  gap: 6px;
+}
+[data-layout='sideways'] .hud-pinbar .hud-pin {
+  border-radius: 15px;
+}
+[data-layout='sideways'] .music-playing-compact {
+  container-type: inline-size;
+  order: 9;
+  flex: 0 1 140px;
+  min-width: 48px;
+  height: 44px;
+  padding: 0 2px;
+  gap: 4px;
+}
+[data-layout='sideways'] .music-playing-compact > .ui-icon {
+  margin-left: 6px;
+}
+/* Only the play button fits; the name of the song is in the music panel. */
+@container (max-width: 90px) {
+  [data-layout='sideways'] .music-playing-compact > :is(.ui-icon, .music-track) {
+    display: none;
+  }
+  [data-layout='sideways'] .music-playing-compact > button {
+    margin-inline: auto;
+  }
+}
+[data-layout='sideways'] .hud-hand {
+  position: fixed;
+  right: var(--edge-right);
+  bottom: var(--hand-bottom);
+}
+
+/* The free column. */
+[data-layout='sideways'] .hud-frame {
+  display: grid;
+  grid-template-columns: var(--column);
+  align-content: start;
+  gap: 6px;
+  padding: var(--line-2) 0 0 var(--edge-left);
+}
+[data-layout='sideways'] .hud-said {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 4px;
+}
+/* Nothing said, no empty line. */
+[data-layout='sideways'][data-rest='true'] .hud-said:not(:has(.hud-note, .hud-pill)) {
+  display: contents;
+}
+[data-layout='sideways'] .hud-note {
+  min-height: 40px;
+  padding-block: 6px;
+  font-size: 14px;
+}
+[data-layout='sideways'] :is(.hud-rest, .hud-map, .hud-map-open) {
+  grid-area: 2 / 1;
+}
+[data-layout='sideways'][data-rest='true'] .hud-rest {
+  box-sizing: border-box;
+  height: var(--card);
+  display: grid;
+  align-content: space-between;
+  max-width: var(--card-width);
+  padding: var(--card-pad);
+  border-radius: 18px;
+  background: rgb(31 43 91 / 94%);
+  box-shadow: 0 5px 0 var(--ui-indigo-shade);
+}
+[data-layout='sideways'] .hud-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+[data-layout='sideways'] .hud-clock strong {
+  font: 800 18px/20px var(--ui-font-display);
+}
+[data-layout='sideways'] .hud-wallet {
+  font-size: 13px;
+  white-space: nowrap;
+}
+[data-layout='sideways'][data-rest='true'] .hud-resources {
+  grid-template-columns: var(--levels);
+  gap: var(--levels-gap);
+}
+/* A warning needs the room more than the next place to eat. */
+.hud[data-layout='sideways']:has(.hud-messages .hud-note:not(.cliff-warning, .brush-hint))
+  .hud-upcoming {
+  display: none;
+}
+[data-layout='sideways'][data-rest='true'] .hud-gauge {
+  grid-template-columns: var(--level-columns);
+  gap: 0 6px;
+  font-size: 13px;
+  line-height: 18px;
+}
+[data-layout='sideways'][data-rest='true'] .hud-gauge .ui-icon {
+  width: 18px;
+  height: 18px;
+}
+[data-layout='sideways'][data-rest='true'] .hud-gauge b {
+  grid-area: var(--percent-area);
+  text-align: right;
+}
+[data-layout='sideways'][data-rest='true'] .gauge-name {
+  display: var(--level-name);
+}
+[data-layout='sideways'][data-rest='true'] .gauge-track {
+  grid-area: var(--track-area);
+  height: var(--track-height);
+}
+[data-layout='sideways'][data-rest='false'] .hud-resources {
+  justify-self: start;
+  width: 264px;
+}
+[data-layout='sideways'] :is(.hud-map, .hud-map-open) {
+  position: relative;
+  visibility: var(--map-shown);
+  justify-self: start;
+  margin: 8px;
+  width: var(--map);
+  height: calc(var(--card) - 16px);
+}
+[data-layout='sideways'] .hud-map {
+  border-width: 2px;
+}
+[data-layout='sideways'] .hud-upcoming {
+  grid-area: 3 / 1;
+  justify-self: start;
+  margin-top: 4px;
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+[data-layout='sideways'] .hud-speed {
+  right: var(--brake-right);
+  bottom: calc(var(--brake-bottom) + var(--brake-height) + 11px);
+}
+[data-layout='sideways'] .hud-speed:has(.touch-ring) {
+  right: var(--edge-right);
+  bottom: var(--ring-bottom);
+  width: var(--ring);
+  height: var(--ring);
+}
+[data-layout='sideways'] .hud-speed:has(.touch-ring) strong {
+  font-size: 44px;
+}
+[data-layout='sideways'] .poi-prompts {
+  left: calc(55% + 8px);
+  right: var(--edge-right);
+  bottom: var(--visit-bottom);
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  gap: 9px 8px;
+}
+[data-layout='sideways'] .poi-prompt {
+  max-width: 100%;
+  font-size: 16px;
+}
+[data-layout='sideways'] .poi-prompts:has(> :nth-child(2)) .poi-prompt {
+  flex: 0 1 auto;
+  max-width: calc(50% - 4px);
+  padding: 3px 10px;
+  font-size: 14px;
+  line-height: 1.15;
+}
+
+[data-layout='sideways'] .hud-footer {
+  left: calc(50% - 132px);
+  right: auto;
+  bottom: calc(1px + var(--edge-bottom));
+}
+[data-layout='sideways'] .hud-credits > span {
+  padding-block: 0;
+  line-height: 16px;
+}
+[data-layout='sideways'] .hud-credits .hud-credits-toggle {
+  left: 100%;
+  bottom: 0;
+  width: 44px;
+  height: 44px;
+}
+[data-layout='sideways'] .hud-credits .hud-credits-toggle::before {
+  left: 4px;
+  bottom: 1px;
+  width: 18px;
+  height: 18px;
+  line-height: 18px;
+}
+
+/* Without a pad the chat reaches the lower edge, so the credits start right of its column. */
+[data-layout='sideways'][data-touch='false'] .hud-footer {
+  left: calc(45% + 12px);
+}
+/* The passenger card ends before the middle: the button stands there, the credits right of it. */
+[data-layout='sideways'][data-seat='passenger'] .hud-footer {
+  left: calc(50% + 22px);
+}
+[data-layout='sideways'][data-seat='passenger'] .hud-credits .hud-credits-toggle {
+  right: 100%;
+  left: auto;
+}
+[data-layout='sideways'][data-seat='passenger'] .hud-credits .hud-credits-toggle::before {
+  right: 4px;
+  left: auto;
+}
+
+/* One line for all the round buttons: the group photo stands left of the camera. */
+.hud[data-layout='sideways'] .group-photo-entry.group-photo-entry:not(.group-photo-in-mode) {
+  top: auto;
+  left: auto;
+  right: calc(var(--edge-right) + (var(--hand) + 8px) * 3);
+  bottom: var(--hand-bottom);
+}
+
+/* Two warnings at once, or a video: only a picture and a number for each level. The names are read
+   out, and a held finger shows them. */
+.hud[data-layout='sideways']:is(
+    :has(.youtube-frame:not([hidden])),
+    :is(
+      :has(.hud-alerts > .hud-note):has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint)),
+      :has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint) ~ .hud-note)
+    )
+  ) {
+  --card: auto;
+  --card-width: 200px;
+  --card-pad: 5px 8px;
+  --map-shown: hidden;
+  --levels: 1fr 1fr;
+  --levels-gap: 1px 6px;
+  --level-columns: 18px 1fr;
+  --level-name: none;
+  --percent-area: 1 / 2;
+  --track-area: 2 / 1 / auto / -1;
+  --track-height: 3px;
+}
+
+/* The other rider. A driver finds the card right under the line of buttons, at rest. */
+.hud[data-layout='sideways'] .tandem-panel.tandem-panel {
+  top: calc(var(--line-2) - 4px);
+  right: var(--edge-right);
+  left: calc(55% + 8px);
+  box-sizing: border-box;
+  width: auto;
+  max-height: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 6px;
+  padding: 3px 5px;
+  border-radius: 20px;
+  font-size: 13px;
+}
+.hud[data-layout='sideways']:not([data-seat='passenger']):is(
+    :has(.tandem-panel),
+    [data-touch='false']
+  )
+  .poi-prompts {
+  flex-wrap: nowrap;
+}
+.hud[data-layout='sideways']:not([data-seat='passenger']) .tandem-panel > article {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+}
+.hud[data-layout='sideways'] .tandem-panel > article p {
+  flex: 1;
+  margin: 0;
+  line-height: 1.2;
+}
+/* Who walks has one thing to press: a single line, with the news about the taxi instead of the
+   title. */
+.hud[data-layout='sideways'][data-seat='walker'] .tandem-panel {
+  align-items: center;
+}
+.hud[data-layout='sideways'][data-seat='walker'] .tandem-panel > :is(small, strong) {
+  grid-column: auto;
+  padding-left: 10px;
+}
+.hud[data-layout='sideways'][data-seat='walker']
+  .tandem-panel:has(> small[role='status'])
+  > strong {
+  display: none;
+}
+/* A passenger has the whole left side: the card takes the place of the pad. */
+.hud[data-layout='sideways'][data-seat='passenger'] {
+  --hand-bottom: calc(34px + var(--edge-bottom));
+  --above-hand: calc(var(--hand-bottom) + var(--speed-height) + 8px);
+  --visit-bottom: var(--above-hand);
+}
+.hud[data-layout='sideways'][data-seat='passenger'] .hud-upcoming {
+  display: none;
+}
+.hud[data-layout='sideways'][data-seat='passenger'] .hud-speed {
+  right: calc(var(--edge-right) + (var(--hand) + 8px) * 4);
+  bottom: var(--hand-bottom);
+}
+.hud[data-layout='sideways'][data-seat='passenger'] .tandem-panel.tandem-panel {
+  top: auto;
+  right: auto;
+  bottom: calc(8px + var(--edge-bottom));
+  left: var(--edge-left);
+  width: var(--column);
+  padding: 7px;
+}
+.hud[data-layout='sideways'][data-seat='passenger']:has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  )
+  .tandem-panel.tandem-panel {
+  left: calc(55% + 8px);
+  right: var(--edge-right);
+  bottom: var(--above-hand);
+  width: auto;
+}
+.hud[data-layout='sideways'][data-seat='passenger']:has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  ) {
+  --visit-bottom: calc(var(--above-hand) + 143px);
+}
+.hud[data-layout='sideways']
+  div:has(> [data-testid='tandem-arrow'], > [data-testid='tandem-emote']) {
+  top: var(--line-2) !important;
+}
+.hud[data-layout='sideways'] [data-testid='tandem-arrow'] {
+  font-size: 44px !important;
+}
+.hud[data-layout='sideways'] [data-testid='tandem-swap-animation'] {
+  bottom: var(--above-prompts) !important;
+}
+
+/* Long things take the free column. Then the words of the ride go to the line above the rider. */
+[data-layout='sideways'] :is(.chat-panel-hud:has(.chat-window), .quest-notice-floating) {
+  left: var(--edge-left);
+  top: var(--line-2);
+  width: var(--column);
+}
+[data-layout='sideways'] .chat-panel-hud:has(.chat-window) {
+  bottom: var(--column-bottom);
+}
+[data-layout='sideways'] .quest-notice-floating {
+  max-height: calc(100% - var(--line-2) - var(--column-bottom));
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.hud[data-layout='sideways'] [data-testid='tandem-rental-panel'] {
+  left: var(--edge-left) !important;
+  top: var(--line-2) !important;
+  width: var(--column) !important;
+  max-height: calc(100% - var(--line-2) - var(--column-bottom)) !important;
+  box-sizing: border-box;
+}
+.hud[data-layout='sideways']:has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  )
+  :is(.hud-rest, .hud-map, .hud-map-open, .hud-upcoming) {
+  display: none;
+}
+.hud[data-layout='sideways']:has(.quest-notice-floating) .chat-panel-hud {
+  visibility: hidden;
+}
+.hud[data-layout='sideways']:has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  )
+  .hud-said {
+  position: absolute;
+  grid-area: auto;
+  top: calc(var(--line-2) - 4px);
+  left: calc(45% + 6px);
+  right: var(--edge-right);
+  padding: 0;
+}
+
+/* Two warnings stand side by side there: below them come the visit buttons. */
+.hud[data-layout='sideways']:has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  ):is(
+    :has(.hud-alerts > .hud-note):has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint)),
+    :has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint) ~ .hud-note)
+  )
+  .hud-messages {
+  flex-flow: row nowrap;
+}
+.hud[data-layout='sideways']:has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  ):is(
+    :has(.hud-alerts > .hud-note):has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint)),
+    :has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint) ~ .hud-note)
+  )
+  .hud-note
+  > .ui-icon {
+  display: none;
+}
+
+/* The video keeps the size YouTube asks for, so it takes the left column up to the top; the line
+   of buttons starts beside it. */
+[data-layout='sideways'] .youtube-frame {
+  left: var(--edge-left);
+  /* A little higher than the buttons, so that it ends above the pad. */
+  top: calc(var(--edge-top) - 7px);
+}
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden])) {
+  --beside: calc(var(--edge-left) + 222px);
+}
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden])) .hud-top {
+  left: var(--beside);
+}
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden])) .hud-strip {
+  display: none;
+}
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden])) .hud-pinbar {
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  max-width: 200px;
+}
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden])) .music-playing-compact {
+  flex: 1 1 48px;
+}
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden])) .hud-frame {
+  /* Under the sign: up to the two lines of buttons, and never far into the visit buttons. */
+  grid-template-columns: min(
+    100vw - var(--beside) - var(--edge-right) - 260px,
+    55vw - var(--beside)
+  );
+  padding-left: var(--beside);
+}
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden]))
+  :is(.hud-map, .hud-map-open, .hud-upcoming) {
+  display: none;
+}
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden])) .hud-status {
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden])) .hud-note {
+  padding: 5px 9px;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden])) .hud-pill {
+  padding: 4px 9px 4px 7px;
+  gap: 5px;
+  font-size: 13px;
+}
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden])) .hud-note > .ui-icon {
+  display: none;
+}
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden])) .poi-prompts {
+  flex-wrap: nowrap;
+}
+.hud[data-layout='sideways']:is(
+    :has(.youtube-frame:not([hidden])),
+    [data-seat='driver']:has(.tandem-panel),
+    [data-touch='false']
+  )
+  .poi-prompts:has(> :nth-child(3))
+  .poi-prompt {
+  flex: 1 1 0;
+  max-width: none;
+  gap: 4px;
+  padding: 2px 6px;
+  font-size: 12px;
+}
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden])):has(
+    .hud-messages .hud-note:not(.cliff-warning, .brush-hint)
+  )
+  .hud-rest {
+  visibility: hidden;
+}
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden]))
+  :is(.chat-panel-hud:has(.chat-window), .quest-notice-floating) {
+  left: var(--beside);
+  right: var(--edge-right);
+  top: var(--edge-top);
+  bottom: calc(55% + 4px);
+  width: auto;
+}
+/* No column is left: while it is open, the chat takes everything above the rider. */
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden])):has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  )
+  :is(.hud-sign, .hud-pinbar, .hud-menu-toggle, .poi-prompts) {
+  visibility: hidden;
+}
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden])):has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  )
+  .hud-said {
+  top: var(--edge-top);
+  left: var(--beside);
+}
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden])):has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  ):has(.hud-messages .hud-note:not(.cliff-warning, .brush-hint), .hud-pill)
+  :is(.chat-panel-hud, .quest-notice-floating) {
+  top: calc(var(--edge-top) + 48px);
+}
+/* The card of the other rider goes under the sign, where the levels are otherwise. */
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden]))[data-seat='driver']
+  .tandem-panel.tandem-panel {
+  right: auto;
+  left: var(--beside);
+  width: min(100vw - var(--beside) - var(--edge-right) - 260px, 220px);
+}
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden]))[data-seat='driver']:has(
+    .tandem-panel
+  )
+  :is(.hud-rest, .hud-resources) {
+  visibility: hidden;
+}
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden])) .chat-window {
+  grid-template-columns: 1fr 250px;
+}
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden])) .music-backdrop {
+  align-items: start;
+  padding: 8px 14px 8px calc(var(--edge-left) + 222px);
+}
+.hud[data-layout='sideways']:has(.youtube-frame:not([hidden])) .music-panel {
+  width: 100%;
+  box-sizing: border-box;
+  max-height: calc(100dvh - 16px);
+}
+
+/* Small phones: the same places, one size down. */
+@media (max-width: 800px) {
+  /* The map is so narrow that its name and the credits button need a corner each. */
+  [data-layout='sideways'] .hud-map-chip {
+    top: 5px;
+    bottom: auto;
+    left: 5px;
+  }
+  [data-layout='sideways'] {
+    --edge-left: max(14px, var(--safe-left));
+    --edge-right: max(14px, var(--safe-right));
+    --pad-width: 156px;
+    --pad-height: 78px;
+    --pad-bottom: calc(20px + var(--edge-bottom));
+    --ring: 112px;
+    --hand: 48px;
+    --brake-width: 60px;
+    --brake-height: 52px;
+    --brake-right: calc(var(--edge-right) + var(--ring) + 10px);
+    --speed-width: 60px;
+    --speed-height: 52px;
+    --speed-size: 30px;
+    --card: 124px;
+    --map: 92px;
+  }
+  [data-layout='sideways'] .hud-sign {
+    padding-right: 10px;
+    gap: 7px;
+  }
+  [data-layout='sideways'] .hud-sign :is(b, strong) {
+    font-size: 17px;
+  }
+  [data-layout='sideways'] .hud-status {
+    gap: 4px;
+  }
+  /* Beside a video every pixel counts. */
+  .hud[data-layout='sideways']:has(.youtube-frame:not([hidden])) .hud-rest {
+    padding-inline: 6px;
+  }
+  .hud[data-layout='sideways']:has(.youtube-frame:not([hidden])) .hud-resources {
+    column-gap: 4px;
+  }
+  .hud[data-layout='sideways']:has(.youtube-frame:not([hidden])) .hud-gauge {
+    column-gap: 3px;
+  }
+  .hud[data-layout='sideways']:has(.youtube-frame:not([hidden])) .hud-sign > .ui-icon {
+    display: none;
+  }
+}

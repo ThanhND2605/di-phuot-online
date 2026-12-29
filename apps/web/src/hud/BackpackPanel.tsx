@@ -81,7 +81,8 @@ export function BackpackPanel() {
           className="backpack-toggle"
           action={{
             id: 'backpack',
-            icon: '🎒',
+            icon: 'backpack',
+            emoji: '🎒',
             key: 'B',
             label: 'prep.bag',
             disabled: Boolean(s.session.paused && !s.backpack),

@@ -1,0 +1,537 @@
+/* The ride on a computer: everything along the edges, the middle belongs to the road. The numbers
+   are those of docs/ui-v2/lai-xe-doc-va-may-tinh, drawn at 1280 x 720. */
+[data-layout='computer'] .hud-top {
+  position: absolute;
+  top: 18px;
+  left: 28px;
+  right: 28px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+[data-layout='computer'] .hud-sign {
+  flex: 0 1 auto;
+}
+[data-layout='computer'] .hud-strip {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 364px;
+  margin: -4px 16px -6px auto;
+}
+[data-layout='computer'] .hud-pinbar {
+  position: static;
+  flex: none;
+  margin-left: auto;
+}
+[data-layout='computer'] .hud-strip ~ .hud-pinbar {
+  margin-left: 0;
+}
+[data-layout='computer'] .hud-hand {
+  margin-inline: 16px;
+}
+
+/* Low levels, warnings and news: one column on the left, clear of the rider. */
+[data-layout='computer'] .hud-said {
+  position: absolute;
+  top: 78px;
+  left: 28px;
+  max-width: min(420px, calc(45% - 40px));
+  display: grid;
+  gap: 8px;
+}
+
+[data-layout='computer'] .hud-map,
+[data-layout='computer'] .hud-map-open {
+  position: absolute;
+  left: 28px;
+  bottom: 34px;
+  width: 236px;
+  height: 156px;
+}
+[data-layout='computer'] .hud-map {
+  box-shadow: 0 5px 0 var(--ui-indigo-shade);
+}
+[data-layout='computer'][data-rest='false'] .hud-map-open {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+}
+[data-layout='computer'][data-rest='true'] .hud-map-open > * {
+  visibility: hidden;
+}
+.hud-map-open .ui-icon {
+  transform: translateY(-4px);
+}
+.hud-map-open kbd {
+  position: absolute;
+  left: 50%;
+  bottom: -11px;
+  transform: translateX(-50%);
+}
+
+[data-layout='computer'] {
+  --levels: 1fr;
+  --level-icon: 20px;
+  --level-size: 14px;
+}
+[data-layout='computer'] .hud-rest {
+  position: absolute;
+  right: 28px;
+  bottom: 196px;
+  width: 264px;
+}
+[data-layout='computer'][data-rest='true'] .hud-resources {
+  grid-template-columns: var(--levels);
+  column-gap: 12px;
+}
+[data-layout='computer'][data-rest='true'] .hud-gauge {
+  grid-template-columns: var(--level-icon) minmax(0, 1fr) auto;
+  column-gap: 5px;
+  font-size: var(--level-size);
+}
+[data-layout='computer'][data-rest='true'] .hud-gauge .ui-icon {
+  width: var(--level-icon);
+}
+[data-layout='computer'][data-rest='true'] .hud-rest {
+  box-sizing: border-box;
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: rgb(31 43 91 / 94%);
+  box-shadow: 0 5px 0 var(--ui-indigo-shade);
+}
+[data-layout='computer'] .hud-status {
+  position: relative;
+}
+[data-layout='computer'] .hud-clock {
+  flex-wrap: wrap;
+  gap: 4px 7px;
+}
+[data-layout='computer'] .hud-clock strong {
+  font: 800 19px/22px var(--ui-font-display);
+}
+[data-layout='computer'] .hud-clock small {
+  flex-basis: 100%;
+}
+[data-layout='computer'] .hud-wallet {
+  position: absolute;
+  top: 2px;
+  right: 0;
+}
+[data-layout='computer'][data-rest='false'] .hud-resources {
+  position: absolute;
+  box-sizing: border-box;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+}
+[data-layout='computer'] .hud-upcoming {
+  position: absolute;
+  left: 28px;
+  bottom: 206px;
+  max-width: 300px;
+}
+
+[data-layout='computer'] .hud-speed {
+  right: 28px;
+  bottom: 34px;
+  width: 148px;
+  height: 148px;
+}
+[data-layout='computer'] .hud-speed-value strong {
+  padding-top: 6px;
+  line-height: 46px;
+}
+
+[data-layout='computer'] .poi-prompts {
+  left: calc(50% + 100px);
+  right: 268px;
+  bottom: 50px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+[data-layout='computer'] .poi-prompt {
+  max-width: 340px;
+  min-height: 56px;
+  padding: 6px 18px;
+  font-size: 20px;
+}
+
+[data-layout='computer'] .hud-footer {
+  inset: auto 28px 10px 28px;
+  display: flex;
+  justify-content: flex-end;
+}
+[data-layout='computer'] .hud-credits {
+  margin-right: 22px;
+}
+[data-layout='computer'] .hud-credits .hud-credits-toggle {
+  left: 100%;
+  width: 44px;
+  height: 24px;
+}
+[data-layout='computer'] .hud-credits .hud-credits-toggle::before {
+  left: 3px;
+}
+[data-layout='computer'] .hud-key-line {
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+[data-layout='computer'] .hud-debug {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+}
+
+/* Three of them reach up to the levels, so they stay clear of that card. */
+@media (min-width: 1200px) {
+  [data-layout='computer'] .poi-prompts:has(> :nth-child(3)) {
+    right: 304px;
+  }
+  [data-layout='computer'] .poi-prompts:has(> :nth-child(3)) .poi-prompt {
+    padding-inline: 16px;
+    font-size: 18px;
+  }
+}
+
+/* The music and the group photo hang under the buttons. */
+[data-layout='computer'] .music-playing-compact {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 12px);
+  right: 0;
+  width: 220px;
+}
+
+.hud[data-layout='computer'] .group-photo-entry.group-photo-entry:not(.group-photo-in-mode) {
+  top: 78px;
+  bottom: auto;
+  right: 28px;
+}
+.hud[data-layout='computer']:has(.music-playing-compact)
+  .group-photo-entry.group-photo-entry:not(.group-photo-in-mode) {
+  right: 256px;
+}
+
+/* A video takes the right side; the levels become a low card between it and the dial. */
+[data-layout='computer'] .youtube-frame {
+  top: 82px;
+  right: 24px;
+}
+
+.hud[data-layout='computer']:has(.youtube-frame:not([hidden])) .hud-top .music-playing-compact {
+  right: 220px;
+}
+.hud[data-layout='computer']:has(.youtube-frame:not([hidden]))
+  .group-photo-entry.group-photo-entry:not(.group-photo-in-mode) {
+  right: 248px;
+}
+.hud[data-layout='computer']:has(.youtube-frame:not([hidden])):has(.music-playing-compact)
+  .group-photo-entry.group-photo-entry:not(.group-photo-in-mode) {
+  right: 476px;
+}
+.hud[data-layout='computer']:has(.youtube-frame:not([hidden])) .hud-rest {
+  bottom: 190px;
+}
+.hud[data-layout='computer']:has(.youtube-frame:not([hidden])) .music-backdrop {
+  align-items: start;
+  padding: 78px 260px 16px 24px;
+}
+.hud[data-layout='computer']:has(.youtube-frame:not([hidden])) .music-panel {
+  width: min(520px, 100%);
+  box-sizing: border-box;
+  max-height: calc(100dvh - 94px);
+}
+
+/* The left side is also the place of longer things: the other rider, the chat, a quest. */
+.hud[data-layout='computer'] .tandem-panel.tandem-panel {
+  top: auto;
+  right: auto;
+  left: 28px;
+  bottom: 206px;
+  box-sizing: border-box;
+  width: 326px;
+  max-height: calc(100% - 340px);
+}
+.hud[data-layout='computer'][data-rest='false'] .tandem-panel.tandem-panel {
+  bottom: 98px;
+}
+.hud[data-layout='computer']:has(.tandem-panel) .hud-upcoming {
+  left: 276px;
+  bottom: 50px;
+}
+.hud[data-layout='computer'] [data-testid='tandem-rental-panel'] {
+  left: 28px !important;
+  top: 134px !important;
+  width: 340px !important;
+  box-sizing: border-box;
+  max-height: calc(100% - 342px) !important;
+}
+.hud[data-layout='computer']
+  div:has(> [data-testid='tandem-arrow'], > [data-testid='tandem-emote']) {
+  top: 82px !important;
+}
+[data-layout='computer'] .chat-panel-hud {
+  left: 28px;
+  top: 134px;
+  bottom: 206px;
+  width: 340px;
+}
+/* An unread word beside the map. */
+[data-layout='computer'] .chat-panel-hud:not(:has(.chat-window)) {
+  top: auto;
+  bottom: 50px;
+  left: 276px;
+  width: auto;
+  max-width: min(380px, calc(50% - 188px));
+}
+[data-layout='computer'][data-rest='false'] .chat-panel-hud:not(:has(.chat-window)) {
+  left: 92px;
+  bottom: 34px;
+}
+[data-layout='computer'] .quest-notice-floating {
+  left: 28px;
+  top: 134px;
+  width: 340px;
+  max-height: calc(100% - 340px);
+}
+/* Two of them share the column: the later one starts lower, and the map gives its place. */
+.hud[data-layout='computer']:has(.quest-notice-floating):has(.chat-window) .quest-notice-floating {
+  max-height: 184px;
+}
+.hud[data-layout='computer']:has(.quest-notice-floating) .chat-panel-hud:has(.chat-window) {
+  top: 326px;
+}
+/* Who walks reads the bikes for rent there; calling a taxi stays below the list. */
+.hud[data-layout='computer']:has([data-testid='tandem-rental-panel']) .tandem-panel.tandem-panel {
+  bottom: 40px;
+  max-height: 160px;
+}
+.hud[data-layout='computer']:has([data-testid='tandem-rental-panel']) .hud-upcoming {
+  display: none;
+}
+.hud[data-layout='computer']:has([data-testid='tandem-rental-panel']) :is(.hud-map, .hud-map-open),
+.hud[data-layout='computer']:has(.chat-window, .quest-notice-floating):has(.tandem-panel)
+  :is(.hud-map, .hud-map-open),
+.hud[data-layout='computer']:has(.quest-notice-floating):has(.chat-window)
+  :is(.hud-map, .hud-map-open) {
+  visibility: hidden;
+}
+.hud[data-layout='computer']:has(.quest-notice-floating) .chat-panel-hud:has(.chat-window) {
+  bottom: 40px;
+}
+/* With both of them open, the driver is only shown what needs an answer. */
+.hud[data-layout='computer'][data-seat='driver']:has(.quest-notice-floating):has(.chat-window)
+  .tandem-panel:not(:has(article, [role='status'])) {
+  visibility: hidden;
+}
+.hud[data-layout='computer']:has(.chat-window, .quest-notice-floating) .tandem-panel.tandem-panel {
+  bottom: 40px;
+  max-height: 160px;
+}
+.hud[data-layout='computer']:has(.tandem-panel):has(.chat-window, .quest-notice-floating)
+  .hud-upcoming {
+  display: none;
+}
+.hud[data-layout='computer']:has(.tandem-panel) .chat-panel-hud:has(.chat-window) {
+  bottom: 208px;
+}
+.hud[data-layout='computer'][data-seat='driver']:has(.quest-notice-floating)
+  .chat-panel-hud:has(.chat-window) {
+  bottom: 40px;
+}
+.hud[data-layout='computer']:has(.chat-window, .quest-notice-floating) .hud-upcoming {
+  left: 276px;
+  bottom: 50px;
+}
+/* The words that pass by move beside them, never under them. */
+.hud[data-layout='computer']:has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  )
+  .hud-messages {
+  max-width: 100%;
+}
+
+/* Two of them stand side by side, or the second one would reach what lies below. */
+.hud[data-layout='computer']:has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  ):is(
+    :has(.hud-alerts > .hud-note):has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint)),
+    :has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint) ~ .hud-note)
+  )
+  .hud-said {
+  max-width: min(620px, 100% - 56px);
+}
+.hud[data-layout='computer']:has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  ):is(
+    :has(.hud-alerts > .hud-note):has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint)),
+    :has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint) ~ .hud-note)
+  )
+  .hud-messages {
+  flex-flow: row wrap;
+}
+.hud[data-layout='computer']:has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  ):is(
+    :has(.hud-alerts > .hud-note):has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint)),
+    :has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint) ~ .hud-note)
+  )
+  .hud-injury
+  small {
+  display: none;
+}
+
+/* Less room: the levels go up to the corner and stand in two columns. */
+@media (max-width: 1199px) {
+  [data-layout='computer'] .hud-rest {
+    top: 134px;
+    bottom: auto;
+  }
+  [data-layout='computer'][data-rest='false'] .hud-resources {
+    top: 0;
+    bottom: auto;
+  }
+  [data-layout='computer'] .poi-prompts {
+    right: 200px;
+  }
+  .hud[data-layout='computer']:has(.youtube-frame:not([hidden])) .hud-rest {
+    top: 340px;
+    bottom: auto;
+  }
+  [data-layout='computer'] .hud-key-line {
+    left: 250px;
+    transform: none;
+  }
+}
+@media (max-height: 719px) {
+  /* The long card of who sits behind needs the place of the map; N still opens the big one. */
+  .hud[data-layout='computer'][data-seat='passenger']:not(
+      :has(.chat-window, .quest-notice-floating, [data-testid='tandem-rental-panel'])
+    )
+    .tandem-panel.tandem-panel {
+    bottom: 98px;
+    max-height: calc(100% - 232px);
+  }
+  .hud[data-layout='computer'][data-seat='passenger'][data-rest='true']
+    :is(.hud-map, .hud-map-open) {
+    visibility: hidden;
+  }
+}
+@media (max-width: 1199px), (max-height: 699px) {
+  [data-layout='computer'] {
+    --levels: 1fr 1fr;
+    --level-icon: 16px;
+    --level-size: 13px;
+  }
+}
+.hud[data-layout='computer']:has(.youtube-frame:not([hidden])) {
+  --levels: 1fr 1fr;
+  --level-icon: 16px;
+  --level-size: 13px;
+}
+/* The video and the dial leave no room on the right of a low or a narrow window. */
+@media (max-width: 1000px), (max-height: 699px) {
+  .hud[data-layout='computer']:has(.youtube-frame:not([hidden])) .hud-upcoming {
+    display: none;
+  }
+  .hud[data-layout='computer']:has(.youtube-frame:not([hidden])) .hud-rest {
+    top: auto;
+    right: auto;
+    bottom: 206px;
+    left: 28px;
+  }
+  .hud[data-layout='computer']:has(.youtube-frame:not([hidden])):has(
+      .chat-window,
+      .quest-notice-floating,
+      .tandem-panel
+    )
+    :is(.hud-rest, .hud-resources) {
+    visibility: hidden;
+  }
+}
+@media (max-width: 1000px) {
+  /* The group photo stands on the same line. */
+  .hud.hud[data-layout='computer']:has(
+      .chat-window,
+      .quest-notice-floating,
+      [data-testid='tandem-rental-panel']
+    ):is(
+      :has(.hud-alerts > .hud-note):has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint)),
+      :has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint) ~ .hud-note)
+    )
+    .hud-said {
+    max-width: 460px;
+  }
+  .hud.hud[data-layout='computer']:has(
+      .chat-window,
+      .quest-notice-floating,
+      [data-testid='tandem-rental-panel']
+    ):is(
+      :has(.hud-alerts > .hud-note):has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint)),
+      :has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint) ~ .hud-note)
+    )
+    .hud-messages {
+    flex-flow: row nowrap;
+  }
+  /* The strip gets a line of its own under the sign. */
+  [data-layout='computer'] .hud-strip {
+    position: absolute;
+    top: 60px;
+    left: 0;
+    width: min(300px, 40vw);
+    margin: 0;
+  }
+  [data-layout='computer'] .hud-strip ~ .hud-pinbar {
+    margin-left: auto;
+  }
+  [data-layout='computer'] .hud-pinbar {
+    max-width: 216px;
+  }
+  [data-layout='computer'] .hud-said {
+    top: 144px;
+  }
+  [data-layout='computer'] :is(.chat-panel-hud, .quest-notice-floating) {
+    top: 200px;
+  }
+  .hud[data-layout='computer'] [data-testid='tandem-rental-panel'] {
+    top: 200px !important;
+    max-height: calc(100% - 408px) !important;
+  }
+  .hud[data-layout='computer']:has(.quest-notice-floating) .chat-panel-hud:has(.chat-window) {
+    top: 392px;
+  }
+  [data-layout='computer'] .poi-prompts {
+    left: calc(50% + 50px);
+  }
+  /* Under two lines of buttons. */
+  [data-layout='computer'] .hud-rest {
+    top: 190px;
+  }
+  [data-layout='computer'] .youtube-frame {
+    top: 130px;
+  }
+  .hud[data-layout='computer'] .group-photo-entry.group-photo-entry:not(.group-photo-in-mode) {
+    top: 142px;
+  }
+  .hud[data-layout='computer']:has(.tandem-panel) .hud-upcoming {
+    display: none;
+  }
+  [data-layout='computer'] .hud-key-line {
+    visibility: hidden;
+  }
+}

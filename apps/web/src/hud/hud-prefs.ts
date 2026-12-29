@@ -79,3 +79,44 @@ function subscribe(listener: () => void) {
 export function useHudPins() {
   return useSyncExternalStore(subscribe, getPins, getPins);
 }
+
+export const HUD_GAUGES_KEY = 'phuot.hudGauges';
+
+/** "Always show all gauges". Only a clear yes counts: broken or missing data means off. */
+export function parseGaugesAlways(raw: string | null): boolean {
+  try {
+    const value: unknown = JSON.parse(raw ?? 'null');
+    return (
+      typeof value === 'object' &&
+      value !== null &&
+      'v' in value &&
+      value.v === 1 &&
+      'always' in value &&
+      value.always === true
+    );
+  } catch {
+    return false;
+  }
+}
+
+function readGaugesAlways() {
+  try {
+    return parseGaugesAlways(window.localStorage.getItem(HUD_GAUGES_KEY));
+  } catch {
+    return false;
+  }
+}
+let gaugesAlways = readGaugesAlways();
+export const getGaugesAlways = () => gaugesAlways;
+export function setGaugesAlways(always: boolean) {
+  gaugesAlways = always;
+  try {
+    window.localStorage.setItem(HUD_GAUGES_KEY, JSON.stringify({ v: 1, always }));
+  } catch {
+    // Same as the pins: without storage the choice lasts until the page is closed.
+  }
+  listeners.forEach((listener) => listener());
+}
+export function useGaugesAlways() {
+  return useSyncExternalStore(subscribe, getGaugesAlways, getGaugesAlways);
+}

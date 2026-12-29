@@ -7,6 +7,7 @@ import { MusicSourceError, searchRadio } from '../audio/music-sources';
 import { t } from '../i18n';
 import { MusicIconButton, MusicYouTube } from './MusicYouTube';
 import { useLocale } from '../i18n/locale-store';
+import { Icon } from '../ui/icons';
 
 function NowPlaying({ compact = false }: { compact?: boolean }) {
   const { track, status, error, volume, playlist } = useSyncExternalStore(
@@ -20,6 +21,7 @@ function NowPlaying({ compact = false }: { compact?: boolean }) {
       aria-label={t('music.now')}
       data-testid="music-playing"
     >
+      {compact && <Icon name="music" size={22} />}
       <div className="music-track">
         <small>{t('music.now')}</small>
         <strong title={track.title}>

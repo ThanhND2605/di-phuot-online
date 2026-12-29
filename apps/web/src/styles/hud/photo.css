@@ -1,10 +1,4 @@
 /* Photo controls stay at the edges, leaving the scene available for dragging. */
-.photo-entry {
-  position: absolute;
-  top: 194px;
-  right: 24px;
-  pointer-events: auto;
-}
 .photo-mode {
   position: absolute;
   inset: 0;
@@ -126,8 +120,7 @@
   opacity: 0.65;
   cursor: wait;
 }
-.photo-mode :focus-visible,
-.photo-entry:focus-visible {
+.photo-mode :focus-visible {
   outline: 3px solid #5b8073;
   outline-offset: 3px;
 }

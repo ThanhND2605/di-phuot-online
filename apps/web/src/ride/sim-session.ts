@@ -92,6 +92,9 @@ import {
   type TandemEffect,
   type TandemSave,
 } from '@phuot/shared';
+import { createHudShow, stepHudShow } from '@phuot/shared';
+import { getGaugesAlways } from '../hud/hud-prefs';
+import { hudLevels } from '../hud/hud-status';
 import { rentalPoints } from '@phuot/content';
 import { RoadsideVisits } from './roadside-visit';
 import { SupportRide, type SurroundingsLookup, type TandemBinding } from './tandem-session';
@@ -237,6 +240,8 @@ export interface PassportSink {
 }
 
 // Sự kiện dọc đường có trò chơi nhỏ đi kèm; chỉ những sự kiện này cần chốt ô đường.
+/** The pedal closes smoothly and never quite reaches zero; below this it is let go. */
+const GAS_FELT = 0.05;
 const MINI_GAME_EVENT_IDS: readonly string[] = ['corn-seller', 'flat-tyre', HERD_EVENT_ID];
 
 // Ba trò nhịp không đụng kho nên không có 'storageUnavailable'.
@@ -1511,6 +1516,8 @@ export class SimSession {
   private baseParams: MotorbikeParams;
   private elapsedS = 0;
   private sincePublishS = 0;
+  /** What the ride screen shows now. It only steps with the ride, so a pause changes nothing. */
+  private hudShow = createHudShow();
   private recentEvents: TimedSimEvent[] = [];
   private readonly input: RideInput = { throttle: 0, brake: 0, steer: 0 };
 
@@ -2322,6 +2329,14 @@ export class SimSession {
     this.elapsedS += dtS;
     this.sincePublishS += dtS;
     this.limits = rideLimits(this.state);
+    const wasAtRest = this.hudShow.atRest;
+    this.hudShow = stepHudShow(this.hudShow, {
+      dtS,
+      speedKmh: Math.max(0, next.speedMps * 3.6),
+      gas: this.input.throttle > GAS_FELT,
+      levels: hudLevels(this.state),
+      always: getGaugesAlways(),
+    });
     // Always derive from the original bike so brake penalties never compound.
     this.refreshParams();
     if (result.events.length > 0) {
@@ -2359,6 +2374,8 @@ export class SimSession {
     this.checkAutopilot();
     if (
       wasAutopilotOn !== this.autopilotOn ||
+      // The cards must be gone the moment the rider gives gas, not up to a tenth of a second later.
+      wasAtRest !== this.hudShow.atRest ||
       this.event ||
       this.sincePublishS >= 0.1 ||
       result.events.length > 0
@@ -2450,6 +2467,8 @@ export class SimSession {
         dir: ride.dir,
         limits: this.limits,
         recentEvents: this.recentEvents,
+        atRest: this.hudShow.atRest,
+        hudShown: this.hudShow.shown,
       },
       true,
     );

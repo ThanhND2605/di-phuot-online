@@ -4,6 +4,7 @@ import { QuestLogPanel } from './QuestLogPanel';
 import { QuestNotice } from './QuestNotice';
 import { TandemHud } from './TandemHud';
 import { TouchControls } from '../ride/TouchControls';
+import { useRideScreen } from '../ride/ride-layout';
 import { useStore } from 'zustand';
 import { CutsceneOverlay } from './CutsceneOverlay';
 import { ChatPanel } from './ChatPanel';
@@ -16,29 +17,39 @@ import { EventCard } from './EventCard';
 import { setMusicOpen, useMusicOpen } from './music-open';
 import { MusicPanel } from './MusicPanel';
 import { HudMenu, HudPin, type HudAction } from './HudMenu';
-import { useHudPins } from './hud-prefs';
+import { useGaugesAlways, useHudPins, type HudActionId } from './hud-prefs';
 import { BackpackPanel } from './BackpackPanel';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import type { RefObject } from 'react';
-import { isNight, timeOfDay, weekday } from '@phuot/shared';
 import { t } from '../i18n';
 import { useLocale } from '../i18n/locale-store';
 import { placeName } from '../i18n/place-name';
-import { getChatStore, getGroupRideSync, getRoomStore } from '../net/room-client';
-import type { FriendRide, RideWarning } from '../net/group-ride-sync';
-import type { MessageKey } from '../i18n';
+import { getChatStore, getRoomStore } from '../net/room-client';
 import { useGameStore } from '../state/game-store';
 import { useTitleStore } from '../title/title-store';
-import type { AutopilotNotice } from '../state/game-store';
-import { touchInput } from '../lib/touch-input';
 import { FpsMeter } from '../world/FpsMeter';
 import type { WorldStats } from '../world/FpsMeter';
+import { Icon } from '../ui/icons';
 import { BigMap } from './BigMap';
+import { DataCredits } from './DataCredits';
+import { HeightStrip, RoadSign } from './RoadAhead';
+import { Alerts, FriendEvents, GroupLag, InjuryNote, WeatherSource } from './HudMessages';
+import { useGroupHud } from './use-group-hud';
+import { Pills, RestCard, Speed } from './HudStatus';
+import { KeyLine } from './KeyLine';
 import { MiniMap } from './MiniMap';
 import { StopMenu, money } from './StopMenu';
-import { hudAlertKey, resourceBarModel, resourceGaugeLevel } from './hud-status';
-import type { HudResource } from './hud-status';
 import './hud.css';
+
+const PIN_CLASSES: Record<HudActionId, string> = {
+  backpack: 'backpack-toggle',
+  photo: 'photo-entry',
+  music: 'music-entry',
+  chat: 'chat-toggle',
+  autopilot: 'autopilot-entry',
+  map: 'map-entry',
+  quests: 'quests-entry',
+};
 
 // Preserve the original world element for existing consumers without subscribing World.
 export function SimTelemetry({
@@ -80,199 +91,6 @@ export function SimTelemetry({
   return null;
 }
 
-function Clock() {
-  const weather = useGameStore((s) => s?.weather);
-  const status = useGameStore((s) => s?.weatherStatus);
-  const kind = weather?.raining
-    ? weather.fog
-      ? 'rain-fog'
-      : 'rain'
-    : weather?.fog
-      ? 'fog'
-      : 'clear';
-  const clock = useGameStore((s) => (s ? Math.floor(s.sim.clockMin) : undefined));
-  const startWeekday = useGameStore((s) => s?.sim.startWeekday ?? 0);
-  if (clock === undefined) return null;
-  const { hour, minute } = timeOfDay(clock);
-  const days: MessageKey[] = [
-    'hud.sun',
-    'hud.mon',
-    'hud.tue',
-    'hud.wed',
-    'hud.thu',
-    'hud.fri',
-    'hud.sat',
-  ];
-  const night = isNight(clock);
-  return (
-    <section className="hud-clock hud-panel" aria-label={t('hud.time')}>
-      <span className="hud-sun" aria-label={t(night ? 'hud.night' : 'hud.day')}>
-        {night ? '☾' : '☀'}
-      </span>
-      <div>
-        <strong data-testid="hud-clock">
-          {String(hour).padStart(2, '0')}:{String(minute).padStart(2, '0')}
-        </strong>
-        <small>
-          {t(days[weekday({ clockMin: clock, startWeekday })]!)} ·{' '}
-          {t(night ? 'hud.night' : 'hud.day')}
-        </small>
-        <small data-testid="hud-weather">
-          {weather?.raining ? '🌧' : weather?.fog ? '🌫' : '☀️'} {t(`weather.${kind}`)}
-        </small>
-        {status && status !== 'off' && <small role="status">{t(`weather.${status}`)}</small>}
-      </div>
-    </section>
-  );
-}
-
-function Speed({ stats, fly }: { stats: WorldStats; fly: boolean }) {
-  const speed = useGameStore((s) => Math.round(s?.speedKmh ?? 0));
-  const km = useGameStore((s) => (s?.km ?? 0).toFixed(2));
-  const limit = useGameStore((s) => s?.limits.maxSpeedKmh ?? Infinity);
-  const autopilotOn = useGameStore((s) => s?.autopilotOn);
-  const pushing = useGameStore((s) => s?.sim.fuelL === 0);
-  return (
-    <section className="hud-speed hud-panel" aria-label={t('hud.speed')}>
-      <div className="hud-dial">
-        <svg viewBox="0 0 200 130" aria-hidden="true">
-          <path className="dial-track" d="M 25 110 A 78 78 0 1 1 175 110" pathLength="100" />
-          <path
-            className="dial-fill"
-            d="M 25 110 A 78 78 0 1 1 175 110"
-            pathLength="100"
-            strokeDasharray={`${Math.min(speed / 100, 1) * 100} 100`}
-          />
-        </svg>
-        <div className="hud-speed-value">
-          <strong data-testid="hud-speed">{fly ? '—' : speed}</strong>
-          <small>{t('ride.speedUnit')}</small>
-        </div>
-      </div>
-      {!fly && autopilotOn && (
-        <small className="hud-autopilot" data-testid="autopilot-label" role="status">
-          {t('hud.autopilot.label')}
-        </small>
-      )}
-      <div className="hud-distance">
-        <span data-testid="km">{fly ? stats.km.toFixed(2) : km}</span> {t('world.km')}
-      </div>
-      {Number.isFinite(limit) && !fly && (
-        <p className="hud-limit">
-          {t(pushing ? 'hud.push' : 'hud.limit')} {limit} {t('ride.speedUnit')}
-        </p>
-      )}
-    </section>
-  );
-}
-
-function ResourceGauge({
-  resource,
-  icon,
-  label,
-}: {
-  resource: HudResource;
-  icon: string;
-  label: MessageKey;
-}) {
-  const value = useGameStore((s) => s?.sim[resource]);
-  const injury = useGameStore((s) => s?.sim.injury ?? 'none');
-  const { max, fillPercent, capPercent, danger } = resourceBarModel(resource, value, injury);
-  const level = resourceGaugeLevel(resource, value, injury);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [held, setHeld] = useState(false);
-  const [touchInput, setTouchInput] = useState(false);
-  const cancelHold = () => {
-    clearTimeout(timer.current);
-    setHeld(false);
-  };
-  useEffect(() => () => clearTimeout(timer.current), []);
-  return (
-    <div
-      className={`hud-gauge ${resource}${danger ? ' hud-danger' : ''}`}
-      role="progressbar"
-      tabIndex={0}
-      aria-label={t(label)}
-      aria-valuemin={0}
-      aria-valuemax={max}
-      aria-valuenow={value}
-      aria-describedby={`gauge-tip-${resource}`}
-      data-level={level}
-      data-fill-percent={fillPercent}
-      data-cap-percent={capPercent ?? undefined}
-      data-held={held}
-      data-touch={touchInput}
-      onPointerEnter={(event) => setTouchInput(event.pointerType === 'touch')}
-      onPointerDown={(event) => {
-        if (event.pointerType !== 'touch') return;
-        setTouchInput(true);
-        // Prevent touch focus from bypassing the deliberate long-press delay.
-        event.preventDefault();
-        event.currentTarget.setPointerCapture(event.pointerId);
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => setHeld(true), 400);
-      }}
-      onPointerUp={cancelHold}
-      onPointerCancel={cancelHold}
-      onLostPointerCapture={cancelHold}
-      onBlur={cancelHold}
-      onContextMenu={(event) => event.preventDefault()}
-    >
-      <svg viewBox="0 0 56 56" aria-hidden="true">
-        <circle className="gauge-track" cx="28" cy="28" r="23" />
-        <circle
-          className="gauge-fill"
-          cx="28"
-          cy="28"
-          r="23"
-          pathLength="100"
-          strokeDasharray={`${fillPercent} 100`}
-        />
-        {capPercent !== null && (
-          <circle
-            className="gauge-cap"
-            data-testid="hud-stamina-cap"
-            cx="28"
-            cy="28"
-            r="23"
-            pathLength="100"
-            strokeDasharray={`${100 - capPercent} ${capPercent}`}
-            strokeDashoffset={-capPercent}
-          />
-        )}
-      </svg>
-      <span className="gauge-icon" aria-hidden="true">
-        {icon}
-      </span>
-      <span className="gauge-tooltip" id={`gauge-tip-${resource}`} role="tooltip">
-        {t(label)}{' '}
-        <strong data-testid={`hud-${resource}`}>
-          {value === undefined ? '—' : value.toFixed(resource === 'fuelL' ? 2 : 1)}
-        </strong>{' '}
-        {t(resource === 'fuelL' ? 'hud.liter' : 'hud.percent')}
-      </span>
-    </div>
-  );
-}
-
-function InjuryBadge() {
-  const injury = useGameStore((s) => s?.sim.injury ?? 'none');
-  if (injury === 'none') return null;
-  return (
-    <div className="hud-injury" data-testid="hud-injury" role="status">
-      <strong>{t(injury === 'severe' ? 'hud.injurySevere' : 'hud.injury')}</strong>
-      <small>{t('hud.injuryHelp')}</small>
-    </div>
-  );
-}
-
-const crashFaultNames = {
-  flatTyre: 'event.flat-tyre.title',
-  brakeFade: 'event.brake-fade.title',
-  brokenChain: 'event.broken-chain.title',
-  overheat: 'event.overheat.title',
-} as const;
-
 function RescueOverlay() {
   const cutscene = useGameStore((s) => Boolean(s?.session.cutscene));
   const rescue = useGameStore((s) => s?.session.activeRescue);
@@ -301,210 +119,6 @@ function RescueOverlay() {
   );
 }
 
-const autopilotReasons = {
-  crash: 'hud.autopilot.crash',
-  fuel: 'hud.autopilot.fuel',
-  offroad: 'hud.autopilot.offroad',
-  deadEnd: 'hud.autopilot.deadEnd',
-} as const;
-
-type AutopilotToast = Exclude<AutopilotNotice, null> | keyof typeof autopilotReasons;
-
-function AutopilotNotice() {
-  const locale = useLocale();
-  const [toast, setToast] = useState<AutopilotToast>();
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const unsubscribe = useGameStore.subscribe((state, previous) => {
-      if (
-        state?.autopilotNotice === previous?.autopilotNotice &&
-        state?.autopilotOffReason === previous?.autopilotOffReason
-      )
-        return;
-      clearTimeout(timer);
-      const reason = state?.autopilotOffReason;
-      const next =
-        state?.autopilotNotice ??
-        (reason && reason in autopilotReasons
-          ? (reason as keyof typeof autopilotReasons)
-          : undefined);
-      setToast(next);
-      if (next) timer = setTimeout(() => setToast(undefined), 4000);
-    });
-    return () => {
-      unsubscribe();
-      clearTimeout(timer);
-    };
-  }, []);
-  // Unlike the other notices this one stays: the rider must not stand there without a word.
-  const waiting = useGameStore((state) => state?.autopilotWaiting);
-  if (!toast)
-    return waiting ? (
-      <div className="hud-toast" data-testid="autopilot-waiting">
-        {t(`hud.autopilot.waiting.${waiting}`, locale)}
-      </div>
-    ) : null;
-  let text: string;
-  if (typeof toast === 'object') {
-    const session = useGameStore.getState()?.session;
-    const stop = (
-      session?.content.network?.segments.flatMap((segment) => segment.stops) ??
-      session?.route.stops ??
-      []
-    ).find((stop) => stop.id === toast.stopId);
-    if (!stop) return null;
-    text = t(touchInput() ? 'hud.autopilot.arrivedTouch' : 'hud.autopilot.arrived', locale).replace(
-      '{stop}',
-      () => placeName(stop, locale),
-    );
-  } else {
-    text =
-      toast === 'unavailableReal'
-        ? t('hud.autopilot.unavailableReal', locale)
-        : t('hud.autopilot.off', locale).replace('{reason}', t(autopilotReasons[toast], locale));
-  }
-  return (
-    <div className="hud-toast" data-testid="autopilot-notice">
-      {text}
-    </div>
-  );
-}
-
-function Alerts() {
-  const crash = useGameStore((s) => s?.session.activeCrash);
-  // Historical events survive repairs, so only current sim state can keep an alert active.
-  const key = useGameStore((s) => (s ? hudAlertKey(s.sim) : undefined));
-  return (
-    <div className="hud-alerts" role="status" aria-live="polite">
-      <AutopilotNotice />
-      {crash ? (
-        <div
-          className="hud-toast hud-crash"
-          data-testid="crash-banner"
-          data-tier={crash.tier}
-          data-hit={crash.hit ?? undefined}
-        >
-          {crash.hit && <span>{t(`hud.crash.hit.${crash.hit}`)}</span>}
-          <span>{t(`hud.crash.${crash.tier}`)}</span>
-          {crash.newFault && <small>{t(crashFaultNames[crash.newFault])}</small>}
-        </div>
-      ) : (
-        key && (
-          <div className="hud-toast">
-            <span aria-hidden="true">⚠</span> <span>{t(key)}</span>
-          </div>
-        )
-      )}
-    </div>
-  );
-}
-
-type FriendNotice = ReturnType<
-  NonNullable<ReturnType<typeof getGroupRideSync>>['drainFriendEvents']
->[number] & { expiresAt: number };
-
-function useGroupHud() {
-  const [group, setGroup] = useState<{
-    friends: FriendRide[];
-    warnings: RideWarning[];
-    events: FriendNotice[];
-  }>({
-    friends: [],
-    warnings: [],
-    events: [],
-  });
-  useEffect(() => {
-    const room = getRoomStore();
-    if (!room) return;
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const update = () => {
-      const sync = getGroupRideSync();
-      const now = performance.now();
-      const incoming = sync?.drainFriendEvents() ?? [];
-      // Sample outside the updater: networkWarnings advances hysteresis and must run once.
-      const friends = sync?.friends() ?? [];
-      const warnings = sync?.networkWarnings() ?? [];
-      setGroup((previous) => {
-        let events = previous.events.filter((event) => event.expiresAt > now);
-        // A newer activity replaces that friend's notice and starts a fresh five seconds.
-        for (const event of incoming) {
-          events = events.filter((notice) => notice.userId !== event.userId);
-          events.push({ ...event, expiresAt: now + 5000 });
-        }
-        return { friends, warnings, events: events.slice(-2) };
-      });
-    };
-    const changed = () => {
-      const started = room.getState().status === 'started';
-      if (started && timer === undefined) {
-        // World owns tick; sample group HUD data together at 2 Hz, only during a group ride.
-        update();
-        timer = setInterval(update, 500);
-      } else if (!started && timer !== undefined) {
-        clearInterval(timer);
-        timer = undefined;
-        setGroup({ friends: [], warnings: [], events: [] });
-      }
-    };
-    const unsubscribe = room.subscribe(changed);
-    changed();
-    return () => {
-      clearInterval(timer);
-      unsubscribe();
-    };
-  }, []);
-  return group;
-}
-
-function GroupLag({ warnings }: { warnings: RideWarning[] }) {
-  // Subscribe even with no warnings so stationary riders see locale changes immediately.
-  const locale = useLocale();
-  if (warnings.length === 0) return null;
-  const ordered = [...warnings].sort(
-    (a, b) => Number(b.self) - Number(a.self) || b.behindM - a.behindM,
-  );
-  const km = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-  return (
-    <div
-      className="hud-group-lag hud-toast"
-      data-testid="group-lag"
-      role="status"
-      aria-live="polite"
-    >
-      {ordered.slice(0, 2).map((warning, index) => (
-        <div key={warning.userId}>
-          {t(warning.self ? 'hud.groupLagSelf' : 'hud.groupLagFriend', locale)
-            .replace('{km}', km.format(warning.behindM / 1000))
-            .replace('{nickname}', () => warning.nickname)}
-          {index === 1 && ordered.length > 2 && (
-            <span>
-              {' '}
-              {t('hud.groupLagMore', locale).replace('{count}', String(ordered.length - 2))}
-            </span>
-          )}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function FriendEvents({ events }: { events: FriendNotice[] }) {
-  return events.map((event) => (
-    <div
-      key={event.userId}
-      className="hud-friend-event hud-toast"
-      data-testid="friend-event"
-      role="status"
-      aria-live="polite"
-    >
-      {t(event.activity === 'crash' ? 'hud.friendCrash' : 'hud.friendRescue').replace(
-        '{nickname}',
-        () => event.nickname,
-      )}
-    </div>
-  ));
-}
-
 function Vision() {
   const blur = useGameStore((s) => s?.limits.visionBlur ?? 0);
   return blur > 0 ? (
@@ -524,29 +138,42 @@ function UpcomingPoi() {
   const dir = useGameStore((s) => s?.dir ?? 1);
   if (!poi) return null;
   const distanceM = Math.ceil((poi.distM - km * 1000) * dir);
-  const icons = { fuel: '⛽', food: '🍜', lodging: '🛏', repair: '🔧' };
+  const { icon, emoji } = UPCOMING[poi.kind];
   return (
-    <p className="hud-upcoming hud-panel" data-testid="hud-upcoming">
-      {icons[poi.kind]} {placeName(poi, locale)} · {distanceM} {t('poi.ahead')}
+    <p className="hud-upcoming" data-testid="hud-upcoming">
+      <span hidden>{emoji} </span>
+      <Icon name={icon} size={18} />
+      <span>
+        {placeName(poi, locale)} · {distanceM} {t('poi.ahead')}
+      </span>
     </p>
   );
 }
 
-function Wallet() {
-  const value = useGameStore((s) => s?.sim.moneyVnd);
+const UPCOMING = {
+  fuel: { icon: 'fuel', emoji: '⛽' },
+  food: { icon: 'food', emoji: '🍜' },
+  lodging: { icon: 'bed', emoji: '🛏' },
+  repair: { icon: 'wrench', emoji: '🔧' },
+} as const;
+
+function SaveFailed() {
   return (
-    <strong data-testid="hud-money">
-      {t('poi.wallet')}: {value === undefined ? '—' : money(value)}
-    </strong>
+    <p className="hud-note hud-danger-note hud-save-failed" role="status">
+      <Icon name="warning" size={26} />
+      {t('hud.saveFailed')}
+    </p>
   );
 }
 
 function GroupChat({
   room,
   pinHost,
+  noteHost,
 }: {
   room: NonNullable<ReturnType<typeof getRoomStore>>;
   pinHost: HTMLDivElement | null;
+  noteHost: HTMLDivElement | null;
 }) {
   const started = useStore(room, (state) => state.status === 'started');
   // Keep the room's existing history across the lobby-to-ride transition.
@@ -583,95 +210,16 @@ function GroupChat({
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [chat, room]);
-  return chat ? <ChatPanel store={chat} variant="hud" pinHost={pinHost} /> : null;
-}
-
-function DataCredits() {
-  return (
-    <div className="hud-credits">
-      <span>{t('world.attribution')}</span>
-      <button
-        type="button"
-        className="poi-button hud-credits-toggle"
-        popoverTarget="hud-data-credits"
-      >
-        {t('credits.title')}
-      </button>
-      <section
-        id="hud-data-credits"
-        popover="auto"
-        className="hud-panel hud-credits-popover"
-        aria-labelledby="hud-data-credits-title"
-      >
-        <strong id="hud-data-credits-title">{t('credits.title')}</strong>
-        <p>
-          <a
-            href="https://www.openstreetmap.org/copyright"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {t('world.attribution')}
-          </a>
-        </p>
-        <p>
-          <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">
-            {t('credits.openFreeMap')}
-          </a>
-          {' / '}
-          <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">
-            {t('credits.openMapTiles')}
-          </a>
-        </p>
-        <p>
-          <a
-            href="https://registry.opendata.aws/terrain-tiles/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {t('credits.elevation')}
-          </a>
-          {'; '}
-          {t('credits.usgs')}
-          {'; '}
-          {t('credits.noaa')}{' '}
-          <a
-            href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {t('credits.terrainSources')}
-          </a>
-        </p>
-        <p>
-          <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">
-            {t('credits.weather')}
-          </a>
-          {' · '}
-          <a
-            href="https://creativecommons.org/licenses/by/4.0/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {t('credits.ccBy')}
-          </a>
-        </p>
-        <p>
-          <a
-            href={`${import.meta.env.BASE_URL}third-party-notices.txt`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {t('credits.licenses')}
-          </a>
-        </p>
-      </section>
-    </div>
-  );
+  return chat ? (
+    <ChatPanel store={chat} variant="hud" pinHost={pinHost} noteHost={noteHost} />
+  ) : null;
 }
 
 export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   useLocale();
   const pins = useHudPins();
+  const { layout, touch } = useRideScreen();
+  const gaugesAlways = useGaugesAlways();
   const [questsOpen, setQuestsOpen] = useState(false);
   const closeQuests = useCallback(() => setQuestsOpen(false), []);
   const [bigMap, setBigMap] = useState(false);
@@ -702,6 +250,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   }, []);
   const state = useGameStore();
   const [pinHost, setPinHost] = useState<HTMLDivElement | null>(null);
+  const [noteHost, setNoteHost] = useState<HTMLDivElement | null>(null);
   const musicOpen = useMusicOpen();
   const titleOpen = useTitleStore((title) => title.open);
   const chat =
@@ -717,7 +266,8 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   const actions: HudAction[] = [
     {
       id: 'map',
-      icon: '🗺️',
+      icon: 'map',
+      emoji: '🗺️',
       key: 'N',
       label: 'hud.bigMap',
       run: () => setBigMap(true),
@@ -725,7 +275,8 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
     },
     {
       id: 'backpack',
-      icon: '🎒',
+      icon: 'backpack',
+      emoji: '🎒',
       key: 'B',
       label: 'prep.bag',
       run: () => state?.session.toggleBackpack(),
@@ -733,7 +284,8 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
     },
     {
       id: 'photo',
-      icon: '📸',
+      icon: 'camera',
+      emoji: '📸',
       key: 'P',
       label: 'hud.photo',
       run: () => state?.session.enterPhoto(),
@@ -741,7 +293,8 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
     },
     {
       id: 'music',
-      icon: '🎵',
+      icon: 'music',
+      emoji: '🎵',
       key: 'M',
       label: 'hud.music',
       run: () => setMusicOpen(true),
@@ -750,7 +303,8 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
       ? [
           {
             id: 'chat' as const,
-            icon: '💬',
+            icon: 'chat' as const,
+            emoji: '💬',
             key: 'Enter',
             label: 'chat.title' as const,
             run: () => openChat(chat),
@@ -760,7 +314,8 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
       : []),
     {
       id: 'autopilot',
-      icon: '🛵',
+      icon: 'motorbike',
+      emoji: '🛵',
       key: 'L',
       label: 'hud.autopilotAction',
       run: () => state?.session.toggleAutopilot(),
@@ -769,7 +324,8 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
     },
     {
       id: 'quests',
-      icon: '📜',
+      icon: 'quest-log',
+      emoji: '📜',
       key: 'J',
       label: 'questUi.log',
       run: () => setQuestsOpen(true),
@@ -787,6 +343,9 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   const finished = useGameStore((s) => Boolean(s?.session.finished));
   const saveFailed = useGameStore((s) => Boolean(s?.session.saveFailed));
   const photo = useGameStore((s) => Boolean(s?.session.photo));
+  const canOpenMap = useGameStore((s) =>
+    Boolean(s && !s.preparing && !s.session.pausedExceptHudOverlay),
+  );
   const canPhoto = useGameStore((s) => Boolean(s && !s.session.pausedExceptHudOverlay));
   const preparing = useGameStore((s) => s?.preparing);
   const pausedExceptMiniGame = useGameStore(
@@ -804,92 +363,109 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
   const paused = pausedExceptMiniGame || miniGame;
   // A game opened from a stop menu lives inside StopMenu, which therefore has to stay mounted.
   const eventMiniGame = useGameStore((s) => Boolean(s?.session.miniGameOpen && !s.menu));
+  const buttons = !fly && !preparing && !photo && !cutscene && !miniGame;
+  const pin = (action: HudAction) => (
+    <HudPin
+      key={action.id}
+      action={action}
+      className={PIN_CLASSES[action.id]}
+      aria-expanded={action.id === 'music' ? musicOpen : undefined}
+      onClick={action.id === 'music' ? () => setMusicOpen(!musicOpen) : action.run}
+    />
+  );
+  const pinned = actions.filter(
+    (action) =>
+      (canDrive || action.id !== 'autopilot') &&
+      action.id !== 'backpack' &&
+      action.id !== 'chat' &&
+      pins.includes(action.id) &&
+      (action.id !== 'photo' || canPhoto),
+  );
+  // On a phone the camera stands with the horn and the hand, where a thumb reaches it.
+  const inHand = (action: HudAction) => layout !== 'computer' && action.id === 'photo';
   return (
-    <div className="hud">
-      <p className="brush-hint hud-panel" role="status">
-        {t('hud.denseBrush')}
-      </p>
+    <div
+      className="hud"
+      data-layout={layout}
+      data-touch={touch}
+      data-rest={fly || (state?.atRest ?? true)}
+      data-seat={state?.session.tandemRole ?? 'alone'}
+      data-gauges={gaugesAlways ? 'always' : undefined}
+    >
       <div hidden={photo || finished || cutscene}>
-        <p className="cliff-warning hud-panel" role="status">
-          {t('hud.cliffWarn')}
-        </p>
+        <h1 className="hud-spoken">{t('app.title')}</h1>
         {!fly && <Vision />}
-        <header className="hud-map-area">
-          <h1>
-            {t('app.title')} <span aria-hidden="true">✿</span>
-          </h1>
-          <MiniMap friends={group.friends} />
-        </header>
-        {!fly && (
-          <>
-            <Clock />
-            <Alerts />
-            <div className="hud-group-notices">
-              <GroupLag warnings={group.warnings} />
-              {inGroup && <FriendEvents events={group.events} />}
-              {!preparing && <UpcomingPoi />}
+        <div className="hud-frame">
+          <div className="hud-top">
+            {!fly && (
+              <>
+                <RoadSign />
+                <HeightStrip />
+              </>
+            )}
+            {buttons && (
+              <>
+                <div className="hud-pinbar" ref={setPinHost}>
+                  <BackpackPanel />
+                  {pinned.filter((action) => !inHand(action)).map(pin)}
+                </div>
+                <div className="hud-hand">
+                  <HornButton />
+                  <WaveButton />
+                  {pinned.filter(inHand).map(pin)}
+                </div>
+                <HudMenu
+                  actions={actions.filter((action) => canDrive || action.id !== 'autopilot')}
+                  session={state?.session}
+                />
+              </>
+            )}
+          </div>
+          <div className="hud-said">
+            {!fly && <Pills most={layout === 'computer' ? 4 : 2} />}
+            <div className="hud-messages" ref={setNoteHost}>
+              <p className="hud-note hud-danger-note cliff-warning" role="status">
+                <Icon name="warning" size={26} />
+                {t('hud.cliffWarn')}
+              </p>
+              <p className="hud-note brush-hint" role="status">
+                {t('hud.denseBrush')}
+              </p>
+              {!fly && (
+                <>
+                  <Alerts />
+                  <InjuryNote />
+                  {saveFailed && !rescuing && <SaveFailed />}
+                  <GroupLag warnings={group.warnings} />
+                  {inGroup && <FriendEvents events={group.events} />}
+                  <WeatherSource />
+                </>
+              )}
             </div>
-          </>
-        )}
-        <div className="hud-dashboard">
-          <Speed stats={stats} fly={fly} />
-          {!fly && (
-            <>
-              <section className="hud-resources" aria-label={t('hud.resources')}>
-                <ResourceGauge resource="fuelL" icon="⛽" label="hud.fuel" />
-                <ResourceGauge resource="stamina" icon="⚡" label="hud.stamina" />
-                <ResourceGauge resource="satiety" icon="🍜" label="hud.satiety" />
-                <ResourceGauge resource="hydration" icon="💧" label="hud.hydration" />
-              </section>
-              <div className="hud-dashboard-details">
-                {!preparing && <Wallet />}
-                <InjuryBadge />
-              </div>
-            </>
-          )}
+          </div>
+          {!fly && <RestCard wallet={!preparing} />}
+          <button
+            type="button"
+            className="hud-map-open"
+            aria-label={`${t('hud.bigMap')} (N)`}
+            disabled={!canOpenMap}
+            onClick={() => setBigMap(true)}
+          >
+            <Icon name="map" size={26} />
+            <kbd aria-hidden="true">N</kbd>
+          </button>
+          <MiniMap friends={group.friends} />
+          {!fly && !preparing && <UpcomingPoi />}
+          {room && !preparing && !paused && <TandemHud />}
         </div>
+        {/* On a phone the ring lies around the gas; who sits behind has neither. */}
+        <Speed
+          stats={stats}
+          fly={fly}
+          ring={layout === 'computer' || (!touch && state?.session.tandemRole !== 'passenger')}
+        />
         {!fly && <TouchControls />}
         {!fly && !pausedExceptMiniGame && !eventMiniGame && <StopMenu />}
-        {room && !preparing && !paused && <TandemHud />}
-        {!fly && !preparing && !photo && !cutscene && !miniGame && (
-          <div className="hud-pinbar" ref={setPinHost}>
-            <HudMenu
-              actions={actions.filter((action) => canDrive || action.id !== 'autopilot')}
-              session={state?.session}
-            />
-            <BackpackPanel />
-            <HornButton />
-            <WaveButton />
-            {actions
-              .filter(
-                (action) =>
-                  (canDrive || action.id !== 'autopilot') &&
-                  action.id !== 'backpack' &&
-                  action.id !== 'chat' &&
-                  pins.includes(action.id) &&
-                  (action.id !== 'photo' || canPhoto),
-              )
-              .map((action) => (
-                <HudPin
-                  key={action.id}
-                  action={action}
-                  className={
-                    action.id === 'photo'
-                      ? 'photo-entry'
-                      : action.id === 'music'
-                        ? 'music-entry'
-                        : action.id === 'map'
-                          ? 'map-entry'
-                          : action.id === 'quests'
-                            ? 'quests-entry'
-                            : 'autopilot-entry'
-                  }
-                  aria-expanded={action.id === 'music' ? musicOpen : undefined}
-                  onClick={action.id === 'music' ? () => setMusicOpen(!musicOpen) : action.run}
-                />
-              ))}
-          </div>
-        )}
         {!fly && (
           <MusicPanel
             pinHost={pinHost}
@@ -900,10 +476,10 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
         {!fly && <EventCard />}
         <footer className="hud-footer">
           {(fly || canDrive) && (
-            <span className="hud-keys">{t(fly ? 'world.controls' : 'ride.controls')}</span>
-          )}
-          {!fly && canDrive && !realDifficulty && (
-            <span className="hud-keys">{t('hud.autopilot.controls')}</span>
+            <div className="hud-key-line">
+              <KeyLine text={t(fly ? 'world.controls' : 'ride.controls')} />
+              {!fly && !realDifficulty && <KeyLine text={t('hud.autopilot.controls')} />}
+            </div>
           )}
           <FpsMeter stats={stats} />
           <DataCredits />
@@ -912,7 +488,14 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
           {stats.failed ? t('world.error') : !stats.ready ? t('app.loading') : ''}
         </div>
       </div>
-      {room && !finished && !cutscene && <GroupChat room={room} pinHost={pinHost} />}
+      {room && !finished && !cutscene && (
+        <GroupChat
+          room={room}
+          pinHost={pinHost}
+          // In photo mode the messages of the ride are gone, but a word from a friend is not.
+          noteHost={layout === 'computer' || photo ? null : noteHost}
+        />
+      )}
       {room && !finished && !cutscene && <GroupPhotoHud room={room} />}
       {questsOpen && <QuestLogPanel close={closeQuests} />}
       {bigMap && <BigMap friends={group.friends} close={closeBigMap} session={state?.session} />}
@@ -922,11 +505,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
           {t('world.error')}
         </p>
       )}
-      {saveFailed && (!finished || rescuing) && !cutscene && (
-        <p className="hud-save-failed hud-panel" role="status">
-          {t('hud.saveFailed')}
-        </p>
-      )}
+      {saveFailed && (rescuing || (photo && !finished)) && !cutscene && <SaveFailed />}
       {!fly && busChoice && <BusChoice />}
       {!fly && <QuestNotice />}
       <CutsceneOverlay />
