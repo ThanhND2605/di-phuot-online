@@ -4,6 +4,9 @@ import type { StoreApi } from 'zustand/vanilla';
 import type { AccountStoreState } from './account-store';
 import { t, type MessageKey } from '../i18n';
 import { useLocale } from '../i18n/locale-store';
+import { Button } from '../ui/Button';
+import { TextField } from '../ui/TextField';
+import { PassportWarning } from './PassportWarning';
 import './passport.css';
 
 type Props = {
@@ -118,28 +121,25 @@ export function AccountForm({
     >
       <h3 id={`${id}-title`}>{t(`account.${mode}`, locale)}</h3>
       {mode === 'signIn' && guestStampCount > 0 && (
-        <p className="passport-warning">{t('account.guestWarning', locale)}</p>
+        <PassportWarning>{t('account.guestWarning', locale)}</PassportWarning>
       )}
       {mode !== 'setPassword' && (
-        <>
-          <label htmlFor={`${id}-email`}>{t('account.email', locale)}</label>
-          <input
-            ref={first}
-            id={`${id}-email`}
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            disabled={busy}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </>
+        <TextField
+          ref={first}
+          label={t('account.email', locale)}
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          value={email}
+          disabled={busy}
+          onChange={(event) => setEmail(event.target.value)}
+        />
       )}
-      <label htmlFor={`${id}-password`}>{t('account.password', locale)}</label>
-      <input
+      <TextField
         ref={mode === 'setPassword' ? first : undefined}
-        id={`${id}-password`}
+        label={t('account.password', locale)}
+        hint={t('account.passwordNote', locale)}
         name="password"
         type="password"
         autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
@@ -147,40 +147,30 @@ export function AccountForm({
         minLength={6}
         value={password}
         disabled={busy}
-        aria-describedby={`${id}-note`}
         onChange={(event) => setPassword(event.target.value)}
       />
       {mode !== 'signIn' && (
-        <>
-          <label htmlFor={`${id}-repeat`}>{t('account.repeatPassword', locale)}</label>
-          <input
-            id={`${id}-repeat`}
-            name="repeatPassword"
-            type="password"
-            autoComplete="new-password"
-            required
-            minLength={6}
-            value={repeat}
-            disabled={busy}
-            onChange={(event) => setRepeat(event.target.value)}
-          />
-        </>
+        <TextField
+          label={t('account.repeatPassword', locale)}
+          name="repeatPassword"
+          type="password"
+          autoComplete="new-password"
+          required
+          minLength={6}
+          value={repeat}
+          disabled={busy}
+          onChange={(event) => setRepeat(event.target.value)}
+        />
       )}
-      <p id={`${id}-note`} className="passport-note">
-        {t('account.passwordNote', locale)}
-      </p>
-      {error && (
-        <p role="alert" className="passport-warning">
-          {t(error, locale)}
-        </p>
-      )}
+      {/* Một chỗ báo lỗi cho cả biểu mẫu: phần lớn lỗi đến từ máy chủ, không thuộc riêng ô nào. */}
+      {error && <PassportWarning role="alert">{t(error, locale)}</PassportWarning>}
       <div className="passport-actions">
-        <button type="submit" disabled={busy}>
+        <Button type="submit" variant="primary" shape="compact" disabled={busy}>
           {t(busy ? 'account.busy' : `account.${mode}`, locale)}
-        </button>
-        <button type="button" className="passport-secondary" onClick={cancel}>
+        </Button>
+        <Button variant="outline" onClick={cancel}>
           {t('account.cancel', locale)}
-        </button>
+        </Button>
       </div>
     </form>
   );

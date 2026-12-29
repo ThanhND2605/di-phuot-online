@@ -822,6 +822,9 @@ export const vi = {
   'ride.controls':
     'H: Còi · V: Vẫy tay · W/↑ ga · S/↓ phanh · A/D lái · Kéo chuột hoặc Z/C để ngắm cảnh',
   'ride.speedUnit': 'km/h',
+  'ride.touch.gas': 'Ga',
+  'ride.touch.brake': 'Phanh',
+  'ride.touch.steer': 'Kéo để lái trái, phải',
   'world.attribution': '© OpenStreetMap contributors',
   'app.loading': 'Đang tải...',
   'weather.toggle': 'Dùng thời tiết thật hôm nay ở Hà Giang',
@@ -1072,6 +1075,7 @@ export const vi = {
   'uiPreview.colorsPink': 'Hồng tam giác mạch',
   'uiPreview.colorsTeal': 'Xanh ngọc',
   'uiPreview.colorsRed': 'Đỏ cột cây số',
+  'uiPreview.colorsInk': 'Mực con dấu',
   'uiPreview.pairs': 'Chữ trên nền',
   'uiPreview.pairSample': 'Ngã ba Mậu Duệ',
   'uiPreview.type': 'Chữ',
@@ -1126,6 +1130,9 @@ export const vi = {
   'uiPreview.slider.volume': 'Âm lượng nhạc',
   'uiPreview.strip': 'Dải thổ cẩm',
   'uiPreview.stone': 'Cột cây số',
+  'uiPreview.stamps': 'Con dấu hộ chiếu',
+  'uiPreview.stampsNote':
+    'Đã tới nơi, ở cỡ 160 px và 72 px; sau cùng là ô còn trống của nơi chưa tới.',
   'uiPreview.icons': 'Hình vẽ',
   'uiPreview.iconsNote': 'Mỗi hình ở cỡ 32 px và 20 px, vẽ trên nền chàm rồi trên nền kem.',
   'uiPreview.seasons': 'Sáu hình mùa của màn mở đầu, giữ nguyên',

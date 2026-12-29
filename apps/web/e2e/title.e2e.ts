@@ -112,7 +112,7 @@ test('careful preparation keeps the season and hour, and the next visit repeats 
   await button(page, vi['title.season.hoa-dao']).click();
   await hour(page).fill('960');
   await button(page, vi['title.prepare']).click();
-  await expect(title(page)).toHaveCount(0);
+  await expect(title(page)).toHaveCount(0, { timeout: 60_000 });
   await expect(page.locator('.prep-screen')).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('input[name="season"][value="hoa-dao"]')).toBeChecked();
   await page.getByRole('button', { name: new RegExp(vi['prep.realDesc']) }).click();

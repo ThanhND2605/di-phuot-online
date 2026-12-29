@@ -56,16 +56,18 @@ export function simInputFromRide(args: {
 }): SimInput {
   requireRange(args.realDtS, 0, Infinity, 'realDtS');
   requireRange(args.speedMps, 0, Infinity, 'speedMps');
+  const distanceM = clamp(args.nextDistM - args.prevDistM, 0, Infinity);
   return {
     realDtS: args.realDtS,
-    distanceM: clamp(args.nextDistM - args.prevDistM, 0, Infinity),
+    distanceM,
     speedKmh: args.speedMps * 3.6,
     grade: args.grade,
     brake: args.brake,
     roadRoughness: args.roadRoughness,
     raining: args.raining,
     hasRaincoat: args.hasRaincoat,
-    activity: args.speedMps > 0 ? 'riding' : 'idle',
+    // The end of a road or an obstacle can stop the bike in the same step that still moved it.
+    activity: args.speedMps > 0 || distanceM > 0 ? 'riding' : 'idle',
     loadKg: args.loadKg,
   };
 }

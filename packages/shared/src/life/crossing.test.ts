@@ -165,19 +165,25 @@ describe('stepCrossing', () => {
         (dtS, count, horn) => {
           let state = createCrossing({ ...herd, count });
           let before = crossingAnimals(state);
+          let furthestBackM = 0;
+          let closestM = Infinity;
           for (let t = 0; t < 40; t += dtS) {
             state = stepCrossing(state, { dtS, riderAheadM: 25, horn });
             const now = crossingAnimals(state);
+            // Only remembered here: millions of single expects made this take up to 43 s on CI.
             for (const [i, animal] of now.entries()) {
-              expect(animal.lateralM).toBeGreaterThanOrEqual(before[i]!.lateralM);
+              furthestBackM = Math.max(furthestBackM, before[i]!.lateralM - animal.lateralM);
               for (const other of now.slice(i + 1)) {
-                expect(
+                closestM = Math.min(
+                  closestM,
                   Math.hypot(animal.lateralM - other.lateralM, animal.alongM - other.alongM),
-                ).toBeGreaterThanOrEqual(0.8);
+                );
               }
             }
             before = now;
           }
+          expect(furthestBackM).toBe(0);
+          expect(closestM).toBeGreaterThanOrEqual(0.8);
           expect(state.phase).toBe('done');
         },
       ),
