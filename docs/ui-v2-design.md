@@ -107,3 +107,83 @@ Mọi file giao diện hiện có đều phải nằm trong bảng này.
 3. Đo fps trước và sau ở cùng một chỗ trên đường.
 4. Mở bản lưu và hộ chiếu tạo từ bản trước.
 5. Review đối kháng, rồi checklist chơi thử cho người dùng.
+
+## 7. Hình vẽ thay emoji
+
+Gọi bằng `<Icon name="..." />` từ `ui/icons.tsx`; toạ độ nằm trong `ui/icon-shapes.ts` để dấu bản đồ và nhãn 3D (không phải React) cũng dùng được. Xem tất cả ở `?ui=1`.
+
+- Hình tự lấy màu chữ quanh nó. Màu nhấn do nền quyết định: vàng nghệ trên chàm, hồng trên kem, một màu với chữ trên nút màu. Nền khai bằng lớp `ui-on-indigo`, `ui-on-cream` hoặc thẻ `Card`.
+- Bên cạnh đã có chữ thì để hình không tên (tự ẩn với trình đọc màn hình). Nút chỉ có hình thì đặt `aria-label` trên nút; chỉ đặt `label` cho hình khi hình đứng một mình.
+- Sáu hình mùa giữ nguyên ở `title/season-icons.tsx`.
+
+| Emoji hiện nay | Tên hình | Dùng ở đâu |
+|---|---|---|
+| ☰ | `menu` | `HudMenu` |
+| ⚙ | `settings` | `HudMenu` |
+| ✕ | `close` | `BigMap`; `music.closeIcon` |
+| 🗺️ 🗺 ⌁ | `map` | `Hud`, `BigMap`; `EventCard` (lạc đường); `MiniMap` (khung chờ) |
+| 🎒 | `backpack` | `Hud`, `BackpackPanel`; `PackingMiniGame` (hàng nhỏ) |
+| 📸 📷 | `camera` | `Hud`, `PhotoPanel`, `EventCard`; `Pack` (máy ảnh); `photo.entry`, `groupPhoto.start`, `groupPhoto.shoot` |
+| 🎵 ♪ ♫ | `music` | `Hud`; `music.entry`, `music.title`; `KhenMiniGame` (nốt bay) |
+| 💬 | `chat` | `Hud`, `ChatPanel` |
+| 📜 | `quest-log` | `Hud`, `QuestLogPanel` |
+| 🛵 (nút tự lái) | `handlebar` | `Hud` |
+| 🛵 (chiếc xe) | `motorbike` | `PrepScreen`, `GroupLobby` |
+| 📣 📯 | `horn` | `HornButton`; `HerdMiniGame` |
+| 👋 | `wave` | `WaveButton`, `TandemHud` |
+| ← ↑ → (chỉ đường khi đi đôi) | `turn-left` `arrow-up` `turn-right` | `TandemHud` |
+| 🙌 💛 😄 | `cheer` `heart` `laugh` | `TandemHud` |
+| ⛽ | `fuel` | `Hud` (đồng hồ xăng, điểm sắp tới), `PoiMarkers`, `Pack` (can xăng) |
+| ⚡ | `bolt` | `Hud` (sức) |
+| 🍜 | `food` | `Hud` (đói, điểm sắp tới), `PoiMarkers` |
+| 💧 | `water` | `Hud` (khát), `Pack` |
+| 🛏 | `bed` | `Hud`, `PoiMarkers` |
+| 🔧 | `wrench` | `Hud`, `PoiMarkers`, `EventCard` (đứt xích), `Pack` |
+| ☀ ☀️ | `sun` | `Hud` (ban ngày, trời quang), `TripSummary` (chưa có ảnh) |
+| ☾ | `moon` | `Hud` |
+| 🌧 | `rain` | `Hud`, `EventCard` |
+| 🌫 | `fog` | `Hud`, `EventCard` |
+| ⚠ | `warning` | `Hud`; `chat.failed` |
+| 🛞 | `tyre` | `EventCard` (thủng săm), `PatchMiniGame`, `Pack` (bộ vá săm) |
+| 🛑 | `brake` | `EventCard` (phanh yếu) |
+| ♨️ | `overheat` | `EventCard` (máy nóng) |
+| 🌽 | `corn` | `EventCard`, `CornMiniGame` |
+| 🍵 | `tea` | `EventCard` |
+| 🐐 | `goat` | `EventCard`, `HerdMiniGame` |
+| 🚌 | `bus` | `BusChoice` |
+| ★ | `star` | `BigMap`, `StopMenu`, `quest-map-marks` (nơi làm việc) |
+| ❗ ! | `quest-new` | `StopMenu`, `StopQuests`, `quest-map-marks`; `questUi.empty` |
+| ✿ | `flower` | `Hud` (cạnh tên game), `PrepScreen`, `TripSummary` |
+| 🌼 🌻 | `flower` | `PrepScreen` (Thư giãn), `GroupLobby` (thành viên) |
+| 🏕 ⛰ | `tent` `mountain` | `PrepScreen` (Phượt thủ, Thật) |
+| 👑 | `crown` | `GroupLobby` (chủ phòng) |
+| 👥 | `group` | `MiniGameDialog`; `group.entry` |
+| 🧳 | `luggage` | `StopQuests`, `PackingMiniGame` |
+| 📦 | `box` | `PackingMiniGame` (hàng cồng kềnh) |
+| ☔ | `raincoat` | `Pack` |
+| 🍙 | `biscuit` | `Pack` (lương khô) |
+| 🧥 | `jacket` | `Pack` |
+| 🩹 (túi cứu thương) | `first-aid` | `Pack` |
+| 🩹 (miếng vá săm) | `patch` | `PatchMiniGame` |
+| 🔋 | `battery` | `Pack` |
+| 🔍 💨 🫧 | `search` `pump` `bubbles` | `PatchMiniGame` |
+| 🔥 ⏳ | `fire` `hourglass` | `CornMiniGame` |
+| 🧵 | `thread` | `StopMenu`, `WeaveMiniGame` |
+| 🎯 | `con-ball` | `StopMenu`, `ThrowConMiniGame` |
+| 🎶 | `khen` | `StopMenu`, `KhenMiniGame` |
+| 🍡 | `mortar` | `StopMenu`, `PoundCakeMiniGame`, `DuoLobby` |
+| 🏸 | `shuttlecock` | `StopMenu`, `ShuttlecockMiniGame`, `DuoLobby`, `TripSummary` |
+| 🛶 | `boat` | `StopMenu`, `BoatMiniGame` |
+| ✓ | `check` | `CharacterPicker`; `RhythmBoard`, `CornMiniGame`, `PatchMiniGame`, `BoatMiniGame`, `ThrowConMiniGame`, `WeaveMiniGame` |
+| ✗ | `close` | các mini game ở dòng trên, trừ `PatchMiniGame` |
+| ○ ⭕ ◉ | `ring` `ring` `ring-dot` | `ThrowConMiniGame`, `WeaveMiniGame`; `PatchMiniGame` (⭕) |
+| ◆ ▲ ● | `diamond` `triangle` `dot` | `WeaveMiniGame` (ba loại sợi); `BigMap` (● màu của bạn) |
+| ✿ ◇ (dấu hộ chiếu) | `stamp` `ring` | `PassportScreen` |
+| ◀ ▶ (lái) | `chevron-left` `chevron-right` | `BoatMiniGame`, `HerdMiniGame` |
+| ▶ Ⅱ (nhạc) | `play` `pause` | `music.playIcon`, `music.pauseIcon` |
+| → (nút tiếp) | `arrow-right` | `PrepScreen` |
+| ← ↓ ↑ → (gợi ý phím) | `arrow-left` `arrow-down` `arrow-up` `arrow-right` | `KhenMiniGame`, `ShuttlecockMiniGame` |
+
+Có trong bản vẽ đã duyệt nhưng chưa màn nào dùng: `flag` (Về đích), `drop` (thẻ "Xăng còn 38%"), `replay` (Xem lại đường đi), `pin` (bản đồ nhật ký).
+
+Để lại là chữ: mũi tên, ☰ và ▶ nằm giữa câu trong file i18n (`prep.subtitle`, `weather.fallback`, `hud.autopilot.arrivedTouch`, `music.youtubeBlocked`, `music.blocked`, hướng dẫn mini game); dấu × đứng trước số lượng; dấu `·`. Khi thay emoji nằm trong chuỗi i18n (`music.entry`, `photo.entry`...) phải bỏ emoji khỏi chuỗi ở cả hai ngôn ngữ rồi đặt `Icon` cạnh chữ. Biểu cảm người chơi gửi trong trò chuyện (`packages/content/src/chat.ts`) giữ nguyên.

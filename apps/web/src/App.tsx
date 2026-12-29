@@ -5,15 +5,25 @@ import { TitleScreen } from './title/TitleScreen';
 import { useTitleStore } from './title/title-store';
 
 const Game = lazy(() => import('./Game'));
+const UiPreview = lazy(() =>
+  import('./ui/preview/UiPreview').then((module) => ({ default: module.UiPreview })),
+);
 const CharacterGallery = lazy(() =>
   import('./prep/CharacterPreview').then((module) => ({ default: module.CharacterGallery })),
 );
 
 export default function App() {
-  if (new URLSearchParams(window.location.search).get('characters') === '1')
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('characters') === '1')
     return (
       <Suspense>
         <CharacterGallery />
+      </Suspense>
+    );
+  if (params.get('ui') === '1')
+    return (
+      <Suspense>
+        <UiPreview />
       </Suspense>
     );
   return (

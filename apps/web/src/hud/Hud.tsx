@@ -3,6 +3,7 @@ import { WaveButton } from './WaveButton';
 import { QuestLogPanel } from './QuestLogPanel';
 import { QuestNotice } from './QuestNotice';
 import { TandemHud } from './TandemHud';
+import { TouchControls } from '../ride/TouchControls';
 import { useStore } from 'zustand';
 import { CutsceneOverlay } from './CutsceneOverlay';
 import { ChatPanel } from './ChatPanel';
@@ -847,6 +848,7 @@ export function Hud({ stats, fly }: { stats: WorldStats; fly: boolean }) {
             </>
           )}
         </div>
+        {!fly && <TouchControls />}
         {!fly && !pausedExceptMiniGame && !eventMiniGame && <StopMenu />}
         {room && !preparing && !paused && <TandemHud />}
         {!fly && !preparing && !photo && !cutscene && !miniGame && (

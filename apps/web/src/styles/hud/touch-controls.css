@@ -1,0 +1,828 @@
+/* Gas, brake and steering for a phone held sideways, and the room they need: the two bottom
+   corners go to the thumbs, so everything that lived there moves to the top and the middle.
+   Keep the condition in step with HELD_SIDEWAYS in ride/TouchControls.tsx. */
+@media (pointer: coarse) and (min-width: 601px) and (max-height: 520px) {
+  .hud {
+    /* The notch side and the home bar, once the page is allowed to draw under them. */
+    --edge-left: max(28px, env(safe-area-inset-left));
+    --edge-right: max(24px, env(safe-area-inset-right));
+    --edge-top: max(8px, env(safe-area-inset-top));
+    --edge-bottom: env(safe-area-inset-bottom, 0px);
+    --pad-width: 184px;
+    --pad-height: 92px;
+    --pad-bottom: calc(24px + var(--edge-bottom));
+    --ring: 128px;
+    --ring-bottom: calc(18px + var(--edge-bottom));
+    --brake-width: 72px;
+    --brake-height: 58px;
+    /* Where the free space starts below the dashboard and below the round buttons. */
+    --under-dashboard: calc(var(--edge-top) + 66px);
+    --under-pins: calc(var(--edge-top) + 50px);
+    /* The free column on the left: over the steering pad and left of the rider. */
+    --column-width: calc(45% - var(--edge-left) - 8px);
+    --column-bottom: calc(var(--pad-bottom) + var(--pad-height) + 8px);
+    /* Passing messages stand above the rider's head, never on the rider. */
+    --above-prompts: calc(55% + 4px);
+    --clock-width: 150px;
+    /* Between the round buttons and the tandem panel: one row for the music and the photo. */
+    --panel-gap: 56px;
+  }
+
+  /* The controls. */
+  .touch-controls {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    font-family: var(--ui-font-body);
+  }
+  .touch-pad,
+  .touch-controls button {
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .touch-pad {
+    position: absolute;
+    left: var(--edge-left);
+    bottom: var(--pad-bottom);
+    width: var(--pad-width);
+    height: var(--pad-height);
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 11px;
+    border: 2px solid rgb(255 246 227 / 75%);
+    border-radius: calc(var(--pad-height) / 2);
+    background: rgb(31 43 91 / 50%);
+  }
+  .touch-pad svg {
+    pointer-events: none;
+  }
+  .touch-pad-arrow {
+    width: 16px;
+    height: 28px;
+    fill: none;
+    stroke: var(--ui-cream);
+    stroke-width: 5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .touch-knob {
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: 50%;
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--ui-cream);
+    box-shadow: 0 5px 0 #c9bfa8;
+    pointer-events: none;
+    transform: translateX(calc(-50% + var(--thumb-x, 0px)));
+  }
+  .touch-knob svg {
+    width: 64%;
+    transform: rotate(var(--thumb-turn, 0deg));
+  }
+  .touch-knob path {
+    fill: none;
+    stroke: var(--ui-indigo);
+    stroke-width: 5;
+    stroke-linecap: round;
+  }
+  .touch-knob circle {
+    fill: var(--ui-pink);
+  }
+  .touch-controls button {
+    position: absolute;
+    padding: 0;
+    border: 0;
+    color: var(--ui-cream);
+    cursor: pointer;
+  }
+  .touch-controls button::before {
+    content: '';
+    position: absolute;
+    border-radius: inherit;
+  }
+  .touch-gas {
+    position: absolute;
+    right: var(--edge-right);
+    bottom: var(--ring-bottom);
+    width: var(--ring);
+    height: var(--ring);
+  }
+  .touch-ring {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .touch-ring path {
+    fill: none;
+    stroke-width: 9;
+    stroke-linecap: round;
+  }
+  .touch-ring-track {
+    stroke: rgb(31 43 91 / 55%);
+  }
+  .touch-ring-speed {
+    stroke: var(--ui-saffron);
+  }
+  .touch-gas .touch-gas-button {
+    inset: 12.5%;
+    border-radius: 50%;
+    background: var(--ui-pink);
+    box-shadow: 0 6px 0 #9c2a55;
+    font: 800 26px/1 var(--ui-font-display);
+  }
+  /* The ring belongs to the button: a thumb that lands on it means the gas. */
+  .touch-gas .touch-gas-button::before {
+    inset: -16.6%;
+  }
+  .touch-controls .touch-brake {
+    right: calc(var(--edge-right) + var(--ring) + 18px);
+    bottom: var(--pad-bottom);
+    width: var(--brake-width);
+    height: var(--brake-height);
+    border-radius: 20px;
+    background: var(--ui-indigo);
+    box-shadow: 0 5px 0 #121a3d;
+    font: 800 17px/1 var(--ui-font-body);
+  }
+  .touch-controls .touch-brake::before {
+    inset: -6px;
+  }
+  /* Pressed, a button sinks into its own shadow. */
+  .touch-controls .touch-gas-button[data-held='true'] {
+    background: #b93566;
+    box-shadow: 0 1px 0 #9c2a55;
+    transform: translateY(5px);
+  }
+  .touch-controls .touch-brake[data-held='true'] {
+    background: #2b3a75;
+    box-shadow: 0 1px 0 #121a3d;
+    transform: translateY(4px);
+  }
+  .touch-pad[data-held='true'] {
+    border-color: var(--ui-cream);
+  }
+  .touch-pad:focus-visible,
+  .touch-controls button:focus-visible {
+    outline: 3px solid var(--ui-cream);
+    outline-offset: 3px;
+  }
+
+  /* The dashboard: one low strip in the top left corner. */
+  .hud .hud-dashboard {
+    left: var(--edge-left);
+    top: var(--edge-top);
+    bottom: auto;
+    width: auto;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: start;
+    gap: 2px 8px;
+    transform: none;
+  }
+  .hud-dashboard .hud-speed {
+    position: static;
+    grid-row: 1 / span 2;
+    width: 82px;
+    box-sizing: border-box;
+    padding: 2px 9px 4px;
+    border-width: 2px;
+    border-radius: 16px;
+  }
+  /* The ring around the gas button shows the same thing. */
+  .hud-dashboard .hud-dial svg {
+    display: none;
+  }
+  .hud-dashboard .hud-dial {
+    height: auto;
+  }
+  .hud-dashboard .hud-speed-value {
+    position: static;
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 3px;
+  }
+  .hud-dashboard .hud-speed-value strong {
+    font-size: 26px;
+    line-height: 28px;
+  }
+  .hud-dashboard .hud-speed-value small,
+  .hud-dashboard .hud-autopilot,
+  .hud-dashboard .hud-limit {
+    margin: 0;
+    font-size: 11px;
+    line-height: 13px;
+  }
+  .hud-dashboard .hud-limit {
+    text-wrap: balance;
+  }
+  .hud-dashboard .hud-distance {
+    border: 0;
+    padding: 0;
+    font-size: 12px;
+    line-height: 14px;
+  }
+  .hud-dashboard .hud-resources {
+    position: static;
+    height: auto;
+    display: flex;
+    gap: 4px;
+  }
+  .hud-resources .hud-gauge {
+    position: relative;
+    inset: auto;
+    width: 44px;
+    height: 44px;
+    box-sizing: border-box;
+  }
+  .hud-resources .gauge-icon {
+    font-size: 20px;
+  }
+  /* There is no room above the gauges any more. */
+  .hud-resources .gauge-tooltip {
+    bottom: auto;
+    top: calc(100% + 6px);
+  }
+  .hud .hud-dashboard .hud-dashboard-details {
+    width: max-content;
+    margin: 0;
+    padding: 1px 8px;
+    display: flex;
+    gap: 8px;
+    border-radius: 9px;
+    font-size: 12px;
+    line-height: 15px;
+  }
+  .hud-dashboard-details .hud-injury {
+    border: 0;
+    padding: 0;
+  }
+  .hud-dashboard-details .hud-injury small {
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 0;
+    width: 230px;
+    margin: 0;
+    padding: 2px 8px;
+    border-radius: 9px;
+    background: #fff9ebed;
+    font-size: 11px;
+    line-height: 13px;
+    text-align: left;
+  }
+
+  /* The big map stays one touch away; the title stays for screen readers. */
+  .hud .hud-map {
+    display: none;
+  }
+  .hud .hud-map-area h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .hud .hud-clock {
+    left: calc(var(--edge-left) + 282px);
+    right: auto;
+    top: var(--edge-top);
+    width: max-content;
+    max-width: var(--clock-width);
+    box-sizing: border-box;
+    padding: 1px 9px 2px;
+    border-width: 2px;
+    border-radius: 16px;
+  }
+  /* The words beside it already say day or night. */
+  .hud-clock .hud-sun {
+    display: none;
+  }
+  .hud-clock strong {
+    display: block;
+    font-size: 16px;
+    line-height: 17px;
+  }
+  .hud-clock small {
+    font-size: 10px;
+    line-height: 12px;
+  }
+
+  /* The round buttons: one row in the top right corner. */
+  .hud .hud-pinbar.hud-pinbar.hud-pinbar.hud-pinbar {
+    top: var(--edge-top);
+    left: auto;
+    right: var(--edge-right);
+    width: auto;
+    max-width: 344px;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+  .hud .hud-pinbar .hud-pin {
+    width: 44px;
+    height: 44px;
+  }
+  .hud:has(.hud-pinbar > :nth-child(8 of .hud-pin)) {
+    --under-pins: calc(var(--edge-top) + 100px);
+  }
+  .hud .hud-pinbar .music-playing-compact.music-playing-compact {
+    top: calc(100% + 6px);
+    right: 0;
+    width: 132px;
+  }
+  .hud .group-photo-entry.group-photo-entry.group-photo-entry:not(.group-photo-in-mode) {
+    top: var(--under-pins);
+    bottom: auto;
+    right: var(--edge-right);
+    max-width: 260px;
+    justify-content: flex-end;
+  }
+  .hud:has(.music-playing-compact)
+    .group-photo-entry.group-photo-entry.group-photo-entry:not(.group-photo-in-mode) {
+    right: calc(var(--edge-right) + 140px);
+  }
+  .hud .group-photo-entry .poi-button {
+    font-size: 14px;
+  }
+  .group-photo-entry:not(.group-photo-in-mode) p {
+    padding: 2px 8px;
+    border-radius: 9px;
+    background: #fff9ebed;
+  }
+
+  /* Riding double: between the round buttons and the gas. */
+  .hud .tandem-panel.tandem-panel {
+    --panel-top: calc(var(--under-pins) + var(--panel-gap));
+    top: var(--panel-top);
+    right: var(--panel-right, var(--edge-right));
+    width: var(--panel-width, 260px);
+    box-sizing: border-box;
+    max-height: calc(100dvh - var(--panel-top) - var(--ring) - var(--ring-bottom) - 6px);
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 6px;
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+  /* Without the gas button the panel may use its corner, down to the map credits. */
+  .hud:not(:has(.touch-controls)) .tandem-panel.tandem-panel {
+    max-height: calc(100dvh - var(--panel-top) - 38px);
+  }
+  .tandem-panel > :not(button) {
+    grid-column: 1 / -1;
+  }
+  /* A question from the other rider comes first: it runs out by itself. */
+  .tandem-panel > article {
+    order: -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 6px;
+  }
+  .tandem-panel > article p {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .tandem-panel small {
+    font-size: 11px;
+    line-height: 14px;
+  }
+  .tandem-panel .poi-button {
+    min-width: 44px;
+    padding: 4px 8px;
+  }
+  /* A passenger has no steering pad, so the visit buttons move left, clear of the panel. */
+  .hud:not(:has(.touch-controls)):has(.tandem-panel) .poi-prompts {
+    left: var(--edge-left);
+    right: calc(var(--edge-right) + 268px);
+  }
+  /* Both are placed by an inline style. */
+  .hud div:has(> [data-testid='tandem-arrow'], > [data-testid='tandem-emote']) {
+    top: calc(var(--edge-top) + 54px) !important;
+  }
+  .hud [data-testid='tandem-arrow'] {
+    font-size: 44px !important;
+  }
+  /* The arrow points for three seconds; the notice it would cover comes back after that. */
+  .hud:has([data-testid='tandem-arrow']) .hud-upcoming {
+    visibility: hidden;
+  }
+  .hud [data-testid='tandem-swap-animation'] {
+    bottom: var(--above-prompts) !important;
+  }
+  .hud [data-testid='tandem-rental-panel'] {
+    left: var(--edge-left) !important;
+    top: var(--under-dashboard) !important;
+    width: var(--column-width) !important;
+    max-height: calc(100% - var(--under-dashboard) - var(--column-bottom)) !important;
+    box-sizing: border-box;
+  }
+
+  /* The left column holds one thing at a time; the short notices give way to the others. */
+  .hud .hud-group-notices {
+    top: var(--under-dashboard);
+    bottom: auto;
+    left: var(--edge-left);
+    right: auto;
+    max-width: 278px;
+    gap: 4px;
+  }
+  /* The dashboard grows by these lines. */
+  .hud:has(.hud-limit) {
+    --under-dashboard: calc(var(--edge-top) + 82px);
+  }
+  .hud:has(.hud-limit):has(.hud-autopilot) {
+    --under-dashboard: calc(var(--edge-top) + 94px);
+  }
+  .hud:has(.hud-injury):not(:has(.chat-window)) {
+    --under-dashboard: calc(var(--edge-top) + 110px);
+  }
+  .hud:has(.chat-window) .hud-injury small {
+    display: none;
+  }
+  .hud .chat-panel-hud.chat-panel-hud {
+    left: var(--edge-left);
+    top: var(--under-dashboard);
+    bottom: var(--column-bottom);
+    width: var(--column-width);
+  }
+  .hud .quest-notice-floating {
+    left: var(--edge-left);
+    top: var(--under-dashboard);
+    bottom: auto;
+    width: var(--column-width);
+    box-sizing: border-box;
+    max-height: calc(100% - var(--under-dashboard) - var(--column-bottom));
+    transform: none;
+    gap: 4px;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+  .hud .hud-group-notices .hud-upcoming {
+    padding: 1px 9px;
+    border-width: 2px;
+    border-radius: 14px;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+  .hud:has(.chat-window, .quest-notice-floating, [data-testid='tandem-rental-panel'])
+    .hud-group-notices {
+    /* Above the rider's head, growing upwards. */
+    top: auto;
+    bottom: calc(55% + 4px);
+    left: calc(45% + 2px);
+    right: calc(var(--edge-right) + 266px);
+    max-width: none;
+  }
+  .hud .hud-alerts {
+    top: calc(var(--edge-top) + 54px);
+    left: calc(var(--edge-left) + 282px);
+    right: 310px;
+  }
+  /* The clock is taller while it tells where the weather comes from. */
+  .hud:has(.hud-clock [role='status']) .hud-alerts {
+    top: calc(var(--edge-top) + 90px);
+  }
+  .hud .hud-toast {
+    padding: 6px 12px;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  /* The chat window: messages on the left, everything to touch on the right and below. */
+  .chat-panel-hud .chat-window {
+    display: grid;
+    grid-template-columns: 1fr 144px;
+    grid-template-rows: auto minmax(min-content, 1fr) auto;
+    gap: 4px 8px;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 4px 8px;
+    border-width: 2px;
+    border-radius: 18px;
+  }
+  .chat-panel-hud .chat-heading {
+    display: contents;
+  }
+  .chat-panel-hud .chat-heading > strong {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .chat-panel-hud .chat-heading > button {
+    grid-area: 1 / 2;
+  }
+  .chat-panel-hud .chat-log {
+    grid-area: 1 / 1 / 3 / 2;
+    border-top: 0;
+    /* Scrolls in the height the buttons beside it give, however many messages there are. */
+    contain: size;
+  }
+  .chat-panel-hud .chat-reactions {
+    grid-area: 2 / 2;
+    align-content: center;
+    gap: 4px 6px;
+  }
+  .chat-panel-hud .chat-reactions .poi-button {
+    width: 44px;
+    min-height: 40px;
+    padding: 0;
+  }
+  .chat-panel-hud .chat-form,
+  .chat-panel-hud .chat-notice {
+    grid-column: 1 / -1;
+  }
+
+  /* Places to visit: between the thumbs, below the rider. */
+  .hud .poi-prompts {
+    left: calc(var(--edge-left) + var(--pad-width) + 8px);
+    right: calc(var(--edge-right) + var(--ring) + var(--brake-width) + 26px);
+    --prompts-bottom: calc(7px + var(--edge-bottom));
+    gap: 6px;
+  }
+  .hud .poi-prompts .poi-button {
+    max-height: 48px;
+    box-sizing: border-box;
+    border-width: 2px;
+    line-height: 1.25;
+  }
+  .hud .poi-prompts.poi-prompts:has(> :nth-child(3)) .poi-button {
+    padding: 2px 5px;
+    font-size: 11.5px;
+    line-height: 1.15;
+  }
+
+  /* The map credits: one small line under the right thumb, always in view. */
+  .hud-footer:not(.photo-attribution) {
+    left: auto;
+    right: calc(env(safe-area-inset-right, 0px) + 42px);
+    bottom: calc(1px + var(--edge-bottom));
+  }
+  .hud-footer:not(.photo-attribution) .hud-credits {
+    padding: 0 6px;
+    font-size: 10px;
+    line-height: 14px;
+  }
+  .hud-footer .hud-credits .hud-credits-toggle {
+    position: absolute;
+    left: 100%;
+    bottom: calc(-1px - var(--edge-bottom));
+    width: 40px;
+    height: 34px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    /* Only the sign shows; the words stay for screen readers. */
+    font-size: 0;
+  }
+  .hud-footer .hud-credits .hud-credits-toggle::before {
+    content: 'i';
+    position: absolute;
+    left: 6px;
+    bottom: 1px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #fff9ebdc;
+    font: 800 13px/18px var(--ui-font-body);
+  }
+
+  /* The video keeps the size YouTube asks for, so it takes the left column up to the top. */
+  .hud .youtube-frame.youtube-frame {
+    left: var(--edge-left);
+    right: auto;
+    top: var(--edge-top);
+    border-width: 2px;
+    padding: 4px;
+  }
+  .youtube-frame header {
+    margin-bottom: 4px;
+  }
+  .hud:has(.youtube-frame:not([hidden])) {
+    --beside-video: calc(var(--edge-left) + 220px);
+    --under-pins: calc(var(--edge-top) + 100px);
+  }
+  .hud:has(.youtube-frame:not([hidden])) .hud-dashboard {
+    left: var(--beside-video);
+  }
+  .hud:has(.youtube-frame:not([hidden])) .hud-clock {
+    left: var(--beside-video);
+    top: calc(var(--under-dashboard) + 1px);
+  }
+  .hud:has(.youtube-frame:not([hidden])) .hud-alerts {
+    left: calc(var(--beside-video) + var(--clock-width) + 6px);
+    top: calc(var(--edge-top) + 64px);
+    right: calc(var(--edge-right) + 250px);
+  }
+  .hud:has(.youtube-frame:not([hidden])) .hud-alerts .hud-toast {
+    padding: 3px 9px;
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  .hud:has(.youtube-frame:not([hidden])) .hud-group-notices {
+    left: var(--beside-video);
+    top: auto;
+    bottom: calc(55% + 4px);
+  }
+  .hud:has(.youtube-frame:not([hidden])):has(.group-photo-entry) .hud-group-notices {
+    max-width: var(
+      --notices-width,
+      min(278px, calc(100% - var(--beside-video) - var(--edge-right) - 288px))
+    );
+  }
+  .hud:has(.youtube-frame:not([hidden])):has(.hud-clock [role='status']) .hud-group-notices {
+    left: calc(var(--beside-video) + var(--clock-width) + 6px);
+  }
+  .hud:has(.youtube-frame:not([hidden])) .hud-pinbar.hud-pinbar.hud-pinbar.hud-pinbar {
+    max-width: 244px;
+  }
+  .hud:has(.youtube-frame:not([hidden])) .chat-panel-hud.chat-panel-hud {
+    /* No column is left: while it is open, the chat takes the strip above the rider. */
+    left: var(--beside-video);
+    right: var(--edge-right);
+    top: var(--edge-top);
+    bottom: calc(55% + 4px);
+    width: auto;
+    z-index: 4;
+  }
+  .hud:has(.youtube-frame:not([hidden])) .chat-window {
+    grid-template-columns: 1fr 250px;
+  }
+  .hud:has(.youtube-frame:not([hidden])) .music-backdrop.music-backdrop {
+    align-items: start;
+    padding: 8px 14px 8px calc(var(--edge-left) + 222px);
+  }
+  .hud:has(.youtube-frame:not([hidden])) .music-panel.music-panel {
+    width: 100%;
+    box-sizing: border-box;
+    max-height: calc(100dvh - 16px);
+  }
+}
+
+/* Small phones: the same places, one size down. */
+@media (pointer: coarse) and (min-width: 601px) and (max-width: 800px) and (max-height: 520px) {
+  .hud {
+    --edge-left: max(14px, env(safe-area-inset-left));
+    --edge-right: max(14px, env(safe-area-inset-right));
+    --pad-width: 156px;
+    --pad-height: 78px;
+    --pad-bottom: calc(20px + var(--edge-bottom));
+    --ring: 112px;
+    --clock-width: 120px;
+    --brake-width: 60px;
+    --brake-height: 52px;
+    --under-pins: calc(var(--edge-top) + 98px);
+  }
+  .touch-controls .touch-brake {
+    right: calc(var(--edge-right) + var(--ring) + 10px);
+    font-size: 15px;
+  }
+  .touch-gas .touch-gas-button {
+    font-size: 23px;
+  }
+  .hud .poi-prompts {
+    right: calc(var(--edge-right) + var(--ring) + var(--brake-width) + 16px);
+    --prompts-bottom: calc(6px + var(--edge-bottom));
+  }
+  .hud .poi-prompts .poi-button {
+    gap: 5px;
+    padding: 3px 7px;
+    font-size: 12px;
+  }
+  .hud-dashboard .hud-speed {
+    width: 74px;
+    padding-inline: 4px;
+  }
+  .hud .hud-dashboard {
+    column-gap: 6px;
+  }
+  .hud-resources .hud-gauge {
+    width: 40px;
+    height: 40px;
+  }
+  .hud-footer .hud-credits .hud-credits-toggle {
+    height: 30px;
+  }
+  .hud .hud-clock {
+    left: calc(var(--edge-left) + 256px);
+  }
+  .hud .hud-group-notices {
+    max-width: 250px;
+  }
+  .hud .hud-pinbar.hud-pinbar.hud-pinbar.hud-pinbar {
+    max-width: 188px;
+    gap: 4px;
+  }
+  .hud:has(.hud-pinbar > :nth-child(9 of .hud-pin)),
+  .hud:has(.youtube-frame:not([hidden])):has(.hud-pinbar > :nth-child(7 of .hud-pin)) {
+    --under-pins: calc(var(--edge-top) + 146px);
+  }
+  .hud:has(.youtube-frame:not([hidden])) .hud-pinbar.hud-pinbar.hud-pinbar.hud-pinbar {
+    max-width: 140px;
+  }
+  /* Only the play button fits, left of the second row. */
+  .hud .hud-pinbar .music-playing-compact.music-playing-compact {
+    top: 48px;
+    right: calc(100% + 4px);
+    width: 52px;
+  }
+  .hud:has(.music-playing-compact)
+    .group-photo-entry.group-photo-entry.group-photo-entry:not(.group-photo-in-mode) {
+    right: var(--edge-right);
+  }
+  /* The place of the group photo button is free here, and all the panel's buttons then show. */
+  .hud:not(:has(.touch-controls, .group-photo-entry, .youtube-frame:not([hidden]))) {
+    --panel-gap: 6px;
+  }
+  /* Beside the video the button would cut the warnings short. */
+  .hud:has(.youtube-frame:not([hidden])) .hud-pinbar .music-playing-compact.music-playing-compact {
+    top: var(--play-top, calc(100% + 6px));
+    right: var(--play-right, 0px);
+  }
+  .hud:has(.youtube-frame:not([hidden]))
+    .group-photo-entry.group-photo-entry.group-photo-entry:not(.group-photo-in-mode) {
+    top: var(--photo-top, var(--under-pins));
+    right: var(--photo-right, calc(var(--edge-right) + 60px));
+  }
+  .hud .hud-alerts {
+    top: calc(var(--edge-top) + 98px);
+    left: calc(45% + 6px);
+    right: 160px;
+  }
+  .hud:has(.youtube-frame:not([hidden])) .hud-alerts {
+    right: calc(var(--edge-right) + 146px);
+  }
+  .hud:has(.youtube-frame:not([hidden])) .hud-group-notices {
+    bottom: calc(55% + 10px);
+  }
+  .hud:has(.youtube-frame:not([hidden])) .hud-group-notices .hud-upcoming {
+    padding-block: 0;
+    line-height: 1.1;
+  }
+  /* A pair beside the video: the third row of round buttons holds only the chat, so the next
+     button moves up beside it and the pair's own buttons get their full height. An open chat
+     covers that place, so then the panel stays below it. */
+  .hud:has(.youtube-frame:not([hidden])):has(.tandem-panel):not(
+      :has(.chat-window, .hud-pinbar > :nth-child(8 of .hud-pin))
+    ) {
+    --panel-gap: 6px;
+    --play-top: 96px;
+    --play-right: 48px;
+  }
+  .hud:has(.youtube-frame:not([hidden])):has(.tandem-panel):has(.group-photo-entry):not(
+      :has(.chat-window, .hud-pinbar > :nth-child(8 of .hud-pin))
+    ) {
+    --play-top: calc(100% + 6px);
+    --play-right: 0px;
+    --photo-top: calc(var(--edge-top) + 96px);
+    --photo-right: calc(var(--edge-right) + 48px);
+    --panel-right: calc(var(--edge-right) + 58px);
+    --panel-width: min(222px, calc(45% - 74px));
+    --notices-width: calc(100% - var(--beside-video) - 200px);
+  }
+  .hud:has(.chat-window, .quest-notice-floating, [data-testid='tandem-rental-panel'])
+    .hud-group-notices {
+    bottom: calc(55% + 10px);
+    right: calc(var(--edge-right) + 142px);
+  }
+  .hud:has(.chat-window, .quest-notice-floating, [data-testid='tandem-rental-panel'])
+    .hud-group-notices
+    .hud-upcoming {
+    padding-block: 0;
+    line-height: 1.1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .touch-controls button {
+    transition:
+      transform 0.08s ease,
+      box-shadow 0.08s ease;
+  }
+  /* Only the way back is smoothed: under the thumb the knob must not lag behind. */
+  .touch-pad[data-held='false'] .touch-knob,
+  .touch-pad[data-held='false'] .touch-knob svg {
+    transition: transform 0.16s ease;
+  }
+  .touch-ring-speed {
+    transition: stroke-dasharray 0.2s linear;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .touch-knob svg {
+    transform: none;
+  }
+}
