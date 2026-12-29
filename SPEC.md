@@ -332,7 +332,7 @@ Cỡ: S nhỏ, M vừa, L lớn. "Cần" là việc phải xong trước.
 | GĐ | Người chơi được gì | Cỡ | Cần | Trạng thái |
 |---|---|---|---|---|
 | **0** | Hết các lỗi vướng mắt dễ thấy nhất | S | T36 đã merge | [ ] |
-| **1** | Bộ màu, chữ, nút, hình vẽ mới (nền cho mọi màn) | M | GĐ 0 | [ ] |
+| **1** | Bộ màu, chữ, nút, hình vẽ mới (nền cho mọi màn) | M | GĐ 0 | [x] |
 | **2** | Mở game là thấy núi, bấm một nút là đi | M | GĐ 1 | [ ] |
 | **3** | Lái được trên điện thoại | M | GĐ 1 | [ ] |
 | **4** | Màn hình lái thoáng, chỉ hiện thứ cần | M | GĐ 3 | [ ] |
@@ -363,8 +363,8 @@ Người dùng thấy giao diện đổi rõ từ GĐ 2, và mọi màn cũ đư
 - [x] 1.1 Tách `hud.css` (hơn 3.100 dòng) thành file theo từng màn. Chỉ chuyển chỗ, hình ảnh phải y như cũ. *(2026-12-29: 25 file trong `styles/hud/`, `hud.css` chỉ còn danh sách import theo đúng thứ tự; CSS sau build giống bản cũ từng byte.)*
 - [x] 1.2 Bảng màu, hai font mới, nút dày có bóng, thẻ, ô nhập, thanh trượt.
 - [x] 1.3 Dải thổ cẩm, cột cây số QL4C và bộ hình vẽ nét thay emoji.
-- [ ] 1.4 Trang xem thử `?ui=1` bày đủ các món trên. **Dừng để người dùng xem** rồi mới làm tiếp.
-- *Ghi chú 1.2–1.4 (2026-12-29, nhánh `feat/t39-1-style`, chờ người dùng duyệt trang `?ui=1`):* hai màu trong bản vẽ được làm sậm một chút khi có chữ kem ở trên để đủ tương phản 4,5: đỏ cột cây số `#d8402f` → `#cc3a2a`, hồng `#d8447a` → `#c93a6c`. Bộ hình có 81 hình nét. Chưa màn nào trong game đổi giao diện, trừ màn mở đầu vốn đã dùng bộ này và giữ nguyên hình ảnh.
+- [x] 1.4 Trang xem thử `?ui=1` bày đủ các món trên. **Dừng để người dùng xem** rồi mới làm tiếp. *(Người dùng duyệt 2026-12-29.)*
+- *Ghi chú 1.2–1.4 (2026-12-29, nhánh `feat/t39-1-style`):* hai màu trong bản vẽ được làm sậm một chút khi có chữ kem ở trên để đủ tương phản 4,5: đỏ cột cây số `#d8402f` → `#cc3a2a`, hồng `#d8447a` → `#c93a6c`. Bộ hình có 81 hình nét. Chưa màn nào trong game đổi giao diện, trừ màn mở đầu vốn đã dùng bộ này và giữ nguyên hình ảnh.
 - *Xong khi:* người dùng duyệt trang xem thử; chữ tiếng Việt đủ dấu; chữ trên nền màu dễ đọc (tương phản ≥ 4,5).
 
 **GĐ 2: Mở game là thấy núi**
