@@ -24,6 +24,14 @@ import { useGameStore } from '../state/game-store';
 import { SimSession } from './sim-session';
 
 const DT_S = 0.05;
+// Read before the hook below turns the random events off, which would leave these lists empty too.
+const places = (
+  [
+    [1, 'hoa-dao'],
+    [2, 'lua-chin'],
+    [3, 'tam-giac-mach'],
+  ] as const
+).flatMap(([seed, seasonId]) => haGiangRoadsideEvents({ seed, seasonId, difficultyId: 'real' }));
 const rates = { ...eventRatePerKm };
 beforeEach(() => {
   for (const id of Object.keys(eventRatePerKm) as DifficultyId[]) eventRatePerKm[id] = 0;
@@ -86,19 +94,14 @@ function visit(spot: RoadsideEventSpot, dir: 1 | -1) {
 
 it('the bike comes to a stop at real places, uphill, downhill and in bends', () => {
   const offM: number[] = [];
-  for (const [seed, seasonId] of [
-    [1, 'hoa-dao'],
-    [2, 'lua-chin'],
-    [3, 'tam-giac-mach'],
-  ] as const)
-    for (const spot of haGiangRoadsideEvents({ seed, seasonId, difficultyId: 'real' }))
-      for (const dir of [1, -1] as const) {
-        const result = visit(spot, dir);
-        const label = `${spot.id} ${dir}`;
-        expect(result, label).toMatchObject({ pressed: true, event: spot.eventId });
-        expect(result.offM, label).toBeLessThanOrEqual(AUTOPILOT_STOP_WINDOW_M);
-        offM.push(result.offM);
-      }
+  for (const spot of places)
+    for (const dir of [1, -1] as const) {
+      const result = visit(spot, dir);
+      const label = `${spot.id} ${dir}`;
+      expect(result, label).toMatchObject({ pressed: true, event: spot.eventId });
+      expect(result.offM, label).toBeLessThanOrEqual(AUTOPILOT_STOP_WINDOW_M);
+      offM.push(result.offM);
+    }
   expect(offM.length).toBeGreaterThan(20);
   // Nearly always right in front of it.
   offM.sort((a, b) => a - b);

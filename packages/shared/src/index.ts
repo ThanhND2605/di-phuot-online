@@ -193,6 +193,8 @@ export {
   roadsideSpotNear,
 } from './events/roadside.ts';
 export type { RoadsideEventInput, RoadsideEventSpot } from './events/roadside.ts';
+export { roadsideVisitAt, VISIT_MAX_KMH } from './events/visit.ts';
+export type { RoadsideVisit, VisitRider } from './events/visit.ts';
 export {
   SCENE_PERSON_RADIUS_M,
   SCENE_ROAD_GAP_M,

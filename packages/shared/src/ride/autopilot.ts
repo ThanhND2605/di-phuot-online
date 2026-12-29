@@ -46,7 +46,7 @@ const EDGE_SPARE_M = 0.6;
 /** Moves over this long before such a bend. */
 const BEND_NOTICE_M = 8;
 /** Part of the brakes the planner counts on, and the least it works with. */
-const BRAKE_SHARE = 0.75;
+export const BRAKE_SHARE = 0.75;
 const BRAKE_MIN_MPS2 = 0.4;
 /** Aims this far short of a line, which leaves room for the lag of the brakes. */
 const HOLD_SPARE_M = 1;

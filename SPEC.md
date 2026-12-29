@@ -444,9 +444,9 @@ Người dùng thấy giao diện đổi rõ từ GĐ 2, và mọi màn cũ đư
 
 **GĐ 10: Chuyện thấy từ xa**
 
-- [ ] 10.1 (test trước) Sự kiện có người hoặc vật (ngô nướng, mời trà, trẻ em, chợ, mùa gặt, bánh tam giác mạch) được đặt sẵn ở phía trước thay vì bật ra giữa đường. Hỏng xe, mưa, sương mù giữ như cũ.
-- [ ] 10.2 Vẽ dấu hiệu nhìn từ xa: khói bếp, người vẫy, gian hàng.
-- [ ] 10.3 Nút "Ghé" khi tới gần; không bấm thì chạy qua, không bị dừng xe.
+- [x] 10.1 (test trước) Sự kiện có người hoặc vật (ngô nướng, mời trà, trẻ em, chợ, mùa gặt, bánh tam giác mạch) được đặt sẵn ở phía trước thay vì bật ra giữa đường. Hỏng xe, mưa, sương mù giữ như cũ.
+- [x] 10.2 Vẽ dấu hiệu nhìn từ xa: khói bếp, người vẫy, gian hàng.
+- [x] 10.3 Nút "Ghé" khi tới gần; không bấm thì chạy qua, không bị dừng xe. [Checklist chơi thử](docs/playtest-t39-10.md)
 - *Xong khi:* chạy qua không ghé thì xe không khựng; số lần gặp sự kiện mỗi chuyến gần như cũ.
 
 **GĐ 11: Người cũ nhớ bạn**

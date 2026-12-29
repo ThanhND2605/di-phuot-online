@@ -154,6 +154,7 @@ type Data = Awaited<ReturnType<typeof loadWorld>> & {
     | 'cutscenes'
     | 'mealCutscenes'
     | 'haGiangTrip'
+    | 'haGiangRoadsideEvents'
   >;
   params: MotorbikeParams;
   difficulties: Record<DifficultyId, DifficultyParams>;
@@ -370,7 +371,13 @@ class RideSession {
       difficulties,
       new URLSearchParams(window.location.search),
       this.state,
-      { ...content, network: content.haGiangNetwork, trip: content.haGiangTrip },
+      {
+        ...content,
+        network: content.haGiangNetwork,
+        trip: content.haGiangTrip,
+        // The same list the scenes beside the road are drawn from.
+        roadsideEvents: content.haGiangRoadsideEvents,
+      },
       route,
     );
     this.sim.photoPoseLocked = () => currentGroupPhoto()?.poseLocked() ?? false;

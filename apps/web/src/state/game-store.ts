@@ -1,7 +1,7 @@
 import type { QuestLog } from '@phuot/shared';
 import type { QuestNotice } from '../ride/sim-session';
 import type { SimSession } from '../ride/sim-session';
-import type { Inventory, Poi, RouteStop, EventDef, Weather } from '@phuot/shared';
+import type { Inventory, Poi, RouteStop, EventDef, RoadsideVisit, Weather } from '@phuot/shared';
 import { create } from 'zustand';
 import type { DifficultyId, RideLimits, SimEvent, SimState } from '@phuot/shared';
 
@@ -43,6 +43,10 @@ export interface GameSnapshot {
   upcomingPoi: Poi | undefined;
   nearbyPoi: Poi | undefined;
   nearbyStop: RouteStop | undefined;
+  /** An event that waits beside the road and can be visited now. */
+  nearbyEvent: RoadsideVisit | undefined;
+  /** The bike is on its way there by itself. */
+  visitingEvent: boolean;
   menu: Poi | RouteStop | undefined;
   sim: SimState;
   difficultyId: DifficultyId;

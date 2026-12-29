@@ -1,12 +1,13 @@
 import { StopQuests } from './StopQuests';
 import { QuestNotice } from './QuestNotice';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { hasQuestCargo, nextStop, SIM_CONSTANTS } from '@phuot/shared';
+import { hasQuestCargo, nextStop, SIM_CONSTANTS, VISIT_MAX_KMH } from '@phuot/shared';
 import { t } from '../i18n';
 import type { MessageKey } from '../i18n';
 import { useLocale } from '../i18n/locale-store';
 import { placeName } from '../i18n/place-name';
 import { useGameStore } from '../state/game-store';
+import type { GameSnapshot } from '../state/game-store';
 import { WeaveMiniGame } from '../minigame/WeaveMiniGame';
 import { ThrowConMiniGame } from '../minigame/ThrowConMiniGame';
 import { PackingMiniGame } from '../minigame/PackingMiniGame';
@@ -53,6 +54,14 @@ type ButtonGameKind = keyof typeof buttonGames;
 type StopGameKind = ButtonGameKind | 'packing';
 // One object per round: the mini game's HUD overlay follows its identity.
 type OpenGame = RhythmStopGame & ({ kind: ButtonGameKind } | { kind: 'packing'; questId: string });
+
+/**
+ * What the E key presses. A stop or a shop only opens for a slow bike, so at speed the key belongs
+ * to the place beside the road, whose button shows long before the bike is there.
+ */
+function keyTarget({ speedKmh, nearbyPoi, nearbyStop, nearbyEvent }: GameSnapshot) {
+  return (speedKmh < VISIT_MAX_KMH ? (nearbyPoi ?? nearbyStop) : undefined) ?? nearbyEvent;
+}
 
 export function StopMenu() {
   // Menus must also update while the simulation is paused and emits no snapshots.
@@ -107,10 +116,11 @@ export function StopMenu() {
           /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)
         )
       ) {
-        const target = s.nearbyPoi ?? s.nearbyStop;
+        const target = keyTarget(s);
         if (target) {
           event.preventDefault();
-          s.session.openMenu(target);
+          if ('spot' in target) s.session.visitEvent();
+          else s.session.openMenu(target);
         }
       }
       if (event.code === 'Tab' && s.menu && dialog.current) {
@@ -135,10 +145,10 @@ export function StopMenu() {
     return () => window.removeEventListener('keydown', key);
   }, []);
   if (!snapshot) return null;
-  const { session, nearbyPoi, nearbyStop, speedKmh, sim } = snapshot;
+  const { session, nearbyPoi, nearbyStop, nearbyEvent, speedKmh, sim } = snapshot;
   const { economy, menuPrices } = session;
   const ownsBike = session.tandemRole !== 'passenger' && session.tandemRole !== 'walker';
-  const keyPlace = nearbyPoi ?? nearbyStop;
+  const keyPlace = keyTarget(snapshot);
   const closeGame = (kind: StopGameKind, message?: string) => {
     returning.current = kind;
     setGame(undefined);
@@ -186,7 +196,7 @@ export function StopMenu() {
     <>
       {!menu && (
         <div className="poi-prompts">
-          {speedKmh < 15 &&
+          {speedKmh < VISIT_MAX_KMH &&
             [nearbyPoi, nearbyStop].map(
               (place) =>
                 place &&
@@ -212,6 +222,22 @@ export function StopMenu() {
                   </button>
                 ),
             )}
+          {nearbyEvent && (
+            <button
+              type="button"
+              className="hud-panel poi-button"
+              aria-pressed={snapshot.visitingEvent}
+              aria-keyshortcuts={nearbyEvent === keyPlace ? 'E' : undefined}
+              // Pressed while riding: taking the focus would turn the next Space into a second press.
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={() => session.visitEvent()}
+            >
+              <span className="poi-prompt-text">
+                {t('poi.prompt')} {t(`event.${nearbyEvent.spot.eventId}.place` as MessageKey)}
+              </span>
+              {nearbyEvent === keyPlace && <kbd aria-hidden="true">E</kbd>}
+            </button>
+          )}
           {ownsBike && sim.fuelL === 0 && (
             <button
               className="hud-panel poi-button"

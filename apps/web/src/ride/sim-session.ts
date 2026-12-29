@@ -93,6 +93,7 @@ import {
   type TandemSave,
 } from '@phuot/shared';
 import { rentalPoints } from '@phuot/content';
+import { RoadsideVisits } from './roadside-visit';
 import { SupportRide, type SurroundingsLookup, type TandemBinding } from './tandem-session';
 export type { TandemBinding } from './tandem-session';
 import {
@@ -157,8 +158,9 @@ import {
 } from '@phuot/content';
 import { addItem, hasItem, packTotals, useItem as consumeItem } from '@phuot/shared';
 import type { Inventory, ItemId, FinalizePrepResult } from '@phuot/shared';
-import type { economy, haGiangPois } from '@phuot/content';
+import type { economy, haGiangPois, RoadsideTrip } from '@phuot/content';
 import {
+  VISIT_MAX_KMH,
   buyMeal,
   callRescue,
   fastTravel,
@@ -199,6 +201,8 @@ import type {
   SimEvent,
   ObstacleKind,
   GroupActivity,
+  RoadsideEventSpot,
+  VisitRider,
 } from '@phuot/shared';
 import { useKeepsakeStore } from '../state/keepsake-store';
 import { useCharacterStore } from '../state/character-store';
@@ -486,7 +490,44 @@ export class SimSession {
     this.autopilotOffReason = reason;
   }
 
+  private readonly visits = new RoadsideVisits();
+  private get visitRider(): VisitRider {
+    const { segmentId, distM, dir, speedMps } = this.ride;
+    const role = this.tandemRole;
+    return {
+      segmentId,
+      distM,
+      dir,
+      speedMps,
+      brakeMps2: this.params.brakeDecelMps2,
+      canStop: (role === 'solo' || role === 'driver') && this.state.fuelL > 0,
+    };
+  }
+  // Joining a room or loading a trip changes all three, so the places are asked for every time.
+  private get eventSpots(): readonly RoadsideEventSpot[] {
+    const { seed, seasonId, difficulty } = this;
+    return this.content.roadsideEvents?.({ seed, seasonId, difficultyId: difficulty.id }) ?? [];
+  }
+
+  /** The button of a place beside the road; pressed again on the way there, the ride goes on. */
+  visitEvent() {
+    if (this.paused) return;
+    const here = this.visits.press(this.manualKeys?.pedal ?? false);
+    if (here) this.openVisit(here);
+    // Brakes that still hold after an earlier arrival would keep the bike from setting off.
+    else if (this.visits.target) this.arrivalBrakeHeld = false;
+    this.publish(this.ride);
+  }
+  private openVisit(spot: RoadsideEventSpot) {
+    const event = eventDefs.find(({ id }) => id === spot.eventId);
+    if (!event) return;
+    this.visits.open(spot);
+    this.openCard(event, spot);
+    this.rideSource.speedMps = 0;
+  }
+
   private checkAutopilot() {
+    this.visits.check(this.paused ? undefined : this.visitRider);
     if (this.finished) this.arrivalBrakeHeld = false;
     if (!this.autopilotOn) return;
     if (this.activeCrash || this.activeRescue) this.stopAutopilot('crash');
@@ -629,11 +670,16 @@ export class SimSession {
     this.showPending();
   }
   private showPending() {
-    if (this.paused || !this.pendingEvents.length) return;
-    this.event = this.pendingEvents.shift();
+    if (this.paused) return;
+    const event = this.pendingEvents.shift();
+    if (event) this.openCard(event, this.ride);
+  }
+  private openCard(event: EventDef, place: Pick<NetRideState, 'segmentId' | 'distM'>) {
+    this.event = event;
     // Ô được chốt đúng lúc sự kiện mở; xe đi tiếp không được kéo ô sang chỗ khác.
-    this.miniGameAnchorPlaceId =
-      this.event && MINI_GAME_EVENT_IDS.includes(this.event.id) ? this.roadCellAtRide() : undefined;
+    this.miniGameAnchorPlaceId = MINI_GAME_EVENT_IDS.includes(event.id)
+      ? this.roadCellAt(place)
+      : undefined;
     this.ride.speedMps = 0;
   }
   setForecast(forecast: Forecast | null, status: 'used' | 'fallback') {
@@ -649,8 +695,10 @@ export class SimSession {
     if (this.event?.id !== 'corn-seller') return undefined;
     return this.miniGameAnchorPlaceId;
   }
-  private roadCellAtRide(): string | undefined {
-    const { segmentId, distM } = this.ride;
+  private roadCellAt({
+    segmentId,
+    distM,
+  }: Pick<NetRideState, 'segmentId' | 'distM'>): string | undefined {
     const segment = this.segments.get(segmentId);
     if (!segment) return undefined;
     // Điểm cuối đường thuộc ô cuối, không mở thêm một ô rỗng phía sau.
@@ -944,6 +992,7 @@ export class SimSession {
       this.packRoom(),
     );
     if (!result.ok) return result.reason;
+    this.visits.close(found);
     this.event = undefined;
     this.miniGameAnchorPlaceId = undefined;
     this.inventory = result.inventory;
@@ -1451,6 +1500,8 @@ export class SimSession {
     mealCutscenes?: Readonly<Record<string, string>>;
     network?: RoadNetwork;
     trip?: Trip;
+    /** Where events wait beside the road on a trip; a road without it has none. */
+    roadsideEvents?: (trip: RoadsideTrip) => readonly RoadsideEventSpot[];
   };
   readonly route: Route;
   state: SimState;
@@ -1477,6 +1528,7 @@ export class SimSession {
       mealCutscenes?: Readonly<Record<string, string>>;
       network?: RoadNetwork;
       trip?: Trip;
+      roadsideEvents?: (trip: RoadsideTrip) => readonly RoadsideEventSpot[];
     },
     route: Route,
     storage: {
@@ -1588,6 +1640,7 @@ export class SimSession {
     this.selectedSeasonId = room.seasonId ?? roomSeasonForClock(this.now);
     this.tripSeed = room.seed;
     this.difficulty = this.difficulties[room.difficultyId];
+    this.visits.reset();
     this.event = undefined;
     this.miniGameAnchorPlaceId = undefined;
     this.pendingEvents = [];
@@ -1622,6 +1675,7 @@ export class SimSession {
       this.selectedSeasonId =
         options.seasonId ?? this.debugSeasonId ?? seasonForMonth(this.currentMonth);
     this.arrivalBrakeHeld = false;
+    this.visits.reset();
     this.questLog = createQuestLog();
     this.miniGameClaims = [];
     this.questNotice = null;
@@ -1692,7 +1746,12 @@ export class SimSession {
       },
       inventory: this.inventory,
       eventState: this.eventState,
-      pendingEventIds: [...(this.event ? [this.event] : []), ...this.pendingEvents]
+      ...(this.visits.saved.length ? { usedEventSpotIds: [...this.visits.saved] } : {}),
+      // The card of a place is opened there again; in the save it could be used a second time.
+      pendingEventIds: [
+        ...(this.event && !this.visits.cardOpen ? [this.event] : []),
+        ...this.pendingEvents,
+      ]
         .slice(0, SAVE_MAX_PENDING_EVENTS)
         .map((event) => event.id),
       stats: this.stats,
@@ -1740,6 +1799,7 @@ export class SimSession {
     // Both resume paths restore the same snapshot and derived values without writing a new save.
     this.arrivalBrakeHeld = false;
     const snapshot = structuredClone(save);
+    this.visits.reset(snapshot.usedEventSpotIds);
     this.questNotice = null;
     this.miniGameClaims = snapshot.miniGameClaims ?? [];
     this.questLog = reconcileQuestLog(snapshot.quests ?? createQuestLog(), this.content.quests);
@@ -1878,7 +1938,7 @@ export class SimSession {
   }
 
   openMenu(target: Poi | RouteStop) {
-    if (this.paused || this.ride.speedMps * 3.6 >= 15) return;
+    if (this.paused || this.ride.speedMps * 3.6 >= VISIT_MAX_KMH) return;
     const valid =
       'osmId' in target
         ? nearestPoiOn(
@@ -2078,16 +2138,21 @@ export class SimSession {
       return this.input;
     }
     const wasOn = this.autopilotOn;
+    const wasVisiting = this.visits.target;
     this.checkAutopilot();
     const manualSteer = this.manualKeys?.steer ?? input.steer;
     if (this.manualKeys?.pedal ?? (input.throttle > 0 || input.brake > 0)) {
       this.arrivalBrakeHeld = false;
       this.stopAutopilot('pedal');
     }
-    this.autopilotStep = this.autopilotOn;
-    if (this.autopilotOn) {
-      if (this.wasManualSteer && manualSteer === 0) this.captureLane();
-      this.wasManualSteer = manualSteer !== 0;
+    this.visits.feelGas(input.throttle);
+    const visiting = this.visits.target;
+    this.autopilotStep = this.autopilotOn || visiting !== undefined;
+    if (this.autopilotStep) {
+      if (this.autopilotOn) {
+        if (this.wasManualSteer && manualSteer === 0) this.captureLane();
+        this.wasManualSteer = manualSteer !== 0;
+      }
       const network = this.content.network ?? {
         ...this.route,
         segments: [this.route],
@@ -2109,14 +2174,18 @@ export class SimSession {
         roadHalfWidthM: RIDE_ROAD_HALF_WIDTH_M,
         gradeAt: (road, distM) => routeFrameAt(road.points, distM).grade,
         curvatureAt: (road, distM) => routeFrameAt(road.points, distM).curvaturePerM,
-        stops: this.currentStops,
-        skipStopIds: this.skipStopIds,
+        stops: visiting ? [visiting] : this.currentStops,
+        skipStopIds: visiting ? new Set() : this.skipStopIds,
         laneOffsetM: this.laneOffsetM,
         ...this.surroundings?.(pose),
       });
       this.waitingFor = command.waitingFor?.cause ?? '';
-      input = { ...command.input, steer: manualSteer !== 0 ? input.steer : command.input.steer };
-      if (command.arrived !== null) {
+      input = {
+        ...(visiting ? this.visits.ride(command, input) : command.input),
+        steer: manualSteer !== 0 || !this.autopilotOn ? input.steer : command.input.steer,
+      };
+      // At a place the card opens after this step; the autopilot has no arrival of its own there.
+      if (command.arrived !== null && this.autopilotOn && !this.visits.arrival) {
         this.arrivalBrakeHeld = true;
         if (command.arrived.kind === 'stop') {
           this.skipStopIds.add(command.arrived.stopId);
@@ -2145,7 +2214,7 @@ export class SimSession {
       input = { ...input, throttle: 0, brake: 1 };
       this.autopilotStep = true;
     }
-    if (wasOn !== this.autopilotOn) this.publish(this.ride);
+    if (wasOn !== this.autopilotOn || wasVisiting !== this.visits.target) this.publish(this.ride);
     this.input.throttle = input.throttle;
     this.input.brake = input.brake;
     this.input.steer = shakeSteer(input.steer, this.limits.steerShake, this.elapsedS);
@@ -2284,6 +2353,9 @@ export class SimSession {
       this.saveNow();
     }
     const wasAutopilotOn = this.autopilotOn;
+    const { arrival } = this.visits;
+    // A breakdown in this very step has its card first; the button is still there afterwards.
+    if (arrival && !this.paused) this.openVisit(arrival);
     this.checkAutopilot();
     if (
       wasAutopilotOn !== this.autopilotOn ||
@@ -2368,6 +2440,8 @@ export class SimSession {
           this.route.id,
         ),
         nearbyStop: stopAt(this.currentStops, ride.distM),
+        nearbyEvent: this.visits.look(this.paused ? [] : this.eventSpots, this.visitRider),
+        visitingEvent: this.visits.target !== undefined,
         menu: this.menu,
         sim: this.state,
         difficultyId: this.difficulty.id,
