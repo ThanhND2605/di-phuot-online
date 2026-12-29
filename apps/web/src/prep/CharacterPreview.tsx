@@ -72,15 +72,36 @@ function Light() {
   );
 }
 
-export function CharacterPreview({ look, mounted = true, keepsakes }: PreviewProps) {
+/** Phóng theo khung mà xe quay ngang vẫn không chạm mép, và bánh xe luôn đứng sát cạnh dưới. */
+function FitFrame() {
+  useFrame(({ camera, size }) => {
+    const zoom = Math.min(size.width / 3.1, size.height / 3.3);
+    if (camera.zoom === zoom) return;
+    camera.zoom = zoom;
+    camera.position.y = size.height / zoom / 2 - 1.4;
+    camera.updateProjectionMatrix();
+  });
+  return null;
+}
+
+export function CharacterPreview({
+  look,
+  mounted = true,
+  keepsakes,
+  fill = false,
+}: PreviewProps & {
+  /** Đầy khung cha và phóng theo khung, thay cho khung cao 300 px. */
+  fill?: boolean;
+}) {
   return (
-    <div style={{ width: '100%', height: 300 }}>
+    <div style={{ width: '100%', height: fill ? '100%' : 300 }}>
       <Canvas
         orthographic
         camera={{ position: [0, 0, 12], zoom: 85 }}
         gl={{ toneMapping: NoToneMapping }}
       >
         <Light />
+        {fill && <FitFrame />}
         <Figure look={look} mounted={mounted} keepsakes={keepsakes} spin />
       </Canvas>
     </div>

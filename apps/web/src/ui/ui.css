@@ -464,8 +464,179 @@
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='44' height='18'%3E%3Cpath d='M0 0h44v18H0z' fill='%23D8447A'/%3E%3Cpath d='M22 1l12 8-12 8-12-8z' fill='%23FFC53D'/%3E%3Cpath d='M22 5l6 4-6 4-6-4z' fill='%231F2B5B'/%3E%3Cpath d='M0 2l8 7-8 7zM44 2l-8 7 8 7z' fill='%23FFF6E3'/%3E%3Cpath d='M0 5.5l4 3.5-4 3.5zM44 5.5l-4 3.5 4 3.5z' fill='%232F9C8A'/%3E%3C/svg%3E")
     repeat-x;
 }
+/* Thẻ để chọn, trên nền chàm: chưa chọn thì chàm nhạt, đang chọn thì thành giấy kem có dấu tích. */
+.ui-choice {
+  --ui-ring: 0 0 transparent;
+  --ui-text: var(--ui-cream);
+  --ui-text-muted: var(--ui-muted-on-indigo);
+  --ui-accent: var(--ui-saffron);
+  --ui-line: var(--ui-indigo-off);
+  --ui-shade: var(--ui-indigo-shade);
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 48px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: var(--ui-radius-button);
+  background: var(--ui-indigo-light);
+  box-shadow:
+    var(--ui-ring),
+    0 4px 0 var(--ui-shade);
+  color: var(--ui-text);
+  font: 700 15px/1.35 var(--ui-font-body);
+  text-align: left;
+  overflow-wrap: break-word;
+  cursor: pointer;
+  transition:
+    transform 0.14s ease,
+    background 0.14s ease;
+}
+.ui-choice:is([aria-pressed='true'], :has(> input:checked)) {
+  --ui-text: var(--ui-indigo);
+  --ui-text-muted: var(--ui-muted-on-cream);
+  --ui-accent: var(--ui-pink);
+  --ui-line: var(--ui-cream-shade);
+  --ui-shade: var(--ui-cream-shade);
+  background: var(--ui-cream);
+}
+.ui-choice:not(:disabled, :has(> input:disabled)):hover {
+  transform: translateY(-2px);
+}
+.ui-choice:not(:disabled, :has(> input:disabled)):active {
+  transform: translateY(3px);
+  box-shadow:
+    var(--ui-ring),
+    0 1px 0 var(--ui-shade);
+}
+/* Thẻ bị khoá chỉ còn khung và chữ phụ; thẻ bị khoá mà đang chọn vẫn là giấy kem. */
+.ui-choice:is(:disabled, :has(> input:disabled)) {
+  cursor: default;
+}
+.ui-choice:is(:disabled, :has(> input:disabled)):not([aria-pressed='true'], :has(> input:checked)) {
+  --ui-text: var(--ui-muted-on-indigo);
+  --ui-accent: currentcolor;
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--ui-line);
+}
+.ui-choice > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: inherit;
+  appearance: none;
+  background: transparent;
+  cursor: inherit;
+}
+.ui-choice:focus-visible,
+.ui-choice > input:focus-visible {
+  --ui-ring: 0 0 0 8px var(--ui-indigo);
+  outline: 3px solid var(--ui-cream);
+  outline-offset: 3px;
+}
+.ui-choice > input:focus-visible {
+  box-shadow: var(--ui-ring);
+}
+.ui-choice-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 18px 8px 12px;
+}
+.ui-tick {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  flex: none;
+  box-sizing: border-box;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--ui-text-muted);
+  border-radius: 50%;
+}
+.ui-tick-square {
+  border-radius: 8px;
+}
+.ui-choice-chip > .ui-tick {
+  position: static;
+  order: -1;
+}
+.ui-tick > .ui-icon {
+  visibility: hidden;
+}
+.ui-choice:is([aria-pressed='true'], :has(> input:checked)) > .ui-tick {
+  border-color: var(--ui-indigo);
+  background: var(--ui-indigo);
+  color: var(--ui-cream);
+}
+.ui-choice:is([aria-pressed='true'], :has(> input:checked)) > .ui-tick > .ui-icon {
+  visibility: visible;
+}
+
+/* Ô màu tròn của bản vẽ lời mời: vòng kem cách ô một khe chàm. */
+.ui-swatch {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--ui-indigo);
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+.ui-swatch:hover {
+  transform: translateY(-2px);
+}
+.ui-swatch:active {
+  transform: scale(0.94);
+}
+.ui-swatch[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 3px var(--ui-indigo),
+    0 0 0 6px var(--ui-cream);
+}
+.ui-swatch:focus-visible {
+  outline: 3px solid var(--ui-saffron);
+  outline-offset: 7px;
+  box-shadow:
+    0 0 0 3px var(--ui-indigo),
+    0 0 0 6px var(--ui-cream),
+    0 0 0 10px var(--ui-indigo);
+}
+
+.ui-meter {
+  display: block;
+  width: 100%;
+  height: 10px;
+  border: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--ui-line);
+}
+.ui-meter::-webkit-progress-bar {
+  background: var(--ui-line);
+}
+.ui-meter::-webkit-progress-value {
+  border-radius: 5px;
+  background: var(--ui-teal);
+}
+.ui-meter::-moz-progress-bar {
+  border-radius: 5px;
+  background: var(--ui-teal);
+}
 @media (prefers-reduced-motion: reduce) {
-  .ui-button {
+  .ui-button,
+  .ui-choice,
+  .ui-swatch {
     transition: none;
   }
 }
