@@ -26,6 +26,7 @@ import type {
   HailPerson,
   HerdSpawn,
   LifeKind,
+  PlacedScene,
   ReactionState,
   RoadNetwork,
   RoadsideLife,
@@ -119,6 +120,7 @@ export class LifeLayer {
   private readonly batches = new Map<LifeKind, LifeBatch>();
   private readonly crowd: LifeCrowd;
   private readonly sites: HaGiangSites;
+  private scenes: readonly PlacedScene[];
   private readonly network: RoadNetwork;
   private life: RoadsideLife;
   private seed: number;
@@ -165,11 +167,17 @@ export class LifeLayer {
   greeting = '';
   herdPhase: CrossingState['phase'] | 'none' = 'none';
 
-  constructor(network: RoadNetwork, seed: number, sites: HaGiangSites) {
+  constructor(
+    network: RoadNetwork,
+    seed: number,
+    sites: HaGiangSites,
+    scenes: readonly PlacedScene[] = [],
+  ) {
     this.sites = sites;
+    this.scenes = scenes;
     this.network = network;
     this.seed = seed;
-    this.life = createRoadsideLife(haGiangLifeInput(seed, sites));
+    this.life = createRoadsideLife(haGiangLifeInput(seed, sites, scenes));
     this.reactions = createReactions(seed);
     this.crowd = new LifeCrowd(network, haGiangLifeRules, haGiangSoundZones, this.life);
     this.transform.rotation.order = 'YXZ';
@@ -185,11 +193,12 @@ export class LifeLayer {
     }
   }
 
-  /** Continuing a saved trip changes the seed after the world was built. */
-  setSeed(seed: number) {
-    if (seed === this.seed) return;
+  /** Continuing a saved trip changes the seed, and what waits beside the road, afterwards. */
+  setSeed(seed: number, scenes: readonly PlacedScene[] = this.scenes) {
+    if (seed === this.seed && scenes === this.scenes) return;
     this.seed = seed;
-    this.life = createRoadsideLife(haGiangLifeInput(seed, this.sites));
+    this.scenes = scenes;
+    this.life = createRoadsideLife(haGiangLifeInput(seed, this.sites, scenes));
     this.crowd.reset(this.life);
     this.reactions = createReactions(seed);
     this.actors = new WeakMap();

@@ -14,6 +14,7 @@ import type {
   TerrainTile,
   SeasonParams,
   PlacementInput,
+  PlacedScene,
 } from '@phuot/shared';
 import {
   Camera,
@@ -49,6 +50,18 @@ const SHADOW_CASTER_KEEP_DISTANCE_M = 90;
 const SHADOW_REACH_M = 220;
 /** From here on a tree is under thirty pixels high. */
 const FAR_M = 280;
+/** Furthest a piece reaches from its middle at scale 1, crown and eaves included. */
+const REACH_M: Record<SceneryModel, number> = {
+  karst: 1,
+  spire: 1.2,
+  terrace: 14,
+  corn: 4.5,
+  house: 5.3,
+  tree: 3.3,
+  shrub: 1.2,
+};
+/** Furthest somebody or something stands from the middle of a roadside scene. */
+const SCENE_REACH_M = 20;
 
 type RoadSource = { points: Route['points']; cells: Map<string, number[]> };
 
@@ -120,6 +133,7 @@ export class SceneryLayer {
   readonly detail = new SceneryDetail();
   private roadSources: RoadSource[];
   private seed: number;
+  private scenes: readonly PlacedScene[] = [];
   private season: SeasonParams | undefined;
   private exclusions: readonly { x: number; z: number; radiusM: number }[];
   constructor(
@@ -180,6 +194,22 @@ export class SceneryLayer {
       road: this.roadForTile(tile, this.roadSources[0]!),
       roads: this.roadSources.slice(1).map((source) => this.roadForTile(tile, source)),
     };
+  }
+
+  /** No tree or field reaches into the stalls beside the road; the same array changes nothing. */
+  leaveRoomFor(scenes: readonly PlacedScene[]): void {
+    if (scenes === this.scenes) return;
+    this.dispose();
+    this.scenes = scenes;
+  }
+
+  private isTaken({ model, x, z, sx, sz }: SceneryPiece): boolean {
+    const reachM = REACH_M[model] * Math.max(sx, sz);
+    return this.scenes.some(
+      (scene) =>
+        Math.hypot(scene.x - x, scene.y - z) < SCENE_REACH_M + reachM &&
+        scene.clear.some((area) => Math.hypot(area.x - x, area.y - z) < area.radiusM + reachM),
+    );
   }
 
   setSeed(seed: number) {
@@ -278,7 +308,11 @@ export class SceneryLayer {
             ...(roads.length ? { roads } : {}),
             seed: this.seed,
             exclusions: this.exclusions,
-          }).flatMap((spawn) => expandScenerySpawn(spawn).map((piece) => ({ spawn, piece })));
+          }).flatMap((spawn) =>
+            expandScenerySpawn(spawn)
+              .filter((piece) => !this.isTaken(piece))
+              .map((piece) => ({ spawn, piece })),
+          );
           block.unfinished.set(key, spawns);
           this.pending = { block, key, spawns };
           break outer;

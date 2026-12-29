@@ -194,6 +194,23 @@ export {
 } from './events/roadside.ts';
 export type { RoadsideEventInput, RoadsideEventSpot } from './events/roadside.ts';
 export {
+  SCENE_PERSON_RADIUS_M,
+  SCENE_ROAD_GAP_M,
+  SCENE_THINGS,
+  createScenePlacer,
+  parseRoadsideScenes,
+} from './events/roadside-scene.ts';
+export type {
+  PlacedScene,
+  RoadsideScene,
+  RoadsideSceneInput,
+  ScenePerson,
+  ScenePlace,
+  SceneSmoke,
+  SceneThing,
+  SceneThingKind,
+} from './events/roadside-scene.ts';
+export {
   SCENERY_CELL_M,
   ROAD_CLEAR_M,
   MAX_SPAWNS_PER_TILE,

@@ -10,6 +10,7 @@ import { haGiangRoadside, seasonById } from '@phuot/content';
 import { FlowerLayer } from './FlowerLayer';
 import { LifeLayer } from './LifeLayer';
 import { QuestPeopleLayer } from './QuestPeopleLayer';
+import { RoadsideSceneLayer } from './RoadsideSceneLayer';
 import { RoadsideLayer } from './RoadsideLayer';
 import { TrafficLayer } from './TrafficLayer';
 import type { ActiveVehicle } from './TrafficLayer';
@@ -128,6 +129,7 @@ type Stats = WorldStats & {
   lifeDodging: number;
   lifeGreeting: string;
   questPeople: number;
+  scenePeople: number;
   herdPhase: string;
   traffic: number;
   trafficKinds: string;
@@ -890,6 +892,7 @@ class WorldRuntime {
   readonly roadside: RoadsideLayer;
   readonly life: LifeLayer | undefined;
   readonly questPeople: QuestPeopleLayer | undefined;
+  readonly scenes: RoadsideSceneLayer | undefined;
   readonly traffic: TrafficLayer | undefined;
   readonly water: WaterLayer;
   readonly guardRails: GuardRailLayer;
@@ -1036,7 +1039,10 @@ class WorldRuntime {
     this.roadside = new RoadsideLayer(this.network, haGiangRoadside(sites));
     scene.add(this.roadside.group);
     if (this.ride) {
-      this.life = new LifeLayer(this.network, Number.isSafeInteger(seed) ? seed : 1, sites);
+      this.scenes = new RoadsideSceneLayer(sites);
+      scene.add(this.scenes.group);
+      const lifeSeed = Number.isSafeInteger(seed) ? seed : 1;
+      this.life = new LifeLayer(this.network, lifeSeed, sites, this.scenes.follow(this.ride.sim));
       scene.add(this.life.group);
       this.questPeople = new QuestPeopleLayer(sites);
       scene.add(this.questPeople.group);
@@ -1117,7 +1123,7 @@ class WorldRuntime {
   private updateLife(dtS: number, camera: Camera) {
     const { life, traffic, ride } = this;
     if (!life || !traffic || !ride) return;
-    life.setSeed(ride.sim.seed);
+    life.setSeed(ride.sim.seed, this.scenes?.scenes);
     life.update({
       ...this.around(ride, dtS),
       riddenFrom: ride.riddenFrom,
@@ -1126,11 +1132,13 @@ class WorldRuntime {
       terrain: this.terrain,
     });
     traffic.show(camera);
-    this.questPeople?.update({
+    const around = {
       ...this.around(ride, dtS),
       riddenFrom: ride.riddenFrom,
       terrain: this.terrain,
-    });
+    };
+    this.questPeople?.update(around);
+    this.scenes?.update(around);
   }
 
   recordRender(): void {
@@ -1292,6 +1300,11 @@ class WorldRuntime {
     } else this.clearRemoteRiders();
     // Continuing a saved trip changes sim.seed after the world was constructed.
     if (this.ride) this.scenery.setSeed(this.ride.sim.seed);
+    if (this.ride && this.scenes) {
+      const waiting = this.scenes.follow(this.ride.sim);
+      this.scenery.leaveRoomFor(waiting);
+      this.roadside.leaveRoomFor(waiting);
+    }
     const season = seasonById(this.ride?.sim.seasonId ?? 'hoa-dao');
     this.scenery.setSeason(season);
     this.terrain.setSeason(season);
@@ -1356,6 +1369,7 @@ class WorldRuntime {
         lifeDodging: life?.dodging ?? 0,
         lifeGreeting: life?.greeting ?? '',
         questPeople: this.questPeople?.count ?? 0,
+        scenePeople: this.scenes?.count ?? 0,
         herdPhase: life?.herdPhase ?? 'none',
         traffic: traffic?.count ?? 0,
         trafficKinds: traffic?.kinds ?? '',
@@ -1408,6 +1422,8 @@ class WorldRuntime {
     this.roadside.dispose();
     if (this.questPeople) scene.remove(this.questPeople.group);
     this.questPeople?.dispose();
+    if (this.scenes) scene.remove(this.scenes.group);
+    this.scenes?.dispose();
     if (this.life) scene.remove(this.life.group);
     this.life?.dispose();
     if (this.traffic) scene.remove(this.traffic.group);
@@ -1649,6 +1665,7 @@ export function World({ passport }: { passport?: PassportSink }) {
     lifeDodging: 0,
     lifeGreeting: '',
     questPeople: 0,
+    scenePeople: 0,
     herdPhase: 'none',
     traffic: 0,
     trafficKinds: '',
@@ -1726,6 +1743,7 @@ export function World({ passport }: { passport?: PassportSink }) {
       data-life-dodging={stats.lifeDodging}
       data-life-greeting={stats.lifeGreeting}
       data-quest-people={stats.questPeople}
+      data-scene-people={stats.scenePeople}
       data-herd-phase={stats.herdPhase}
       data-traffic={stats.traffic}
       data-traffic-kinds={stats.trafficKinds}

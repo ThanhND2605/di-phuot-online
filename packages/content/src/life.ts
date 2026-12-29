@@ -12,7 +12,7 @@ import {
   sampleRouteAt,
   zoneWeights,
 } from '@phuot/shared';
-import type { Obstacle, PoiBuildingPlacement, RoadsideLifeInput } from '@phuot/shared';
+import type { Obstacle, PlacedScene, PoiBuildingPlacement, RoadsideLifeInput } from '@phuot/shared';
 import { haGiangGuardRails } from './guardrails.ts';
 import { branchLandmarks, landmarks } from './landmarks.ts';
 import type { LandmarkDef } from './landmarks.ts';
@@ -292,6 +292,8 @@ const circle = ({ x, y, radiusM }: Circle): Obstacle => ({
 export function haGiangLifeInput(
   seed: number,
   sites: HaGiangSites = defaultSites(),
+  /** What waits beside the road on this trip; nobody strolls through a stall. */
+  scenes: readonly PlacedScene[] = [],
 ): RoadsideLifeInput {
   const signs = [...sites.buildings.map((building) => building.sign), ...sites.signs];
   return {
@@ -305,6 +307,7 @@ export function haGiangLifeInput(
       ...[...landmarkCircles, ...arrivalCircles, ...sites.landmarks].map(circle),
       ...haGiangQuestSpots(sites).map(({ x, y }) => circle({ x, y, radiusM: STANDING.radiusM })),
       ...haGiangRoadside(sites).stones.map(({ x, y }) => circle({ x, y, radiusM: STONE_RADIUS_M })),
+      ...scenes.flatMap(({ clear }) => clear.map(circle)),
     ],
     stalls: sites.buildings
       .filter((building) => building.kind === 'food')
