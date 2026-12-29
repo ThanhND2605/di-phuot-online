@@ -54,6 +54,27 @@ function outside(at: ReturnType<typeof pieces>[number], p: Vec2): number {
     Math.max(0, Math.abs(dx * sin + dy * cos) - at.road),
   );
 }
+const CELL_M = 64;
+const cellOf = (x: number, y: number) => `${Math.floor(x / CELL_M)}/${Math.floor(y / CELL_M)}`;
+/** Every metre of every road, by the square it lies in: going over all roads per scene took 40 s on CI. */
+const asphalt = new Map<string, Vec2[]>();
+for (const { points } of haGiangNetwork.segments)
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1]!, points[i]!];
+    const steps = Math.max(1, Math.ceil(b.distM - a.distM));
+    for (let k = 0; k <= steps; k++) {
+      const p = { x: a.x + ((b.x - a.x) * k) / steps, y: a.y + ((b.y - a.y) * k) / steps };
+      const cell = cellOf(p.x, p.y);
+      const there = asphalt.get(cell);
+      if (there) there.push(p);
+      else asphalt.set(cell, [p]);
+    }
+  }
+/** All road within one square of a place, so at least 64 m around it. */
+const roadAround = ({ x, y }: Vec2) =>
+  [-CELL_M, 0, CELL_M].flatMap((dx) =>
+    [-CELL_M, 0, CELL_M].flatMap((dy) => asphalt.get(cellOf(x + dx, y + dy)) ?? []),
+  );
 const pointsOf = (segmentId: string) =>
   haGiangNetwork.segments.find(({ id }) => id === segmentId)!.points;
 
@@ -101,19 +122,13 @@ describe('scenes beside the real roads', () => {
   it('keeps the way of the bike free on every road and stays at its place', () => {
     for (const scene of scenes.values()) {
       expect(Math.abs(scene.distM - scene.spot.distM), scene.spot.id).toBeLessThanOrEqual(12);
-      const parts = pieces(scene);
-      for (const { points } of haGiangNetwork.segments)
-        for (let i = 1; i < points.length; i++) {
-          const [a, b] = [points[i - 1]!, points[i]!];
-          if (Math.hypot(a.x - scene.x, a.y - scene.y) > 60 + b.distM - a.distM) continue;
-          const steps = Math.ceil(b.distM - a.distM);
-          for (let k = 0; k <= steps; k++) {
-            const p = { x: a.x + ((b.x - a.x) * k) / steps, y: a.y + ((b.y - a.y) * k) / steps };
-            for (const at of parts)
-              if (outside(at, p) < SCENE_ROAD_GAP_M - 1e-6)
-                expect.fail(`${scene.spot.eventId} at ${scene.spot.id} reaches the road`);
-          }
-        }
+      const near = roadAround(scene);
+      // Its own road at least, or the check below would look at nothing.
+      expect(near.length, scene.spot.id).toBeGreaterThan(60);
+      for (const at of pieces(scene))
+        for (const p of near)
+          if (outside(at, p) < SCENE_ROAD_GAP_M - 1e-6)
+            expect.fail(`${scene.spot.eventId} at ${scene.spot.id} reaches the road`);
     }
   });
 
