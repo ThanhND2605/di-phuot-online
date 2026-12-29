@@ -35,6 +35,11 @@
   --ui-red: #d8402f;
   --ui-red-text: #cc3a2a;
 
+  /* Mực con dấu, thêm vào các màu trên. Xanh như bản vẽ; đất sẫm hơn bản vẽ một chút để đạt 4,5. */
+  --ui-ink-blue: #2c5aa0;
+  --ui-ink-clay: #b84b25;
+  --ui-ink-moss: #56702a;
+
   /* Font chưa tải xong thì Nunito hoặc font của máy thay vào, chữ vẫn đủ dấu. */
   --ui-font-display: 'Baloo 2', 'Nunito', sans-serif;
   --ui-font-body: 'Nunito', 'Segoe UI', sans-serif;

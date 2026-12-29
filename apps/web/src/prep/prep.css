@@ -1,0 +1,1181 @@
+/*
+ * Màn chuẩn bị và phần chọn nhân vật: nửa trên là cảnh của màn mở đầu (đúng mùa và giờ vừa chọn),
+ * dải thổ cẩm, rồi tới nền chàm để làm việc. Màn hình ngang thì cảnh đứng bên trái, chàm bên phải.
+ * Chỉ .prep-scroll và .character-options được cuộn.
+ */
+.prep-sheet {
+  --prep-width: clamp(292px, 27vw, 480px);
+  --prep-edge: 18px;
+  --prep-pad: 32px;
+  --prep-margin: 24px;
+  --prep-content: 1020px;
+  --prep-sky: 210px;
+  --prep-shade: 50%;
+  /* Máy nằm ngang có tai thỏ bên trái: cảnh rộng thêm đúng phần bị che, chữ và nút không bị bóp. */
+  --prep-inset: env(safe-area-inset-left, 0px);
+  --prep-side: calc(var(--prep-inset) + var(--prep-width));
+  --prep-half: calc((var(--prep-width) - var(--prep-edge)) / 2);
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  display: grid;
+  grid-template:
+    repeat(6, auto) minmax(0, 1fr) / calc(var(--prep-inset) + var(--prep-half))
+    calc(var(--prep-half) + var(--prep-edge)) minmax(0, 1fr);
+  /* clip chứ không hidden: khung cha không được cuộn, kể cả khi đổi từ phòng chờ đang cuộn dở. */
+  overflow: clip;
+  pointer-events: auto;
+  font-family: var(--ui-font-body);
+  font-variant-numeric: tabular-nums;
+}
+.prep-sheet .title-season-icon {
+  width: 36px;
+  height: 36px;
+}
+
+/* Cảnh và dải thổ cẩm chạy dọc mép cảnh. */
+.prep-sheet .prep-scene {
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto 0 0;
+  width: calc(var(--prep-side) - var(--prep-edge));
+  overflow: hidden;
+}
+/* Trời đổi từ gần đen tới xanh nhạt theo giờ: phủ chàm lên đỉnh trời thì chữ kem giờ nào cũng đọc được. */
+.prep-sheet .prep-scene::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    rgb(31 43 91 / var(--prep-shade)) var(--prep-sky),
+    transparent calc(var(--prep-sky) + 150px)
+  );
+  content: '';
+}
+.prep-sheet .prep-edge {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: var(--prep-side);
+  width: 100dvh;
+  transform: rotate(90deg);
+  transform-origin: 0 0;
+}
+.prep-sheet .prep-edge .ui-brocade {
+  height: var(--prep-edge);
+  background-size: auto var(--prep-edge);
+}
+
+.prep-sheet .prep-locale {
+  z-index: 2;
+  grid-area: 1 / 1 / 2 / 3;
+  display: flex;
+  align-self: start;
+  justify-self: start;
+  margin: max(20px, env(safe-area-inset-top)) 0 0 calc(var(--prep-inset) + var(--prep-margin));
+  border-radius: 14px;
+  background: rgb(31 43 91 / 88%);
+}
+.prep-sheet .prep-locale button {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ui-cream);
+  font: 800 14px/1 var(--ui-font-body);
+  cursor: pointer;
+}
+.prep-sheet .prep-locale button[aria-pressed='true'] {
+  background: var(--ui-cream);
+  color: var(--ui-indigo);
+}
+.prep-sheet .prep-head {
+  grid-area: 2 / 1 / 3 / 3;
+  padding: 18px calc(var(--prep-edge) + 14px) 16px calc(var(--prep-inset) + var(--prep-margin));
+  text-shadow:
+    0 0 10px rgb(31 43 91 / 55%),
+    0 0 26px rgb(31 43 91 / 50%);
+}
+.prep-sheet .prep-head h2 {
+  font: 800 35px/1.12 var(--ui-font-display);
+  text-wrap: balance;
+}
+.prep-sheet .prep-head p {
+  margin-top: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.prep-sheet .group-banner {
+  grid-area: 3 / 1 / 4 / 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 calc(var(--prep-edge) + var(--prep-margin)) 12px
+    calc(var(--prep-inset) + var(--prep-margin));
+  padding: 10px 12px 12px;
+  border-radius: 14px;
+  background: rgb(31 43 91 / 88%);
+  font-size: 15px;
+}
+.prep-sheet .group-banner button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 2px solid currentcolor;
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
+  font: 800 15px/1.2 var(--ui-font-body);
+  cursor: pointer;
+}
+.prep-sheet .group-banner button:hover {
+  background: var(--ui-indigo-light);
+}
+.prep-sheet .group-banner button:disabled {
+  border-color: var(--ui-indigo-off);
+  color: var(--ui-muted-on-indigo);
+}
+
+/* Bốn việc phụ: hai cột ô vuông trên cảnh, một hàng ở đáy khi cầm dọc. */
+.prep-sheet .prep-group-entry,
+.prep-sheet .prep-tools {
+  display: contents;
+}
+.prep-sheet .prep-tool {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 74px;
+  margin: 0 5px 10px calc(var(--prep-inset) + var(--prep-margin));
+  padding: 8px 6px;
+  font-size: 14px;
+  text-wrap: balance;
+}
+/* Trời khuya gần bằng màu nút nên nút cần một viền mảnh mới ra hình. */
+.prep-sheet .prep-tool:not(:focus-visible) {
+  --ui-ring: inset 0 0 0 1.5px rgb(201 210 240 / 20%);
+}
+.prep-sheet .prep-tools > :nth-child(odd) {
+  margin-left: 5px;
+  margin-right: calc(var(--prep-edge) + var(--prep-margin));
+}
+.prep-sheet .prep-group-entry small {
+  grid-area: 6 / 1 / 7 / 3;
+  margin: 0 calc(var(--prep-edge) + var(--prep-margin)) 0
+    calc(var(--prep-inset) + var(--prep-margin));
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgb(31 43 91 / 88%);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.prep-sheet .prep-group-entry .prep-tool,
+.prep-sheet .prep-tools > :first-child {
+  grid-row: 4;
+}
+.prep-sheet .prep-tools > :nth-child(n + 2) {
+  grid-row: 5;
+}
+.prep-sheet .prep-group-entry .prep-tool,
+.prep-sheet .prep-tools > :nth-child(2) {
+  grid-column: 1;
+}
+.prep-sheet .prep-tools > :nth-child(odd) {
+  grid-column: 2;
+}
+/* Đã vào đoàn thì không còn nút Đi nhóm: nút đầu trải hết hàng thay vì để một ô trống. */
+.prep-sheet:where(:not(:has(.prep-group-entry))) .prep-tools > :first-child {
+  flex-direction: row;
+  gap: 10px;
+  grid-column: 1 / 3;
+  min-height: 52px;
+  margin-left: calc(var(--prep-inset) + var(--prep-margin));
+}
+
+/* Phần làm việc. */
+.prep-sheet .prep-scroll {
+  grid-area: 1 / 3 / -1 / 4;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Đi bằng phím Tab thì món đang chọn phải dừng giữa thanh bước và hàng nút ghim. */
+  scroll-padding-block: 92px 100px;
+  scrollbar-color: var(--ui-indigo-off) transparent;
+}
+.prep-sheet .prep-scroll > * {
+  --prep-gutter: max(var(--prep-pad), (100% - var(--prep-content)) / 2);
+  flex: none;
+  padding-inline: var(--prep-gutter) max(var(--prep-gutter), env(safe-area-inset-right));
+}
+.prep-sheet .prep-steps {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding-block: 12px 10px;
+  background: var(--ui-indigo);
+}
+/* Vạch tim đường nối bốn cột cây số, cũng là ranh giới với phần đang cuộn bên dưới. */
+.prep-sheet .prep-steps::after {
+  position: absolute;
+  right: var(--prep-gutter);
+  bottom: 0;
+  left: var(--prep-gutter);
+  height: 3px;
+  background: repeating-linear-gradient(90deg, var(--ui-indigo-off) 0 18px, transparent 18px 32px);
+  content: '';
+}
+.prep-sheet .prep-steps button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: min-content;
+  min-height: 52px;
+  padding: 5px 16px 5px 10px;
+  border: 0;
+  border-radius: var(--ui-radius-button);
+  background: transparent;
+  color: var(--ui-cream);
+  font: 800 15px/1.2 var(--ui-font-body);
+  text-align: left;
+  text-wrap: balance;
+  cursor: pointer;
+}
+.prep-sheet .prep-steps button:hover:not(:disabled, [aria-current]) {
+  background: var(--ui-indigo-light);
+}
+.prep-sheet .prep-steps button:disabled {
+  color: var(--ui-muted-on-indigo);
+  cursor: default;
+}
+.prep-sheet .prep-steps [aria-current],
+.prep-sheet .prep-steps [aria-current]:disabled {
+  background: var(--ui-cream);
+  color: var(--ui-indigo);
+}
+.prep-sheet .prep-stone {
+  display: grid;
+  flex: none;
+  box-sizing: border-box;
+  place-items: center;
+  width: 28px;
+  height: 40px;
+  padding-top: 11px;
+  border-radius: 14px 14px 3px 3px;
+  background: linear-gradient(var(--ui-red) 12px, var(--ui-cream) 12px);
+  color: var(--ui-indigo);
+  font: 800 17px/1 var(--ui-font-display);
+}
+.prep-sheet .prep-steps [aria-current] .prep-stone {
+  background: linear-gradient(var(--ui-red) 12px, var(--ui-cream-deep) 12px);
+}
+.prep-sheet .prep-steps button:disabled:not([aria-current]) .prep-stone {
+  background: linear-gradient(var(--ui-indigo-off) 12px, var(--ui-indigo-light) 12px);
+  color: var(--ui-muted-on-indigo);
+}
+
+.prep-sheet .prep-step {
+  flex: 1 0 auto;
+  padding-block: 18px 24px;
+}
+.prep-sheet .prep-step h3 {
+  margin-bottom: 14px;
+  font: 800 27px/1.2 var(--ui-font-display);
+  /* Tiêu đề chỉ nhận tiêu điểm để trình đọc màn hình đọc bước mới, không bấm được. */
+  outline: none;
+}
+.prep-sheet .prep-grid,
+.prep-sheet .prep-seasons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.prep-sheet .prep-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+}
+.prep-sheet .prep-pick strong {
+  margin-top: 6px;
+  font: 800 21px/1.2 var(--ui-font-display);
+}
+.prep-sheet .prep-pick > span:not(.ui-tick) {
+  flex: 1;
+  color: var(--ui-text-muted);
+}
+/* Giá tiền xuống dòng thì đi cả cụm, không để rơi lại chữ VND. */
+.prep-sheet .prep-pick b > span {
+  white-space: nowrap;
+}
+.prep-sheet .prep-pick b {
+  margin-top: 6px;
+  font: 800 19px/1.2 var(--ui-font-display);
+}
+
+.prep-sheet .season-picker {
+  min-width: 0;
+  margin: 22px 0 0;
+  padding: 0;
+  border: 0;
+}
+.prep-sheet .season-picker legend,
+.prep-sheet .character-options legend,
+.prep-sheet .prep-legend {
+  margin-bottom: 10px;
+  padding: 0;
+  font: 800 19px/1.25 var(--ui-font-display);
+}
+.prep-sheet .prep-seasons {
+  gap: 12px 14px;
+}
+.prep-sheet .prep-seasons > .season-option,
+.prep-sheet .prep-room-season {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 12px 14px;
+}
+.prep-sheet .prep-season-name {
+  padding-right: 32px;
+  line-height: 1.25;
+}
+.prep-sheet .prep-season-name strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+}
+.prep-sheet .prep-season-name small {
+  color: var(--ui-text-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+.prep-sheet .prep-season-about {
+  grid-column: 1 / -1;
+  color: var(--ui-text-muted);
+  font-size: 14px;
+}
+/* Lời báo, chỉ để đọc nên không có bóng đặc như thẻ bấm được. */
+.prep-sheet .prep-note {
+  --ui-text: var(--ui-cream);
+  --ui-text-muted: var(--ui-muted-on-indigo);
+  --ui-accent: var(--ui-saffron);
+  border-radius: var(--ui-radius-button);
+  background: var(--ui-indigo-light);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.prep-sheet .prep-pair {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 14px 18px;
+}
+.prep-sheet .prep-pair strong {
+  font: 800 19px/1.25 var(--ui-font-display);
+}
+
+.prep-sheet .prep-maintenance {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+  margin-top: 18px;
+}
+.prep-sheet .prep-maintenance > label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 14px;
+  padding: 12px 52px 12px 14px;
+}
+.prep-sheet .prep-maintenance .ui-icon:first-of-type {
+  grid-row: 1 / 4;
+}
+.prep-sheet .prep-maintenance .ui-tick {
+  top: calc(50% - 13px);
+  right: 14px;
+}
+.prep-sheet .prep-part-price {
+  color: var(--ui-text-muted);
+  font-size: 14px;
+}
+
+.prep-sheet .prep-load {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.prep-sheet .prep-load label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.prep-sheet .prep-load strong {
+  font: 800 21px/1.2 var(--ui-font-display);
+}
+.prep-sheet .prep-load .ui-meter {
+  --ui-line: var(--ui-indigo-off);
+  height: 12px;
+}
+.prep-sheet .prep-items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+  margin-top: 18px;
+}
+.prep-sheet .prep-supply {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto 30px auto;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 8px 10px 8px 14px;
+  border-radius: var(--ui-radius-button);
+}
+.prep-sheet .prep-supply.ui-on-indigo {
+  --ui-tint: var(--ui-indigo-off);
+  background: var(--ui-indigo-light);
+}
+.prep-sheet .prep-supply > div {
+  padding-left: 8px;
+}
+.prep-sheet .prep-supply strong {
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.prep-sheet .prep-supply p {
+  color: var(--ui-text-muted);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.prep-sheet .prep-supply .ui-button {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+.prep-sheet .prep-supply output {
+  font: 800 22px/1 var(--ui-font-display);
+  text-align: center;
+}
+
+.prep-sheet .prep-budget {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 4fr);
+  align-items: start;
+  gap: 18px 28px;
+}
+.prep-sheet .prep-receipt {
+  grid-area: 1 / 1 / 4 / 2;
+  padding: 10px 22px 14px;
+  border-radius: 6px 6px 0 0;
+  /* Mép dưới răng cưa như tờ hoá đơn vừa xé. */
+  mask: conic-gradient(from -45deg at bottom, transparent, #000 1deg 89deg, transparent 90deg) 50%
+    100% / 18px 100% repeat-x;
+  /* Chiều cao lẻ làm hàng điểm ảnh cuối của mask thành một vạch mờ. */
+  clip-path: inset(0 0 1px);
+}
+.prep-sheet .prep-receipt > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0;
+  border-bottom: 2px dashed var(--ui-line);
+  font-size: 17px;
+  font-weight: 700;
+}
+.prep-sheet .prep-receipt dd {
+  font: 800 20px/1.2 var(--ui-font-display);
+  white-space: nowrap;
+}
+.prep-sheet .prep-receipt > div:last-child {
+  padding: 14px 0 12px;
+  border: 0;
+}
+.prep-sheet .prep-receipt > div:last-child dd {
+  font-size: 30px;
+}
+.prep-sheet .prep-receipt [data-short] {
+  color: var(--ui-text-error);
+}
+.prep-sheet .prep-weather .ui-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 50px;
+  font-weight: 800;
+}
+.prep-sheet .prep-weather .ui-tick {
+  top: calc(50% - 13px);
+}
+.prep-sheet .prep-weather p {
+  margin-top: 8px;
+  color: var(--ui-muted-on-indigo);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.prep-sheet .prep-budget .prep-load {
+  grid-template-columns: 1fr;
+}
+.prep-sheet .prep-seed {
+  color: var(--ui-muted-on-indigo);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Hàng nút ghim: lối đi tiếp luôn ở trong tầm mắt, lý do bị khoá đứng ngay cạnh. */
+.prep-sheet .prep-scroll > footer {
+  position: sticky;
+  z-index: 2;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 12px max(18px, env(safe-area-inset-bottom));
+  background: var(--ui-indigo);
+}
+.prep-sheet .prep-scroll > footer > .ui-button-outline {
+  order: -1;
+}
+.prep-sheet .prep-scroll > footer > .ui-button-primary {
+  flex: none;
+  min-width: 190px;
+  margin-left: auto;
+}
+.prep-sheet .prep-reason {
+  --ui-accent: currentcolor;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  color: var(--ui-pink-soft);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+/* Thẻ quay lại đoàn chưa sang giao diện mới (việc 5.6): giữ tờ giấy cũ của nó. */
+.prep-sheet .prep-paper {
+  width: min(100% - 2 * var(--prep-pad), var(--prep-content));
+  margin: 24px auto 0;
+  padding: 4px;
+  border-radius: 20px;
+  background: #fff9eb;
+  color: #51443c;
+  font-family: 'Nunito', sans-serif;
+  font-variant-numeric: normal;
+}
+.prep-sheet .prep-paper:empty {
+  display: none;
+}
+.prep-sheet .prep-step:has(> .prep-saved) {
+  display: grid;
+  align-items: center;
+}
+.prep-sheet .prep-saved {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 26px 28px 30px;
+  border-radius: var(--ui-radius-card);
+  box-shadow: 0 var(--ui-depth) 0 var(--ui-cream-shade);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.prep-sheet .prep-saved h3 {
+  margin: 0;
+}
+.prep-sheet .prep-saved .prep-reason {
+  order: 0;
+  color: var(--ui-text-error);
+  font-size: 17px;
+}
+.prep-sheet .prep-saved-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 14px;
+  margin-top: 8px;
+}
+
+/* Chọn nhân vật: xe thật dừng trên con đường của cảnh, thay cho tay lái vẽ sẵn. */
+.prep-sheet[data-view='character'] {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.prep-sheet[data-view='character'] .ts-rider {
+  visibility: hidden;
+}
+.prep-sheet #character-picker {
+  display: grid;
+  grid-area: 1 / 1 / -1 / -1;
+  grid-template: subgrid / var(--prep-side) minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+.prep-sheet .character-stage {
+  grid-row: 1 / -1;
+  align-self: end;
+  height: min(100%, 470px);
+  margin-right: var(--prep-edge);
+  /* Bóng xe trên mặt đường của tranh. */
+  background: radial-gradient(closest-side, rgb(18 26 61 / 45%), transparent) 50% calc(100% - 2px) /
+    64% 26px no-repeat;
+}
+.prep-sheet .character-options {
+  --prep-gutter: max(var(--prep-pad), (100% - var(--prep-content)) / 2);
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 0 40px;
+  min-width: 0;
+  padding: 26px var(--prep-gutter) 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--ui-indigo-off) transparent;
+}
+.prep-sheet .character-options h3 {
+  font: 800 30px/1.2 var(--ui-font-display);
+}
+.prep-sheet .character-options > p {
+  margin-top: 2px;
+  color: var(--ui-muted-on-indigo);
+  font-size: 15px;
+  font-weight: 700;
+}
+.prep-sheet .character-options > :is(h3, p, :has(.ui-swatch)) {
+  flex-basis: 100%;
+}
+.prep-sheet .character-options fieldset {
+  min-width: 0;
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+}
+.prep-sheet .character-options legend {
+  margin-bottom: 8px;
+  font-size: 17px;
+}
+.prep-sheet .character-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.prep-sheet .character-row:has(> .ui-swatch) {
+  gap: 14px;
+  padding: 6px;
+}
+.prep-sheet[data-view='character'] .prep-tools {
+  position: relative;
+  grid-area: 2 / 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px max(var(--prep-pad), (100% - var(--prep-content)) / 2)
+    max(18px, env(safe-area-inset-bottom));
+}
+.prep-sheet[data-view='character'] .prep-tools > :nth-child(n) {
+  flex-direction: row;
+  min-height: 48px;
+  margin: 0;
+  text-wrap: balance;
+}
+.prep-sheet[data-view='character'] .prep-tools > .prep-tool {
+  gap: 10px;
+  padding: 6px 18px;
+  background: var(--ui-indigo-light);
+  font-size: 15px;
+}
+.prep-sheet :is(.prep-tools, .prep-scroll > footer)::before {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 22px;
+  background: linear-gradient(transparent, var(--ui-indigo));
+  content: '';
+  pointer-events: none;
+}
+.prep-sheet:not([data-view]) .prep-tools::before {
+  display: none;
+}
+
+.prep-sheet :is(.prep-locale, .prep-steps, .group-banner) button:focus-visible {
+  outline: 3px solid var(--ui-cream);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px var(--ui-indigo);
+}
+
+/* Màn hình lớn: phóng chữ và nút theo cảnh như màn mở đầu. Phóng từng phần chứ không phóng khung,
+   vì khung cuộn và khung xe 3D tự đo mình bằng điểm ảnh thật. */
+@media (min-width: 1600px) and (min-height: 860px) and (orientation: landscape) {
+  .prep-sheet :is(.prep-locale, .prep-head, .group-banner, .prep-tool, .prep-group-entry small),
+  .prep-sheet :is(.prep-scroll, .character-options) > *,
+  .prep-sheet .prep-tools > .ui-button-primary {
+    zoom: 1.25;
+  }
+  .prep-sheet {
+    --prep-sky: 260px;
+  }
+  .prep-sheet :is(.character-options, .prep-tools) {
+    --prep-content: 1275px;
+  }
+  .prep-sheet .prep-scroll {
+    scroll-padding-block: 112px 124px;
+  }
+}
+
+/* Thẻ xếp theo bề rộng thật của phần làm việc: cảnh bên trái ăn bớt chỗ của điện thoại nằm ngang. */
+.prep-sheet .prep-scroll {
+  container: prep / inline-size;
+}
+@container prep (max-width: 660px) {
+  .prep-sheet .prep-receipt > div:last-child dd {
+    font-size: 24px;
+  }
+  .prep-sheet .prep-supply {
+    grid-template-columns: auto minmax(0, 1fr) auto 24px auto;
+    column-gap: 4px;
+    padding-inline: 10px 8px;
+  }
+  .prep-sheet .prep-supply > div {
+    padding-left: 6px;
+  }
+}
+@container prep (max-width: 400px) {
+  .prep-sheet .prep-load label {
+    column-gap: 6px;
+    font-size: 14px;
+  }
+  .prep-sheet .prep-load strong {
+    font-size: 17px;
+  }
+}
+@container prep (max-width: 560px) {
+  .prep-sheet .prep-grid,
+  .prep-sheet .prep-seasons,
+  .prep-sheet .prep-maintenance,
+  .prep-sheet .prep-items,
+  .prep-sheet .prep-budget {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .prep-sheet .prep-pick {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 2px 14px;
+    padding: 12px 48px 13px 14px;
+  }
+  .prep-sheet .prep-pick > .ui-icon {
+    grid-row: 1 / 4;
+    align-self: center;
+  }
+  .prep-sheet .prep-pick strong,
+  .prep-sheet .prep-pick b {
+    margin: 0;
+  }
+  .prep-sheet .prep-pick b {
+    font-size: 17px;
+  }
+  .prep-sheet .prep-season-about {
+    grid-column: 2;
+  }
+  .prep-sheet .prep-seasons > .season-option {
+    gap: 2px 14px;
+  }
+  .prep-sheet .prep-seasons .title-season-icon,
+  .prep-sheet .prep-room-season .title-season-icon {
+    grid-row: 1 / 3;
+  }
+  .prep-sheet .prep-receipt {
+    grid-area: auto;
+    padding-inline: 18px;
+  }
+}
+
+/* Điện thoại nằm ngang: cảnh hẹp lại, chữ và nút phụ gọn hơn. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .prep-sheet {
+    --prep-width: clamp(188px, 26vw, 240px);
+    --prep-edge: 10px;
+    --prep-pad: 16px;
+    --prep-margin: 12px;
+    --prep-sky: 160px;
+    --prep-shade: 62%;
+  }
+  /* Có lời nhắc hoặc thẻ phòng thì các nút phủ tới tận đường: để cảnh trống còn hơn ló nửa người lái. */
+  .prep-sheet:is(:has(.prep-group-entry small), :not(:has(.prep-group-entry))):not(
+      [data-view='character']
+    )
+    :is(.ts-rider, .ts-stone) {
+    visibility: hidden;
+  }
+  .prep-sheet .prep-locale {
+    margin-top: 10px;
+  }
+  .prep-sheet .prep-head {
+    padding-block: 8px;
+    padding-right: calc(var(--prep-edge) + 8px);
+  }
+  .prep-sheet .prep-head h2 {
+    font-size: 21px;
+  }
+  .prep-sheet .prep-head p {
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+  .prep-sheet .prep-tool {
+    min-height: 52px;
+    margin-bottom: 6px;
+    padding: 4px;
+    gap: 2px;
+    font-size: 11.5px;
+  }
+  .prep-sheet .prep-tool .ui-icon {
+    width: 20px;
+    height: 20px;
+  }
+  .prep-sheet .prep-group-entry small,
+  .prep-sheet .group-banner {
+    font-size: 12px;
+  }
+  .prep-sheet .prep-steps {
+    padding-block: 6px 7px;
+  }
+  .prep-sheet .prep-steps button {
+    gap: 7px;
+    min-height: 44px;
+    padding: 2px 10px 2px 7px;
+    font-size: 13px;
+  }
+  .prep-sheet .prep-stone {
+    width: 24px;
+    height: 34px;
+    padding-top: 10px;
+    font-size: 15px;
+  }
+  .prep-sheet .prep-step {
+    padding-block: 10px 14px;
+  }
+  .prep-sheet .prep-step h3 {
+    margin-bottom: 10px;
+    font-size: 22px;
+  }
+  .prep-sheet .prep-pick {
+    padding: 12px;
+  }
+  .prep-sheet .prep-pick strong {
+    font-size: 18px;
+  }
+  .prep-sheet .prep-pick b {
+    font-size: 16px;
+  }
+  .prep-sheet .prep-scroll {
+    scroll-padding-block: 68px 76px;
+  }
+  .prep-sheet .prep-scroll > footer {
+    padding-block: 8px max(12px, env(safe-area-inset-bottom));
+  }
+  .prep-sheet .prep-scroll > footer > .ui-button-primary {
+    min-width: 150px;
+  }
+  .prep-sheet .prep-reason {
+    font-size: 13px;
+    line-height: 1.25;
+  }
+  .prep-sheet .prep-saved {
+    padding: 16px 20px 20px;
+    font-size: 15px;
+  }
+  .prep-sheet .character-options {
+    padding-block: 14px 16px;
+  }
+  .prep-sheet .character-options h3 {
+    font-size: 22px;
+  }
+  .prep-sheet .character-options > p {
+    font-size: 13px;
+  }
+  .prep-sheet .character-options fieldset {
+    margin-top: 12px;
+  }
+  .prep-sheet[data-view='character'] .prep-tools {
+    gap: 8px;
+    padding-block: 8px max(12px, env(safe-area-inset-bottom));
+  }
+  .prep-sheet[data-view='character'] .prep-tools > :nth-child(n) {
+    padding-inline: 14px;
+  }
+  .prep-sheet[data-view='character'] .prep-tools > .ui-button-primary {
+    font-size: 17px;
+  }
+  .prep-sheet[data-view='character'] .prep-tools > .prep-tool {
+    font-size: 14px;
+  }
+}
+@media (orientation: landscape) and (max-height: 380px) {
+  .prep-sheet .prep-head {
+    padding-block: 5px;
+  }
+  .prep-sheet .prep-head h2 {
+    font-size: 18px;
+  }
+  .prep-sheet .prep-head p {
+    margin-top: 0;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+  .prep-sheet .group-banner {
+    gap: 2px;
+    margin-bottom: 6px;
+    padding: 5px;
+  }
+  .prep-sheet:where(:not(:has(.prep-group-entry))) .prep-tools > :first-child {
+    min-height: 44px;
+  }
+}
+
+/* Điện thoại và máy tính bảng cầm dọc: cảnh thành dải ngang trên đầu, việc phụ thành hàng dưới đáy. */
+@media (orientation: portrait) {
+  .prep-sheet {
+    --prep-scene: clamp(96px, 21.5dvh, 240px);
+    --prep-edge: 14px;
+    --prep-pad: 16px;
+    grid-template:
+      calc(var(--prep-scene) + var(--prep-edge)) auto minmax(0, 1fr) auto auto
+      / repeat(12, minmax(0, 1fr));
+  }
+  .prep-sheet .prep-scene {
+    inset: 0 0 auto;
+    width: auto;
+    height: var(--prep-scene);
+  }
+  .prep-sheet .prep-scene::after {
+    display: none;
+  }
+  .prep-sheet .prep-edge {
+    top: var(--prep-scene);
+    left: 0;
+    width: 100%;
+    transform: none;
+  }
+  .prep-sheet .prep-locale {
+    grid-area: 1 / 1 / 2 / -1;
+    justify-self: end;
+    margin: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 0;
+  }
+  .prep-sheet .prep-head {
+    grid-area: 1 / 1 / 2 / -1;
+    align-self: start;
+    justify-self: start;
+    max-width: calc(100% - 124px);
+    margin: max(12px, env(safe-area-inset-top)) 0 0 12px;
+    padding: 8px 14px 10px;
+    border-radius: 14px;
+    background: rgb(31 43 91 / 88%);
+    text-shadow: none;
+  }
+  .prep-sheet .prep-head h2 {
+    font-size: 21px;
+  }
+  .prep-sheet .prep-head p {
+    margin-top: 2px;
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+  .prep-sheet .group-banner {
+    grid-area: 2 / 1 / 3 / -1;
+    margin: 0;
+    padding: 6px 12px 0 16px;
+    border-radius: 0;
+    background: none;
+  }
+  .prep-sheet .group-banner button {
+    flex: none;
+  }
+  .prep-sheet .prep-scroll {
+    grid-area: 3 / 1 / 4 / -1;
+    scroll-padding-block: 96px 88px;
+  }
+  .prep-sheet .prep-group-entry small {
+    grid-area: 4 / 1 / 5 / -1;
+    margin: 0;
+    padding: 6px 16px 0;
+    border-radius: 0;
+    background: var(--ui-indigo-light);
+    text-align: center;
+  }
+  .prep-sheet .prep-tool,
+  .prep-sheet .prep-group-entry .prep-tool,
+  .prep-sheet .prep-tools > .prep-tool:nth-child(n) {
+    grid-row: 5;
+    grid-column: span 3;
+    justify-content: flex-start;
+    min-height: 60px;
+    margin: 0;
+    padding: 8px 4px max(8px, env(safe-area-inset-bottom));
+    gap: 4px;
+    border-radius: 0;
+    background: var(--ui-indigo-light);
+    font-size: 12px;
+  }
+  .prep-sheet .prep-tool:not(:focus-visible) {
+    --ui-ring: 0 0 transparent;
+  }
+  .prep-sheet .prep-tool:hover:not(:disabled) {
+    background: var(--ui-indigo-off);
+  }
+  /* Bốn nút liền thành một thanh sát mép màn hình nên viền bàn phím phải vẽ vào trong. */
+  .prep-sheet .prep-tool:focus-visible {
+    --ui-ring: inset 0 0 0 8px var(--ui-indigo);
+    outline-offset: -5px;
+  }
+  .prep-sheet:where(:not(:has(.prep-group-entry))) .prep-tools > .prep-tool:nth-child(n) {
+    flex-direction: column;
+    grid-column: span 4;
+  }
+  .prep-sheet .prep-tool .ui-icon {
+    width: 22px;
+    height: 22px;
+  }
+  .prep-sheet .prep-steps {
+    gap: 2px;
+    padding-block: 8px 9px;
+  }
+  .prep-sheet .prep-steps button {
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 4px;
+    padding: 5px 2px 6px;
+    font-size: 12px;
+    text-align: center;
+  }
+  .prep-sheet .prep-stone {
+    width: 26px;
+    height: 34px;
+    padding-top: 10px;
+    font-size: 15px;
+  }
+  .prep-sheet .prep-step {
+    padding-block: 14px 20px;
+  }
+  .prep-sheet .prep-step h3 {
+    margin-bottom: 12px;
+    font-size: 24px;
+  }
+  .prep-sheet .prep-scroll > footer {
+    flex-wrap: wrap;
+    padding-block: 8px 10px;
+  }
+  .prep-sheet .prep-scroll > footer > .ui-button-primary {
+    flex: 1;
+    min-width: 0;
+  }
+  .prep-sheet .prep-reason {
+    order: -2;
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+  .prep-sheet .prep-saved {
+    padding: 20px 20px 24px;
+  }
+
+  .prep-sheet[data-view='character'] {
+    --prep-scene: clamp(180px, 36dvh, 420px);
+    grid-template-rows: calc(var(--prep-scene) + var(--prep-edge)) minmax(0, 1fr) auto;
+  }
+  .prep-sheet #character-picker {
+    grid-area: 1 / 1 / 3 / -1;
+    grid-template: subgrid / minmax(0, 1fr);
+  }
+  .prep-sheet .character-stage {
+    grid-row: 1;
+    height: var(--prep-scene);
+    align-self: start;
+    margin: 0;
+  }
+  .prep-sheet .character-options {
+    padding-block: 14px 16px;
+  }
+  .prep-sheet[data-view='character'] .prep-tools {
+    grid-area: 3 / 1 / 4 / -1;
+    display: grid;
+    grid-template-columns: 5fr 3fr 3fr;
+    gap: 8px;
+    padding: 8px 12px max(14px, env(safe-area-inset-bottom));
+  }
+  .prep-sheet[data-view='character'] .prep-tools > :nth-child(n) {
+    grid-area: auto;
+    min-height: 60px;
+    padding: 6px;
+    border-radius: 14px;
+  }
+  .prep-sheet[data-view='character'] .prep-tools > .prep-tool {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .prep-sheet[data-view='character'] .prep-tools > .ui-button-primary {
+    font-size: 17px;
+  }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .prep-sheet {
+    --prep-scene: 92px;
+  }
+  /* Dải cảnh thấp chỉ còn khe hẹp giữa hai khung chữ: người và cột km lọt vào đó sẽ bị cắt. */
+  .prep-sheet:not([data-view='character']) :is(.ts-rider, .ts-stone) {
+    visibility: hidden;
+  }
+  .prep-sheet .prep-head {
+    margin-block: 8px 0;
+    padding: 6px 12px 7px;
+  }
+  .prep-sheet .prep-head h2 {
+    font-size: 17px;
+  }
+  .prep-sheet .prep-head p {
+    margin-top: 0;
+    font-size: 11.5px;
+    line-height: 1.3;
+  }
+  .prep-sheet[data-view='character'] {
+    --prep-scene: 190px;
+  }
+}
+/* Cột 70 px không chứa nổi chữ "maintenance" cỡ 12. */
+@media (orientation: portrait) and (max-width: 350px) {
+  .prep-sheet .prep-steps button,
+  .prep-sheet[data-view='character'] .prep-tools > .prep-tool {
+    font-size: 11px;
+  }
+}

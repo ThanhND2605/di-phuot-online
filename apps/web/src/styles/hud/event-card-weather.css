@@ -11,12 +11,6 @@
   display: block;
   margin-top: 0.35rem;
 }
-.weather-toggle {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
 .event-card h2 {
   margin: 0;
   font-size: 20px;

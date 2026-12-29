@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Sphere, Vector3, Vector4 } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, Sphere, Vector3, Vector4 } from 'three';
 import type { SceneSmoke } from '@phuot/shared';
 import { seeded } from '../look/seeded';
 import { patchShader, ToonMaterial } from '../look/toon';
@@ -7,10 +7,12 @@ import { patchShader, ToonMaterial } from '../look/toon';
  * Everything that moves without anybody's hands: banners, kites and smoke. The vertex shader reads
  * the clock of the wind, so it costs no work per frame and stands still while the ride is paused.
  */
-export function createSceneMaterial(): ToonMaterial {
+export function createSceneMaterial(soft = false): ToonMaterial {
   return new ToonMaterial(
     { vertexColors: true },
     {
+      // Wide ground takes the light of the hills around it.
+      soft,
       patch: {
         key: 'scene-sway',
         apply(shader) {
@@ -23,14 +25,62 @@ export function createSceneMaterial(): ToonMaterial {
             '#include <begin_vertex>',
             `#include <begin_vertex>
 if ( cloth.x > 1.5 ) {
-	// A kite pulls its string along; the tail follows a little later.
-	float t = uTime * 0.55 - cloth.y * 0.7;
-	float mirror = cloth.x > 2.5 ? - 1.0 : 1.0;
-	transformed += cloth.y * vec3( mirror * 1.6 * sin( t ), 0.8 * sin( t * 1.7 + mirror ), 1.1 * cos( t * 0.8 ) );
+	// A kite pulls its string along; the tail follows a little later and in waves of its own.
+	float own = cloth.x - 2.0;
+	float t = uTime * 0.55 - cloth.y * 0.7 + own * 1.9;
+	float mirror = mod( own, 2.0 ) > 0.5 ? - 1.0 : 1.0;
+	transformed += min( cloth.y, 1.3 ) * vec3( mirror * 1.6 * sin( t ), 0.8 * sin( t * 1.7 ), 1.1 * cos( t * 0.8 ) );
+	float tail = max( 0.0, cloth.y - 1.0 );
+	float wave = uTime * 3.4 - tail * 8.0 + own;
+	transformed += tail * vec3( 0.8 * sin( wave ), 0.0, 0.6 * cos( wave * 0.8 ) );
 } else if ( cloth.x > 0.5 ) {
 	float w = uTime * 2.4 + position.y * 1.7 + ( position.x + position.z ) * 0.9;
 	transformed += cloth.y * vec3( sin( w ), 0.25 * sin( w * 1.3 ), 0.8 * cos( w * 0.9 ) );
 }`,
+          );
+        },
+      },
+    },
+  );
+}
+
+/**
+ * Flowers, ears of rice and stubble, drawn by the hundred. `accent` 1 takes the colour of the
+ * instance, everything else keeps its own; what stands higher bends further in the wind.
+ */
+export function createScenePlantMaterial(): ToonMaterial {
+  return new ToonMaterial(
+    { vertexColors: true, side: DoubleSide },
+    {
+      patch: {
+        key: 'scene-plant',
+        apply(shader) {
+          let vertex = patchShader(
+            shader.vertexShader,
+            '#include <common>',
+            '#include <common>\nattribute float accent;\nattribute vec3 iTint;\nuniform float uTime;',
+          );
+          vertex = patchShader(
+            vertex,
+            '#include <color_vertex>',
+            '#include <color_vertex>\nif ( accent > 0.5 ) vColor = iTint;',
+          );
+          shader.vertexShader = patchShader(
+            vertex,
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+{
+	vec3 root = instanceMatrix[ 3 ].xyz;
+	float bend = transformed.y * transformed.y * 0.16;
+	transformed.x += bend * sin( uTime * 1.7 + root.x * 0.31 + root.z * 0.23 );
+	transformed.z += bend * 0.6 * sin( uTime * 1.3 + root.x * 0.19 );
+}`,
+          );
+          // Leaves are lit like the ground they grow on, seen from either side.
+          shader.fragmentShader = patchShader(
+            shader.fragmentShader,
+            '#include <normal_fragment_begin>',
+            '#include <normal_fragment_begin>\nnormal = normalize( vNormal );',
           );
         },
       },
@@ -107,11 +157,12 @@ const SMOKE_NORMAL = `#include <normal_fragment_begin>
 
 /** leanX and leanZ are the way the column drifts, away from the road. */
 export function createSmokeMaterial(
-  { paint, size }: Pick<SceneSmoke, 'paint' | 'size'>,
+  { paint, size, tallM }: Pick<SceneSmoke, 'paint' | 'size' | 'tallM'>,
   leanX: number,
   leanZ: number,
 ): ToonMaterial {
-  const uSmoke = { value: new Vector4(SMOKE_HEIGHT_M * Math.sqrt(size), size, leanX, leanZ) };
+  const heightM = tallM ?? SMOKE_HEIGHT_M * Math.sqrt(size);
+  const uSmoke = { value: new Vector4(heightM, size, leanX, leanZ) };
   return new ToonMaterial(
     { color: paint },
     {

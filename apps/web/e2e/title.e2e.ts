@@ -112,7 +112,7 @@ test('careful preparation keeps the season and hour, and the next visit repeats 
   await button(page, vi['title.season.hoa-dao']).click();
   await hour(page).fill('960');
   await button(page, vi['title.prepare']).click();
-  await expect(title(page)).toHaveCount(0);
+  await expect(title(page)).toHaveCount(0, { timeout: 60_000 });
   await expect(page.locator('.prep-screen')).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('input[name="season"][value="hoa-dao"]')).toBeChecked();
   await page.getByRole('button', { name: new RegExp(vi['prep.realDesc']) }).click();
@@ -367,7 +367,8 @@ test('friends: the lobby opens from the title screen and returns to it', async (
 
 test('friends: without a server the button is off and says why', async ({ page }) => {
   await page.goto('/');
-  await expect(button(page, vi['title.invite'])).toBeDisabled();
+  // Nút chỉ biết có máy chủ hay không sau khi phần game tải xong.
+  await expect(button(page, vi['title.invite'])).toBeDisabled({ timeout: 60_000 });
   await expect(title(page)).toContainText(vi['group.unavailable']);
 });
 

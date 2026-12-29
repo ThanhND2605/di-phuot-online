@@ -6,14 +6,16 @@ import { initEventState, nextEvent } from './scheduler.ts';
 
 type Side = 1 | -1;
 
-export interface RoadsideEventSpot {
-  /** Unique within a trip and a valid slug, so a save can list the places already visited. */
-  readonly id: string;
-  readonly eventId: string;
+export interface RoadPlace {
   readonly segmentId: string;
   readonly distM: number;
   /** 1 is the right of somebody riding towards increasing distance. */
   readonly side: Side;
+}
+export interface RoadsideEventSpot extends RoadPlace {
+  /** Unique within a trip and a valid slug, so a save can list the places already visited. */
+  readonly id: string;
+  readonly eventId: string;
 }
 interface EventRoad {
   /** A slug, as in the road network. */
@@ -28,10 +30,22 @@ export interface RoadsideEventInput {
   /** The limit of an event per trip is spent on the roads named first. */
   readonly roads: readonly EventRoad[];
   isFree(segmentId: string, distM: number, side: Side): boolean;
+  /** Events as wide as a market or a field, which cannot stand just anywhere beside a road. */
+  readonly wide?:
+    | {
+        /** Every piece of ground for this event; undefined when it needs none. */
+        groundsOf(eventId: string): readonly RoadPlace[] | undefined;
+        awayM(a: RoadPlace, b: RoadPlace): number;
+      }
+    | undefined;
 }
 
 /** How far along its road a place may move to find room. */
 export const ROADSIDE_SNAP_M = 600;
+/** Valleys lie further apart than verges. */
+export const OPEN_GROUND_REACH_M = 4000;
+/** What moved that far still leaves the places of its neighbours alone. */
+export const PLACES_APART_M = 1000;
 
 const SNAP_STEP_M = 10;
 // A pick lies at the end of its step, so the step is short next to the kilometres between picks.
@@ -53,7 +67,7 @@ function pickAlong({
   ratePerKm,
   defs,
   roads,
-}: Omit<RoadsideEventInput, 'isFree'>): Drawn[] {
+}: Omit<RoadsideEventInput, 'isFree' | 'wide'>): Drawn[] {
   const waiting = new Set(defs.filter((def) => def.roadside).map(({ id }) => id));
   // The rule keeps roadside picks to itself. The others stay in: they take their share as before.
   const visible = defs.map((def) => ({ ...def, roadside: undefined }));
@@ -101,19 +115,57 @@ function findRoom(
   return undefined;
 }
 
+/** The nearest piece of ground on the same road that keeps its distance from every other place. */
+function findGround(
+  { road, distM }: Drawn,
+  grounds: readonly RoadPlace[],
+  isApart: (place: RoadPlace) => boolean,
+): RoadPlace | undefined {
+  let best: RoadPlace | undefined;
+  let bestM = OPEN_GROUND_REACH_M;
+  for (const ground of grounds) {
+    if (ground.segmentId !== road.id) continue;
+    const shiftM = Math.abs(ground.distM - distM);
+    if (shiftM > bestM || (best && shiftM === bestM) || !isApart(ground)) continue;
+    best = ground;
+    bestM = shiftM;
+  }
+  return best;
+}
+
 /** The fixed places of one trip; the same for everybody who rides it. */
 export function roadsideEventSpots(input: RoadsideEventInput): RoadsideEventSpot[] {
-  const spots: RoadsideEventSpot[] = [];
-  for (const pick of pickAlong(input)) {
+  const { wide } = input;
+  const picks = pickAlong(input);
+  const rooms = new Map<Drawn, RoadPlace>();
+  const pending: { pick: Drawn; grounds: readonly RoadPlace[] }[] = [];
+  for (const pick of picks) {
     const { eventId, road } = pick;
+    const grounds = wide?.groundsOf(eventId);
+    if (grounds) {
+      pending.push({ pick, grounds });
+      continue;
+    }
     // Drawn per place, so a pick that finds no room changes nothing about the others.
     const random = placeRandom(input.seed, `roadside-event:${road.id}:${pick.distM}`);
     const room = findRoom(pick, random() < 0.5 ? [1, -1] : [-1, 1], input.isFree);
-    if (!room) continue;
-    const id = `${road.id}-${Math.round(room.distM)}`;
-    spots.push({ id, eventId, segmentId: road.id, ...room });
+    if (room) rooms.set(pick, { segmentId: road.id, ...room });
   }
-  return spots;
+  // Last, because a wide place has to move around the small ones and never the other way round.
+  for (const { pick, grounds } of pending) {
+    const taken = [...rooms.values()];
+    const room = findGround(pick, grounds, (place) =>
+      taken.every((other) => wide!.awayM(place, other) >= PLACES_APART_M),
+    );
+    if (room) rooms.set(pick, room);
+  }
+  return picks.flatMap((pick) => {
+    const room = rooms.get(pick);
+    if (!room) return [];
+    const { segmentId, distM, side } = room;
+    const id = `${segmentId}-${Math.round(distM)}`;
+    return [{ id, eventId: pick.eventId, segmentId, distM, side }];
+  });
 }
 
 /** The place with the smallest gap from 0 to withinM; a negative gap is out of reach. */

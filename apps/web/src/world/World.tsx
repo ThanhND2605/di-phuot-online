@@ -1147,7 +1147,7 @@ class WorldRuntime {
       terrain: this.terrain,
     };
     this.questPeople?.update(around);
-    this.scenes?.update(around);
+    this.scenes?.update({ ...around, detail: this.scenery.detail.level });
   }
 
   recordRender(): void {

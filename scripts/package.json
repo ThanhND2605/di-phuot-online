@@ -12,7 +12,8 @@
     "data:terrain": "node src/data-terrain.ts",
     "data:poi": "node src/data-poi.ts",
     "data:water": "node src/data-water.ts",
-    "data:guardrails": "node src/data-guardrails.ts"
+    "data:guardrails": "node src/data-guardrails.ts",
+    "data:meadows": "node src/data-meadows.ts"
   },
   "dependencies": {
     "@phuot/shared": "workspace:^",
