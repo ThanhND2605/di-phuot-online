@@ -11,7 +11,8 @@ const onPhone = (viewport: { width: number; height: number }) => ({
   isMobile: true,
 });
 // An open stretch, so the driving tests do not end in a wall.
-const OPEN_ROAD = '/?km=1&difficulty=relaxed&skipPrep=1&seed=1&hour=10&weather=clear';
+const CALM = 'difficulty=relaxed&skipPrep=1&seed=1&hour=10&weather=clear';
+const OPEN_ROAD = `/?km=1&${CALM}`;
 
 const world = (page: Page) => page.locator('[data-world-ready]');
 const controls = (page: Page) => page.locator('.touch-controls');
@@ -33,20 +34,28 @@ async function open(page: Page, url: string) {
   await expect(world(page)).toHaveAttribute('data-world-ready', 'true', { timeout: 90_000 });
 }
 
+async function middleOf(target: Locator) {
+  const box = await target.boundingBox();
+  if (!box) throw new Error('Nothing to press');
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
 /** Real fingers: Playwright's own tap() knows only one, and lifts it right away. */
 async function fingers(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   const down = new Map<number, { x: number; y: number; id: number }>();
+  /** Every finger named here lands in the same moment; the id is its place in the list, from 1. */
+  const pressTogether = async (...targets: { x: number; y: number }[]) => {
+    targets.forEach((point, index) => down.set(index + 1, { ...point, id: index + 1 }));
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [...down.values()],
+    });
+  };
   return {
+    pressTogether,
     async press(id: number, target: Locator | { x: number; y: number }) {
-      let point: { x: number; y: number };
-      if ('x' in target) point = target;
-      else {
-        const box = await target.boundingBox();
-        if (!box) throw new Error('Nothing to press');
-        point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-      }
-      down.set(id, { ...point, id });
+      down.set(id, { ...('x' in target ? target : await middleOf(target)), id });
       await cdp.send('Input.dispatchTouchEvent', {
         type: 'touchStart',
         touchPoints: [...down.values()],
@@ -188,10 +197,16 @@ test.describe('driving with two thumbs', () => {
     const hand = await fingers(page);
     await hand.press(1, gas(page));
     await expect.poll(() => ride(page, 'speed'), { timeout: 40_000 }).toBeGreaterThan(10);
-    // Chromium makes no click out of a second finger, so the tap itself cannot be played here.
-    await page.locator('.hud-menu-toggle').dispatchEvent('click');
+    // A third finger is on another button while the menu opens: lifting it must press nothing.
+    await hand.press(3, page.locator('.music-entry'));
+    await hand.press(2, page.locator('.hud-menu-toggle'));
+    await expect(gas(page)).toHaveAttribute('data-held', 'true');
+    await expect(page.locator('.hud-menu-dialog')).toHaveCount(0);
+    await hand.lift(2);
     await expect(page.locator('.hud-menu-dialog')).toBeVisible();
     await expect(controls(page)).toHaveCount(0);
+    await hand.lift(3);
+    await expect(page.getByRole('dialog')).toHaveCount(1);
     await expect.poll(() => ride(page, 'speed'), { timeout: 20_000 }).toBe(0);
     const km = await ride(page, 'km');
     await page.keyboard.press('Escape');
@@ -206,6 +221,139 @@ test.describe('driving with two thumbs', () => {
     await expect.poll(() => ride(page, 'speed'), { timeout: 40_000 }).toBeGreaterThan(5);
     await hand.lift(1);
   });
+
+  test('a second finger honks and waves once each while the gas stays on', async ({ page }) => {
+    test.setTimeout(180_000);
+    await open(page, OPEN_ROAD);
+    // What the buttons get (clicks) and what they do with it (the pressed look of a sent signal).
+    await page.evaluate(() => {
+      const acts: string[] = [];
+      Object.assign(window, { acts });
+      const name = (node: Element) => (node.matches('.horn-entry') ? 'horn' : 'wave');
+      document.addEventListener('click', (event) => {
+        const button = event.target instanceof Element && event.target.closest('button');
+        acts.push(button ? `click ${name(button)}` : 'click elsewhere');
+      });
+      new MutationObserver((changes) => {
+        for (const { target, oldValue } of changes)
+          if (
+            target instanceof Element &&
+            target.matches('.signal-pressed') &&
+            !oldValue?.includes('signal-pressed')
+          )
+            acts.push(`sent ${name(target)}`);
+      }).observe(document.body, {
+        subtree: true,
+        attributeFilter: ['class'],
+        attributeOldValue: true,
+      });
+    });
+    const acts = () => page.evaluate(() => (window as unknown as { acts: string[] }).acts);
+    const horn = page.locator('.horn-entry');
+    const wave = page.locator('.wave-entry');
+    const hand = await fingers(page);
+    await hand.press(1, gas(page));
+    await expect.poll(() => ride(page, 'speed'), { timeout: 40_000 }).toBeGreaterThan(5);
+
+    await hand.press(2, horn);
+    await hand.lift(2);
+    await expect.poll(acts).toEqual(['click horn', 'sent horn']);
+    await hand.press(2, wave);
+    await hand.lift(2);
+    await expect.poll(acts).toEqual(['click horn', 'sent horn', 'click wave', 'sent wave']);
+    // Slid off the button: nothing, as with one finger.
+    await hand.press(2, horn);
+    await hand.move(2, 0, 90);
+    await hand.lift(2);
+    // The thumb comes back on the gas while another finger is still on the horn.
+    await hand.lift(1);
+    await hand.press(2, horn);
+    await hand.press(1, gas(page));
+    await hand.lift(2);
+    await expect
+      .poll(async () => (await acts()).slice(4), { timeout: 10_000 })
+      .toEqual(['click horn', 'sent horn']);
+    await expect(gas(page)).toHaveAttribute('data-held', 'true');
+    const speed = await ride(page, 'speed');
+    await expect.poll(() => ride(page, 'speed'), { timeout: 40_000 }).toBeGreaterThan(speed);
+    await hand.lift(1);
+    expect(await acts()).toHaveLength(6);
+  });
+
+  test('a second finger opens whatever a normal tap opens, and that lets go of the gas', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await open(page, `/?km=0&${CALM}`);
+    await expect(page.locator('.poi-prompts button')).toHaveCount(2, { timeout: 30_000 });
+    const hand = await fingers(page);
+    for (const button of [
+      page.locator('.backpack-toggle'),
+      page.locator('.music-entry'),
+      page.locator('.poi-prompts button').first(),
+    ]) {
+      // The brake, so the bike stays beside the places to visit.
+      await hand.press(1, brake(page));
+      await expect(brake(page)).toHaveAttribute('data-held', 'true');
+      await hand.press(2, button);
+      await hand.lift(2);
+      await expect(page.getByRole('dialog')).toHaveCount(1);
+      await expect(controls(page)).toHaveCount(0);
+      await hand.lift(1);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(brake(page)).toHaveAttribute('data-held', 'false');
+    }
+    await hand.press(1, gas(page));
+    await hand.press(2, page.locator('.photo-entry'));
+    await hand.lift(2);
+    await expect(page.locator('.photo-mode')).toBeVisible();
+    await expect(controls(page)).toHaveCount(0);
+    await hand.lift(1);
+  });
+
+  for (const [side, dx] of [
+    ['right', 80],
+    ['left', -80],
+  ] as const) {
+    test(`full gas and full ${side} from the very start is no dead end`, async ({ page }) => {
+      test.setTimeout(180_000);
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      await open(page, `/?km=0&${CALM}`);
+      const heading = await ride(page, 'heading');
+      const hand = await fingers(page);
+      const middle = await middleOf(pad(page));
+      const end = { x: middle.x + dx, y: middle.y };
+      // In one moment: with the gas a little earlier the bike gets as far as the first house.
+      await hand.pressTogether(await middleOf(gas(page)), end);
+      const speed = () => ride(page, 'speed');
+      await expect.poll(speed, { timeout: 40_000, intervals: [50] }).toBeGreaterThan(3);
+      // The bike turns round on the spot and meets the place where the road begins.
+      await expect.poll(speed, { timeout: 40_000 }).toBe(0);
+      await page.waitForTimeout(2000);
+      expect(errors).toEqual([]);
+      expect(await ride(page, 'km')).toBe(0);
+
+      // Off the gas a standing bike turns, and once it looks up the road again it rides on.
+      await hand.lift(1);
+      await expect
+        .poll(
+          async () => {
+            const turned = ((await ride(page, 'heading')) - heading) * Math.sign(dx);
+            const left = ((((turned + 180) % 360) + 360) % 360) - 180;
+            return left > -60 && left < 20;
+          },
+          { timeout: 60_000, intervals: [50] },
+        )
+        .toBe(true);
+      await hand.lift(2);
+      await hand.press(1, gas(page));
+      await expect.poll(() => ride(page, 'km'), { timeout: 40_000 }).toBeGreaterThan(0.001);
+      expect(errors).toEqual([]);
+      await hand.lift(1);
+    });
+  }
 
   test('a call or another tab lets go of everything, and the buttons show it', async ({ page }) => {
     test.setTimeout(120_000);

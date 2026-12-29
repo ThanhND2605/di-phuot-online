@@ -13,6 +13,7 @@ import { useLocale } from '../i18n/locale-store';
 import { useMusicOpen } from '../hud/music-open';
 import { useGameStore } from '../state/game-store';
 import { useTitleStore } from '../title/title-store';
+import { listenForSecondTaps } from './second-tap';
 import { steerPadValue } from './steer-pad';
 import { touchDrive, type TouchPedal } from './touch-drive';
 
@@ -198,8 +199,10 @@ export const TouchControls = memo(function TouchControls() {
   const titleOpen = useTitleStore((title) => title.open);
   // The only full-screen dialog that does not pause the game.
   const musicOpen = useMusicOpen();
+  const shown = sideways && driving && !titleOpen && !musicOpen;
+  useEffect(() => (shown ? listenForSecondTaps() : undefined), [shown]);
   // Taken off the page, not just hidden: that is what lifts the fingers still on the buttons.
-  if (!sideways || !driving || titleOpen || musicOpen) return null;
+  if (!shown) return null;
   return (
     <div className="touch-controls">
       <SteerPad />
