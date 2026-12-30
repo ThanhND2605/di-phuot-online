@@ -403,7 +403,7 @@ Người dùng thấy giao diện đổi rõ từ GĐ 2, và mọi màn cũ đư
 - [x] 5.3 Hộ chiếu và tài khoản; vẽ 11 con dấu khác nhau, mỗi địa danh một hình.
 - [ ] 5.4 Bản đồ lớn, bản đồ nhỏ, dấu trên đường; chụp ảnh và chụp nhóm.
 - [ ] 5.5 Nhạc, YouTube, trò chuyện.
-- [ ] 5.6 Phòng nhóm, vào lại phòng, chờ chơi đôi, màn hoạt cảnh.
+- [x] 5.6 Phòng nhóm, vào lại phòng, chờ chơi đôi, màn hoạt cảnh. [Checklist chơi thử](docs/playtest-t39-5-6.md)
 - [ ] 5.7 Khung mini game và bảng nhịp, kèm MG1 làm mẫu.
 - [ ] 5.8 MG2, MG3, MG4, MG5 theo mẫu.
 - [ ] 5.9 MG6, MG7, MG8, MG9, MG10 theo mẫu.
