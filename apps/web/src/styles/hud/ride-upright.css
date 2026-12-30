@@ -909,6 +909,16 @@
 
 /* A warning plus a POI on a short phone needs the existing two-column levels, above the head. */
 @media (max-height: 759px) {
+  /* Keep the restored passenger actions below the rider and the visit buttons too. */
+  .hud[data-layout='upright'][data-seat='passenger']:not(
+      :has(.chat-window, .quest-notice-floating, [data-testid='tandem-rental-panel'])
+    )
+    .tandem-panel.tandem-panel {
+    position: absolute;
+    grid-area: auto;
+    inset: auto var(--edge-right) calc(var(--edge-bottom) + 44px) var(--edge-left);
+    width: auto;
+  }
   .hud[data-layout='upright'][data-rest='true']:has(.hud-upcoming):has(.hud-alerts > .hud-note) {
     --card: 62px;
     --map-shown: hidden;

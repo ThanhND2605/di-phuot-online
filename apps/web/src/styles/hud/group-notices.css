@@ -43,6 +43,11 @@
 .tandem-panel > article p {
   margin: 0;
 }
+/* A pending reply takes the card: keep other actions out of both its space and the Tab order.
+   Restore them as soon as the question closes, including on a computer without chat. */
+.hud .tandem-panel:has(> article) > :not(article) {
+  display: none;
+}
 .tandem-choices {
   display: flex;
   gap: 6px;
