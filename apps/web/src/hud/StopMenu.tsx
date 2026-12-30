@@ -9,6 +9,8 @@ import { placeName } from '../i18n/place-name';
 import { useGameStore } from '../state/game-store';
 import type { GameSnapshot } from '../state/game-store';
 import { Icon } from '../ui/icons';
+import { Button } from '../ui/Button';
+import { BrocadeStrip } from '../ui/BrocadeStrip';
 import type { IconName } from '../ui/icon-shapes';
 import { WeaveMiniGame } from '../minigame/WeaveMiniGame';
 import { ThrowConMiniGame } from '../minigame/ThrowConMiniGame';
@@ -45,12 +47,16 @@ const results: Record<string, MessageKey> = {
 };
 // Games opened by a plain button; packing starts from its quest card instead.
 const buttonGames = {
-  weave: { Game: WeaveMiniGame, icon: '🧵', label: 'minigame.weave.play' },
-  'throw-con': { Game: ThrowConMiniGame, icon: '🎯', label: 'minigame.throwCon.play' },
-  khen: { Game: KhenMiniGame, icon: '🎶', label: 'minigame.khen.play' },
-  'pound-cake': { Game: PoundCakeMiniGame, icon: '🍡', label: 'minigame.poundCake.play' },
-  shuttlecock: { Game: ShuttlecockMiniGame, icon: '🏸', label: 'minigame.shuttlecock.play' },
-  boat: { Game: BoatMiniGame, icon: '🛶', label: 'minigame.boat.play' },
+  weave: { Game: WeaveMiniGame, icon: 'thread', label: 'minigame.weave.play' },
+  'throw-con': { Game: ThrowConMiniGame, icon: 'con-ball', label: 'minigame.throwCon.play' },
+  khen: { Game: KhenMiniGame, icon: 'khen', label: 'minigame.khen.play' },
+  'pound-cake': { Game: PoundCakeMiniGame, icon: 'mortar', label: 'minigame.poundCake.play' },
+  shuttlecock: {
+    Game: ShuttlecockMiniGame,
+    icon: 'shuttlecock',
+    label: 'minigame.shuttlecock.play',
+  },
+  boat: { Game: BoatMiniGame, icon: 'boat', label: 'minigame.boat.play' },
 } as const;
 type ButtonGameKind = keyof typeof buttonGames;
 type StopGameKind = ButtonGameKind | 'packing';
@@ -91,9 +97,22 @@ export function StopMenu() {
   const rounds = useRef(0);
   useEffect(() => {
     if (!menu) return;
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // Click/E capture the opener before the prompt is unmounted by the open menu.
+    opener.current ??=
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialog.current?.focus();
-    return () => opener.current?.focus();
+    return () => {
+      const previous = opener.current;
+      const restored = previous?.isConnected
+        ? previous
+        : Array.from(document.querySelectorAll<HTMLButtonElement>('.poi-prompts button')).find(
+            (button) =>
+              previous?.dataset.stopOpener &&
+              button.dataset.stopOpener === previous.dataset.stopOpener,
+          );
+      restored?.focus();
+      opener.current = null;
+    };
   }, [menu]);
   // A round belongs to one session and one stop menu; drop it before it can come back.
   if (game && !playing) setGame(undefined);
@@ -131,7 +150,11 @@ export function StopMenu() {
         if (target) {
           event.preventDefault();
           if ('spot' in target) s.session.visitEvent();
-          else s.session.openMenu(target);
+          else {
+            opener.current =
+              document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            s.session.openMenu(target);
+          }
         }
       }
       if (event.code === 'Tab' && s.menu && dialog.current) {
@@ -172,10 +195,11 @@ export function StopMenu() {
   const gameButton = (kind: ButtonGameKind, placeId: string | undefined, cost = '') =>
     menu &&
     placeId !== undefined && (
-      <button
+      <Button
+        variant="outline"
         key={kind}
         type="button"
-        className="poi-button"
+        className="stop-action"
         ref={(node) => {
           gameButtons.current[kind] = node;
         }}
@@ -188,9 +212,10 @@ export function StopMenu() {
           setGame({ session, menu, kind, round: ++rounds.current });
         }}
       >
-        {buttonGames[kind].icon} {t(buttonGames[kind].label)}
-        {cost}
-      </button>
+        <Icon name={buttonGames[kind].icon} size={28} />
+        <span className="stop-action-copy">{t(buttonGames[kind].label)}</span>
+        {cost && <span className="stop-action-price">{cost}</span>}
+      </Button>
     );
   const Game = playing && game.kind !== 'packing' ? buttonGames[game.kind].Game : undefined;
   const next = menu && !('osmId' in menu) ? nextStop(session.route.stops, menu.distM) : undefined;
@@ -206,7 +231,16 @@ export function StopMenu() {
   return (
     <>
       {!menu && (
-        <div className="poi-prompts">
+        <div
+          className="poi-prompts"
+          onClickCapture={(event) => {
+            const button =
+              event.target instanceof Element
+                ? event.target.closest<HTMLButtonElement>('[data-stop-opener]')
+                : null;
+            if (button) opener.current = button;
+          }}
+        >
           {speedKmh < VISIT_MAX_KMH &&
             [nearbyPoi, nearbyStop].map(
               (place) =>
@@ -221,6 +255,7 @@ export function StopMenu() {
                     // One yellow button on the screen: the place the E key opens.
                     data-main={place === keyPlace}
                     aria-keyshortcuts={place === keyPlace ? 'E' : undefined}
+                    data-stop-opener={`${'osmId' in place ? 'poi' : 'stop'}:${place.id}`}
                     onClick={() => session.openMenu(place)}
                   >
                     {session.questMark(place) ? (
@@ -281,161 +316,236 @@ export function StopMenu() {
       )}
       {playing && Game && <Game game={game} onClose={(message) => closeGame(game.kind, message)} />}
       {menu && !playing && (
-        <div className="poi-backdrop">
+        <div className="poi-backdrop stop-backdrop">
           <div
-            className="hud-panel poi-menu"
+            className="ui-card ui-on-indigo poi-menu stop-menu"
             role="dialog"
             aria-modal="true"
             aria-labelledby="poi-title"
             tabIndex={-1}
             ref={dialog}
           >
-            <QuestNotice inMenu focusMenu={focusMenu} />
-            <div className="poi-heading">
-              <h2 id="poi-title">{placeName(menu, locale)}</h2>
-              <button
-                className="poi-button"
+            <BrocadeStrip />
+            <header className="stop-heading">
+              <div className="stop-heading-copy">
+                <h2 id="poi-title">{placeName(menu, locale)}</h2>
+                <p className="stop-wallet">
+                  {t('poi.wallet')}: {money(sim.moneyVnd)}
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                className="stop-close"
+                aria-keyshortcuts="Escape"
                 onClick={() => {
                   session.dismissQuestNotice();
                   session.closeMenu();
                 }}
               >
+                <Icon name="close" size={18} />
                 {t('poi.close')}
-              </button>
-            </div>
-            <p>
-              {t('poi.wallet')}: {money(sim.moneyVnd)}
-            </p>
-            <DuoInvites
-              session={session}
-              focusMenu={focusMenu}
-              onJoin={({ roundId, offer }) => {
-                if (!getDuoClient().accept(roundId)) {
-                  setToast({ text: t('minigame.duo.gone') });
-                  return;
-                }
-                setToast(undefined);
-                setGame({
-                  session,
-                  menu,
-                  kind: offer.gameId,
-                  round: ++rounds.current,
-                  duoRoundId: roundId,
-                });
-              }}
-            />
-            <StopQuests
-              focusMenu={focusMenu}
-              onPack={(questId) => {
-                setToast(undefined);
-                setGame({ session, menu, kind: 'packing', questId, round: ++rounds.current });
-              }}
-            />
-            {'osmId' in menu ? (
-              <>
-                {ownsBike && menu.kind === 'fuel' && (
+                <kbd aria-hidden="true">Esc</kbd>
+              </Button>
+            </header>
+            <div className="stop-scroll">
+              <QuestNotice inMenu focusMenu={focusMenu} />
+              <StopQuests
+                focusMenu={focusMenu}
+                onPack={(questId) => {
+                  setToast(undefined);
+                  setGame({ session, menu, kind: 'packing', questId, round: ++rounds.current });
+                }}
+              />
+              <div className="stop-actions">
+                {'osmId' in menu ? (
                   <>
-                    <p>
-                      {money(economy.fuelPricePerL)} / {t('hud.liter')}
-                    </p>
-                    <button
-                      className="poi-button"
-                      onClick={() => act(() => session.refuel(SIM_CONSTANTS.tankL), 'poi.refueled')}
-                    >
-                      {t('poi.fill')}
-                    </button>
-                    <button
-                      className="poi-button"
-                      onClick={() => act(() => session.refuel(1), 'poi.refueled')}
-                    >
-                      {t('poi.oneLiter')}
-                    </button>
-                  </>
-                )}
-                {menu.kind === 'food' &&
-                  menuPrices?.meals.map((meal) => (
-                    <button
-                      className="poi-button"
-                      key={meal.id}
-                      onClick={() => act(() => session.buyMeal(meal.id), 'poi.ate')}
-                    >
-                      {t(mealKeys[meal.id] ?? 'poi.food')}{' '}
-                      {meal.specialty && (
-                        <span className="poi-specialty">{t('poi.specialty')}</span>
-                      )}
-                      <small>{money(meal.priceVnd)}</small>
-                    </button>
-                  ))}
-                {menu.kind === 'lodging' && menuPrices && (
-                  <button
-                    className="poi-button"
-                    onClick={() => act(() => session.stayOvernight(), 'poi.slept')}
-                  >
-                    {t('poi.sleep')} · {money(menuPrices.lodgingPerNightVnd)}
-                  </button>
-                )}
-                {menu.kind === 'lodging' && gameButton('khen', session.khenMiniGamePlaceId)}
-                {ownsBike &&
-                  menu.kind === 'repair' &&
-                  (sim.faults.length ? (
-                    sim.faults.map((fault) => (
-                      <button
-                        className="poi-button"
-                        key={fault}
-                        onClick={() => act(() => session.repair(fault), 'poi.repaired')}
-                      >
-                        {t(`poi.${fault}`)} · {money(economy.repairPriceVnd[fault])}
-                      </button>
-                    ))
-                  ) : (
-                    <p>{t('poi.notFaulted')}</p>
-                  ))}
-              </>
-            ) : (
-              <>
-                <button
-                  className="poi-button"
-                  onClick={() => act(() => session.rest(), 'poi.rested')}
-                >
-                  {t('poi.rest')} · {economy.scenicRestMinutes} {t('poi.minutes')}
-                </button>
-                {gameButton('weave', session.weaveMiniGamePlaceId)}
-                {gameButton('throw-con', session.throwConMiniGamePlaceId)}
-                {gameButton('khen', session.khenMiniGamePlaceId)}
-                {gameButton('pound-cake', session.poundCakeMiniGamePlaceId)}
-                {gameButton('shuttlecock', session.shuttlecockMiniGamePlaceId)}
-                {menu.id === 'ma-pi-leng' && (
-                  <button
-                    className="poi-button"
-                    disabled={sim.moneyVnd < economy.nhoQueBoatVnd}
-                    onClick={() => act(() => session.boat())}
-                  >
-                    {t('poi.boat')} ({money(economy.nhoQueBoatVnd)}, {t('poi.boatDuration')})
-                    {sim.moneyVnd < economy.nhoQueBoatVnd && (
-                      <small>{t('poi.insufficientFunds')}</small>
+                    {ownsBike && menu.kind === 'fuel' && (
+                      <>
+                        <Button
+                          variant="primary"
+                          shape="compact"
+                          className="stop-action stop-place-primary"
+                          aria-describedby="stop-fuel-rate"
+                          onClick={() =>
+                            act(() => session.refuel(SIM_CONSTANTS.tankL), 'poi.refueled')
+                          }
+                        >
+                          <Icon name="fuel" size={28} />
+                          <span className="stop-action-copy">{t('poi.fill')}</span>
+                          <span
+                            className="stop-action-price"
+                            id="stop-fuel-rate"
+                            aria-hidden="true"
+                          >
+                            {money(economy.fuelPricePerL)} / {t('hud.liter')}
+                          </span>
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="stop-action"
+                          aria-describedby="stop-liter-price"
+                          onClick={() => act(() => session.refuel(1), 'poi.refueled')}
+                        >
+                          <Icon name="fuel" size={28} />
+                          <span className="stop-action-copy">{t('poi.oneLiter')}</span>
+                          <span
+                            className="stop-action-price"
+                            id="stop-liter-price"
+                            aria-hidden="true"
+                          >
+                            {money(economy.fuelPricePerL)}
+                          </span>
+                        </Button>
+                      </>
                     )}
-                  </button>
-                )}
-                {session.canPlayBoatMiniGame &&
-                  gameButton(
-                    'boat',
-                    session.boatMiniGamePlaceId,
-                    ` (${money(economy.nhoQueBoatVnd)}, ${t('poi.boatDuration')})`,
-                  )}
-                {ownsBike && next && (
+                    {menu.kind === 'food' &&
+                      menuPrices?.meals.map((meal, index) => (
+                        <Button
+                          variant={index === 0 ? 'primary' : 'outline'}
+                          shape="compact"
+                          className={`stop-action${index === 0 ? ' stop-place-primary' : ''}`}
+                          key={meal.id}
+                          onClick={() => act(() => session.buyMeal(meal.id), 'poi.ate')}
+                        >
+                          <Icon name={meal.id === 'tra' ? 'tea' : 'food'} size={28} />
+                          <span className="stop-action-copy">
+                            {t(mealKeys[meal.id] ?? 'poi.food')}
+                            {meal.specialty && <small>{t('poi.specialty')}</small>}
+                          </span>
+                          <small className="stop-action-price">{money(meal.priceVnd)}</small>
+                        </Button>
+                      ))}
+                    {menu.kind === 'lodging' && menuPrices && (
+                      <Button
+                        variant="primary"
+                        shape="compact"
+                        className="stop-action stop-place-primary"
+                        onClick={() => act(() => session.stayOvernight(), 'poi.slept')}
+                      >
+                        <Icon name="bed" size={28} />
+                        <span className="stop-action-copy">{t('poi.sleep')} ·</span>
+                        <span className="stop-action-price">
+                          {money(menuPrices.lodgingPerNightVnd)}
+                        </span>
+                      </Button>
+                    )}
+                    {ownsBike &&
+                      menu.kind === 'repair' &&
+                      (sim.faults.length ? (
+                        sim.faults.map((fault, index) => (
+                          <Button
+                            variant={index === 0 ? 'primary' : 'outline'}
+                            shape="compact"
+                            className={`stop-action${index === 0 ? ' stop-place-primary' : ''}`}
+                            key={fault}
+                            onClick={() => act(() => session.repair(fault), 'poi.repaired')}
+                          >
+                            <Icon name="wrench" size={28} />
+                            <span className="stop-action-copy">{t(`poi.${fault}`)} ·</span>
+                            <span className="stop-action-price">
+                              {money(economy.repairPriceVnd[fault])}
+                            </span>
+                          </Button>
+                        ))
+                      ) : (
+                        <p className="stop-info">
+                          <Icon name="check" />
+                          {t('poi.notFaulted')}
+                        </p>
+                      ))}
+                  </>
+                ) : (
                   <>
-                    <button
-                      className="poi-button"
-                      disabled={travelBlockedReason !== undefined}
-                      onClick={() => act(() => session.fastTravel())}
+                    <Button
+                      variant="primary"
+                      shape="compact"
+                      className="stop-action stop-place-primary"
+                      onClick={() => act(() => session.rest(), 'poi.rested')}
                     >
-                      {t('poi.travel')} {placeName(next, locale)}
-                    </button>
-                    {travelBlockedReason && <p>{t(travelBlockedReason)}</p>}
+                      <Icon name="tea" size={28} />
+                      <span className="stop-action-copy">
+                        {t('poi.rest')} ·{' '}
+                        <small>
+                          {economy.scenicRestMinutes} {t('poi.minutes')}
+                        </small>
+                      </span>
+                    </Button>
+                    {menu.id === 'ma-pi-leng' && (
+                      <Button
+                        variant="outline"
+                        className="stop-action"
+                        disabled={sim.moneyVnd < economy.nhoQueBoatVnd}
+                        onClick={() => act(() => session.boat())}
+                      >
+                        <Icon name="boat" size={28} />
+                        <span className="stop-action-copy">
+                          {t('poi.boat')} (
+                          <span className="stop-boat-details">
+                            {money(economy.nhoQueBoatVnd)}, {t('poi.boatDuration')})
+                          </span>
+                          {sim.moneyVnd < economy.nhoQueBoatVnd && (
+                            <small>{t('poi.insufficientFunds')}</small>
+                          )}
+                        </span>
+                      </Button>
+                    )}
                   </>
                 )}
-              </>
-            )}
+              </div>
+              <div className="stop-games">
+                <DuoInvites
+                  session={session}
+                  focusMenu={focusMenu}
+                  onJoin={({ roundId, offer }) => {
+                    if (!getDuoClient().accept(roundId)) {
+                      setToast({ text: t('minigame.duo.gone') });
+                      return;
+                    }
+                    setToast(undefined);
+                    setGame({
+                      session,
+                      menu,
+                      kind: offer.gameId,
+                      round: ++rounds.current,
+                      duoRoundId: roundId,
+                    });
+                  }}
+                />
+                {'osmId' in menu ? (
+                  menu.kind === 'lodging' && gameButton('khen', session.khenMiniGamePlaceId)
+                ) : (
+                  <>
+                    {gameButton('weave', session.weaveMiniGamePlaceId)}
+                    {gameButton('throw-con', session.throwConMiniGamePlaceId)}
+                    {gameButton('khen', session.khenMiniGamePlaceId)}
+                    {gameButton('pound-cake', session.poundCakeMiniGamePlaceId)}
+                    {gameButton('shuttlecock', session.shuttlecockMiniGamePlaceId)}
+                    {session.canPlayBoatMiniGame &&
+                      gameButton(
+                        'boat',
+                        session.boatMiniGamePlaceId,
+                        ` (${money(economy.nhoQueBoatVnd)}, ${t('poi.boatDuration')})`,
+                      )}
+                  </>
+                )}
+              </div>
+              {!('osmId' in menu) && ownsBike && next && (
+                <div className="stop-travel">
+                  <Button
+                    variant="outline"
+                    className="stop-action"
+                    disabled={travelBlockedReason !== undefined}
+                    onClick={() => act(() => session.fastTravel())}
+                  >
+                    <Icon name="arrow-right" size={28} />
+                    <span className="stop-action-copy">
+                      {t('poi.travel')} {placeName(next, locale)}
+                    </span>
+                  </Button>
+                  {travelBlockedReason && <p className="stop-blocked">{t(travelBlockedReason)}</p>}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
