@@ -7,8 +7,29 @@
   transform: translateX(-50%);
   width: max-content;
   max-width: calc(100% - 32px);
+  box-sizing: border-box;
+  padding: 10px 16px;
+  border-radius: var(--ui-radius-card);
+  background: var(--ui-cream);
+  box-shadow: 0 6px 18px rgb(20 27 64 / 28%);
+  color: var(--ui-indigo);
+  font: 700 15px/1.35 var(--ui-font-body);
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 /* Without a menu on top, the message must not cover the buttons it is about. */
 .poi-prompts ~ .poi-toast {
   bottom: var(--above-prompts);
+}
+
+/* On a computer, the free column beside the rider holds transient feedback as well. */
+.hud[data-layout='computer'] .poi-toast {
+  left: 28px;
+  bottom: 206px;
+  transform: none;
+  max-width: min(420px, calc(45% - 40px));
+}
+.hud[data-layout='computer']:has(.chat-window, .quest-notice-floating, .tandem-panel) .poi-toast {
+  top: 78px;
+  bottom: auto;
 }

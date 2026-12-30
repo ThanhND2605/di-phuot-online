@@ -16,9 +16,11 @@ import { useLocale } from '../i18n/locale-store';
 import { RentalPanel } from './RentalPanel';
 import { animateTandemSwap } from '../ride/RiderModel';
 import { money } from './StopMenu';
+import { Button } from '../ui/Button';
+import { Card } from '../ui/Card';
+import { Icon } from '../ui/icons';
 
-const arrows: Record<string, string> = { left: '←', straight: '↑', right: '→' };
-const faces: Record<string, string> = { wave: '👋', cheer: '🙌', heart: '💛', laugh: '😄' };
+const arrows = { left: 'turn-left', straight: 'arrow-up', right: 'turn-right' } as const;
 
 export const TandemHud = memo(function TandemHud() {
   useLocale();
@@ -148,110 +150,71 @@ export const TandemHud = memo(function TandemHud() {
   if (!paired && state.kind !== 'stranded' && !pending && !offers.length && now - declined >= 3500)
     return null;
   const button = (label: string, run: () => void, disabled = false) => (
-    <button className="poi-button" aria-label={label} disabled={disabled} onClick={run}>
+    <Button variant="outline" aria-label={label} disabled={disabled} onClick={run}>
       {label}
-    </button>
+    </Button>
   );
   return (
     <>
       {state.kind === 'stranded' && <RentalPanel />}
       {now < swapUntil && (
-        <div
-          className="hud-panel"
-          role="status"
-          data-testid="tandem-swap-animation"
-          style={{
-            position: 'absolute',
-            bottom: 124,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            padding: 12,
-          }}
-        >
+        <Card className="tandem-swap" role="status" data-testid="tandem-swap-animation">
           {t('tandem.swap')}
-        </div>
+        </Card>
       )}
-      <style>{`
-        .hud:has(.tandem-panel) .group-photo-entry:not(.group-photo-in-mode) {
-          top: auto;
-          bottom: var(--above-prompts);
-        }
-        .tandem-panel {
-          position: absolute;
-          top: 260px;
-          right: 20px;
-          padding: 14px;
-          width: 270px;
-          max-width: calc(100vw - 40px);
-          max-height: calc(100dvh - 420px);
-          overflow-y: auto;
-          pointer-events: auto;
-          display: grid;
-          gap: 8px;
-        }
-        @media (max-height: 700px) {
-          .tandem-panel { top: 240px; max-height: calc(100dvh - 390px); }
-        }
-      `}</style>
-      <div
-        style={{
-          position: 'absolute',
-          top: 24,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          textAlign: 'center',
-        }}
-        role="status"
-      >
+      <div className="tandem-signals" role="status">
         {hint && (
-          <div
-            className="hud-panel"
+          <Card
+            className="tandem-arrow"
+            role="img"
             data-testid="tandem-arrow"
             aria-label={t(`tandem.dir.${hint.dir as (typeof TANDEM_DIRECTIONS)[number]}`)}
-            style={{ fontSize: 64, padding: '0 24px' }}
           >
-            {arrows[hint.dir]}
-          </div>
+            <Icon name={arrows[hint.dir as (typeof TANDEM_DIRECTIONS)[number]]} size={48} />
+          </Card>
         )}
         {bubbles.map((emote) => (
-          <div
-            className="hud-panel"
+          <Card
+            className="tandem-emote"
+            role="img"
+            aria-label={t(`tandem.emote.${emote.emote as (typeof TANDEM_EMOTES)[number]}`)}
             data-testid="tandem-emote"
             key={emote.atMs}
-            style={{ fontSize: 32 }}
           >
-            {faces[emote.emote]}
-          </div>
+            <Icon name={emote.emote as (typeof TANDEM_EMOTES)[number]} size={32} />
+          </Card>
         ))}
       </div>
-      <section className="hud-panel tandem-panel" data-testid="tandem-hud">
+      <Card className="tandem-panel" data-testid="tandem-hud">
         {passenger && (
           <>
             <small>{t('tandem.passenger').replace('{name}', name(state.partnerId))}</small>
             <strong>{t('tandem.directions')}</strong>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div className="tandem-choices">
               {TANDEM_DIRECTIONS.map((dir) => (
-                <button
+                <Button
+                  variant="outline"
+                  shape="icon"
                   key={dir}
-                  className="poi-button"
                   aria-label={t(`tandem.dir.${dir}`)}
                   onClick={() => dispatch({ type: 'direction', dir })}
                 >
-                  {arrows[dir]}
-                </button>
+                  <Icon name={arrows[dir]} />
+                </Button>
               ))}
             </div>
             <strong>{t('tandem.emotes')}</strong>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div className="tandem-choices">
               {TANDEM_EMOTES.map((emote) => (
-                <button
+                <Button
+                  variant="outline"
+                  shape="icon"
                   key={emote}
-                  className="poi-button"
                   aria-label={t(`tandem.emote.${emote}`)}
                   onClick={() => dispatch({ type: 'emote', emote })}
                 >
-                  {faces[emote]}
-                </button>
+                  <Icon name={emote} />
+                </Button>
               ))}
             </div>
           </>
@@ -324,15 +287,15 @@ export const TandemHud = memo(function TandemHud() {
                 ctx.busy || sim.supportReady,
               )}
             {state.status === 'support-ride' && (
-              <button
-                className="poi-button"
+              <Button
+                variant="outline"
                 aria-label={t('tandem.fastForward')}
                 aria-pressed={sim.supportFastForward}
                 disabled={ctx.busy}
                 onClick={() => sim.setSupportFastForward(!sim.supportFastForward)}
               >
                 {t('tandem.fastForward')}
-              </button>
+              </Button>
             )}
             {support && (
               <small role="status">
@@ -361,11 +324,11 @@ export const TandemHud = memo(function TandemHud() {
             )}
           </div>
         ))}
-      </section>
+      </Card>
       {confirm && paired && (
-        <div className="poi-backdrop">
-          <div
-            className="hud-panel poi-menu"
+        <div className="poi-backdrop tandem-backdrop">
+          <Card
+            className="tandem-confirm"
             role="dialog"
             aria-modal="true"
             aria-labelledby="tandem-confirm"
@@ -387,14 +350,15 @@ export const TandemHud = memo(function TandemHud() {
           >
             <h2 id="tandem-confirm">{t('tandem.dismount')}</h2>
             <p>{t('tandem.confirm')}</p>
-            <button
+            <Button
+              variant="primary"
+              shape="compact"
               autoFocus
-              className="poi-button"
               aria-label={t('account.cancel')}
               onClick={() => setConfirm(false)}
             >
               {t('account.cancel')}
-            </button>
+            </Button>
             {button(
               t('tandem.confirmDismount'),
               () => {
@@ -403,7 +367,7 @@ export const TandemHud = memo(function TandemHud() {
               },
               !dismount,
             )}
-          </div>
+          </Card>
         </div>
       )}
     </>
