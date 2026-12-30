@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { hornRideEnabled, signalKeyAllowed } from '../ride/horn-input';
 import { useGameStore } from '../state/game-store';
+import { Button } from '../ui/Button';
+import { Icon } from '../ui/icons';
+import type { IconName } from '../ui/icon-shapes';
 
 interface SignalButtonProps {
-  icon: string;
+  icon: IconName;
   /** Letter on the key, such as H; its code is KeyH. */
   letter: string;
   label: string;
@@ -56,17 +59,17 @@ export function SignalButton({
     return () => window.removeEventListener('keydown', key);
   }, [fire, letter]);
   return (
-    <button
-      type="button"
-      className={`hud-panel poi-button hud-pin signal-entry ${className}${pressed ? ' signal-pressed' : ''}`}
+    <Button
+      shape="icon"
+      className={`hud-pin signal-entry ${className}${pressed ? ' signal-pressed' : ''}`}
       aria-label={label}
       title={label}
       disabled={!enabled}
       onPointerDown={(event) => event.preventDefault()}
       onClick={fire}
     >
-      <span aria-hidden="true">{icon}</span>
+      <Icon name={icon} size={26} />
       <kbd aria-hidden="true">{letter}</kbd>
-    </button>
+    </Button>
   );
 }

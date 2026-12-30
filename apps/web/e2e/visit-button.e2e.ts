@@ -276,7 +276,7 @@ test.describe('a host on a phone held sideways', () => {
     await page.screenshot({ path: 'screenshots/t39-0-host-chat-844x390.png' });
     const window = (await chat.boundingBox())!;
     const row = (await page.locator('.poi-prompts').boundingBox())!;
-    expect(window.y + window.height).toBeLessThanOrEqual(row.y);
+    expect(window.x + window.width).toBeLessThanOrEqual(row.x);
     // Đủ chỗ cho ô nhập và vài dòng, không bị ép dẹt.
     expect(window.height).toBeGreaterThan(180);
   });

@@ -4,7 +4,6 @@ import {
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type PointerEvent,
   type SyntheticEvent,
 } from 'react';
@@ -13,23 +12,11 @@ import { useLocale } from '../i18n/locale-store';
 import { useMusicOpen } from '../hud/music-open';
 import { useGameStore } from '../state/game-store';
 import { useTitleStore } from '../title/title-store';
+import { useRideScreen } from './ride-layout';
 import { listenForSecondTaps } from './second-tap';
+import { SpeedRing } from './SpeedRing';
 import { steerPadValue } from './steer-pad';
 import { touchDrive, type TouchPedal } from './touch-drive';
-
-// Keep in step with styles/hud/touch-controls.css, which clears both bottom corners for these.
-const HELD_SIDEWAYS = '(pointer: coarse) and (min-width: 601px) and (max-height: 520px)';
-/** The ring is full at the top speed of the fastest bike for rent. */
-const RING_FULL_KMH = 80;
-/** Three quarters of a circle, open at the bottom. */
-const RING = 'M-41 41A58 58 0 1 1 41 41';
-
-function subscribeSideways(listener: () => void) {
-  const query = window.matchMedia(HELD_SIDEWAYS);
-  query.addEventListener('change', listener);
-  return () => query.removeEventListener('change', listener);
-}
-const heldSideways = () => window.matchMedia(HELD_SIDEWAYS).matches;
 
 const prevent = (event: SyntheticEvent) => event.preventDefault();
 
@@ -169,38 +156,20 @@ function SteerPad() {
   );
 }
 
-function SpeedRing() {
-  const percent = useGameStore((s) =>
-    Math.min(100, Math.round(((s?.speedKmh ?? 0) / RING_FULL_KMH) * 100)),
-  );
-  return (
-    <svg className="touch-ring" viewBox="-64 -64 128 128" aria-hidden="true">
-      <path className="touch-ring-track" d={RING} />
-      {/* Not drawn at rest: a round line end shows as a dot even without any length. */}
-      {percent > 0 && (
-        <path
-          className="touch-ring-speed"
-          d={RING}
-          pathLength="100"
-          strokeDasharray={`${percent} 200`}
-        />
-      )}
-    </svg>
-  );
-}
-
-/** Gas, brake and steering for two thumbs, on a phone held sideways. */
+/** Gas, brake and steering for two thumbs, however the phone is held. */
 export const TouchControls = memo(function TouchControls() {
   useLocale();
-  const sideways = useSyncExternalStore(subscribeSideways, heldSideways);
+  const { layout, touch } = useRideScreen();
   const driving = useGameStore((s) =>
     Boolean(s && !s.session.paused && s.session.tandemRole !== 'passenger'),
   );
   const titleOpen = useTitleStore((title) => title.open);
   // The only full-screen dialog that does not pause the game.
   const musicOpen = useMusicOpen();
-  const shown = sideways && driving && !titleOpen && !musicOpen;
+  const shown = touch && driving && !titleOpen && !musicOpen;
   useEffect(() => (shown ? listenForSecondTaps() : undefined), [shown]);
+  // The buttons move under the fingers when the phone is turned: whoever holds one starts afresh.
+  useEffect(() => () => touchDrive.release(), [layout]);
   // Taken off the page, not just hidden: that is what lifts the fingers still on the buttons.
   if (!shown) return null;
   return (

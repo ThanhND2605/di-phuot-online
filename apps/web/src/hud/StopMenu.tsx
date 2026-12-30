@@ -4,10 +4,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { hasQuestCargo, nextStop, SIM_CONSTANTS, VISIT_MAX_KMH } from '@phuot/shared';
 import { t } from '../i18n';
 import type { MessageKey } from '../i18n';
-import { useLocale } from '../i18n/locale-store';
+import { getLocale, useLocale } from '../i18n/locale-store';
 import { placeName } from '../i18n/place-name';
 import { useGameStore } from '../state/game-store';
 import type { GameSnapshot } from '../state/game-store';
+import { Icon } from '../ui/icons';
+import type { IconName } from '../ui/icon-shapes';
 import { WeaveMiniGame } from '../minigame/WeaveMiniGame';
 import { ThrowConMiniGame } from '../minigame/ThrowConMiniGame';
 import { PackingMiniGame } from '../minigame/PackingMiniGame';
@@ -20,7 +22,7 @@ import type { RhythmStopGame } from '../minigame/useRhythmGame';
 import { getDuoClient } from '../net/duo-client';
 
 export const money = (value: number) =>
-  `${new Intl.NumberFormat('vi-VN').format(value)} ${t('poi.currency')}`;
+  `${new Intl.NumberFormat(getLocale()).format(value)} ${t('poi.currency')}`;
 const mealKeys: Record<string, MessageKey> = {
   'com-pho': 'poi.com-pho',
   'thang-co': 'poi.thang-co',
@@ -54,6 +56,15 @@ type ButtonGameKind = keyof typeof buttonGames;
 type StopGameKind = ButtonGameKind | 'packing';
 // One object per round: the mini game's HUD overlay follows its identity.
 type OpenGame = RhythmStopGame & ({ kind: ButtonGameKind } | { kind: 'packing'; questId: string });
+
+const placeIcons = { fuel: 'fuel', food: 'food', lodging: 'bed', repair: 'wrench' } as const;
+const eventIcons: Record<string, IconName> = {
+  'corn-seller': 'corn',
+  'tea-invite': 'tea',
+  'photo-kids': 'camera',
+  'cho-tet': 'flower',
+  'banh-tam-giac-mach': 'fire',
+};
 
 /**
  * What the E key presses. A stop or a shop only opens for a slow bike, so at speed the key belongs
@@ -204,15 +215,21 @@ export function StopMenu() {
                   !('osmId' in place) ||
                   (place.kind !== 'fuel' && place.kind !== 'repair')) && (
                   <button
-                    className="hud-panel poi-button"
+                    type="button"
+                    className="poi-prompt"
                     key={place.id}
+                    // One yellow button on the screen: the place the E key opens.
+                    data-main={place === keyPlace}
                     aria-keyshortcuts={place === keyPlace ? 'E' : undefined}
                     onClick={() => session.openMenu(place)}
                   >
-                    {session.questMark(place) && (
-                      <span aria-hidden="true">
-                        {session.questMark(place) === 'target' ? '★' : '❗'}
-                      </span>
+                    {session.questMark(place) ? (
+                      <Icon
+                        className="poi-prompt-mark"
+                        name={session.questMark(place) === 'target' ? 'star' : 'quest-new'}
+                      />
+                    ) : (
+                      <Icon name={'osmId' in place ? placeIcons[place.kind] : 'pin'} size={28} />
                     )}
                     <span className="poi-prompt-text">
                       {t('poi.prompt')} {placeName(place, locale)}
@@ -225,13 +242,15 @@ export function StopMenu() {
           {nearbyEvent && (
             <button
               type="button"
-              className="hud-panel poi-button"
+              className="poi-prompt"
+              data-main={nearbyEvent === keyPlace}
               aria-pressed={snapshot.visitingEvent}
               aria-keyshortcuts={nearbyEvent === keyPlace ? 'E' : undefined}
               // Pressed while riding: taking the focus would turn the next Space into a second press.
               onPointerDown={(event) => event.preventDefault()}
               onClick={() => session.visitEvent()}
             >
+              <Icon name={eventIcons[nearbyEvent.spot.eventId] ?? 'pin'} size={28} />
               <span className="poi-prompt-text">
                 {t('poi.prompt')} {t(`event.${nearbyEvent.spot.eventId}.place` as MessageKey)}
               </span>
@@ -240,9 +259,12 @@ export function StopMenu() {
           )}
           {ownsBike && sim.fuelL === 0 && (
             <button
-              className="hud-panel poi-button"
+              type="button"
+              className="poi-prompt"
+              data-main={!keyPlace}
               onClick={() => act(() => session.callRescue(), 'poi.refueled')}
             >
+              <Icon name="fuel" size={28} />
               <span className="poi-prompt-text">
                 {t('poi.rescue')} ({money(economy.rescueFuelVnd)})
               </span>

@@ -203,13 +203,6 @@
 }
 
 @media (max-width: 600px) {
-  /* Start below the 200px video and pill, leaving room for native drag targets. */
-  .hud:has(.youtube-frame:not([hidden])) .music-backdrop:has(.music-youtube) {
-    padding-top: 400px;
-  }
-  .hud:has(.youtube-frame:not([hidden])) .music-panel:has(.music-youtube) {
-    max-height: calc(100dvh - 412px);
-  }
   .music-panel:has(.music-youtube) .music-tabs {
     margin: 4px 0;
   }

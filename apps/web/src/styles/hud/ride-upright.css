@@ -1,0 +1,803 @@
+/* The ride on a phone held upright: signs and news above the rider, the thumbs below. The numbers
+   are those of docs/ui-v2/lai-xe-doc-va-may-tinh, drawn at 390 x 844 with a notch and a home bar. */
+[data-layout='upright'] {
+  --edge-left: max(12px, var(--safe-left));
+  --edge-right: max(12px, var(--safe-right));
+  --edge-top: max(12px, calc(var(--safe-top) + 7px));
+  --edge-bottom: max(8px, calc(var(--safe-bottom) + 1px));
+
+  /* The thumbs, from the lower edge up. */
+  --ring: 128px;
+  --ring-bottom: calc(var(--edge-bottom) + 9px);
+  --pad-width: 184px;
+  --pad-height: 92px;
+  --pad-bottom: calc(var(--edge-bottom) + 25px);
+  --brake-width: 84px;
+  --brake-height: 60px;
+  --brake-right: calc(var(--edge-right) + 22px);
+  --brake-bottom: calc(var(--edge-bottom) + 153px);
+  --speed-width: 84px;
+  --speed-height: 62px;
+  --speed-size: 40px;
+  --speed-right: var(--brake-right);
+  --speed-bottom: calc(var(--edge-bottom) + 225px);
+  --hand-bottom: calc(var(--edge-bottom) + 127px);
+  --above-hand: calc(var(--hand-bottom) + var(--hand) * 2 + 16px);
+  --visit-bottom: calc(var(--edge-bottom) + 299px);
+  /* How high the visit buttons reach, for what has to end above them. */
+  --visits: 0px;
+
+  /* The lines above the rider. Everything long starts on the second one. */
+  --line-gap: 8px;
+  --line-2: calc(var(--edge-top) + 56px);
+
+  /* The card at rest: the map on the left, four levels beside it, a name over each bar. */
+  --card: 136px;
+  --map-width: 126px;
+  --map-shown: visible;
+  --levels: 1fr;
+  --levels-gap: 2px;
+  --levels-pad: 9px 14px 10px 148px;
+  --level-columns: 20px minmax(0, 1fr) auto;
+  --level-line: 17px;
+  --level-name: block;
+  --percent-area: auto;
+  --track-area: auto / 1 / auto / -1;
+}
+/* The rider is drawn as large as the screen is high; this much is free on the left. */
+[data-layout='upright'] {
+  --beside-rider: calc(50vw - var(--edge-left) - 6.5vh);
+}
+[data-layout='upright']:has(.poi-prompts > :nth-child(1)) {
+  --visits: 92px;
+}
+[data-layout='upright']:has(.poi-prompts > :nth-child(2)) {
+  --visits: 124px;
+}
+[data-layout='upright']:has(.poi-prompts > :nth-child(3)) {
+  --visits: 176px;
+}
+/* A narrow window with a mouse has no pad and no pedals. */
+[data-layout='upright'][data-touch='false'] {
+  --ring-bottom: calc(var(--edge-bottom) + 28px);
+  --hand-bottom: calc(var(--edge-bottom) + 36px);
+  --visit-bottom: calc(var(--ring-bottom) + var(--ring) + 12px);
+}
+
+[data-layout='upright'] .hud-frame {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  gap: var(--line-gap);
+  padding: var(--edge-top) calc(var(--edge-right) + 2px) 0 calc(var(--edge-left) + 2px);
+}
+[data-layout='upright'] :is(.hud-top, .hud-said, .hud-rest) {
+  display: contents;
+}
+[data-layout='upright'] .hud-sign {
+  grid-area: 1 / 1 / auto / -1;
+  justify-self: start;
+  max-width: calc(100% - 56px);
+}
+[data-layout='upright'] .hud-menu-toggle {
+  --pin: 48px;
+  grid-area: 1 / 2;
+  justify-self: end;
+}
+[data-layout='upright'] .hud-strip {
+  grid-area: 2 / 1 / auto / -1;
+}
+[data-layout='upright'] .hud-pinbar {
+  grid-area: 3 / 2;
+  justify-self: end;
+  align-content: start;
+  max-width: 148px;
+}
+[data-layout='upright'] .hud-pinbar .hud-pin {
+  border-radius: 15px;
+}
+/* A line of its own under the pins. */
+[data-layout='upright'] .music-playing-compact {
+  flex: 0 0 122px;
+  width: 122px;
+  height: 44px;
+  order: 9;
+}
+/* The pin beside it already says that this is music; the name needs the room. */
+[data-layout='upright'] .music-playing-compact > .ui-icon {
+  display: none;
+}
+[data-layout='upright'] .hud-pills {
+  grid-area: 3 / 1;
+  align-content: start;
+  padding-top: 5px;
+}
+[data-layout='upright'] .hud-messages {
+  grid-area: 4 / 1 / auto / -1;
+}
+[data-layout='upright'] .hud-status {
+  grid-area: 3 / 1;
+  align-self: start;
+  box-sizing: border-box;
+  max-width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: 18px;
+  background: rgb(31 43 91 / 94%);
+}
+[data-layout='upright'] .hud-clock strong {
+  font: 800 19px/1 var(--ui-font-display);
+}
+[data-layout='upright'] .hud-wallet {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+[data-layout='upright'] :is(.hud-resources, .hud-map, .hud-map-open) {
+  grid-area: 5 / 1 / auto / -1;
+}
+/* No empty line where the messages would be on the road. */
+[data-layout='upright'][data-rest='true'] :is(.hud-resources, .hud-map, .hud-map-open) {
+  grid-row: 4;
+}
+[data-layout='upright'][data-rest='true'] .hud-resources {
+  box-sizing: border-box;
+  height: var(--card);
+  grid-template-columns: var(--levels);
+  align-content: space-between;
+  gap: var(--levels-gap);
+  padding: var(--levels-pad);
+  border-radius: 18px;
+  background: rgb(31 43 91 / 94%);
+  box-shadow: 0 5px 0 var(--ui-indigo-shade);
+}
+[data-layout='upright'][data-rest='true'] .hud-gauge {
+  grid-template-columns: var(--level-columns);
+  line-height: var(--level-line);
+}
+[data-layout='upright'][data-rest='true'] .gauge-name {
+  display: var(--level-name);
+}
+[data-layout='upright'][data-rest='true'] .hud-gauge b {
+  grid-area: var(--percent-area);
+  text-align: right;
+}
+[data-layout='upright'][data-rest='true'] .gauge-track {
+  grid-area: var(--track-area);
+}
+[data-layout='upright'] :is(.hud-map, .hud-map-open) {
+  position: relative;
+  visibility: var(--map-shown);
+  justify-self: start;
+  margin: 8px;
+  width: var(--map-width);
+  height: calc(var(--card) - 16px);
+}
+[data-layout='upright'] .hud-map {
+  border-width: 2px;
+}
+/* Hidden on the road, but still as large as it was: it may not keep a line of the grid open. */
+[data-layout='upright'][data-rest='false'] :is(.hud-map, .hud-map-open) {
+  position: absolute;
+}
+/* Beside the rider: a narrow box, with the name and the distance first. */
+[data-layout='upright'] .hud-upcoming {
+  grid-area: 6 / 1 / auto / -1;
+  justify-self: start;
+  max-width: var(--beside-rider);
+}
+[data-layout='upright'] .hud-upcoming > .ui-icon {
+  display: none;
+}
+[data-layout='upright'] .hud-upcoming > span:last-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+
+[data-layout='upright'] .hud-hand {
+  position: absolute;
+  left: var(--edge-left);
+  bottom: var(--hand-bottom);
+  width: calc(var(--hand) * 2 + 8px);
+  flex-flow: row-reverse wrap-reverse;
+  justify-content: flex-end;
+}
+/* The camera of the group stands with the other round buttons. */
+.hud[data-layout='upright'] .group-photo-entry.group-photo-entry:not(.group-photo-in-mode) {
+  left: calc(var(--edge-left) + var(--hand) + 8px);
+  right: auto;
+  bottom: calc(var(--hand-bottom) + var(--hand) + 8px);
+}
+[data-layout='upright'] .hud-speed {
+  right: var(--speed-right);
+  bottom: var(--speed-bottom);
+}
+[data-layout='upright'] .hud-speed:has(.touch-ring) {
+  right: var(--edge-right);
+  bottom: var(--ring-bottom);
+  width: var(--ring);
+  height: var(--ring);
+}
+[data-layout='upright'] .hud-speed:has(.touch-ring) strong {
+  font-size: 44px;
+}
+
+[data-layout='upright'] .poi-prompts {
+  right: var(--edge-right);
+  bottom: var(--visit-bottom);
+  /* As drawn: any wider and it lies on the rider's arm. */
+  width: 118px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+[data-layout='upright'] .poi-prompt {
+  padding: 7px 6px 8px;
+  flex-direction: column;
+  gap: 4px;
+  font: 800 16px/1.2 var(--ui-font-display);
+}
+[data-layout='upright'] .poi-prompts:has(> :nth-child(2)) .poi-prompt {
+  flex-direction: row;
+  gap: 4px;
+  border-radius: 16px;
+  font-size: 15px;
+}
+[data-layout='upright'] .poi-prompts:has(> :nth-child(3)) {
+  gap: 6px;
+}
+[data-layout='upright'] .poi-prompts:has(> :nth-child(3)) .poi-prompt {
+  padding-block: 5px;
+  font-size: 14px;
+  line-height: 1.15;
+}
+
+[data-layout='upright'] .hud-footer {
+  left: var(--edge-left);
+  bottom: var(--edge-bottom);
+}
+[data-layout='upright'] .hud-credits .hud-credits-toggle {
+  /* The gap between pad and gas has room for a full touch target above the credit line. */
+  left: calc(
+    (var(--pad-width) + 100vw - var(--ring) - var(--edge-right) - var(--edge-left)) / 2 - 22px
+  );
+  width: 44px;
+  height: 44px;
+  margin-bottom: -1px;
+}
+[data-layout='upright'] .hud-credits .hud-credits-toggle::before {
+  left: 12px;
+  bottom: 22px;
+}
+
+/* More buttons than one line: the messages move beside them instead of under them. */
+.hud[data-layout='upright'][data-rest='false']:has(
+    .hud-pinbar > :nth-child(4 of .hud-pin, .music-playing-compact)
+  )
+  .hud-said {
+  grid-area: 3 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* At rest the card and the pins fill the room above the rider, so what the ride has to say takes
+   the place of the strip: the road ahead can wait while the bike stands. */
+[data-layout='upright'][data-rest='true'] .hud-said {
+  grid-area: 2 / 1 / auto / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+[data-layout='upright'][data-rest='true'] .hud-said:not(:has(.hud-note, .hud-pill)) {
+  display: contents;
+}
+[data-layout='upright'][data-rest='true'] .hud-pills {
+  padding: 0;
+}
+.hud[data-layout='upright'][data-rest='true']:has(
+    .hud-messages .hud-note:not(.cliff-warning, .brush-hint),
+    .hud-pill,
+    .poi-toast
+  )
+  .hud-strip,
+[data-cliff-warn='1'] [data-layout='upright'][data-rest='true'] .hud-strip {
+  visibility: hidden;
+}
+[data-layout='upright'] .poi-toast {
+  top: var(--line-2);
+  bottom: auto;
+}
+
+/* The other rider. A driver reads the card at rest, under the levels. */
+.hud[data-layout='upright'] .tandem-panel.tandem-panel {
+  position: relative;
+  grid-area: 6 / 1 / auto / -1;
+  justify-self: start;
+  top: auto;
+  right: auto;
+  box-sizing: border-box;
+  width: var(--beside-rider);
+  max-height: none;
+  padding: 7px;
+  gap: 6px;
+  font-size: 14px;
+}
+.hud[data-layout='upright']:has(.tandem-panel) .hud-upcoming {
+  display: none;
+}
+/* A question stands right above the left thumb, on the road and beside anything long. */
+.hud[data-layout='upright'] .tandem-panel.tandem-panel:has(> article) {
+  position: absolute;
+  grid-area: auto;
+  left: var(--edge-left);
+  bottom: var(--above-hand);
+  width: var(--beside-rider);
+}
+/* So does the card of who walks, while the bikes for rent fill the room above the rider. */
+.hud[data-layout='upright']:has([data-testid='tandem-rental-panel']) .tandem-panel.tandem-panel {
+  position: absolute;
+  grid-area: auto;
+  left: var(--edge-left);
+  bottom: var(--above-hand);
+  width: var(--beside-rider);
+}
+.hud[data-layout='upright'] .tandem-panel > article .poi-button {
+  padding-inline: 2px;
+  font-size: 13px;
+}
+/* A passenger steers nothing, so the card takes the place of the pad and the pedals. */
+.hud[data-layout='upright'][data-seat='passenger'] {
+  --hand-bottom: calc(var(--edge-bottom) + 188px);
+  --speed-right: var(--edge-right);
+  --speed-bottom: var(--hand-bottom);
+  --visit-bottom: calc(var(--hand-bottom) + var(--speed-height) + 12px);
+}
+.hud[data-layout='upright'][data-seat='passenger'] .tandem-panel.tandem-panel {
+  justify-self: stretch;
+  max-width: none;
+  position: absolute;
+  grid-area: auto;
+  left: var(--edge-left);
+  right: var(--edge-right);
+  bottom: calc(var(--edge-bottom) + 44px);
+  width: auto;
+}
+.hud[data-layout='upright']
+  div:has(> [data-testid='tandem-arrow'], > [data-testid='tandem-emote']) {
+  top: var(--line-2) !important;
+}
+
+/* Long things take all the room above the rider; what the ride has to say stays on top of them. */
+.hud[data-layout='upright'] {
+  --said: 0px;
+}
+.hud[data-layout='upright']:has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  ):has(.hud-messages .hud-note:not(.cliff-warning, .brush-hint)) {
+  --said: 62px;
+}
+.hud[data-layout='upright']:has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  ):has(.hud-pill) {
+  --said: 42px;
+}
+.hud[data-layout='upright']:has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  ):has(.hud-pill):has(.hud-messages .hud-note:not(.cliff-warning, .brush-hint)) {
+  --said: 104px;
+}
+
+/* Two warnings: the low gauges and the quick answers of the chat wait, writing does not. */
+.hud.hud[data-layout='upright']:has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  ):is(
+    :has(.hud-alerts > .hud-note):has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint)),
+    :has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint) ~ .hud-note)
+  ) {
+  --said: 115px;
+}
+.hud.hud[data-layout='upright']:has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  ):is(
+    :has(.hud-alerts > .hud-note):has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint)),
+    :has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint) ~ .hud-note)
+  )
+  :is(.hud-pills, .chat-reactions) {
+  display: none;
+}
+.hud[data-layout='upright']:has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  )
+  :is(
+    .hud-strip,
+    .hud-pinbar,
+    .hud-status,
+    .hud-resources,
+    .hud-map,
+    .hud-map-open,
+    .hud-upcoming
+  ) {
+  display: none;
+}
+.hud.hud[data-layout='upright']:has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  )
+  .hud-said {
+  grid-area: 2 / 1 / auto / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hud[data-layout='upright']:has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  )
+  .hud-pills {
+  padding: 0;
+  flex-wrap: nowrap;
+}
+.hud[data-layout='upright']:has(
+    .chat-window,
+    .quest-notice-floating,
+    [data-testid='tandem-rental-panel']
+  )
+  .hud-pill {
+  padding: 4px 9px 4px 7px;
+  gap: 5px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.hud[data-layout='upright'] :is(.chat-panel-hud:has(.chat-window), .quest-notice-floating) {
+  left: var(--edge-left);
+  right: var(--edge-right);
+  top: calc(var(--line-2) + var(--said));
+}
+.hud[data-layout='upright'] .chat-panel-hud:has(.chat-window) {
+  bottom: max(55% + 6px, var(--visit-bottom) + var(--visits) + 6px);
+}
+.hud[data-layout='upright'] .quest-notice-floating {
+  max-height: calc(45% - 6px - var(--line-2) - var(--said));
+}
+.hud[data-layout='upright'] [data-testid='tandem-rental-panel'] {
+  left: var(--edge-left) !important;
+  top: calc(var(--line-2) + var(--said)) !important;
+  right: var(--edge-right);
+  width: auto !important;
+  max-height: calc(45% - 6px - var(--line-2) - var(--said)) !important;
+  box-sizing: border-box;
+}
+/* No room for both: the quest is read first, the chat comes back after it. */
+.hud[data-layout='upright']:has(.quest-notice-floating) .chat-panel-hud {
+  visibility: hidden;
+}
+
+/* The video keeps the size YouTube asks for: top right, over the sky, where the strip was, with its
+   own button beside the menu. What stands there otherwise becomes a narrow column down the left
+   edge: first the pins, which never move, then the words of the ride, then the levels. */
+[data-layout='upright'] .youtube-frame {
+  top: var(--line-2);
+  right: var(--edge-right);
+}
+[data-layout='upright'] .youtube-frame header {
+  position: absolute;
+  right: 51px;
+  bottom: calc(100% + 8px);
+  margin: 0;
+}
+[data-layout='upright'] .youtube-frame header small {
+  position: absolute;
+  clip-path: inset(50%);
+}
+[data-layout='upright'] .youtube-frame header button {
+  width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: var(--ui-indigo);
+  color: var(--ui-cream);
+}
+.hud.hud[data-layout='upright']:has(.youtube-frame:not([hidden])) {
+  --card: auto;
+  --map-shown: hidden;
+  --levels: 1fr;
+  --levels-gap: 3px;
+  --levels-pad: 7px 10px;
+  --level-columns: 18px minmax(12px, 1fr) 4.7ch;
+  --level-line: 18px;
+  --level-name: none;
+  --percent-area: 1 / 3;
+  --track-area: 1 / 2;
+}
+.hud[data-layout='upright']:has(.youtube-frame:not([hidden])) .hud-frame {
+  grid-template-columns: min(var(--beside-rider), 100% - 208px - var(--line-gap)) minmax(0, 1fr);
+}
+.hud[data-layout='upright']:has(.youtube-frame:not([hidden])) .hud-sign {
+  max-width: calc(100% - 112px);
+}
+.hud[data-layout='upright']:has(.youtube-frame:not([hidden]))
+  :is(.hud-strip, .hud-map, .hud-map-open, .hud-upcoming),
+.hud[data-layout='upright']:has(.youtube-frame:not([hidden]))[data-rest='false'] .hud-status {
+  display: none;
+}
+.hud[data-layout='upright']:has(.youtube-frame:not([hidden])) .hud-pinbar {
+  grid-area: 2 / 1;
+  justify-self: start;
+  justify-content: flex-start;
+  max-width: 100%;
+  gap: 5px;
+}
+.hud[data-layout='upright']:has(.youtube-frame:not([hidden])) .music-playing-compact {
+  flex-basis: 100%;
+  width: 100%;
+  padding-left: 8px;
+  gap: 4px;
+}
+.hud.hud[data-layout='upright']:has(.youtube-frame:not([hidden])) .hud-said {
+  grid-area: 3 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hud[data-layout='upright']:has(.youtube-frame:not([hidden])) .hud-pill {
+  padding-inline: 9px 11px;
+  gap: 6px;
+  font-size: 13px;
+}
+.hud[data-layout='upright']:has(.youtube-frame:not([hidden])) .hud-note {
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.hud[data-layout='upright']:has(.youtube-frame:not([hidden])) .hud-note > .ui-icon {
+  display: none;
+}
+.hud[data-layout='upright']:has(.youtube-frame:not([hidden])) .hud-status {
+  grid-area: 4 / 1;
+  height: auto;
+  padding: 5px 10px;
+  flex-wrap: wrap;
+  gap: 1px 8px;
+}
+.hud[data-layout='upright']:has(.youtube-frame:not([hidden])) .hud-resources {
+  grid-area: 5 / 1;
+}
+.hud[data-layout='upright']:has(.youtube-frame:not([hidden]))
+  .tandem-panel.tandem-panel:not(:has(> article)) {
+  grid-area: 6 / 1;
+  width: 100%;
+}
+.hud[data-layout='upright']:has(.youtube-frame:not([hidden]))
+  :is(.chat-panel-hud:has(.chat-window), .quest-notice-floating) {
+  right: max(var(--edge-right) + 220px, 50vw + 6.5vh);
+  bottom: var(--above-hand);
+  max-height: none;
+}
+.hud[data-layout='upright']:has(.youtube-frame:not([hidden])) .chat-panel-hud .chat-window {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(44px, 1fr) auto auto;
+  padding: 4px;
+}
+.hud[data-layout='upright']:has(.youtube-frame:not([hidden]))
+  .chat-panel-hud
+  :is(.chat-heading > button, .chat-window > *) {
+  grid-area: auto;
+}
+.hud[data-layout='upright']:has(.youtube-frame:not([hidden])) .chat-panel-hud .chat-form {
+  flex-wrap: wrap;
+}
+.hud[data-layout='upright']:has(.youtube-frame:not([hidden])) .music-backdrop {
+  align-items: start;
+  padding: calc(var(--line-2) + 222px) 12px 8px;
+}
+.hud[data-layout='upright']:has(.youtube-frame:not([hidden])) .music-panel {
+  max-height: calc(100dvh - var(--line-2) - 230px);
+}
+
+/* Less height than the drawing, step by step. First the card gets lower: a level on one line. */
+@media (max-height: 819px) {
+  /* The map is so narrow that its name and the credits button need a corner each. */
+  [data-layout='upright'] .hud-map-chip {
+    top: 5px;
+    bottom: auto;
+    left: 5px;
+  }
+  [data-layout='upright'] {
+    --line-gap: 6px;
+    --card: 100px;
+    --map-width: 104px;
+    --levels-pad: 8px 12px 8px 122px;
+    --level-columns: 18px auto minmax(24px, 1fr) 4.7ch;
+    --level-line: 19px;
+    --percent-area: 1 / 4;
+    --track-area: 1 / 3;
+  }
+}
+@media (max-height: 959px) {
+  /* More buttons than one line: while the bike stands, the strip gives them its place. */
+  .hud[data-layout='upright'][data-rest='true']:has(
+      .hud-pinbar > :nth-child(4 of .hud-pin, .music-playing-compact)
+    )
+    .hud-strip {
+    display: none;
+  }
+  /* Three lines of buttons or a second warning: two short lines of levels, without the map. */
+  .hud[data-layout='upright']:not(:has(.youtube-frame:not([hidden]))):is(
+      :has(.hud-pinbar > :nth-child(4 of .hud-pin)):has(.music-playing-compact),
+      :has(.hud-pinbar > :nth-child(4 of .hud-pin, .music-playing-compact)):has(
+        .hud-messages .hud-note:not(.cliff-warning, .brush-hint)
+      ),
+      :is(
+        :has(.hud-alerts > .hud-note):has(
+          .hud-messages > .hud-note:not(.cliff-warning, .brush-hint)
+        ),
+        :has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint) ~ .hud-note)
+      )
+    ) {
+    --card: 62px;
+    --map-shown: hidden;
+    --levels: 1fr 1fr;
+    --levels-gap: 2px 16px;
+    --levels-pad: 7px 12px 8px;
+    --level-columns: 18px auto minmax(16px, 1fr) 4.7ch;
+    --level-line: 20px;
+    --percent-area: 1 / 4;
+    --track-area: 1 / 3;
+  }
+}
+/* Then the thumbs move together, and the brake and the speed stand side by side. */
+@media (max-height: 759px) {
+  [data-layout='upright'] {
+    --ring: 112px;
+    --pad-width: 156px;
+    --pad-height: 78px;
+    --hand-bottom: calc(var(--edge-bottom) + 111px);
+    --brake-width: 72px;
+    --brake-height: 50px;
+    --brake-right: var(--edge-right);
+    --brake-bottom: calc(var(--edge-bottom) + 131px);
+    --speed-width: 64px;
+    --speed-height: 50px;
+    --speed-size: 30px;
+    --speed-right: calc(var(--edge-right) + 80px);
+    --speed-bottom: var(--brake-bottom);
+    --visit-bottom: calc(var(--edge-bottom) + 192px);
+  }
+  [data-layout='upright'][data-touch='false'] {
+    --hand-bottom: calc(var(--edge-bottom) + 36px);
+    --visit-bottom: calc(var(--ring-bottom) + var(--ring) + 12px);
+  }
+  .hud[data-layout='upright'] .hud-note {
+    min-height: 40px;
+    padding-block: 5px;
+    font-size: 14px;
+    line-height: 1.25;
+  }
+  [data-layout='upright'] .hud-messages {
+    gap: 5px;
+  }
+  [data-layout='upright'] .hud-upcoming {
+    padding: 4px 9px;
+    font-size: 12px;
+    line-height: 1.2;
+  }
+  [data-layout='upright'] .hud-upcoming > span:last-child {
+    -webkit-line-clamp: 5;
+  }
+  /* The song has a line of its own, so the strip gives up its line while the bike stands. */
+  .hud[data-layout='upright'][data-rest='true']:has(.music-playing-compact) .hud-strip {
+    display: none;
+  }
+  .hud[data-layout='upright']:has(
+      .hud-pinbar > :nth-child(4 of .hud-pin, .music-playing-compact),
+      .music-playing-compact
+    ) {
+    --line-gap: 4px;
+  }
+  /* The card of the other rider needs a place too. */
+  .hud[data-layout='upright']:not(:has(.youtube-frame:not([hidden]))):is(
+      [data-seat='passenger'],
+      [data-seat='driver']:has(.hud-pinbar > :nth-child(4 of .hud-pin, .music-playing-compact))
+    ) {
+    --card: 62px;
+    --map-shown: hidden;
+    --levels: 1fr 1fr;
+    --levels-gap: 2px 16px;
+    --levels-pad: 7px 12px 8px;
+    --level-columns: 18px auto minmax(16px, 1fr) 4.7ch;
+    --level-line: 20px;
+    --percent-area: 1 / 4;
+    --track-area: 1 / 3;
+  }
+  .hud[data-layout='upright'][data-rest='false']:has(
+      .hud-pinbar > :nth-child(4 of .hud-pin, .music-playing-compact)
+    )
+    .hud-resources {
+    grid-row: 4;
+  }
+  /* A second warning, or all the gauges, comes before the heights of the road. */
+  .hud[data-layout='upright']:is(
+    :has(.hud-alerts > .hud-note):has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint)),
+    :has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint) ~ .hud-note)
+  ) .hud-strip,
+  .hud[data-layout='upright'][data-gauges='always']:has(.hud-pinbar > :nth-child(4 of .hud-pin, .music-playing-compact)) .hud-strip,
+  /* All of it at once does not fit: the words come first, the levels come back after them. */
+  .hud[data-layout='upright'][data-rest='true']:is(:has(.hud-pinbar > :nth-child(4 of .hud-pin)):has(.music-playing-compact), [data-seat='driver']:has(.hud-pinbar > :nth-child(4 of .hud-pin, .music-playing-compact))):has(.hud-messages .hud-note:not(.cliff-warning, .brush-hint))
+    :is(.hud-resources, .hud-map, .hud-map-open),
+  .hud[data-layout='upright']:has(.youtube-frame:not([hidden])):has(.hud-pinbar > :nth-child(5 of .hud-pin)) .hud-resources,
+  .hud[data-layout='upright']:has(.youtube-frame:not([hidden])):is(:has(.hud-messages .hud-note:not(.cliff-warning, .brush-hint)), [data-seat='driver']:has(.tandem-panel))
+    :is(.hud-resources, .hud-status) {
+    display: none;
+  }
+  .hud[data-layout='upright'][data-rest='true']:has(.music-playing-compact):is(
+      :has(.hud-alerts > .hud-note):has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint)),
+      :has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint) ~ .hud-note)
+    )
+    :is(.hud-resources, .hud-map, .hud-map-open) {
+    display: none;
+  }
+  .hud[data-layout='upright'][data-seat='passenger'] {
+    --visit-bottom: calc(var(--hand-bottom) + var(--speed-height) + 4px);
+  }
+  /* The words take the place of the sign, or the chat would not fit below them. */
+  .hud[data-layout='upright']:has(
+      .chat-window,
+      .quest-notice-floating,
+      [data-testid='tandem-rental-panel']
+    ):has(.hud-messages .hud-note:not(.cliff-warning, .brush-hint), .hud-pill) {
+    --said: -4px;
+  }
+  .hud[data-layout='upright']:has(
+      .chat-window,
+      .quest-notice-floating,
+      [data-testid='tandem-rental-panel']
+    ):has(.hud-messages .hud-note:not(.cliff-warning, .brush-hint)):has(.hud-pill) {
+    --said: 42px;
+  }
+  .hud[data-layout='upright']:has(
+      .chat-window,
+      .quest-notice-floating,
+      [data-testid='tandem-rental-panel']
+    ):has(.hud-messages .hud-note:not(.cliff-warning, .brush-hint), .hud-pill)
+    .hud-sign {
+    display: none;
+  }
+  .hud.hud[data-layout='upright']:has(
+      .chat-window,
+      .quest-notice-floating,
+      [data-testid='tandem-rental-panel']
+    ):has(.hud-messages .hud-note:not(.cliff-warning, .brush-hint), .hud-pill)
+    .hud-said {
+    grid-area: 1 / 1;
+  }
+  .hud.hud[data-layout='upright']:has(
+      .chat-window,
+      .quest-notice-floating,
+      [data-testid='tandem-rental-panel']
+    ):is(
+      :has(.hud-alerts > .hud-note):has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint)),
+      :has(.hud-messages > .hud-note:not(.cliff-warning, .brush-hint) ~ .hud-note)
+    ) {
+    --said: 42px;
+  }
+}

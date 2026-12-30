@@ -1,0 +1,75 @@
+import { iconShapes, ICON_BOX } from './kit/icon-shapes.ts';
+import { readFileSync } from 'node:fs';
+
+const paints = { ink: 'currentColor', accent: 'var(--ui-accent, currentColor)', pink: 'var(--ui-icon-pink, currentColor)' };
+export const icon = (name, size = 24) =>
+  `<svg class="ui-icon" viewBox="${ICON_BOX}" width="${size}" height="${size}" aria-hidden="true">${iconShapes[name]
+    .map(({ d, paint, stroke }) =>
+      stroke
+        ? `<path d="${d}" fill="none" stroke="${paints[paint]}" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round"/>`
+        : `<path d="${d}" fill="${paints[paint]}" fill-rule="evenodd"/>`,
+    )
+    .join('')}</svg>`;
+
+const route = JSON.parse(readFileSync(new URL('../../../../../packages/content/routes/ha-giang.json', import.meta.url), 'utf8'));
+const elevAt = (m) => {
+  const p = route.points;
+  const i = Math.max(1, p.findIndex((q) => q.distM >= m));
+  const [a, b] = [p[i - 1], p[i]];
+  return a.elevM + ((b.elevM - a.elevM) * (m - a.distM)) / (b.distM - a.distM);
+};
+
+/** Dải độ cao thật từ km a tới km b, đang ở km o. ten: [km, chữ][]. */
+export function strip({ a, b, o, ten, w, h = 40, id }) {
+  const N = Math.round(w / 3);
+  const e = Array.from({ length: N + 1 }, (_, i) => elevAt((a + ((b - a) * i) / N) * 1000));
+  const [lo, hi] = [Math.min(...e), Math.max(...e)];
+  const y = (v) => h - 12 - ((v - lo) / (hi - lo)) * (h - 17);
+  const pts = e.map((v, i) => `${((w * i) / N).toFixed(1)} ${y(v).toFixed(1)}`);
+  const line = 'M' + pts.join('L');
+  const x = (km) => ((km - a) / (b - a)) * w;
+  const px = x(o);
+  return `<svg class="dai" width="${w}" height="${h + 18}" viewBox="0 0 ${w} ${h + 18}" role="img" aria-label="Độ cao chặng đường">
+<defs><clipPath id="${id}"><rect width="${px}" height="${h}"/></clipPath></defs>
+<path d="${line}V${h}H0Z" fill="#1f2b5b" opacity=".62"/><path d="${line}V${h}H0Z" fill="#d8447a" clip-path="url(#${id})"/>
+<path d="${line}" fill="none" stroke="#fff6e3" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="${Math.max(9, px)}" cy="${y(elevAt(o * 1000))}" r="8" fill="#ffc53d" stroke="#1f2b5b" stroke-width="3"/>
+<g font-family="Nunito" font-size="13" font-weight="800" fill="#1f2b5b" stroke="#eaf4f4" stroke-width="3.5" paint-order="stroke" stroke-linejoin="round">${ten
+    .map(([km, t], i) => `<text class="chu" x="${i === 0 ? 1 : i === ten.length - 1 ? w - 1 : x(km)}" y="${h + 14}" text-anchor="${i === 0 ? 'start' : i === ten.length - 1 ? 'end' : 'middle'}">${t}</text>`)
+    .join('')}</g></svg>`;
+}
+
+/** Bản đồ nhỏ vẽ từ đường thật, tâm ở km o. */
+export function miniMap({ w, h, o, rong = 14000 }) {
+  const c = route.points.find((p) => p.distM >= o * 1000);
+  const k = w / rong;
+  const X = (p) => ((p.x - c.x) * k + w / 2).toFixed(1);
+  const Y = (p) => (h / 2 - (p.y - c.y) * k).toFixed(1);
+  const near = route.points.filter((p) => Math.abs((p.x - c.x) * k) < w && Math.abs((p.y - c.y) * k) < h);
+  const seg = (list) => 'M' + list.map((p) => X(p) + ' ' + Y(p)).join('L');
+  const stops = route.stops.map((s) => ({ ...s, p: route.points.find((p) => p.distM >= s.distM) })).filter((s) => near.includes(s.p));
+  return `<svg class="ban-do" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="Bản đồ nhỏ"><rect width="${w}" height="${h}" fill="#f5e9d0"/>
+<path d="M0 ${h * 0.82}C${w * 0.3} ${h * 0.7} ${w * 0.5} ${h * 0.95} ${w} ${h * 0.72}V${h}H0Z" fill="#d9e3c4"/><path d="M${w * 0.7} 0C${w * 0.75} ${h * 0.2} ${w * 0.9} ${h * 0.25} ${w} ${h * 0.2}V0Z" fill="#d9e3c4"/>
+<path d="${seg(near)}" fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round"/><path d="${seg(near)}" fill="none" stroke="#8a93b8" stroke-width="4" stroke-linejoin="round"/>
+<path d="${seg(near.filter((p) => p.distM <= o * 1000))}" fill="none" stroke="#d8447a" stroke-width="4.5" stroke-linejoin="round"/>
+${stops.filter((s) => Math.abs(s.distM - o * 1000) > 400).map((s) => `<circle cx="${X(s.p)}" cy="${Y(s.p)}" r="5" fill="#fff6e3" stroke="#1f2b5b" stroke-width="2.5"/>`).join('')}
+<circle cx="${w / 2}" cy="${h / 2}" r="8" fill="#ffc53d" stroke="#1f2b5b" stroke-width="3"/></svg>`;
+}
+
+/** Vòng ba phần tư quanh nút Ga; phan: 0..1. Đứng yên thì không vẽ nét vàng. */
+export const vong = (phan, size) =>
+  `<svg class="vong" width="${size}" height="${size}" viewBox="-64 -64 128 128" aria-hidden="true"><path d="M-41 41A58 58 0 1 1 41 41" stroke="#1f2b5b" stroke-opacity=".6"/>${
+    phan > 0 ? `<path d="M-41 41A58 58 0 1 1 41 41" stroke="#ffc53d" pathLength="100" stroke-dasharray="${phan * 100} 200"/>` : ''
+  }</svg>`;
+
+export const bien = (ten, km) => `<div class="bien ui-on-indigo" data-o="bien">${icon('arrow-up', 24)}<b>${ten}</b><i>${km} km</i></div>`;
+export const nut = (name, label, { badge, phim, cls = '' } = {}) =>
+  `<button class="ui-button ui-button-solid ui-button-icon ${cls}" data-o="${label}" aria-label="${label}">${icon(name, 26)}${badge ? `<em>${badge}</em>` : ''}${phim ? `<kbd>${phim}</kbd>` : ''}</button>`;
+export const tin = (ten, loi, mau = '#f2719f') => `<div class="tin" data-o="tin"><span class="mat" style="background:${mau}">${ten[0]}</span><p><b>${ten}</b> ${loi}</p></div>`;
+export const muc = (name, ten, so) =>
+  `<div class="muc" data-muc="${so < 25 ? 'thap' : so < 50 ? 'voi' : 'du'}">${icon(name, 20)}<span>${ten}</span><b>${so}%</b><i><u style="width:${so}%"></u></i></div>`;
+export const benLai = `<div class="ben-lai" data-o="ben-lai"><svg width="16" height="28" viewBox="0 0 16 28"><path d="M13.5 2.5L2.5 14l11 11.5"/></svg><span class="num"><svg width="46" height="28" viewBox="0 0 46 28"><path d="M4 6c6 0 9 6 13 8h12c4-2 7-8 13-8"/><circle cx="23" cy="15" r="6"/></svg></span><svg width="16" height="28" viewBox="0 0 16 28"><path d="M2.5 2.5L13.5 14l-11 11.500"/></svg></div>`;
+
+export const page = ({ w, h, cls, nen, body }) => `<!doctype html><html lang="vi"><meta charset="utf-8"><title>${cls}</title>
+<link rel="stylesheet" href="fonts/fonts.css"><link rel="stylesheet" href="kit/tokens.css"><link rel="stylesheet" href="kit/ui.css"><link rel="stylesheet" href="ve.css">
+<body class="${cls}" style="width:${w}px;height:${h}px;background-image:url(nen/${nen}.png)">${body}</body></html>`;

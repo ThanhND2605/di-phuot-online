@@ -208,6 +208,10 @@ export function MiniMap({ friends }: { friends: readonly FriendRide[] }) {
       aria-label={t('hud.map')}
     >
       <div ref={container} className="hud-map-canvas" />
+      {/* The button under the map does the work, so the links to the map makers stay reachable. */}
+      <span className="hud-map-chip" aria-hidden="true">
+        {t('hud.bigMap')} <kbd>N</kbd>
+      </span>
       {status !== 'ready' && (
         <div className="hud-map-placeholder" aria-live="polite">
           <span aria-hidden="true">⌁</span>

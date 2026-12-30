@@ -12,21 +12,3 @@
 .poi-prompts ~ .poi-toast {
   bottom: var(--above-prompts);
 }
-
-.hud-upcoming {
-  position: absolute;
-  top: 140px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 8px 14px;
-  max-width: 45vw;
-  font-size: 13px;
-  text-align: center;
-}
-@media (max-width: 600px) {
-  .hud-upcoming {
-    top: 220px;
-    max-width: 90vw;
-    width: max-content;
-  }
-}

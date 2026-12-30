@@ -2,7 +2,7 @@
 
 Cần một điện thoại thật, vì máy tính không giả lập được hai ngón tay và cảm giác cầm máy. Máy tính và điện thoại dùng chung Wi-Fi: chạy `pnpm dev --host`, rồi mở địa chỉ `Network` hiện ra trên điện thoại. Dòng nào không đúng thì ghi số thứ tự, tên máy và chụp màn hình.
 
-1. **Cầm ngang, bấm "Lên đường"**: thấy bệ lái bên trái, nút Ga và nút Phanh bên phải. Không nút nào bị tai thỏ hay góc bo che mất. Cầm dọc thì chưa có nút lái (để bước 3.3).
+1. **Cầm ngang, bấm "Lên đường"**: thấy bệ lái bên trái, nút Ga và nút Phanh bên phải. Không nút nào bị tai thỏ hay góc bo che mất. Cầm dọc cũng có nút lái (xem `docs/playtest-t39-4.md`).
 2. **Giữ Ga bằng ngón phải, kéo bệ lái bằng ngón trái cùng lúc**: xe vừa chạy vừa rẽ. Nhấc ngón nào thì chỉ thứ đó nhả.
 3. **Đang giữ Ga, bấm còi rồi vẫy tay bằng ngón khác**: mỗi lần bấm kêu hoặc vẫy đúng **một** lần, xe không mất ga. Thử cả Safari trên iPhone nếu có.
 4. **Đang giữ Ga, mở balo, menu hoặc bấm "Ghé"**: bảng mở ra và xe dừng. Đóng bảng thì phải bấm Ga lại xe mới chạy, xe không tự lao đi.

@@ -9,14 +9,31 @@ import { t, type MessageKey } from '../i18n';
 import type { ChatStoreEntry, ChatStoreState } from '../net/chat-store';
 import { openChat, registerChatFocus } from './chat-focus';
 
+function ChatToast({ entry }: { entry: ChatStoreEntry }) {
+  return (
+    <p className="hud-note chat-toast" role="status">
+      <span className="chat-toast-face" aria-hidden="true">
+        {[...entry.nickname][0]}
+      </span>
+      <span>
+        <strong>{entry.nickname}</strong>
+        <span className="hud-spoken">:</span> {entry.text}
+      </span>
+    </p>
+  );
+}
+
 export function ChatPanel({
   store,
   variant,
   pinHost,
+  noteHost,
 }: {
   store: StoreApi<ChatStoreState>;
   variant: 'hud' | 'lobby';
   pinHost?: HTMLDivElement | null;
+  /** Where the other messages of the ride stand; without it a message shows beside the map. */
+  noteHost?: HTMLDivElement | null;
 }) {
   const pins = useHudPins();
   const { messages, unread, open } = useStore(store);
@@ -126,14 +143,6 @@ export function ChatPanel({
         }
       }}
     >
-      {/* Match the existing short-screen side placement when the vertical HUD gap is too small. */}
-      {variant === 'hud' && (
-        <style>{`
-          @media (min-width: 601px) and (min-height: 701px) and (max-height: 900px) {
-            .chat-panel-hud { left: 240px; top: 210px; bottom: var(--above-prompts); width: min(340px, calc(100% - 264px)); }
-          }
-        `}</style>
-      )}
       {expanded ? (
         <div className="hud-panel chat-window" id={panelId}>
           <header className="chat-heading">
@@ -244,14 +253,14 @@ export function ChatPanel({
         </div>
       ) : (
         <div className="chat-collapsed">
-          {/* Only the toggle joins the pinbar; the log and toast keep their existing placement. */}
           {pins.includes('chat') &&
             pinHost &&
             createPortal(
               <HudPin
                 action={{
                   id: 'chat',
-                  icon: '💬',
+                  icon: 'chat',
+                  emoji: '💬',
                   key: 'Enter',
                   label: 'chat.title',
                   run: () => openChat(store),
@@ -268,11 +277,12 @@ export function ChatPanel({
               />,
               pinHost,
             )}
-          {toast && (
-            <p className="hud-panel chat-toast" role="status">
-              <strong>{toast.nickname}</strong>: {toast.text}
-            </p>
-          )}
+          {toast &&
+            (noteHost ? (
+              createPortal(<ChatToast entry={toast} />, noteHost)
+            ) : (
+              <ChatToast entry={toast} />
+            ))}
         </div>
       )}
     </section>

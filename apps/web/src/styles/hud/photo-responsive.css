@@ -1,9 +1,4 @@
 @media (max-width: 600px) {
-  .photo-entry {
-    right: 12px;
-    top: 184px;
-    font-size: 12px;
-  }
   .photo-heading {
     top: 10px;
     left: 10px;
@@ -61,14 +56,6 @@
   }
   .photo-attribution {
     display: flex;
-  }
-}
-.hud:has(.hud-clock [role='status']) .photo-entry {
-  top: 244px;
-}
-@media (max-width: 600px) {
-  .hud:has(.hud-clock [role='status']) .photo-entry {
-    top: 229px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
