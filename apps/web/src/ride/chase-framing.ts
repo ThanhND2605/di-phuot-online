@@ -15,7 +15,17 @@ export interface ChaseFraming {
   weight: number;
 }
 
-export function framedPitchRad(input: ChaseFraming): number;
-export function framedPitchRad(): number {
-  throw new Error('not implemented');
+export function framedPitchRad(input: ChaseFraming): number {
+  const { pitchRad, aboveWheelM, flatDistanceM, riderHeightM, fovRad, weight } = input;
+  if (weight === 0) return pitchRad;
+  const halfFovTan = Math.tan(fovRad / 2);
+  const lower =
+    Math.atan2(riderHeightM - aboveWheelM, flatDistanceM) -
+    Math.atan(CHASE_FRAME.helmetMaxNdc * halfFovTan);
+  const upper =
+    Math.atan2(-aboveWheelM, flatDistanceM) - Math.atan(CHASE_FRAME.wheelMinNdc * halfFovTan);
+  const clamped = lower > upper ? (lower + upper) / 2 : Math.max(lower, Math.min(upper, pitchRad));
+  if (clamped === pitchRad) return pitchRad;
+  if (weight === 1) return clamped;
+  return pitchRad + (clamped - pitchRad) * weight;
 }

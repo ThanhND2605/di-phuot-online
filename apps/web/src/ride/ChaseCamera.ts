@@ -1,13 +1,21 @@
 import type { NetRideState, RoutePointLike } from '@phuot/shared';
 import { sampleAlongDirection } from '@phuot/shared';
-import { Camera, Group, Raycaster, Vector3 } from 'three';
+import { Camera, Group, PerspectiveCamera, Raycaster, Vector3 } from 'three';
 import type { Intersection } from 'three';
+import { framedPitchRad, type ChaseFraming } from './chase-framing';
 import type { LookState } from './look-around';
-import { LOOK_PITCH_MAX_RAD } from './look-around';
+import { LOOK_PITCH_MAX_RAD, LOOK_PITCH_MIN_RAD } from './look-around';
 
 // Extra clearance lets the rear passenger see over the driver's helmet.
 const PASSENGER_HEIGHT_M = 0.65;
 const PASSENGER_DISTANCE_M = 0.8;
+// RiderModel lifts its group above the road; subtract this to frame the wheel contact point.
+const RIDER_LIFT_M = 0.15;
+// Road-to-helmet envelope measured from RiderModel on level ground, including its lift.
+const RIDER_HEIGHT_M = 2.88;
+// A quarter-turn gives manual sightseeing full control of the view.
+const FRAME_FADE_YAW_RAD = Math.PI / 2;
+const FORWARD_LOOK = { yawRad: 0, pitchRad: 0 } as const;
 const UP = new Vector3(0, 1, 0);
 
 export class ChaseCamera {
@@ -21,6 +29,14 @@ export class ChaseCamera {
   private direction = new Vector3();
   private ray = new Raycaster();
   private hits: Intersection[] = [];
+  private framing: ChaseFraming = {
+    pitchRad: 0,
+    aboveWheelM: 0,
+    flatDistanceM: 0,
+    riderHeightM: RIDER_HEIGHT_M,
+    fovRad: 0,
+    weight: 1,
+  };
   private initialized = false;
   private maxSpeedMps: number;
 
@@ -36,7 +52,7 @@ export class ChaseCamera {
     point: RoutePointLike & { headingRad: number },
     rider: Vector3,
     terrain: Group,
-    look: Pick<LookState, 'yawRad' | 'pitchRad'> = { yawRad: 0, pitchRad: 0 },
+    look: Pick<LookState, 'yawRad' | 'pitchRad'> = FORWARD_LOOK,
     shakeM = 0,
     shakeTimeS = 0,
     passenger = false,
@@ -111,6 +127,37 @@ export class ChaseCamera {
       camera.position
         .copy(this.origin)
         .addScaledVector(this.direction, Math.max(0, obstruction.distance - 0.6));
+
+    // Use the final boom after shake and both terrain checks. Only change target height,
+    // leaving camera position, horizontal heading and an already-framed view untouched.
+    if (camera instanceof PerspectiveCamera) {
+      const manual = Math.min(
+        1,
+        Math.max(
+          Math.abs(look.yawRad) / FRAME_FADE_YAW_RAD,
+          look.pitchRad < 0
+            ? look.pitchRad / LOOK_PITCH_MIN_RAD
+            : look.pitchRad / LOOK_PITCH_MAX_RAD,
+        ),
+      );
+      // Smoothstep keeps both ends of the fade continuous, including the start of a drag.
+      this.framing.weight = 1 - manual * manual * (3 - 2 * manual);
+      this.framing.aboveWheelM = camera.position.y - rider.y + RIDER_LIFT_M;
+      this.framing.flatDistanceM = Math.hypot(
+        camera.position.x - rider.x,
+        camera.position.z - rider.z,
+      );
+      this.framing.fovRad = (camera.getEffectiveFOV() * Math.PI) / 180;
+      const targetDistanceM = Math.hypot(
+        this.target.x - camera.position.x,
+        this.target.z - camera.position.z,
+      );
+      const pitchRad = Math.atan2(this.target.y - camera.position.y, targetDistanceM);
+      this.framing.pitchRad = pitchRad;
+      const framed = framedPitchRad(this.framing);
+      if (framed !== pitchRad)
+        this.target.y = camera.position.y + Math.tan(framed) * targetDistanceM;
+    }
     camera.lookAt(this.target);
     this.initialized = true;
   }
