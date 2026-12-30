@@ -4,6 +4,8 @@ import { timeOfDay, type GroupSave } from '@phuot/shared';
 import { t, type MessageKey } from '../i18n';
 import { clearGroupSave, loadGroupSave } from '../lib/group-save-storage';
 import type { createRoomStore } from '../net/room-store';
+import { Icon } from '../ui/icons';
+import './group-lobby.css';
 
 type Store = ReturnType<typeof createRoomStore>;
 export function GroupRejoinCard({
@@ -40,9 +42,12 @@ export function GroupRejoinCard({
         : (`group.error.${state.error}` as const)
       : undefined);
   return (
-    <div className="prep-body group-lobby">
+    <div className="prep-body group-rejoin">
       <article className="prep-card" data-testid="group-rejoin-card" aria-busy={busy}>
-        <h3>{t('group.rejoinTitle').replace('{code}', saved.roomCode)}</h3>
+        <h3>
+          <Icon name="group" size={30} />
+          {t('group.rejoinTitle').replace('{code}', saved.roomCode)}
+        </h3>
         <p>
           {t('world.km')} {(saved.save.ride.distM / 1000).toFixed(1)} ·{' '}
           {t('prep.savedTime')
@@ -60,7 +65,7 @@ export function GroupRejoinCard({
             onChange={(event) => setNickname(event.target.value)}
           />
         </label>
-        <div>
+        <div className="group-rejoin-actions">
           <button
             className="poi-button prep-primary"
             disabled={busy}
@@ -76,7 +81,7 @@ export function GroupRejoinCard({
             }}
           >
             {t('group.rejoin')}
-          </button>{' '}
+          </button>
           <button
             className="poi-button"
             disabled={busy}

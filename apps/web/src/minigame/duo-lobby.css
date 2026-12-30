@@ -1,0 +1,116 @@
+/* Chỉ lời mời và trạng thái chờ đôi; các bảng chơi giữ giao diện của việc 5.7–5.9. */
+.duo-invites .duo-card {
+  --ui-accent: var(--ui-pink);
+  border: 2px solid var(--ui-cream-shade);
+  background: var(--ui-cream);
+  color: var(--ui-indigo);
+  font-family: var(--ui-font-body);
+  box-shadow: 0 4px 0 var(--ui-cream-shade);
+}
+.duo-card .ui-icon {
+  margin-right: 8px;
+  vertical-align: middle;
+}
+.duo-card .poi-button,
+.duo-lobby > .poi-button {
+  --ui-accent: currentcolor;
+  min-width: 44px;
+  min-height: 48px;
+  border: 0;
+  border-radius: var(--ui-radius-button);
+  background: var(--ui-saffron);
+  color: var(--ui-indigo);
+  box-shadow: 0 4px 0 var(--ui-saffron-shade);
+  font: 800 17px/1.25 var(--ui-font-body);
+  transition:
+    transform 0.14s ease,
+    background 0.14s ease;
+}
+.duo-card .poi-button:hover,
+.duo-lobby > .poi-button:hover {
+  background: var(--ui-cream-deep);
+}
+.duo-card .poi-button:active,
+.duo-lobby > .poi-button:active {
+  transform: translateY(2px);
+}
+.duo-card .poi-button:focus-visible,
+.duo-lobby > .poi-button:focus-visible {
+  outline: 3px solid var(--ui-cream);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 7px var(--ui-indigo);
+}
+.minigame-dialog.duo-lobby {
+  grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+  gap: 16px;
+  width: min(520px, 100%);
+  padding: 0 24px 24px;
+  border: 2px solid var(--ui-indigo-off);
+  border-radius: var(--ui-radius-card);
+  background: var(--ui-indigo);
+  color: var(--ui-cream);
+  font-family: var(--ui-font-body);
+  box-shadow: 0 6px 0 var(--ui-indigo-shade);
+}
+.duo-lobby .duo-edge {
+  width: calc(100% + 48px);
+  max-width: none;
+  height: 14px;
+  margin-inline: -24px;
+}
+.duo-lobby .duo-edge .ui-brocade {
+  height: 14px;
+}
+.duo-lobby .minigame-header h2 {
+  font: 800 28px/1.15 var(--ui-font-display);
+}
+.duo-lobby .minigame-help {
+  color: var(--ui-muted-on-indigo);
+}
+.duo-lobby .minigame-waiting {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 14px;
+  min-height: 100px;
+  margin: 0;
+  padding: 24px 16px;
+  border: 2px dashed var(--ui-indigo-off);
+  border-radius: var(--ui-radius-card);
+  background: var(--ui-indigo-light);
+  color: var(--ui-cream);
+  font: 800 20px/1.4 var(--ui-font-body);
+}
+.duo-lobby > .poi-button {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 18px;
+}
+@media (max-height: 500px) {
+  .minigame-dialog.duo-lobby {
+    grid-template-rows: auto;
+    gap: 10px;
+    padding-bottom: 14px;
+  }
+  .duo-lobby .minigame-waiting {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    padding: 14px;
+    font-size: 18px;
+  }
+  .duo-lobby .minigame-header h2 {
+    font-size: 22px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .duo-card .poi-button,
+  .duo-lobby > .poi-button {
+    transition: none;
+  }
+  .duo-card .poi-button:active,
+  .duo-lobby > .poi-button:active {
+    transform: none;
+  }
+}

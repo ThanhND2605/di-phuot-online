@@ -1,55 +1,111 @@
+/* Chỉ khung hiển thị: phụ đề dài cuộn phía trên nút bỏ qua luôn thấy. */
 .cutscene-overlay {
   position: fixed;
   inset: 0;
   z-index: 100;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  background: transparent;
   pointer-events: none;
-  color: white;
+  color: var(--ui-cream);
+  font-family: var(--ui-font-body);
 }
 .cutscene-bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 12vh;
-  background: black;
+  background: var(--ui-indigo);
 }
 .cutscene-top {
-  top: 0;
+  display: flex;
+  align-items: end;
+  height: max(env(safe-area-inset-top), clamp(18px, 6dvh, 48px));
+}
+.cutscene-top .ui-brocade {
+  width: 100%;
+  height: 10px;
 }
 .cutscene-bottom {
-  bottom: 0;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding: 0 4vw;
+  min-height: 72px;
+  padding: 12px max(20px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
 }
 .cutscene-bottom button {
+  --ui-accent: currentcolor;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 44px;
+  min-height: 48px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: var(--ui-radius-button);
+  background: var(--ui-saffron);
+  color: var(--ui-indigo);
+  box-shadow: 0 4px 0 var(--ui-saffron-shade);
+  font: 800 17px/1.25 var(--ui-font-body);
   pointer-events: auto;
-  color: white;
-  background: #222;
-  border: 1px solid #aaa;
-  border-radius: 6px;
-  padding: 10px 16px;
   cursor: pointer;
+  transition:
+    background 0.14s ease,
+    transform 0.14s ease;
+}
+.cutscene-bottom button:hover {
+  background: var(--ui-cream);
+}
+.cutscene-bottom button:active {
+  transform: translateY(2px);
 }
 .cutscene-bottom button:focus-visible {
-  outline: 3px solid #ffd977;
+  outline: 3px solid var(--ui-cream);
   outline-offset: 4px;
 }
 .cutscene-bottom small {
-  margin-left: 12px;
+  font-size: 13px;
 }
 .cutscene-subtitles {
-  position: absolute;
-  bottom: 14vh;
-  left: 8%;
-  right: 8%;
+  align-self: end;
+  justify-self: center;
+  width: min(960px, calc(100% - 40px));
+  min-height: 0;
+  max-height: 100%;
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--ui-radius-button);
+  background: var(--ui-indigo);
+  color: var(--ui-cream);
+  font-size: clamp(16px, 2vw, 22px);
+  font-weight: 700;
+  line-height: 1.5;
   text-align: center;
-  font-size: clamp(16px, 2vw, 24px);
-  text-shadow: 0 2px 4px black;
+  overflow-wrap: anywhere;
+  scrollbar-color: var(--ui-muted-on-indigo) var(--ui-indigo);
+  pointer-events: auto;
+}
+.cutscene-subtitles:empty {
+  visibility: hidden;
 }
 .cutscene-subtitles p {
-  display: inline-block;
-  background: #000b;
-  padding: 8px 16px;
-  border-radius: 4px;
+  margin: 0;
+  padding: 12px 20px;
+}
+.cutscene-subtitles:focus-visible {
+  outline: 3px solid var(--ui-cream);
+  outline-offset: 3px;
+}
+@media (max-height: 500px) {
+  .cutscene-subtitles p {
+    padding-block: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cutscene-bottom button {
+    transition: none;
+  }
+  .cutscene-bottom button:active {
+    transform: none;
+  }
 }
