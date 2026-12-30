@@ -1,6 +1,7 @@
 import { expect, test, type Page, type BrowserContext } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 import { vi } from '../src/i18n/vi';
+import { iconShapes } from '../src/ui/icon-shapes';
 
 async function pairedRide(a: Page, context: BrowserContext) {
   await mkdir('screenshots', { recursive: true });
@@ -43,10 +44,16 @@ test('tandem HUD: directions, consent, dismount and pickup', async ({ page: a, c
   await expect(b.locator('.hud-footer')).not.toContainText(vi['ride.controls']);
   await b.screenshot({ path: 'screenshots/tandem-hud-passenger.png' });
   await b.getByRole('button', { name: vi['tandem.dir.left'], exact: true }).click();
-  await expect(a.getByTestId('tandem-arrow')).toHaveText('←');
+  await expect(a.getByTestId('tandem-arrow').locator('svg path').first()).toHaveAttribute(
+    'd',
+    iconShapes['turn-left'][0]!.d,
+  );
   await expect(a.getByTestId('tandem-arrow')).toBeHidden({ timeout: 5000 });
   await b.getByRole('button', { name: vi['tandem.emote.heart'] }).click();
-  await expect(a.getByTestId('tandem-emote')).toHaveText('💛');
+  await expect(a.getByTestId('tandem-emote').locator('svg path').first()).toHaveAttribute(
+    'd',
+    iconShapes.heart[0]!.d,
+  );
   await expect(a.getByTestId('tandem-emote')).toBeHidden({ timeout: 5000 });
   await b.getByRole('button', { name: vi['tandem.swap'], exact: true }).click();
   await expect(a.getByTestId('tandem-request')).toContainText('Lan');
@@ -82,6 +89,9 @@ test('tandem driver arrow screenshot', async ({ page: a, context }) => {
   const b = await pairedRide(a, context);
   await a.clock.setFixedTime(new Date());
   await b.getByRole('button', { name: vi['tandem.dir.left'], exact: true }).click();
-  await expect(a.getByTestId('tandem-arrow')).toHaveText('←');
+  await expect(a.getByTestId('tandem-arrow').locator('svg path').first()).toHaveAttribute(
+    'd',
+    iconShapes['turn-left'][0]!.d,
+  );
   await a.screenshot({ path: 'screenshots/tandem-hud-driver-arrow.png' });
 });

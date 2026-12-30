@@ -184,20 +184,19 @@
 [data-layout='upright'][data-rest='false'] :is(.hud-map, .hud-map-open) {
   position: absolute;
 }
-/* Beside the rider: a narrow box, with the name and the distance first. */
+/* A full-width line above the rider keeps the complete POI name and distance readable. */
 [data-layout='upright'] .hud-upcoming {
   grid-area: 6 / 1 / auto / -1;
-  justify-self: start;
-  max-width: var(--beside-rider);
+  justify-self: stretch;
+  max-width: 100%;
 }
 [data-layout='upright'] .hud-upcoming > .ui-icon {
   display: none;
 }
 [data-layout='upright'] .hud-upcoming > span:last-child {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
-  overflow: hidden;
+  display: block;
+  min-width: 0;
+  text-wrap: balance;
 }
 
 [data-layout='upright'] .hud-hand {
@@ -347,7 +346,7 @@
   bottom: var(--above-hand);
   width: var(--beside-rider);
 }
-.hud[data-layout='upright'] .tandem-panel > article .poi-button {
+.hud[data-layout='upright'] .tandem-panel > article .ui-button {
   padding-inline: 2px;
   font-size: 13px;
 }
@@ -701,9 +700,6 @@
     font-size: 12px;
     line-height: 1.2;
   }
-  [data-layout='upright'] .hud-upcoming > span:last-child {
-    -webkit-line-clamp: 5;
-  }
   /* The song has a line of its own, so the strip gives up its line while the bike stands. */
   .hud[data-layout='upright'][data-rest='true']:has(.music-playing-compact) .hud-strip {
     display: none;
@@ -800,4 +796,156 @@
     ) {
     --said: 42px;
   }
+}
+
+/* The passenger's controls use compact levels; a POI line uses the space of the heights. */
+.hud[data-layout='upright'][data-seat='passenger']:not(
+    :has(.chat-window, .quest-notice-floating, [data-testid='tandem-rental-panel'])
+  ) {
+  --card: 62px;
+  --map-shown: hidden;
+  --levels: 1fr 1fr;
+  --levels-gap: 2px 16px;
+  --levels-pad: 7px 12px 8px;
+  --level-columns: 18px auto minmax(16px, 1fr) 4.7ch;
+  --level-line: 20px;
+  --percent-area: 1 / 4;
+  --track-area: 1 / 3;
+}
+.hud[data-layout='upright'][data-rest='true']:has(.hud-upcoming) .hud-strip,
+.hud[data-layout='upright'][data-seat='passenger']:not(
+    :has(.chat-window, .quest-notice-floating, [data-testid='tandem-rental-panel'])
+  )
+  .hud-strip {
+  display: none;
+}
+.hud[data-layout='upright'][data-seat='passenger']:not(
+    :has(.chat-window, .quest-notice-floating, [data-testid='tandem-rental-panel'])
+  )
+  .tandem-panel.tandem-panel {
+  position: relative;
+  grid-area: 6 / 1 / auto / -1;
+  inset: auto;
+  width: 100%;
+}
+
+/* With chat above, two rows fit below the rider. Keep room for a pending reply in the first row. */
+.hud[data-layout='upright'][data-seat='passenger']:has(.chat-window) .tandem-panel.tandem-panel {
+  bottom: calc(var(--edge-bottom) + 26px);
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  grid-template-rows: repeat(2, 44px);
+  gap: 2px;
+  padding: 2px;
+}
+.hud[data-layout='upright'][data-seat='passenger']:has(.chat-window)
+  .tandem-panel
+  > small:not([role='status']) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.hud[data-layout='upright'][data-seat='passenger']:has(.chat-window)
+  .tandem-panel
+  > .tandem-choices {
+  display: contents;
+}
+.hud[data-layout='upright'][data-seat='passenger']:has(.chat-window) .tandem-choices > .ui-button {
+  grid-row: 1;
+  grid-column: span 2;
+  width: 100%;
+  min-width: 44px;
+  height: 44px;
+  padding: 2px;
+}
+.hud[data-layout='upright'][data-seat='passenger']:has(.chat-window)
+  .tandem-choices
+  ~ .tandem-choices
+  > .ui-button {
+  grid-row: 2;
+}
+.hud[data-layout='upright'][data-seat='passenger']:has(.chat-window) .tandem-panel > .ui-button {
+  grid-area: 2 / 9 / auto / span 3;
+  padding: 2px;
+  font-size: 12px;
+}
+.hud[data-layout='upright'][data-seat='passenger']:has(.chat-window)
+  .tandem-panel
+  > .ui-button
+  + .ui-button {
+  grid-column: 12 / span 3;
+}
+.hud[data-layout='upright'][data-seat='passenger']:has(.chat-window)
+  .tandem-panel
+  > small[role='status'] {
+  grid-area: 1 / 7 / auto / -1;
+  align-self: center;
+}
+.hud[data-layout='upright'][data-seat='passenger']:has(.chat-window) .tandem-panel > article {
+  grid-area: 1 / 1 / -1 / -1;
+}
+.hud[data-layout='upright'][data-seat='passenger']:has(.chat-window)
+  .tandem-panel:has(> article)
+  > .tandem-choices {
+  display: none;
+}
+
+/* The corner between sign and menu stays free of the open chat. Signals are not touch targets. */
+.hud.hud[data-layout='upright']:has(.chat-window) .tandem-signals {
+  top: var(--edge-top) !important;
+  left: auto;
+  right: calc(var(--edge-right) + 56px);
+  transform: none;
+  gap: 4px;
+}
+.hud[data-layout='upright']:has(.chat-window) .tandem-signals .ui-card {
+  padding: 4px;
+}
+.hud[data-layout='upright']:has(.chat-window) .tandem-signals .ui-icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* A warning plus a POI on a short phone needs the existing two-column levels, above the head. */
+@media (max-height: 759px) {
+  /* Keep the restored passenger actions below the rider and the visit buttons too. */
+  .hud[data-layout='upright'][data-seat='passenger']:not(
+      :has(.chat-window, .quest-notice-floating, [data-testid='tandem-rental-panel'])
+    )
+    .tandem-panel.tandem-panel {
+    position: absolute;
+    grid-area: auto;
+    inset: auto var(--edge-right) calc(var(--edge-bottom) + 44px) var(--edge-left);
+    width: auto;
+  }
+  .hud[data-layout='upright'][data-rest='true']:has(.hud-upcoming):has(.hud-alerts > .hud-note) {
+    --card: 62px;
+    --map-shown: hidden;
+    --levels: 1fr 1fr;
+    --levels-gap: 2px 16px;
+    --levels-pad: 7px 12px 8px;
+    --level-columns: 18px auto minmax(16px, 1fr) 4.7ch;
+    --level-line: 20px;
+    --percent-area: 1 / 4;
+    --track-area: 1 / 3;
+  }
+}
+
+.hud[data-layout='upright']:has(.chat-window) .tandem-swap {
+  top: var(--edge-top);
+  left: auto;
+  right: calc(var(--edge-right) + 56px);
+  transform: none;
+  box-sizing: border-box;
+  width: 68px;
+  padding: 4px;
+  font-size: 13px;
+  text-align: center;
+}
+.hud[data-layout='upright'][data-seat='passenger']:has(.chat-window)
+  .hud-credits
+  .hud-credits-toggle {
+  left: 0;
+  bottom: 128px;
 }

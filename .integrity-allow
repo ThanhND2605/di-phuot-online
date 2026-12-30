@@ -37,3 +37,5 @@ apps/web/e2e/lobby.e2e.ts 9a05169a1c4b # T39 5.6: emoji 👑 thay bằng icon n�
 apps/web/e2e/hud.e2e.ts b65bb81f1ef3 # T39 4.2: bản vẽ đã duyệt chỉ hiện bốn mức, giờ và bản đồ khi dừng xe, nên test phanh cho xe dừng rồi mới đọc; mọi assertion giữ nguyên
 apps/web/e2e/touch-controls.e2e.ts 3c6b1c73ad9d # T39 3.3: bản vẽ đã duyệt có nút lái khi cầm dọc; xoay máy vẫn phải nhả ga, giờ kiểm tra ở cả hai chiều
 apps/web/e2e/visit-button.e2e.ts 2d994e1ff829 # T39 4.2: khung chat nằm bên trái hàng nút Ghé thay vì phía trên; vẫn không được chồng lên nhau và vẫn phải cao hơn 180 px
+apps/web/e2e/tandem-hud.e2e.ts 75b66ac8e084 # T39 4.4: emoji ← và 💛 thay bằng Icon theo bảng mục 7 của ui-v2-design.md; test so đúng nét vẽ của icon (turn-left, heart), không nới assertion nào
+apps/web/e2e/tandem-flow.e2e.ts ee42018274a6 # T39 4.4: emoji ← và 💛 thay bằng Icon theo bảng mục 7 của ui-v2-design.md; test so đúng nét vẽ của icon (turn-left, heart), không nới assertion nào

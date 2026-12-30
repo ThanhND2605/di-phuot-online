@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { bikes } from '@phuot/content';
 import { vi } from '../src/i18n/vi';
+import { iconShapes } from '../src/ui/icon-shapes';
 
 const world = (page: Page) => page.locator('[data-world-ready]');
 const money = (amount: number) => `${amount.toLocaleString('vi-VN')} ${vi['poi.currency']}`;
@@ -80,7 +81,10 @@ test('two players complete tandem preparation, driving, swap, dismount, taxi and
     await check(b.locator('.hud-footer')).not.toContainText(vi['ride.controls']);
     await check(a.locator('.hud-footer')).toContainText(vi['ride.controls']);
     await b.getByRole('button', { name: vi['tandem.dir.left'], exact: true }).click();
-    await check(a.getByTestId('tandem-arrow')).toHaveText('←');
+    await check(a.getByTestId('tandem-arrow').locator('svg path').first()).toHaveAttribute(
+      'd',
+      iconShapes['turn-left'][0]!.d,
+    );
     // Leave the rental origin so the taxi has a real journey after dismounting.
     await a.bringToFront();
     await a.keyboard.press('KeyL');

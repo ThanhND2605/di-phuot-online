@@ -11,6 +11,10 @@ import type { SimSession } from '../ride/sim-session';
 import { t, type MessageKey } from '../i18n';
 import { setLocale, useLocale } from '../i18n/locale-store';
 import { Button } from '../ui/Button';
+import { BrocadeStrip } from '../ui/BrocadeStrip';
+import { Card } from '../ui/Card';
+import { ChoiceInput } from '../ui/Choice';
+import { Slider } from '../ui/Slider';
 import { Icon } from '../ui/icons';
 import type { IconName } from '../ui/icon-shapes';
 import {
@@ -25,7 +29,7 @@ import {
 export interface HudAction {
   id: HudActionId;
   icon: IconName;
-  /** The menu still shows this one, and it is part of the name the button is known by. */
+  /** Part of the name a pinned button is known by. */
   emoji: string;
   key: string;
   label: MessageKey;
@@ -138,104 +142,131 @@ export function HudMenu({
         )}
       </Button>
       {view && (
-        <div className="poi-backdrop hud-menu-backdrop">
-          <div
-            ref={dialog}
-            className="hud-panel hud-menu-dialog"
+        <div ref={dialog} className="poi-backdrop hud-menu-backdrop">
+          <Card
+            className="hud-menu-dialog"
             role="dialog"
             aria-modal="true"
             aria-labelledby="hud-menu-title"
           >
-            <header className="poi-heading">
+            <header className="hud-menu-heading">
               <h2 id="hud-menu-title">{t(view === 'menu' ? 'hud.menu' : 'hud.settings')}</h2>
-              <button className="poi-button" onClick={close}>
+              <Button variant="outline" onClick={close}>
+                <Icon name="close" size={18} />
                 {t('poi.close')}
-              </button>
+              </Button>
             </header>
-            {view === 'menu' ? (
-              <>
-                <div className="hud-menu-actions">
-                  {actions.map((action) => (
-                    <button
-                      key={action.id}
-                      className="poi-button hud-menu-action"
-                      disabled={action.disabled}
-                      aria-pressed={action.pressed}
-                      onClick={() => {
-                        close();
-                        action.run();
-                      }}
-                    >
-                      <span aria-hidden="true">{action.emoji}</span>
-                      <span>{t(action.label)}</span>
-                      {!!action.badge && <span className="hud-action-badge">{action.badge}</span>}
-                      <kbd>{action.key}</kbd>
-                    </button>
-                  ))}
-                </div>
-                <button
-                  className="poi-button hud-settings-entry"
-                  onClick={() => setView('settings')}
-                >
-                  ⚙ {t('hud.settings')}
-                </button>
-              </>
-            ) : (
-              <>
-                <fieldset className="hud-sound-settings">
-                  <legend>{t('hud.sound')}</legend>
-                  {(['world', 'effects'] as const).map((bus) => (
-                    <label key={bus}>
-                      <span>{t(bus === 'world' ? 'hud.soundWorld' : 'hud.soundEffects')}</span>
-                      <input
-                        type="range"
-                        min="0"
-                        max="1"
+            <BrocadeStrip />
+            <div className="hud-menu-scroll" key={view}>
+              {view === 'menu' ? (
+                <>
+                  <div className="hud-menu-actions">
+                    {actions.map((action) => (
+                      <Button
+                        key={action.id}
+                        variant="thick"
+                        shape="tile"
+                        className="hud-menu-action"
+                        disabled={action.disabled}
+                        aria-pressed={action.pressed}
+                        onClick={() => {
+                          close();
+                          action.run();
+                        }}
+                      >
+                        <Icon name={action.icon} size={32} />
+                        <span>{t(action.label)}</span>
+                        {!!action.badge && <span className="hud-action-badge">{action.badge}</span>}
+                        <kbd>{action.key}</kbd>
+                      </Button>
+                    ))}
+                  </div>
+                  <Button
+                    variant="outline"
+                    className="hud-settings-entry"
+                    aria-label={`⚙ ${t('hud.settings')}`}
+                    onClick={() => setView('settings')}
+                  >
+                    <Icon name="settings" />
+                    {t('hud.settings')}
+                    <Icon name="chevron-right" size={20} />
+                  </Button>
+                </>
+              ) : (
+                <div className="hud-settings-groups">
+                  <fieldset className="hud-sound-settings">
+                    <legend>{t('hud.sound')}</legend>
+                    {(['world', 'effects'] as const).map((bus) => (
+                      <Slider
+                        key={bus}
+                        label={t(bus === 'world' ? 'hud.soundWorld' : 'hud.soundEffects')}
+                        min={0}
+                        max={1}
                         step="0.01"
-                        aria-label={t(bus === 'world' ? 'hud.soundWorld' : 'hud.soundEffects')}
                         value={sound[bus]}
                         onChange={(event) =>
                           soundSettings.setVolume(bus, event.target.valueAsNumber)
                         }
                       />
-                    </label>
-                  ))}
-                </fieldset>
-                <p>{t('hud.pinHelp')}</p>
-                <div className="hud-settings-pins">
-                  {actions.map((action) => (
-                    <label key={action.id}>
-                      <span aria-hidden="true">{action.emoji}</span>
-                      <span>{t(action.label)}</span>
-                      <input
-                        type="checkbox"
-                        checked={pins.includes(action.id)}
-                        onChange={() => togglePin(action.id)}
-                      />
-                    </label>
-                  ))}
+                    ))}
+                  </fieldset>
+                  <fieldset className="hud-pins-settings">
+                    <legend>{t('hud.pins')}</legend>
+                    <p>{t('hud.pinHelp')}</p>
+                    <div className="hud-settings-pins">
+                      {actions.map((action) => (
+                        <ChoiceInput
+                          key={action.id}
+                          type="checkbox"
+                          checked={pins.includes(action.id)}
+                          onChange={() => togglePin(action.id)}
+                        >
+                          <Icon name={action.icon} />
+                          <span>{t(action.label)}</span>
+                        </ChoiceInput>
+                      ))}
+                    </div>
+                    <Button variant="outline" className="hud-reset" onClick={resetPins}>
+                      <Icon name="replay" size={20} />
+                      {t('hud.resetPins')}
+                    </Button>
+                  </fieldset>
+                  <fieldset className="hud-gauges-settings">
+                    <legend>{t('hud.gauges')}</legend>
+                    <ChoiceInput
+                      className="hud-gauges-always"
+                      type="checkbox"
+                      checked={gaugesAlways}
+                      onChange={(event) => setGaugesAlways(event.target.checked)}
+                    >
+                      <span>{t('hud.gaugesAlways')}</span>
+                    </ChoiceInput>
+                  </fieldset>
+                  <fieldset className="hud-language-settings">
+                    <legend>{t('hud.language')}</legend>
+                    <div className="hud-language">
+                      <select
+                        aria-label={t('hud.language')}
+                        value={locale}
+                        onChange={(event) => setLocale(event.target.value)}
+                      >
+                        <option value="vi">{t('hud.vietnamese')}</option>
+                        <option value="en">{t('hud.english')}</option>
+                      </select>
+                    </div>
+                  </fieldset>
                 </div>
-                <button className="poi-button hud-reset" onClick={resetPins}>
-                  {t('hud.resetPins')}
-                </button>
-                <label className="hud-gauges-always">
-                  <span>{t('hud.gaugesAlways')}</span>
-                  <input
-                    type="checkbox"
-                    checked={gaugesAlways}
-                    onChange={(event) => setGaugesAlways(event.target.checked)}
-                  />
-                </label>
-                <label className="hud-language">
-                  {t('hud.language')}
-                  <select value={locale} onChange={(event) => setLocale(event.target.value)}>
-                    <option value="vi">{t('hud.vietnamese')}</option>
-                    <option value="en">{t('hud.english')}</option>
-                  </select>
-                </label>
-              </>
+              )}
+            </div>
+            {view === 'settings' && (
+              <footer className="hud-menu-footer">
+                <Button variant="outline" onClick={() => setView('menu')}>
+                  <Icon name="arrow-left" size={20} />
+                  {t('hud.backToMenu')}
+                </Button>
+              </footer>
             )}
-          </div>
+          </Card>
         </div>
       )}
     </>

@@ -6,3 +6,161 @@
   border-radius: 50%;
   box-shadow: 0 1px 4px #51443caa;
 }
+
+/* The same indigo cards and outlined actions as the ride menu. Layout stays in ride-*.css. */
+.hud:has(.tandem-panel) .group-photo-entry:not(.group-photo-in-mode) {
+  top: auto;
+  bottom: var(--above-prompts);
+}
+.tandem-panel {
+  position: absolute;
+  top: 260px;
+  right: 20px;
+  box-sizing: border-box;
+  width: 270px;
+  max-width: calc(100% - 40px);
+  max-height: calc(100dvh - 420px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  font: 700 15px/1.3 var(--ui-font-body);
+  scrollbar-color: var(--ui-muted-on-indigo) var(--ui-indigo);
+}
+.tandem-panel small {
+  color: var(--ui-muted-on-indigo);
+  font-size: 13px;
+}
+.tandem-panel strong {
+  font-family: var(--ui-font-display);
+}
+.tandem-panel > article {
+  display: grid;
+  gap: 8px;
+}
+.tandem-panel > article p {
+  margin: 0;
+}
+/* A pending reply takes the card: keep other actions out of both its space and the Tab order.
+   Restore them as soon as the question closes, including on a computer without chat. */
+.hud .tandem-panel:has(> article) > :not(article) {
+  display: none;
+}
+.tandem-choices {
+  display: flex;
+  gap: 6px;
+}
+.tandem-choices .ui-button {
+  flex: 1 1 0;
+  min-width: 44px;
+}
+.tandem-panel .ui-button,
+.tandem-confirm .ui-button {
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: inherit;
+}
+.tandem-signals {
+  position: absolute;
+  top: max(24px, var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  text-align: center;
+}
+.tandem-arrow,
+.tandem-emote {
+  display: grid;
+  place-items: center;
+  padding: 8px 16px;
+}
+.tandem-swap {
+  position: absolute;
+  top: var(--line-2, 82px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px;
+  font: 800 17px/1.3 var(--ui-font-display);
+}
+.tandem-backdrop {
+  box-sizing: border-box;
+  padding: max(16px, var(--safe-top)) max(16px, var(--safe-right)) max(16px, var(--safe-bottom))
+    max(16px, var(--safe-left));
+  background: rgb(18 26 61 / 58%);
+}
+.tandem-confirm {
+  box-sizing: border-box;
+  width: min(420px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 24px;
+  display: grid;
+  gap: 16px;
+  font: 700 16px/1.4 var(--ui-font-body);
+}
+.tandem-confirm h2 {
+  margin: 0;
+  font: 800 28px/1.2 var(--ui-font-display);
+}
+.tandem-confirm p {
+  margin: 0;
+}
+@media (max-height: 700px) {
+  .tandem-panel {
+    top: 240px;
+    max-height: calc(100dvh - 390px);
+  }
+}
+/* Match the existing compact ride layout on phones and beside long panels. */
+.hud:is(
+    :not([data-layout='computer']),
+    :has(.chat-window, .quest-notice-floating, [data-testid='tandem-rental-panel'])
+  )
+  .tandem-panel
+  .ui-button {
+  min-width: 44px;
+  padding: 4px 6px;
+}
+.hud:not([data-layout='computer']) .tandem-choices .ui-button {
+  width: 44px;
+  height: 44px;
+}
+
+/* Two signals share a line above the rider instead of stacking down onto the helmet. */
+.hud[data-layout='sideways'] .tandem-signals {
+  left: calc(45% + 4px);
+  transform: none;
+  gap: 4px;
+}
+.hud[data-layout='sideways'] .tandem-signals .ui-card {
+  padding: 4px;
+}
+.hud[data-layout='sideways'] .tandem-signals .ui-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.hud.hud .tandem-swap.tandem-swap {
+  bottom: auto !important;
+}
+.hud[data-layout='sideways'] .tandem-swap {
+  left: calc(45% + 4px);
+  transform: none;
+  box-sizing: border-box;
+  width: calc(10% - 8px);
+  padding: 6px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+/* On the short row a boarding question takes the place of the walking caption. */
+.hud[data-layout='sideways'][data-seat='walker'] .tandem-panel:has(> article) > strong {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
