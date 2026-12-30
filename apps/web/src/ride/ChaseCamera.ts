@@ -1,13 +1,37 @@
 import type { NetRideState, RoutePointLike } from '@phuot/shared';
 import { sampleAlongDirection } from '@phuot/shared';
-import { Camera, Group, Raycaster, Vector3 } from 'three';
+import { Camera, Group, PerspectiveCamera, Raycaster, Vector3 } from 'three';
 import type { Intersection } from 'three';
+import { framedPitchRad, type ChaseFraming } from './chase-framing';
 import type { LookState } from './look-around';
-import { LOOK_PITCH_MAX_RAD } from './look-around';
+import { LOOK_PITCH_MAX_RAD, LOOK_PITCH_MIN_RAD } from './look-around';
 
 // Extra clearance lets the rear passenger see over the driver's helmet.
 const PASSENGER_HEIGHT_M = 0.65;
 const PASSENGER_DISTANCE_M = 0.8;
+// RiderModel lifts its group above the road; subtract this to frame the wheel contact point.
+const RIDER_LIFT_M = 0.15;
+// Road-to-helmet envelope measured from RiderModel on level ground, including its lift.
+const RIDER_HEIGHT_M = 2.88;
+// Group-local bounds measured from RiderModel's visible, mounted mesh vertices
+// (getVertexPosition includes the seated skeleton), rounded outward in metres.
+// Solo: x ±0.629, y -0.001..2.738, z -1.018..1.280.
+// setTravelPose('passenger'), rear person: y 0.356..2.819, z 0.159..1.981;
+// vertices beyond the solo rear bound have y >= 1.261 (the streaming scarf).
+const MODEL_HALF_WIDTH_M = 0.63;
+const MODEL_BOTTOM_M = -0.001;
+const MODEL_TOP_M = 2.74;
+const MODEL_FRONT_M = -1.02;
+const MODEL_REAR_M = 1.28;
+const PILLION_BOTTOM_M = 1.25;
+const PILLION_TOP_M = 2.82;
+const PILLION_FRONT_M = 0.15;
+const PILLION_REAR_M = 1.99;
+const MIN_VIEW_DEPTH_M = 0.001;
+const FRAME_FADE_DEPTH_M = 0.5;
+// A quarter-turn gives manual sightseeing full control of the view.
+const FRAME_FADE_YAW_RAD = Math.PI / 2;
+const FORWARD_LOOK = { yawRad: 0, pitchRad: 0 } as const;
 const UP = new Vector3(0, 1, 0);
 
 export class ChaseCamera {
@@ -21,6 +45,14 @@ export class ChaseCamera {
   private direction = new Vector3();
   private ray = new Raycaster();
   private hits: Intersection[] = [];
+  private framing: ChaseFraming = {
+    pitchRad: 0,
+    aboveWheelM: 0,
+    flatDistanceM: 0,
+    riderHeightM: RIDER_HEIGHT_M,
+    fovRad: 0,
+    weight: 1,
+  };
   private initialized = false;
   private maxSpeedMps: number;
 
@@ -33,10 +65,10 @@ export class ChaseCamera {
     dtS: number,
     state: NetRideState,
     points: readonly RoutePointLike[],
-    point: RoutePointLike & { headingRad: number },
+    point: RoutePointLike & { headingRad: number; grade?: number },
     rider: Vector3,
     terrain: Group,
-    look: Pick<LookState, 'yawRad' | 'pitchRad'> = { yawRad: 0, pitchRad: 0 },
+    look: Pick<LookState, 'yawRad' | 'pitchRad'> = FORWARD_LOOK,
     shakeM = 0,
     shakeTimeS = 0,
     passenger = false,
@@ -111,6 +143,88 @@ export class ChaseCamera {
       camera.position
         .copy(this.origin)
         .addScaledVector(this.direction, Math.max(0, obstruction.distance - 0.6));
+
+    // Use the final boom after shake and both terrain checks. Only change target height,
+    // leaving camera position, horizontal heading and an already-framed view untouched.
+    if (camera instanceof PerspectiveCamera) {
+      const manual = Math.min(
+        1,
+        Math.max(
+          Math.abs(look.yawRad) / FRAME_FADE_YAW_RAD,
+          look.pitchRad < 0
+            ? look.pitchRad / LOOK_PITCH_MIN_RAD
+            : look.pitchRad / LOOK_PITCH_MAX_RAD,
+        ),
+      );
+      // Smoothstep keeps both ends of the fade continuous, including the start of a drag.
+      this.framing.weight = 1 - manual * manual * (3 - 2 * manual);
+      this.framing.aboveWheelM = camera.position.y - rider.y + RIDER_LIFT_M;
+      this.framing.flatDistanceM = Math.hypot(
+        camera.position.x - rider.x,
+        camera.position.z - rider.z,
+      );
+      this.framing.fovRad = (camera.getEffectiveFOV() * Math.PI) / 180;
+      const targetDistanceM = Math.hypot(
+        this.target.x - camera.position.x,
+        this.target.z - camera.position.z,
+      );
+      const pitchRad = Math.atan2(this.target.y - camera.position.y, targetDistanceM);
+      this.framing.pitchRad = pitchRad;
+      // Same signed grade and YXZ rotation as RiderModel.update; do not resample
+      // the road, which may differ from the ground grade supplied by World.
+      const slopeRad = Math.atan(point.grade ?? 0);
+      const sinSlope = Math.sin(slopeRad);
+      const cosSlope = Math.cos(slopeRad);
+      const sinHeading = Math.sin(headingRad);
+      const cosHeading = Math.cos(headingRad);
+      const viewX =
+        (this.target.x - camera.position.x) / Math.max(MIN_VIEW_DEPTH_M, targetDistanceM);
+      const viewZ =
+        (this.target.z - camera.position.z) / Math.max(MIN_VIEW_DEPTH_M, targetDistanceM);
+      let minElevation = Infinity;
+      let maxElevation = -Infinity;
+      let minDepth = Infinity;
+      // Fixed bike/driver and rear-person boxes, not a per-frame mesh traversal.
+      // Include the pillion even with the driver's camera. Its feet are inside
+      // the solo box; only its helmet/scarf need the second, higher box.
+      // With positive view depths, projection has its extrema at box corners.
+      for (let corner = 0; corner < 16; corner++) {
+        const pillion = corner >= 8;
+        const x = corner & 1 ? MODEL_HALF_WIDTH_M : -MODEL_HALF_WIDTH_M;
+        const bottom = pillion ? PILLION_BOTTOM_M : MODEL_BOTTOM_M;
+        const top = pillion ? PILLION_TOP_M : MODEL_TOP_M;
+        const front = pillion ? PILLION_FRONT_M : MODEL_FRONT_M;
+        const rear = pillion ? PILLION_REAR_M : MODEL_REAR_M;
+        const y = corner & 2 ? top : bottom;
+        const z = corner & 4 ? rear : front;
+        const pitchedY = y * cosSlope - z * sinSlope;
+        const pitchedZ = y * sinSlope + z * cosSlope;
+        const depth =
+          (rider.x + x * cosHeading - pitchedZ * sinHeading - camera.position.x) * viewX +
+          (rider.z + x * sinHeading + pitchedZ * cosHeading - camera.position.z) * viewZ;
+        const elevation = Math.atan2(rider.y + pitchedY - camera.position.y, depth);
+        minDepth = Math.min(minDepth, depth);
+        minElevation = Math.min(minElevation, elevation);
+        maxElevation = Math.max(maxElevation, elevation);
+      }
+      this.framing.modelMinElevationRad = minElevation;
+      this.framing.modelMaxElevationRad = maxElevation;
+      // A terrain-shortened boom can put the envelope across/behind the camera.
+      // Fade out before that happens: pitch alone cannot frame it, and an abrupt
+      // switch at zero depth would jump between the correction and manual aim.
+      const depthWeight = Math.max(
+        0,
+        Math.min(1, (minDepth - MIN_VIEW_DEPTH_M) / FRAME_FADE_DEPTH_M),
+      );
+      this.framing.weight *= depthWeight * depthWeight * (3 - 2 * depthWeight);
+      if (targetDistanceM <= MIN_VIEW_DEPTH_M) this.framing.weight = 0;
+      const framed = framedPitchRad(this.framing);
+      if (framed !== pitchRad)
+        this.target.y =
+          camera.position.y +
+          Math.tan(Math.max(-Math.PI / 2 + 0.001, Math.min(Math.PI / 2 - 0.001, framed))) *
+            targetDistanceM;
+    }
     camera.lookAt(this.target);
     this.initialized = true;
   }
