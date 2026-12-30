@@ -71,7 +71,7 @@ export function QuestNotice({
             ).find(
               (button) =>
                 !event.currentTarget.closest('[data-testid="quest-notice"]')?.contains(button) &&
-                button.getClientRects().length > 0,
+                button.checkVisibility({ visibilityProperty: true }),
             );
             fallback?.focus();
           }

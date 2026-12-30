@@ -3,7 +3,7 @@ import type { QuestNotice } from '../ride/sim-session';
 import type { SimSession } from '../ride/sim-session';
 import type { Inventory, Poi, RouteStop, EventDef, RoadsideVisit, Weather } from '@phuot/shared';
 import { create } from 'zustand';
-import type { DifficultyId, RideLimits, SimEvent, SimState } from '@phuot/shared';
+import type { DifficultyId, HudResource, RideLimits, SimEvent, SimState } from '@phuot/shared';
 
 export type TimedSimEvent = { event: SimEvent; clockMin: number };
 
@@ -55,6 +55,10 @@ export interface GameSnapshot {
   dir: 1 | -1;
   limits: RideLimits;
   recentEvents: readonly TimedSimEvent[];
+  /** The bike stands: the screen has room for the map, the clock and the wallet. */
+  atRest: boolean;
+  /** The gauges worth a word right now; all of them at rest. */
+  hudShown: readonly HudResource[];
 }
 
 // No ride exists during loading or in fly mode. SimSession owns publication cadence.

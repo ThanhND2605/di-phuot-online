@@ -1,84 +1,91 @@
-/* Beside the dashboard at the bottom edge: under the thumbs and clear of the rider. */
+/* "Visit" buttons, always to the right of the rider: yellow is the one the E key presses. They keep
+   their place whether the bike rolls or stands, so a second press lands where the first one did. */
 .poi-prompts {
   position: absolute;
-  left: 366px;
-  right: 24px;
-  bottom: var(--prompts-bottom);
   display: flex;
-  /* One row only: --above-prompts counts on its height. */
-  align-items: flex-end;
-  justify-content: center;
-  gap: 8px;
 }
-@media (min-width: 1200px) {
-  .poi-prompts {
-    right: 366px;
-  }
-}
-.poi-prompts .poi-button {
+.poi-prompt {
+  position: relative;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-width: 0;
+  gap: 10px;
+  min-width: 44px;
   min-height: 48px;
   padding: 6px 14px;
+  border: 0;
   border-radius: 18px;
-  line-height: 1.3;
+  background: var(--ui-indigo);
+  box-shadow: 0 5px 0 var(--ui-indigo-shade);
+  color: var(--ui-cream);
+  --ui-accent: var(--ui-saffron);
+  font: 800 17px/1.2 var(--ui-font-body);
+  text-align: center;
+  cursor: pointer;
+  pointer-events: auto;
 }
-.poi-prompts .poi-button:active {
-  background: #dceacb;
-  transform: translateY(2px);
+.poi-prompt[data-main='true'] {
+  background: var(--ui-saffron);
+  box-shadow: 0 5px 0 var(--ui-saffron-shade);
+  color: var(--ui-indigo);
+  --ui-accent: currentcolor;
 }
-/*
- * On the way to a place beside the road. The mark hangs on the corner and the ring lies inside, so
- * the button keeps its size and a second press lands where the first one did.
- */
-.poi-prompts .poi-button[aria-pressed='true'] {
-  position: relative;
-  background: #dceacb;
-  border-color: #4c7a35;
-  box-shadow: inset 0 0 0 2px #4c7a35;
+.poi-prompt:active {
+  transform: translateY(3px);
 }
-.poi-prompts .poi-button[aria-pressed='true']::after {
+/* On the way to a place beside the road. The ring lies inside, so the button keeps its size. */
+.poi-prompt[aria-pressed='true']::after {
   content: '✓';
   content: '✓' / '';
   position: absolute;
-  top: -9px;
-  right: -7px;
-  width: 22px;
-  height: 22px;
+  top: -8px;
+  right: -6px;
+  width: 24px;
+  height: 24px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #4c7a35;
-  color: #fff;
-  font-size: 13px;
+  background: var(--ui-teal);
+  color: var(--ui-indigo);
+  font-size: 14px;
   line-height: 1;
+}
+.poi-prompt[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--ui-teal-shade);
+  border-radius: inherit;
 }
 .poi-prompt-text {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   overflow: hidden;
+  min-width: 0;
+  /* The marks over and under Vietnamese letters reach out of a tight line. */
+  margin-block: -3px;
+  padding-block: 3px;
+  text-wrap: balance;
+  overflow-wrap: break-word;
 }
-/* Three buttons share the row when the tank is dry: the price must stay readable. */
-@media (max-width: 900px) {
-  .hud .poi-prompts:has(> :nth-child(3)) .poi-button {
-    gap: 3px;
-    padding: 3px 6px;
-    font-size: 12px;
-  }
-  .poi-prompts:has(> :nth-child(3)) .poi-prompt-text {
-    -webkit-line-clamp: 3;
-  }
+/* A picture of the place where there is one place only; a quest mark is news and always stays. */
+.poi-prompts:has(> :nth-child(2)) .poi-prompt > .ui-icon:not(.poi-prompt-mark) {
+  display: none;
 }
-.poi-prompts kbd {
-  flex-shrink: 0;
-  background: #f4e7cf;
-  border-radius: 6px;
-  padding: 1px 7px;
-  font:
-    800 12px 'Nunito',
-    sans-serif;
+.poi-prompt kbd {
+  flex: none;
+  min-width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--ui-indigo);
+  box-shadow: none;
+  color: var(--ui-cream);
+  font-size: 15px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .poi-prompt {
+    transition: transform 0.08s ease;
+  }
 }

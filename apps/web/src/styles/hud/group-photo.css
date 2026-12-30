@@ -1,8 +1,7 @@
 /* Keep both entry buttons together; countdown never intercepts pose or camera input. */
 .group-photo-entry {
   position: absolute;
-  top: 238px;
-  right: 24px;
+  z-index: 1;
   pointer-events: auto;
   display: flex;
   align-items: center;
@@ -33,11 +32,40 @@
   opacity: 0.6;
   cursor: default;
 }
-.hud:has(.hud-clock [role='status']) .group-photo-entry {
-  top: 288px;
-}
 .group-photo-entry.group-photo-in-mode {
   top: 110px;
+  right: 24px;
+}
+/* On the road and at rest it is one more button of the ride; a friend also reads what to do. */
+.group-photo-entry:not(.group-photo-in-mode) {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.group-photo-entry:not(.group-photo-in-mode) .poi-button {
+  box-sizing: border-box;
+  min-height: 48px;
+  padding: 6px 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: var(--ui-indigo);
+  color: var(--ui-cream);
+  --ui-accent: var(--ui-saffron);
+  font: 800 15px/1.1 var(--ui-font-body);
+}
+.group-photo-entry:not(.group-photo-in-mode) p {
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: rgb(31 43 91 / 88%);
+  color: var(--ui-cream);
+  font: 700 13px/1.3 var(--ui-font-body);
+}
+.group-photo-in-mode .ui-icon {
+  display: inline-block;
+  vertical-align: -5px;
 }
 .group-photo-countdown {
   position: absolute;
@@ -68,15 +96,8 @@
   text-align: center;
 }
 @media (max-width: 600px) {
-  .group-photo-entry {
-    right: 12px;
-    top: 226px;
-    font-size: 12px;
-  }
-  .hud:has(.hud-clock [role='status']) .group-photo-entry {
-    top: 271px;
-  }
   .group-photo-entry.group-photo-in-mode {
-    top: 110px;
+    right: 12px;
+    font-size: 12px;
   }
 }

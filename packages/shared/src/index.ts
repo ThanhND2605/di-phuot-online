@@ -797,3 +797,8 @@ export {
   type VehicleStance,
   type VehicleTrack,
 } from './life/track.ts';
+
+export { HUD_RESOURCES, createHudShow, stepHudShow } from './hud/show.ts';
+export type { HudLevel, HudLevels, HudResource, HudShow, HudShowInput } from './hud/show.ts';
+export { roadSign, stripHeights, stripWindow } from './hud/road-ahead.ts';
+export type { RoadSignAhead, StripWindow } from './hud/road-ahead.ts';

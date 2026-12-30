@@ -1,33 +1,21 @@
-.music-entry {
-  position: absolute;
-  right: 24px;
-  top: 242px;
-  pointer-events: auto;
-}
-.hud:has(.hud-clock [role='status']) .music-entry {
-  top: 292px;
-}
-.hud:has(.music-entry) .group-photo-entry {
-  top: 340px;
-}
 .music-playing {
   padding: 10px 16px;
   pointer-events: auto;
 }
-.music-playing-compact {
-  position: absolute;
-  top: 298px;
-  right: 24px;
-  width: 260px;
-  min-height: 58px;
+/* What plays now, under the buttons: the name, and one button to stop it. */
+.hud .music-playing-compact {
   box-sizing: border-box;
-  padding: 4px 8px;
+  height: 48px;
+  padding: 0 4px 0 12px;
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.hud:has(.hud-clock [role='status']) .music-playing-compact {
-  top: 348px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--ui-indigo);
+  box-shadow: none;
+  color: var(--ui-cream);
+  --ui-accent: var(--ui-saffron);
 }
 .music-playing-compact .music-track {
   flex: 1;
@@ -36,12 +24,12 @@
   display: none;
 }
 .music-playing-compact .music-track strong {
-  font-size: 13px;
-  line-height: 16px;
+  font: 800 15px/18px var(--ui-font-body);
 }
 .music-playing-compact .music-track small {
-  font-size: 10px;
-  line-height: 12px;
+  color: var(--ui-muted-on-indigo);
+  font-size: 12px;
+  line-height: 14px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -50,11 +38,18 @@
   flex: none;
   margin: 0;
 }
-.music-playing-compact .music-controls button {
+.hud .music-playing-compact .music-controls button {
+  color: var(--ui-cream);
   width: 44px;
   height: 44px;
   padding: 0;
-  border-radius: 50%;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+}
+.hud .music-playing-compact .music-controls button:focus-visible {
+  outline: 3px solid var(--ui-cream);
+  outline-offset: -3px;
 }
 .music-track {
   min-width: 0;
@@ -162,24 +157,6 @@
   outline-offset: 2px;
 }
 @media (max-width: 600px) {
-  .music-entry {
-    top: 230px;
-    right: 12px;
-    font-size: 12px;
-  }
-  .hud:has(.hud-clock [role='status']) .music-entry {
-    top: 275px;
-  }
-  .music-playing-compact {
-    top: 282px;
-    right: 12px;
-    width: 112px;
-    gap: 4px;
-    padding: 4px;
-  }
-  .hud:has(.hud-clock [role='status']) .music-playing-compact {
-    top: 327px;
-  }
   .music-panel {
     padding: 14px;
     box-sizing: border-box;
@@ -218,15 +195,4 @@
 .music-file label:focus-within {
   outline: 3px solid #46624f;
   outline-offset: 2px;
-}
-@media (max-width: 600px) {
-  .hud:has(.music-entry) .hud-upcoming {
-    top: 180px;
-    left: 12px;
-    transform: none;
-    width: 134px;
-    max-width: 134px;
-    box-sizing: border-box;
-    font-size: 12px;
-  }
 }

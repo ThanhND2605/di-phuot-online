@@ -4,6 +4,7 @@ import { countdownSeconds } from '@phuot/shared';
 import { t } from '../i18n';
 import { currentGroupPhoto, getGroupRideSync, getRoomStore } from '../net/room-client';
 import { useGameStore } from '../state/game-store';
+import { Icon } from '../ui/icons';
 
 export function GroupPhotoHud({ room }: { room: NonNullable<ReturnType<typeof getRoomStore>> }) {
   const host = useStore(
@@ -67,12 +68,20 @@ export function GroupPhotoHud({ room }: { room: NonNullable<ReturnType<typeof ge
       {started && (
         <div data-group-photo-phase={view.phase} data-group-photo-ready={String(view.ready)}>
           {available && (host || view.phase !== 'idle') && (
-            <div className={`hud-panel group-photo-entry${photo ? ' group-photo-in-mode' : ''}`}>
+            <div
+              className={`hud-panel group-photo-entry${photo ? ' group-photo-in-mode' : ''}`}
+              data-idle={view.phase === 'idle'}
+            >
               {host ? (
                 <>
                   <button
                     className="poi-button"
                     data-ready-count={view.readyCount}
+                    aria-label={
+                      view.phase === 'idle'
+                        ? t('groupPhoto.start')
+                        : t('groupPhoto.shoot').replace('{count}', view.readyCount)
+                    }
                     disabled={view.cooling || view.phase === 'countdown'}
                     title={
                       view.phase === 'countdown'
@@ -87,9 +96,12 @@ export function GroupPhotoHud({ room }: { room: NonNullable<ReturnType<typeof ge
                         : currentGroupPhoto()?.open())
                     }
                   >
-                    {view.phase === 'idle'
-                      ? t('groupPhoto.start')
-                      : t('groupPhoto.shoot').replace('{count}', view.readyCount)}
+                    <Icon name="camera" size={22} />
+                    <span>
+                      {view.phase === 'idle'
+                        ? t('groupPhoto.startShort')
+                        : t('groupPhoto.shootShort').replace('{count}', view.readyCount)}
+                    </span>
                   </button>
                   {view.phase === 'posing' && (
                     <button

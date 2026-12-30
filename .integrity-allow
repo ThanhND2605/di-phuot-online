@@ -34,3 +34,6 @@ packages/content/src/life.test.ts a9eba16ed51b # CI chậm: bước chuẩn bị
 packages/shared/src/life/crossing.test.ts 9f44bb4a367b # CI quá giờ ngẫu nhiên (7 đến 43 s): gộp hàng triệu expect thành hai expect cuối mỗi lượt, vẫn đúng hai điều kiện và ngưỡng cũ; đã thử làm hỏng luật hai kiểu, test vẫn đỏ
 apps/web/e2e/title.e2e.ts 6b2f6b8ff736 # T39: hai chỗ chờ phần game tải sau được nới lên 60 s như các test cạnh nó (đo được 5,2 đến 8,6 s trên máy bận, mức cũ là 5 s); mọi assertion giữ nguyên
 apps/web/e2e/lobby.e2e.ts 9a05169a1c4b # T39 5.6: emoji 👑 thay bằng icon nét nên test đọc chữ "Chủ phòng" cùng hàng; chặt hơn: người thứ hai không được có chữ này
+apps/web/e2e/hud.e2e.ts b65bb81f1ef3 # T39 4.2: bản vẽ đã duyệt chỉ hiện bốn mức, giờ và bản đồ khi dừng xe, nên test phanh cho xe dừng rồi mới đọc; mọi assertion giữ nguyên
+apps/web/e2e/touch-controls.e2e.ts 3c6b1c73ad9d # T39 3.3: bản vẽ đã duyệt có nút lái khi cầm dọc; xoay máy vẫn phải nhả ga, giờ kiểm tra ở cả hai chiều
+apps/web/e2e/visit-button.e2e.ts 2d994e1ff829 # T39 4.2: khung chat nằm bên trái hàng nút Ghé thay vì phía trên; vẫn không được chồng lên nhau và vẫn phải cao hơn 180 px

@@ -1,0 +1,36 @@
+import { icon, strip, miniMap, vong, bien, nut, tin, muc } from './kit.mjs';
+import { D1, D2, D3 } from './doc.mjs';
+const W = 1280, H = 720;
+const o = (style, html) => `<div class="at" style="${style}">${html}</div>`;
+const dau = ({ ten, km, dai }, badge) =>
+  o('left:28px;top:18px', bien(ten, km)) + `<div class="at" style="left:448px;top:14px" data-o="dai">${strip({ w: 364, id: 'd', ...dai })}</div>` +
+  `<div class="at" style="right:28px;top:18px;display:flex;gap:8px">${nut('backpack', 'Balo', { phim: 'B' })}${nut('camera', 'Chụp ảnh', { phim: 'P' })}${nut('music', 'Nhạc', { phim: 'M' })}${nut('chat', 'Trò chuyện', { phim: 'Enter', badge })}<i style="width:8px"></i>${nut('horn', 'Bóp còi', { phim: 'H' })}${nut('wave', 'Vẫy tay', { phim: 'V' })}<i style="width:8px"></i>${nut('menu', 'Menu')}</div>`;
+const toc = (v) => `<div class="dia" data-o="toc" style="right:28px;bottom:34px">${vong(v / 80, 148)}<div class="toc"><b>${v}</b><span>km/h</span></div></div><div class="nguon" data-o="nguon" style="right:28px;bottom:10px">© OpenStreetMap contributors</div>`;
+const nutMap = o('left:28px;bottom:34px', nut('map', 'Bản đồ', { phim: 'N' }));
+const banDo = (km, w, h) => `<div class="at vien-do" data-o="bản đồ" style="left:28px;bottom:34px;width:${w + 6}px;height:${h + 6}px">${miniMap({ w, h, o: km })}<span class="mo-to">Bản đồ <kbd>N</kbd></span></div>`;
+const ghe = (hinh, chu, phim) => `<button class="ui-button ui-button-primary ui-button-compact ghe ${phim ? '' : 'sau'}" data-o="ghé ${chu}">${hinh ? icon(hinh, 28) : ''}<span>${chu}</span>${phim ? `<kbd>${phim}</kbd>` : ''}</button>`;
+const hangGhe = (html) => `<div class="at" style="left:740px;bottom:50px;display:grid;gap:14px">${html}</div>`;
+const s1 = { ten: 'Mã Pí Lèng', km: '4,7', dai: D1 };
+
+const gan = dau({ ten: 'Dinh thự họ Vương', km: '17,2', dai: D2 }, 1) +
+  o('left:28px;top:78px', `<div class="vien" data-o="xăng">${icon('fuel', 20)}Xăng còn 14%</div>`) + nutMap +
+  o('left:92px;bottom:34px;max-width:380px', tin('Lan', 'Ghé ăn ngô đi, tớ đói rồi!')) +
+  hangGhe(ghe('corn', 'Ghé gánh ngô nướng', 'E')) + toc(12);
+const phim = (k, chu) => `<span>${k.split(' ').map((x) => `<kbd>${x}</kbd>`).join('')} ${chu}</span>`;
+const dung = dau({ ten: 'Mã Pí Lèng', km: '11,1', dai: D3 }, 2) + banDo(143.12, 230, 150) +
+  `<div class="the" data-o="Lan" style="left:28px;bottom:206px;width:326px;padding:12px;display:grid;gap:10px"><p class="ban"><span class="mat" style="background:#f2a7c3">L</span><span>Lan<small>đang ngồi sau xe bạn</small></span></p><div style="display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:8px"><button class="phu">Đổi lái</button><button class="phu">Xuống xe</button><button class="phu">Chụp chung</button></div></div>` +
+  o('right:28px;top:86px', `<div class="nhac" data-o="nhạc đang phát">${icon('music', 20)}<span>VOV Giao thông</span><button aria-label="Tạm dừng">${icon('pause', 20)}</button></div>`) +
+  `<div class="the" data-o="mức" style="right:28px;bottom:196px;width:236px;padding:14px 16px;display:grid;gap:10px"><div style="display:flex;justify-content:space-between"><span class="gio">${icon('sun', 22)}<b>16:05</b></span><span class="gio">1.640.000 đ</span></div><p style="font-size:14px;font-weight:700;color:var(--ui-muted-on-indigo)">Thứ bảy, trời quang</p>${muc('fuel', 'Xăng', 76)}${muc('bolt', 'Thể lực', 64)}${muc('food', 'Độ no', 52)}${muc('water', 'Nước', 41)}</div>` +
+  hangGhe(ghe('', 'Ghé quán Hoa Cương', 'E') + ghe('', 'Ghé Phố cổ Đồng Văn')) +
+  `<div class="at" style="left:0;right:0;bottom:8px;display:flex;justify-content:center"><div class="phim-hang" data-o="hàng phím" style="position:static">${phim('W', 'Ga')}${phim('S', 'Phanh')}${phim('A D', 'Lái')}${phim('L', 'Tự lái')}${phim('Z C', 'Nhìn quanh')}</div></div>` + toc(0);
+
+const m = (nen, body) => ({ w: W, h: H, nen: nen + '-1280', body });
+export const MAN = {
+  'may-1-chay': m('mpl1495', dau(s1) + nutMap + toc(45)),
+  'may-2-gan-hang-ngo': m('q1117', gan),
+  'may-3-dung': m('doi', dung),
+  'may-khac-ban-do-luon-hien': m('mpl1495', dau(s1) + banDo(149.5, 200, 140) + toc(45)),
+  'thu-may-len-doc': m('mpl1520', gan),
+  'thu-may-len-doc-nang-may': m('nang1520', gan),
+  'thu-may-het-xang': m('q1117', dau({ ten: 'Cổng trời Quản Bạ', km: '12,4', dai: D2 }, 12) + o('left:28px;top:78px', '<div class="tin nguy" data-o="tin">' + icon('warning', 26) + '<p>Hết xăng rồi! Dắt xe đến điểm tiếp sức nhé.</p></div>') + nutMap + hangGhe(ghe('', 'Ghé quán Hoa Cương', 'E') + ghe('fuel', 'Gọi tiếp xăng (200.000 đ)')) + toc(4)),
+};

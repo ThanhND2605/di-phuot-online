@@ -1,0 +1,58 @@
+import { icon, strip, miniMap, vong, bien, nut, tin, muc, benLai } from './kit.mjs';
+const W = 390, H = 844;
+const khung = '<div class="tai"></div><div class="vuot"></div>';
+const nguon = '<div class="nguon" data-o="nguon" style="left:12px;bottom:35px">© OpenStreetMap contributors</div>';
+const o = (style, html) => `<div class="at" style="${style}">${html}</div>`;
+
+/* Cụm ngón cái: lái bên trái, Ga và Phanh bên phải, đúng tay như lúc cầm ngang. */
+const lai = (toc) =>
+  o('left:12px;bottom:60px', benLai) +
+  `<div class="toc" data-o="toc" style="right:34px;bottom:260px;width:84px;height:62px"><b>${toc}</b><span>km/h</span></div>
+<button class="phanh" data-o="phanh" style="right:34px;bottom:188px">Phanh</button>
+<div class="ga" data-o="ga" style="right:12px;bottom:44px">${vong(toc / 80, 128)}<button>Ga</button></div>` + nguon;
+const tay =
+  o('left:12px;bottom:222px', nut('camera', 'Chụp ảnh', { cls: 'tay' })) +
+  o('left:12px;bottom:162px', nut('wave', 'Vẫy tay', { cls: 'tay' })) +
+  o('left:72px;bottom:162px', nut('horn', 'Bóp còi', { cls: 'tay' }));
+const dau = ({ ten, km, dai }) =>
+  o('left:14px;top:54px', bien(ten, km)) + o('right:14px;top:54px', nut('menu', 'Menu', { cls: 'menu' })) +
+  `<div class="at" style="left:14px;top:110px" data-o="dai">${strip({ w: 362, id: 'd', ...dai })}</div>`;
+const ghim = (badge) => `<div class="at" style="right:14px;top:177px;display:flex;gap:8px">${nut('backpack', 'Balo')}${nut('music', 'Nhạc')}${nut('chat', 'Trò chuyện', { badge })}</div>`;
+const ghe = (hinh, chu, cls = '') => `<button class="ui-button ui-button-primary ui-button-compact ghe ${cls}" data-o="ghé ${chu}">${hinh ? icon(hinh, 28) : ''}<span>${chu}</span></button>`;
+export const D1 = { a: 143.1, b: 165.6, o: 149.5, ten: [[143.1, 'Đồng Văn'], [154.2, 'Mã Pí Lèng'], [165.6, 'Mèo Vạc']] };
+export const D2 = { a: 108.6, b: 143.1, o: 111.7, ten: [[108.6, 'Thẩm Mã'], [128.9, 'Dinh Vương'], [143.1, 'Đồng Văn']] };
+export const D3 = { ...D1, o: 143.12 };
+const s1 = { ten: 'Mã Pí Lèng', km: '4,7', dai: D1 };
+
+const chay = dau(s1) + ghim() + tay + lai(38) + khung;
+const gan =
+  dau({ ten: 'Dinh thự họ Vương', km: '17,2', dai: D2 }) + ghim(1) +
+  o('left:14px;top:182px', `<div class="vien" data-o="xăng">${icon('fuel', 20)}Xăng còn 14%</div>`) +
+  o('left:14px;right:14px;top:233px', tin('Lan', 'Ghé ăn ngô đi, tớ đói rồi!')) +
+  o('right:12px;bottom:334px', ghe('corn', 'Ghé gánh<br>ngô nướng')) + tay + lai(12) + khung;
+const dung =
+  dau({ ten: 'Mã Pí Lèng', km: '11,1', dai: D3 }) + ghim(2) +
+  `<div class="the" data-o="giờ" style="left:14px;top:177px;width:204px;height:44px;box-shadow:none;padding:0 12px;display:flex;align-items:center;justify-content:space-between"><span class="gio">${icon('sun', 22)}<b>16:05</b></span><span class="gio">${icon('luggage', 0)}1.640.000 đ</span></div>` +
+  `<div class="the" data-o="mức" style="left:14px;right:14px;top:232px;height:136px;padding:8px 14px 8px 8px;display:flex;gap:14px"><div style="position:relative">${miniMap({ w: 126, h: 120, o: 143.12, rong: 9000 })}<span class="mo-to">Bản đồ</span></div><div style="flex:1;display:flex;flex-direction:column;justify-content:space-between">${muc('fuel', 'Xăng', 76)}${muc('bolt', 'Thể lực', 64)}${muc('food', 'Độ no', 52)}${muc('water', 'Nước', 41)}</div></div>` +
+  `<div class="the" data-o="Lan" style="left:10px;top:388px;width:94px;padding:8px;display:grid;gap:7px"><p class="ban" style="justify-content:center;text-align:center"><span>Lan<small>ngồi sau</small></span></p><button class="phu">Đổi lái</button><button class="phu">Xuống xe</button></div>` +
+  o('left:72px;bottom:222px', '<button class="chung" data-o="chụp chung">Chụp<br>chung</button>') +
+  o('right:12px;top:384px', ghe('', 'Ghé quán<br>Hoa Cương', 'nho')) + o('right:12px;top:450px', ghe('', 'Ghé Phố cổ<br>Đồng Văn', 'nho sau')) +
+  tay + lai(0) + khung;
+
+/* Phương án khác: bệ lái ở giữa, dưới bánh xe; Phanh sang tay trái. */
+const giua = dau(s1) + ghim() + tay +
+  '<button class="phanh" data-o="phanh" style="left:12px;bottom:74px;width:72px;height:64px">Phanh</button>' +
+  o('left:92px;bottom:64px', benLai.replace('class="ben-lai"', 'class="ben-lai" style="width:150px;height:84px"')) +
+  `<div class="ga" data-o="ga" style="right:12px;bottom:44px">${vong(38 / 80, 128)}<button>Ga</button></div><div class="toc" data-o="toc" style="right:34px;bottom:188px;width:84px;height:62px"><b>38</b><span>km/h</span></div>` + nguon + khung;
+
+const m = (nen, body) => ({ w: W, h: H, nen: nen + '-390', body });
+export const MAN = {
+  'doc-1-chay': m('mpl1495', chay),
+  'doc-2-gan-hang-ngo': m('q1117', gan),
+  'doc-3-dung': m('doi', dung),
+  'doc-khac-be-lai-giua': m('mpl1495', giua),
+  'thu-doc-len-doc': m('mpl1520', chay),
+  'thu-doc-len-doc-nang-may': m('nang1520', chay),
+  'thu-doc-bang-nang-may': m('nang1541', gan),
+  'thu-doc-het-xang': m('mpl1495', dau({ ten: 'Cổng trời Quản Bạ', km: '12,4', dai: D1 }) + ghim(12) + o('left:14px;right:14px;top:233px', '<div class="tin nguy" data-o="tin">' + icon('warning', 26) + '<p>Hết xăng rồi! Dắt xe đến điểm tiếp sức nhé.</p></div>') + o('right:12px;bottom:334px', ghe('fuel', 'Gọi tiếp xăng<br>200.000 đ')) + tay + lai(4) + khung),
+};

@@ -383,16 +383,17 @@ Người dùng thấy giao diện đổi rõ từ GĐ 2, và mọi màn cũ đư
 - [x] 3.2 Nút Ga, Phanh và bệ lái theo bản vẽ, cho máy cầm ngang. Kéo ở nửa trên màn hình vẫn là nhìn quanh.
   - Ghi chú 3.1 và 3.2: ngón thứ hai bấm nút khác khi đang giữ ga vẫn ăn, đúng một lần. Cầm ngang thì bản đồ nhỏ tạm ẩn; mở YouTube thì khung chat che mất đồng hồ; vài nút nhỏ hơn 44 px. Ba chỗ này sửa ở GĐ 4.
   - Đã sửa kèm: hết đường ngay giữa một bước chạy (quay đầu ở km 0, đi quá cột cờ Lũng Cú) từng làm hình đứng cứng, bàn phím cũng bị.
-- [ ] 3.3 Bản cầm dọc: vẽ thử, người dùng xem, rồi làm.
-- [ ] 3.4 Nút vẫy tay, còi, chụp ảnh nằm vừa tầm ngón cái.
+- [x] 3.3 Bản cầm dọc: vẽ thử, người dùng xem, rồi làm. *(Người dùng duyệt bản vẽ 2026-12-29: bệ lái bên trái, Phanh nằm trên Ga. Ảnh `doc-*.png` trong [docs/ui-v2/lai-xe-doc-va-may-tinh](docs/ui-v2/lai-xe-doc-va-may-tinh/).)*
+- [x] 3.4 Nút vẫy tay, còi, chụp ảnh nằm vừa tầm ngón cái.
 - *Xong khi:* trên điện thoại thật đi được từ TP Hà Giang tới Dốc Bắc Sum chỉ bằng chạm, dùng hai ngón cùng lúc được, đạt 30 fps.
 
 **GĐ 4: Màn hình lái thoáng**
 
-- [ ] 4.1 (test trước) Luật lúc nào hiện gì: xăng, sức, đói, khát chỉ hiện khi vừa tụt mức hoặc thấp; cảnh báo nguy hiểm luôn hiện.
-- [ ] 4.2 Vẽ thử màn lái trên **máy tính** (bản vẽ hiện chỉ có điện thoại ngang), người dùng xem, rồi làm cụm mới: tốc độ, biển điểm sắp tới, dải độ cao, thẻ "Xăng còn 38%".
-- [ ] 4.3 Cài đặt có mục "Luôn hiện đủ đồng hồ". Các nút đã ghim ở T28 vẫn giữ.
+- [x] 4.1 (test trước) Luật lúc nào hiện gì: xăng, sức, đói, khát chỉ hiện khi vừa tụt mức hoặc thấp; cảnh báo nguy hiểm luôn hiện.
+- [x] 4.2 Vẽ thử màn lái trên **máy tính** (bản vẽ hiện chỉ có điện thoại ngang), người dùng xem, rồi làm cụm mới: tốc độ, biển điểm sắp tới, dải độ cao, thẻ "Xăng còn 38%". *(Người dùng duyệt bản vẽ 2026-12-29: bản đồ nhỏ chỉ hiện khi dừng xe hoặc bấm N; giờ, ví, bốn mức và hàng phím cũng chỉ hiện khi dừng. Ảnh `may-*.png` cùng thư mục.)*
+- [x] 4.3 Cài đặt có mục "Luôn hiện đủ đồng hồ". Các nút đã ghim ở T28 vẫn giữ.
 - [ ] 4.4 Menu, cài đặt, thông báo và cụm đi đôi theo giao diện mới; đủ ba cỡ màn hình.
+- *Ghi chú 3.3–4.3 (2026-12-29, nhánh `feat/t39-4-ride-screen`, chờ người dùng chơi thử theo [docs/playtest-t39-4.md](docs/playtest-t39-4.md)):* cầm ngang chưa có bản vẽ lúc dừng xe nên làm theo bản cầm dọc. Nút Ga và bệ lái sậm hơn bản vẽ một chút để chữ dễ đọc. Dòng FPS chỉ còn trên máy tính lúc dừng. Số tiền viết theo ngôn ngữ đang chọn ở mọi màn. Để lại cho 4.4: thẻ đi đôi và lời nhắc điểm dừng còn kiểu cũ; trang chưa bật `viewport-fit=cover` nên máy có tai thỏ chưa chừa lề đúng; lên dốc gắt máy quay có thể để xe ra gần mép hình.
 - *Xong khi:* chạy đều thì không ô nào che người lái ở cả ba cỡ; xăng thấp thì thấy cảnh báo ngay.
 
 **GĐ 5: Thay giao diện mọi màn còn lại**

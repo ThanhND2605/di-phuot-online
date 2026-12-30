@@ -1,16 +1,3 @@
-.hud-crash small,
-.hud-injury small {
-  display: block;
-  margin-top: 6px;
-  font-size: 12px;
-  line-height: 1.4;
-}
-.hud-injury {
-  border-left: 4px solid #a14828;
-  padding-left: 10px;
-  color: #9c3f2d;
-}
-
 .crash-shade {
   position: absolute;
   inset: 0;
@@ -18,32 +5,7 @@
   background: #181b30;
   opacity: var(--crash-fade, 0);
 }
-.brush-hint {
-  display: none;
-  position: absolute;
-  bottom: var(--above-prompts);
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 12px 20px;
-}
-[data-dense-brush='1'] .brush-hint {
-  display: block;
-}
 
-.cliff-warning {
-  display: none;
-  position: absolute;
-  top: 24%;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 12px 24px;
-  color: #9a331c;
-  font-size: 22px;
-  font-weight: 900;
-}
-[data-cliff-warn='1'] .cliff-warning {
-  display: block;
-}
 .rescue-overlay {
   position: absolute;
   inset: 0;
@@ -62,8 +24,17 @@
 .rescue-overlay p {
   margin-top: 18px;
 }
-.rescue-error,
-.hud-save-failed {
+/* Over the rescue film or in photo mode: there the column of messages is hidden. */
+.hud > .hud-save-failed {
+  position: absolute;
+  z-index: 8;
+  bottom: calc(72px + var(--safe-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+}
+.rescue-error {
   z-index: 8;
 }
 .rescue-error {

@@ -368,7 +368,8 @@ test.describe('driving with two thumbs', () => {
     await hand.press(1, gas(page));
     await expect.poll(() => ride(page, 'speed'), { timeout: 40_000 }).toBeGreaterThan(5);
     await page.setViewportSize({ width: PHONE.height, height: PHONE.width });
-    await expect(controls(page)).toHaveCount(0);
+    // The finger is still down where the gas was, on a screen that has just changed.
+    await expect(gas(page)).toHaveAttribute('data-held', 'false');
     await page.setViewportSize(PHONE);
     await expect(gas(page)).toHaveAttribute('data-held', 'false');
   });
@@ -414,19 +415,19 @@ test.describe('driving with two thumbs', () => {
   });
 });
 
-for (const [name, use] of [
-  ['a computer', { viewport: { width: 1280, height: 720 } }],
-  ['a low window on a computer', { viewport: PHONE }],
-  ['a phone held upright', onPhone({ width: 390, height: 844 })],
+for (const [name, use, count] of [
+  ['a computer', { viewport: { width: 1280, height: 720 } }, 0],
+  ['a low window on a computer', { viewport: PHONE }, 0],
+  ['a phone held upright', onPhone({ width: 390, height: 844 }), 1],
 ] as const) {
   test.describe(`on ${name}`, () => {
     test.use(use);
 
-    test('there are no driving buttons', async ({ page }) => {
+    test(count ? 'there are driving buttons' : 'there are no driving buttons', async ({ page }) => {
       test.setTimeout(120_000);
       await open(page, OPEN_ROAD);
       await expect(page.locator('.hud-menu-toggle')).toBeVisible();
-      await expect(controls(page)).toHaveCount(0);
+      await expect(controls(page)).toHaveCount(count);
       await expect(page.locator('.hud-map')).toBeVisible();
     });
   });

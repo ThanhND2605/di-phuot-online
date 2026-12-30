@@ -26,3 +26,6 @@
 @import '../styles/hud/quests.css';
 @import '../styles/hud/phone-overrides.css';
 @import '../styles/hud/touch-controls.css';
+@import '../styles/hud/ride-computer.css';
+@import '../styles/hud/ride-upright.css';
+@import '../styles/hud/ride-sideways.css';
