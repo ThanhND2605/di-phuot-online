@@ -3,6 +3,8 @@ import { t, type MessageKey } from '../i18n';
 import { vi } from '../i18n/vi';
 import { en } from '../i18n/en';
 import { useGameStore } from '../state/game-store';
+import { BrocadeStrip } from '../ui/BrocadeStrip';
+import { Icon } from '../ui/icons';
 import './cutscene.css';
 
 function isMessageKey(key: string): key is MessageKey {
@@ -32,8 +34,10 @@ export function CutsceneOverlay() {
   }, [running]);
   if (!active) return null;
   return (
-    <div className="cutscene-overlay" data-testid="cutscene-overlay">
-      <div className="cutscene-bar cutscene-top" aria-hidden="true" />
+    <div className="cutscene-overlay ui-on-indigo" data-testid="cutscene-overlay">
+      <div className="cutscene-bar cutscene-top" aria-hidden="true">
+        <BrocadeStrip />
+      </div>
       <div className="cutscene-subtitles" role="status" aria-live="polite">
         {active.subtitleKeys.filter(isMessageKey).map((key) => (
           <p key={key}>{t(key)}</p>
@@ -45,6 +49,7 @@ export function CutsceneOverlay() {
           aria-label={t('cutscene.skip')}
           onClick={() => useGameStore.getState()?.session.endCutscene()}
         >
+          <Icon name="arrow-right" size={22} />
           {t('cutscene.skip')} <small className="hud-keys">{t('cutscene.skipHint')}</small>
         </button>
       </div>

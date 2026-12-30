@@ -1,0 +1,473 @@
+/* Phòng nhóm dùng cùng cảnh và khung cuộn của màn chuẩn bị. Chân khung giữ lối đi tiếp. */
+.prep-sheet .group-lobby .group-content {
+  flex: 1 0 auto;
+  min-width: 0;
+  padding-block: 28px 24px;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.prep-sheet .group-lobby {
+  scroll-padding-block: 20px 160px;
+}
+.group-lobby :is(h3, legend),
+.group-rejoin h3 {
+  font-family: var(--ui-font-display);
+  font-weight: 800;
+}
+.group-lobby h3 {
+  margin-bottom: 12px;
+  font-size: 24px;
+}
+.group-lobby fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.group-lobby legend {
+  margin-bottom: 10px;
+  font-size: 18px;
+}
+.group-lobby .group-note {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--ui-indigo-off);
+  border-radius: var(--ui-radius-card);
+  background: var(--ui-indigo-light);
+}
+.group-lobby .group-note + .group-note,
+.group-lobby .group-content > [role='status'] {
+  margin-top: 14px;
+}
+.group-lobby .group-note p {
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.group-lobby .group-note p .ui-icon {
+  display: inline-block;
+  vertical-align: middle;
+}
+.group-lobby .poi-button,
+.group-rejoin .poi-button {
+  --ui-accent: currentcolor;
+  min-width: 44px;
+  min-height: 48px;
+  max-width: 100%;
+  padding: 9px 16px;
+  border: 2px solid var(--ui-indigo-off);
+  border-radius: var(--ui-radius-button);
+  background: var(--ui-indigo-light);
+  color: var(--ui-cream);
+  font: 800 16px/1.25 var(--ui-font-body);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition:
+    background 0.14s ease,
+    transform 0.14s ease;
+}
+.group-lobby .poi-button:hover:not(:disabled),
+.group-rejoin .poi-button:hover:not(:disabled) {
+  background: var(--ui-indigo-off);
+}
+.group-lobby .poi-button:active:not(:disabled),
+.group-rejoin .poi-button:active:not(:disabled) {
+  transform: translateY(2px);
+}
+.group-lobby .prep-primary,
+.group-rejoin .prep-primary {
+  border-color: var(--ui-saffron);
+  background: var(--ui-saffron);
+  box-shadow: 0 4px 0 var(--ui-saffron-shade);
+  color: var(--ui-indigo);
+}
+.group-lobby .prep-primary:hover:not(:disabled),
+.group-rejoin .prep-primary:hover:not(:disabled) {
+  border-color: var(--ui-cream);
+  background: var(--ui-cream);
+}
+.group-lobby .poi-button:disabled,
+.group-rejoin .poi-button:disabled {
+  border-color: var(--ui-indigo-off);
+  background: var(--ui-indigo-off);
+  color: var(--ui-muted-on-indigo);
+  box-shadow: none;
+  opacity: 1;
+  cursor: default;
+}
+.group-lobby :focus-visible,
+.group-rejoin :focus-visible {
+  outline: 3px solid var(--ui-cream);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 7px var(--ui-indigo);
+}
+.group-lobby h2:focus,
+.group-rejoin h3:focus {
+  outline: none;
+}
+.group-lobby input:not([type='radio']),
+.group-rejoin input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  margin-top: 6px;
+  padding: 10px 14px;
+  border: 2px solid var(--ui-muted-on-cream);
+  border-radius: var(--ui-radius-field);
+  background: var(--ui-cream);
+  color: var(--ui-indigo);
+  font: 700 18px/1.3 var(--ui-font-body);
+}
+.group-lobby input:disabled,
+.group-rejoin input:disabled {
+  background: var(--ui-cream-deep);
+  color: var(--ui-muted-on-cream);
+}
+.group-nickname {
+  display: block;
+  width: 100%;
+  max-width: 440px;
+  margin-bottom: 20px;
+  font-weight: 800;
+}
+.group-options {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+.group-lobby .group-options > .group-note {
+  margin-top: 0;
+}
+.group-difficulties {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.group-lobby .ui-choice {
+  --ui-text: var(--ui-cream);
+  --ui-text-muted: var(--ui-muted-on-indigo);
+  --ui-accent: var(--ui-saffron);
+  border-color: var(--ui-indigo-off);
+  background: var(--ui-indigo);
+  color: var(--ui-text);
+}
+.group-lobby .ui-choice:hover:not(:disabled) {
+  background: var(--ui-indigo-off);
+}
+.group-lobby .ui-choice:is([aria-pressed='true'], :has(:checked)),
+.group-lobby .ui-choice:is([aria-pressed='true'], :has(:checked)):hover {
+  --ui-text: var(--ui-indigo);
+  --ui-text-muted: var(--ui-muted-on-cream);
+  --ui-accent: var(--ui-pink);
+  border-color: var(--ui-cream);
+  background: var(--ui-cream);
+  color: var(--ui-text);
+}
+.prep-sheet .group-lobby .season-picker {
+  margin-top: 22px;
+}
+.group-lobby .season-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.group-lobby .season-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 3px 10px;
+  padding: 12px;
+}
+.group-lobby .season-option .title-season-icon {
+  grid-row: 1 / 3;
+  width: 30px;
+  height: 30px;
+}
+.group-lobby .season-option strong {
+  padding-right: 26px;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.group-lobby .season-option small,
+.group-lobby .season-option p {
+  color: var(--ui-text-muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.group-lobby .season-option p {
+  grid-column: 1 / -1;
+  margin: 4px 0 0;
+}
+.group-code-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 18px;
+  margin-bottom: 24px;
+  padding: 18px 22px;
+  border-radius: var(--ui-radius-card);
+  background: var(--ui-cream);
+  color: var(--ui-indigo);
+  box-shadow: 0 5px 0 var(--ui-cream-shade);
+}
+.group-code-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+}
+.group-code {
+  grid-column: 1;
+  font: 800 clamp(26px, 3vw, 36px)/1.3 var(--ui-font-body);
+  letter-spacing: 0.14em;
+}
+.group-code-card .poi-button {
+  grid-area: 1 / 2 / 3;
+}
+.group-code-card p {
+  grid-column: 1 / -1;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.group-code-input {
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.group-members {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+.group-members li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  padding: 14px;
+  border-radius: var(--ui-radius-button);
+  background: var(--ui-indigo-light);
+}
+.group-avatar {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--ui-indigo-off);
+  border-radius: 50%;
+  color: var(--ui-saffron);
+}
+.group-member-name {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.group-member-name strong {
+  font-size: 17px;
+  font-weight: 800;
+}
+.group-member-name span {
+  color: var(--ui-muted-on-indigo);
+  font-size: 14px;
+  font-weight: 700;
+}
+.group-members .poi-button {
+  grid-column: 2;
+  justify-self: start;
+  font-size: 14px;
+}
+.prep-sheet .group-lobby > .group-actions {
+  display: block;
+  padding-top: 12px;
+  border-top: 2px dashed var(--ui-indigo-off);
+}
+.group-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.group-actions .group-start {
+  order: 1;
+  flex: 1 1 auto;
+  margin-left: auto;
+}
+.group-entry-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.group-entry-actions > .prep-primary:last-child {
+  border-color: var(--ui-cream);
+  background: transparent;
+  color: var(--ui-cream);
+  box-shadow: none;
+}
+.group-entry-actions > .prep-primary:last-child:hover:not(:disabled) {
+  background: var(--ui-indigo-light);
+}
+.group-entry-actions > .prep-primary:disabled:last-child {
+  border-color: var(--ui-indigo-off);
+  color: var(--ui-muted-on-indigo);
+}
+.group-wait {
+  flex: 1 1 140px;
+  color: var(--ui-muted-on-indigo);
+  font-weight: 800;
+}
+.group-actions > p,
+.group-actions .prep-error {
+  margin-bottom: 10px;
+  color: var(--ui-pink-soft);
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.35;
+}
+/* Giữ khung trò chuyện trên giấy kem để chữ cũ không kế thừa nền chàm. */
+.group-lobby .chat-panel {
+  border-radius: var(--ui-radius-card);
+  background: var(--ui-cream);
+}
+.group-lobby .chat-panel .poi-button {
+  background: var(--ui-cream-deep);
+  color: var(--ui-indigo);
+}
+.group-lobby .chat-panel input {
+  margin: 0;
+}
+
+/* Thẻ vào lại phòng nằm trong cùng vùng cuộn với bốn bước chuẩn bị. */
+.prep-sheet .prep-rejoin {
+  padding-block: 20px 6px;
+}
+.prep-sheet .prep-rejoin:empty {
+  display: none;
+}
+.group-rejoin .prep-card {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border: 2px solid var(--ui-indigo-off);
+  border-radius: var(--ui-radius-card);
+  background: var(--ui-indigo-light);
+  font: 700 16px/1.4 var(--ui-font-body);
+}
+.group-rejoin h3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 23px;
+  line-height: 1.2;
+}
+.group-rejoin .group-nickname {
+  margin-bottom: 0;
+}
+.group-rejoin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 4px;
+}
+.group-rejoin .prep-error {
+  color: var(--ui-pink-soft);
+}
+@container prep (max-width: 800px) {
+  .group-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .group-options > :last-child {
+    order: -1;
+  }
+  .group-lobby .season-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container prep (max-width: 620px) {
+  .group-members {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .group-members li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .group-members .poi-button {
+    grid-column: 3;
+  }
+}
+@container prep (max-width: 400px) {
+  .group-rejoin .prep-card {
+    gap: 10px;
+    padding: 16px;
+  }
+  .group-rejoin h3 {
+    gap: 10px;
+    font-size: 21px;
+  }
+  .group-rejoin h3 .ui-icon {
+    width: 26px;
+    height: 26px;
+  }
+  .group-rejoin-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .group-rejoin .poi-button {
+    padding-inline: 10px;
+    font-size: 14px;
+  }
+  .group-lobby .season-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .group-lobby .season-option p {
+    grid-column: 2;
+  }
+  .group-lobby .season-option .title-season-icon {
+    grid-row: 1 / 4;
+  }
+  .group-members li {
+    column-gap: 8px;
+    padding: 12px;
+  }
+  .group-members .poi-button {
+    grid-column: 2 / -1;
+  }
+  .group-entry-actions .poi-button {
+    padding-inline: 6px;
+    font-size: 14px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .group-rejoin .prep-card {
+    gap: 8px;
+    padding: 14px 16px;
+  }
+  .group-rejoin h3 {
+    font-size: 21px;
+  }
+  .prep-sheet .group-lobby .group-content {
+    padding-block: 14px 18px;
+  }
+  .prep-sheet .group-lobby > .group-actions {
+    padding-block: 8px 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .group-lobby .poi-button,
+  .group-rejoin .poi-button {
+    transition: none;
+  }
+  .group-lobby .poi-button:active,
+  .group-rejoin .poi-button:active {
+    transform: none;
+  }
+}
