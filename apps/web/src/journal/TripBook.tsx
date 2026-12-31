@@ -1,9 +1,14 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { FinishedTrip } from '@phuot/shared';
 import { t } from '../i18n';
 import { BrocadeStrip } from '../ui/BrocadeStrip';
 import { LeftPage } from './LeftPage';
 import { RightPage } from './RightPage';
+import { useLocale } from '../i18n/locale-store';
+import { initAlbum, usePhotoStore } from '../photo/photo-service';
+import { canSharePicture } from './share-file';
+import { renderSharePicture } from './share-picture';
+import { SharePicture, type PreparedPicture } from './SharePicture';
 import './journal.css';
 
 export function TripBook({
@@ -33,9 +38,52 @@ export function TripBook({
   const localRestart = useRef<HTMLButtonElement>(null);
   const dialogRef = suppliedDialog ?? localDialog;
   const restartRef = suppliedRestart ?? localRestart;
+  const locale = useLocale();
+  const [prepared, setPrepared] = useState<{
+    trip: FinishedTrip;
+    locale: string;
+    attempt: number;
+    picture?: PreparedPicture;
+    failed: boolean;
+  }>();
+  const [attempt, setAttempt] = useState(0);
+  const current =
+    prepared?.trip === trip && prepared.locale === locale && prepared.attempt === attempt
+      ? prepared
+      : undefined;
+  const picture = current?.picture;
+  const failed = current?.failed ?? false;
+  const [share, setShare] = useState<{ mode: 'save' | 'share'; trigger: HTMLButtonElement }>();
+  const closeShare = useCallback(() => setShare(undefined), []);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  useEffect(() => {
+    let active = true;
+    void initAlbum()
+      .then(() => {
+        if (!active) return undefined;
+        const latest = usePhotoStore
+          .getState()
+          .album.filter((photo) => photo.meta.tripId === albumId)
+          .sort(
+            (a, b) => b.meta.createdAt - a.meta.createdAt || b.meta.id.localeCompare(a.meta.id),
+          )[0];
+        return renderSharePicture(trip, locale, latest);
+      })
+      .then((result) => {
+        if (active && result)
+          setPrepared({ trip, locale, attempt, picture: result, failed: false });
+      })
+      .catch(() => {
+        if (active) setPrepared({ trip, locale, attempt, failed: true });
+      });
+    return () => {
+      active = false;
+    };
+  }, [trip, albumId, locale, attempt]);
   useEffect(() => {
     restartRef.current?.focus({ preventScroll: true });
     const key = (event: KeyboardEvent) => {
+      if (document.querySelector('[data-journal-share]')) return;
       // Let an expanded photo consume Escape before closing a reopened book.
       if (event.key === 'Escape' && dialogRef.current?.querySelector('[aria-expanded="true"]'))
         return;
@@ -53,9 +101,17 @@ export function TripBook({
       }
       if (event.key !== 'Tab') return;
       event.preventDefault();
-      const items = Array.from(
+      const buttons = Array.from(
         dialogRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [],
       );
+      const items = [
+        ...buttons.filter((button) => button === restartRef.current),
+        ...buttons.filter(
+          (button) =>
+            button !== restartRef.current && !button.hasAttribute('data-journal-share-trigger'),
+        ),
+        ...buttons.filter((button) => button.hasAttribute('data-journal-share-trigger')),
+      ];
       const index = items.indexOf(document.activeElement as HTMLButtonElement);
       items[(index + (event.shiftKey ? -1 : 1) + items.length) % items.length]?.focus();
     };
@@ -71,6 +127,8 @@ export function TripBook({
         aria-modal="true"
         aria-labelledby="summary-title"
         aria-describedby="summary-welcome"
+        inert={Boolean(share)}
+        aria-hidden={share ? true : undefined}
       >
         <div className="journal-book">
           <svg
@@ -96,6 +154,26 @@ export function TripBook({
           <BrocadeStrip />
         </div>
         <footer className="journal-footer">
+          <div className="journal-share-buttons">
+            <button
+              type="button"
+              className="journal-share-secondary"
+              data-journal-share-trigger
+              onClick={(event) => setShare({ mode: 'save', trigger: event.currentTarget })}
+            >
+              {t('journal.savePortrait')}
+            </button>
+            {picture && canSharePicture(picture.file) && (
+              <button
+                type="button"
+                className="journal-share-secondary"
+                data-journal-share-trigger
+                onClick={(event) => setShare({ mode: 'share', trigger: event.currentTarget })}
+              >
+                {t('journal.sendFriend')}
+              </button>
+            )}
+          </div>
           {onClose ? (
             <>
               <nav className="journal-trip-pager" aria-label={t('journal.trips')}>
@@ -130,6 +208,16 @@ export function TripBook({
           )}
         </footer>
       </div>
+      {share && (
+        <SharePicture
+          mode={share.mode}
+          picture={picture}
+          failed={failed}
+          onRetry={retry}
+          onClose={closeShare}
+          returnFocus={share.trigger}
+        />
+      )}
       {/* Right after a trip the ride screen shows this credit; from the title there is no ride. */}
       {onClose && <p className="journal-credit">{t('world.attribution')}</p>}
     </div>

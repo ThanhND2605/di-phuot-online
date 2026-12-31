@@ -39,4 +39,5 @@ apps/web/e2e/touch-controls.e2e.ts 3c6b1c73ad9d # T39 3.3: bản vẽ đã duy�
 apps/web/e2e/visit-button.e2e.ts 2d994e1ff829 # T39 4.2: khung chat nằm bên trái hàng nút Ghé thay vì phía trên; vẫn không được chồng lên nhau và vẫn phải cao hơn 180 px
 apps/web/e2e/tandem-hud.e2e.ts 75b66ac8e084 # T39 4.4: emoji ← và 💛 thay bằng Icon theo bảng mục 7 của ui-v2-design.md; test so đúng nét vẽ của icon (turn-left, heart), không nới assertion nào
 apps/web/e2e/tandem-flow.e2e.ts ee42018274a6 # T39 4.4: emoji ← và 💛 thay bằng Icon theo bảng mục 7 của ui-v2-design.md; test so đúng nét vẽ của icon (turn-left, heart), không nới assertion nào
-apps/web/e2e/summary.e2e.ts b39c7a660c81 # T39 6.3: bản vẽ nhật ký đã duyệt có nút "Xem lại đường đi" đứng trước ảnh, nên vòng Tab dài thêm một nút; test kiểm cả hai nút, mọi assertion khác giữ nguyên
+apps/web/e2e/summary.e2e.ts 1dec5ee8e97f # T39 6.3, 6.5: bản vẽ nhật ký đã duyệt có nút "Xem lại đường đi" đứng trước ảnh và nút "Lưu thành ảnh dọc" ở cuối, nên vòng Tab dài thêm hai nút; test kiểm cả hai nút, mọi assertion khác giữ nguyên
+apps/web/e2e/journal.e2e.ts 0db20474d21a # T39 6.5: bản vẽ nhật ký đã duyệt có nút "Lưu thành ảnh dọc" ở cuối vòng Tab; test kiểm thêm nút đó, mọi assertion khác giữ nguyên

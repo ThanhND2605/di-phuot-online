@@ -191,6 +191,8 @@ for (const scenario of ['full', 'partial', 'partialFalls', 'none', 'cliff', 'loo
       );
       await replay.click();
       await page.keyboard.press('Tab');
+      await expect(dialog.getByRole('button', { name: vi['journal.savePortrait'] })).toBeFocused();
+      await page.keyboard.press('Tab');
       await expect(restart).toBeFocused();
     }
     if (scenario === 'full') {
