@@ -171,7 +171,8 @@ async function seed(
 async function openBook(page: Page, messages: typeof vi | typeof en = vi) {
   await page.getByRole('button', { name: messages['journal.reopen'] }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
+  // The book comes with the part of the game that loads after the title screen.
+  await expect(dialog).toBeVisible({ timeout: 60_000 });
   await expect(
     dialog.getByRole('button', { name: messages['journal.close'], exact: true }),
   ).toBeFocused();
