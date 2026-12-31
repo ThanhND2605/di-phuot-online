@@ -6,6 +6,9 @@ import { TandemRuntime } from '../net/tandem-runtime';
 import { useGameStore } from '../state/game-store';
 import { t, type MessageKey } from '../i18n';
 import { money } from './StopMenu';
+import { Button } from '../ui/Button';
+import { BrocadeStrip } from '../ui/BrocadeStrip';
+import { Icon } from '../ui/icons';
 
 export function RentalPanel() {
   const snapshot = useGameStore();
@@ -32,60 +35,60 @@ export function RentalPanel() {
   return (
     <>
       <section
-        className="hud-panel"
+        className="ui-card ui-on-indigo rental-panel"
         data-testid="tandem-rental-panel"
         aria-labelledby="rental-title"
-        style={{
-          position: 'absolute',
-          left: 20,
-          top: 160,
-          width: 330,
-          maxWidth: 'calc(100vw - 40px)',
-          maxHeight: 'calc(100dvh - 300px)',
-          overflowY: 'auto',
-          padding: 16,
-          pointerEvents: 'auto',
-        }}
       >
+        <BrocadeStrip />
         <h2 id="rental-title">
           {t('rental.title').replace('{name}', stop?.name ?? rental.stopId)}
         </h2>
-        {bikes.map((bike) => (
-          <article key={bike.id} style={{ borderTop: '1px solid #d6cbb5', padding: '10px 0' }}>
-            <strong>{t(`prep.${bike.id}` as MessageKey)}</strong>
-            <p>
-              {t('rental.speed').replace(
-                '{speed}',
-                String(Math.round(bike.params.maxSpeedMps * 3.6)),
-              )}
-            </p>
-            <p>{t('rental.price').replace('{price}', money(bike.rentalVnd))}</p>
-            <button
-              className="poi-button"
-              onClick={() => {
-                const result = runtime().rentHere(bike.id);
-                setError(
-                  result === 'success'
-                    ? undefined
-                    : result === 'insufficientFunds'
-                      ? 'poi.insufficientFunds'
-                      : 'rental.unavailable',
-                );
-              }}
-            >
-              {t('rental.rent')}
-            </button>
-          </article>
-        ))}
-        {error && <p role="alert">{t(error)}</p>}
-        <button className="poi-button" onClick={() => setConfirm(true)}>
-          {t('rental.bus')}
-        </button>
+        <div className="rental-bikes">
+          {bikes.map((bike, index) => (
+            <article key={bike.id} className="ui-card ui-on-cream rental-bike">
+              <div className="rental-bike-heading">
+                <Icon name="motorbike" size={36} />
+                <h3>{t(`prep.${bike.id}` as MessageKey)}</h3>
+              </div>
+              <p>
+                {t('rental.speed').replace(
+                  '{speed}',
+                  String(Math.round(bike.params.maxSpeedMps * 3.6)),
+                )}
+              </p>
+              <p>{t('rental.price').replace('{price}', money(bike.rentalVnd))}</p>
+              <Button
+                variant={index === 0 ? 'primary' : 'solid'}
+                shape="compact"
+                className="rental-rent"
+                onClick={() => {
+                  const result = runtime().rentHere(bike.id);
+                  setError(
+                    result === 'success'
+                      ? undefined
+                      : result === 'insufficientFunds'
+                        ? 'poi.insufficientFunds'
+                        : 'rental.unavailable',
+                  );
+                }}
+              >
+                {t('rental.rent')}
+              </Button>
+            </article>
+          ))}
+        </div>
+        <footer className="rental-footer">
+          {error && <p role="alert">{t(error)}</p>}
+          <Button variant="outline" className="rental-bus" onClick={() => setConfirm(true)}>
+            <Icon name="bus" />
+            {t('rental.bus')}
+          </Button>
+        </footer>
       </section>
       {confirm && (
-        <div className="poi-backdrop">
+        <div className="poi-backdrop rental-backdrop">
           <div
-            className="hud-panel poi-menu"
+            className="ui-card ui-on-indigo poi-menu rental-confirm"
             role="dialog"
             aria-modal="true"
             aria-labelledby="rental-confirm"
@@ -105,21 +108,30 @@ export function RentalPanel() {
               }
             }}
           >
-            <h2 id="rental-confirm">{t('rental.bus')}</h2>
-            <p>{t('rental.confirm')}</p>
-            <button autoFocus className="poi-button" onClick={() => setConfirm(false)}>
-              {t('account.cancel')}
-            </button>
-            <button
-              className="poi-button"
-              onClick={() => {
-                const result = sim.busHomeHere();
-                setConfirm(false);
-                if (result !== 'success') setError('rental.unavailable');
-              }}
-            >
-              {t('rental.bus')}
-            </button>
+            <BrocadeStrip />
+            <div className="rental-confirm-content">
+              <div className="rental-confirm-art">
+                <Icon name="bus" size={48} />
+              </div>
+              <h2 id="rental-confirm">{t('rental.bus')}</h2>
+              <p>{t('rental.confirm')}</p>
+              <div className="rental-confirm-actions">
+                <Button autoFocus variant="outline" onClick={() => setConfirm(false)}>
+                  {t('account.cancel')}
+                </Button>
+                <Button
+                  variant="primary"
+                  shape="compact"
+                  onClick={() => {
+                    const result = sim.busHomeHere();
+                    setConfirm(false);
+                    if (result !== 'success') setError('rental.unavailable');
+                  }}
+                >
+                  {t('rental.bus')}
+                </Button>
+              </div>
+            </div>
           </div>
         </div>
       )}

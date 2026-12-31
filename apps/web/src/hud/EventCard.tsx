@@ -9,19 +9,57 @@ import { HerdMiniGame } from '../minigame/HerdMiniGame';
 import { PatchMiniGame } from '../minigame/PatchMiniGame';
 import type { EventGame } from '../minigame/useEventMiniGame';
 import { money } from './StopMenu';
+import { Button } from '../ui/Button';
+import { BrocadeStrip } from '../ui/BrocadeStrip';
+import { Icon } from '../ui/icons';
+import type { IconName } from '../ui/icon-shapes';
 
-const emoji: Record<string, string> = {
-  'flat-tyre': '🛞',
-  'broken-chain': '🔧',
-  'brake-fade': '🛑',
-  overheat: '♨️',
-  'rain-start': '🌧',
-  'fog-ma-pi-leng': '🌫',
-  'corn-seller': '🌽',
-  'tea-invite': '🍵',
-  'photo-kids': '📸',
-  'lost-way': '🗺',
-  [HERD_EVENT_ID]: '🐐',
+const eventIcons: Record<string, IconName> = {
+  'flat-tyre': 'tyre',
+  'broken-chain': 'wrench',
+  'brake-fade': 'brake',
+  overheat: 'overheat',
+  'rain-start': 'rain',
+  'fog-ma-pi-leng': 'fog',
+  'corn-seller': 'corn',
+  'tea-invite': 'tea',
+  'photo-kids': 'camera',
+  'lost-way': 'map',
+  [HERD_EVENT_ID]: 'goat',
+  'cho-tet': 'flower',
+  'trau-qua-duong': 'warning',
+  'sat-lo-nho': 'warning',
+  'mua-gat': 'food',
+  'banh-tam-giac-mach': 'fire',
+  'suong-muoi': 'fog',
+};
+const choiceIcons: Record<string, IconName> = {
+  patch: 'patch',
+  fix: 'wrench',
+  adjust: 'wrench',
+  mechanic: 'wrench',
+  rescue: 'motorbike',
+  walk: 'arrow-right',
+  pass: 'arrow-right',
+  continue: 'arrow-right',
+  'di-tiep': 'arrow-right',
+  'dat-xe': 'arrow-right',
+  ride: 'motorbike',
+  cool: 'hourglass',
+  rest: 'tea',
+  raincoat: 'raincoat',
+  shelter: 'tea',
+  lights: 'sun',
+  jacket: 'jacket',
+  photo: 'camera',
+  wave: 'wave',
+  map: 'map',
+  ask: 'chat',
+  cho: 'hourglass',
+  'cho-nang': 'sun',
+  'giup-don': 'group',
+  'uong-nuoc': 'water',
+  'chup-anh': 'camera',
 };
 export function EventCard() {
   const s = useGameStore();
@@ -54,6 +92,9 @@ export function EventCard() {
     const timer = setTimeout(() => setToast(undefined), 3500);
     return () => clearTimeout(timer);
   }, [toast]);
+  const choices = s && event ? availableChoices(event, s.sim, s.inventory) : [];
+  const firstEnabled = choices.find((choice) => !choice.locked)?.id;
+  const fault = event?.trigger.kind === 'fault';
   return (
     <>
       {game?.kind === 'patch' && (
@@ -87,10 +128,11 @@ export function EventCard() {
         />
       )}
       {s && event && !game && (
-        <div className="poi-backdrop">
+        <div className="poi-backdrop event-backdrop">
           <div
             ref={dialog}
-            className="hud-panel poi-menu event-card"
+            className="ui-card ui-on-indigo poi-menu event-card"
+            data-fault={fault}
             role="dialog"
             aria-modal="true"
             aria-labelledby="event-title"
@@ -109,74 +151,112 @@ export function EventCard() {
               buttons[(index + (e.shiftKey ? -1 : 1) + buttons.length) % buttons.length]?.focus();
             }}
           >
-            <span className="event-emoji" aria-hidden="true">
-              {emoji[event.id]}
-            </span>
-            <h2 id="event-title">{t(`event.${event.id}.title` as MessageKey)}</h2>
-            <p id="event-body">{t(`event.${event.id}.body` as MessageKey)}</p>
-            {availableChoices(event, s.sim, s.inventory).map((choice) => (
-              <button
-                className="poi-button"
-                key={choice.id}
-                disabled={Boolean(choice.locked)}
-                onClick={() => {
-                  const result = s.session.choose(choice.id);
-                  setToast(
-                    result === 'success'
-                      ? `${t(`event.${event.id}.${choice.id}` as MessageKey)} · ${t('poi.success')}`
-                      : t(result === 'missingItem' ? 'event.missingItem' : 'poi.insufficientFunds'),
+            <BrocadeStrip />
+            <div className="event-content">
+              <div className="event-art" aria-hidden="true">
+                <Icon name={eventIcons[event.id] ?? 'pin'} size={52} />
+                {fault && <Icon name="warning" className="event-warning" size={24} />}
+              </div>
+              <h2 id="event-title">{t(`event.${event.id}.title` as MessageKey)}</h2>
+              <p id="event-body">{t(`event.${event.id}.body` as MessageKey)}</p>
+              <div className="event-actions">
+                {choices.map((choice) => {
+                  const cost = choice.effects.find(
+                    (effect) => effect.type === 'money' && effect.delta < 0,
                   );
-                }}
-              >
-                {t(`event.${event.id}.${choice.id}` as MessageKey)}
-                {choice.locked && (
-                  <small>
-                    {choice.locked.reason === 'missingItem'
-                      ? `${t('event.missingItem')} ${t(`prep.${choice.locked.item}`)}`
-                      : t('poi.insufficientFunds')}
-                  </small>
+                  return (
+                    <Button
+                      variant={choice.id === firstEnabled ? 'primary' : 'outline'}
+                      shape="compact"
+                      className="event-action"
+                      key={choice.id}
+                      disabled={Boolean(choice.locked)}
+                      onClick={() => {
+                        const result = s.session.choose(choice.id);
+                        setToast(
+                          result === 'success'
+                            ? `${t(`event.${event.id}.${choice.id}` as MessageKey)} · ${t('poi.success')}`
+                            : t(
+                                result === 'missingItem'
+                                  ? 'event.missingItem'
+                                  : 'poi.insufficientFunds',
+                              ),
+                        );
+                      }}
+                    >
+                      <Icon
+                        name={choiceIcons[choice.id] ?? eventIcons[event.id] ?? 'pin'}
+                        size={28}
+                      />
+                      <span className="event-action-copy">
+                        {t(`event.${event.id}.${choice.id}` as MessageKey)}
+                        {choice.locked && (
+                          <small>
+                            {choice.locked.reason === 'missingItem'
+                              ? `${t('event.missingItem')} ${t(`prep.${choice.locked.item}`)}`
+                              : t('poi.insufficientFunds')}
+                          </small>
+                        )}
+                      </span>
+                      {cost?.type === 'money' && (
+                        <span className="event-action-price" aria-hidden="true">
+                          {money(-cost.delta)}
+                        </span>
+                      )}
+                    </Button>
+                  );
+                })}
+                {event.id === 'corn-seller' && s.session.canPlayCornMiniGame && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="event-action event-game"
+                    onClick={() => {
+                      settled.current = false;
+                      setToast(undefined);
+                      setGame({ kind: 'corn', session: s.session, event, price: cornPrice });
+                    }}
+                  >
+                    <Icon name="corn" size={28} />
+                    <span className="event-action-copy">
+                      {t('minigame.corn.play')}
+                      <span className="sr-only"> · </span>
+                    </span>
+                    <span className="event-action-price">{cornPrice}</span>
+                  </Button>
                 )}
-              </button>
-            ))}
-            {event.id === 'corn-seller' && s.session.canPlayCornMiniGame && (
-              <button
-                type="button"
-                className="poi-button"
-                onClick={() => {
-                  settled.current = false;
-                  setToast(undefined);
-                  setGame({ kind: 'corn', session: s.session, event, price: cornPrice });
-                }}
-              >
-                🌽 {t('minigame.corn.play')} · {cornPrice}
-              </button>
-            )}
-            {event.id === 'flat-tyre' && s.session.canPlayPatchMiniGame && (
-              <button
-                type="button"
-                className="poi-button"
-                onClick={() => {
-                  settled.current = false;
-                  setToast(undefined);
-                  setGame({ kind: 'patch', session: s.session, event });
-                }}
-              >
-                🛞 {t('minigame.patch.play')}
-              </button>
-            )}
-            {s.session.herdMiniGamePlaceId !== undefined && (
-              <button
-                type="button"
-                className="poi-button"
-                onClick={() => {
-                  settled.current = false;
-                  setToast(undefined);
-                  setGame({ kind: 'herd', session: s.session, event });
-                }}
-              >
-                🐐 {t('minigame.herd.play')}
-              </button>
-            )}
+                {event.id === 'flat-tyre' && s.session.canPlayPatchMiniGame && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="event-action event-game"
+                    onClick={() => {
+                      settled.current = false;
+                      setToast(undefined);
+                      setGame({ kind: 'patch', session: s.session, event });
+                    }}
+                  >
+                    <Icon name="tyre" size={28} />
+                    <span className="event-action-copy">{t('minigame.patch.play')}</span>
+                  </Button>
+                )}
+                {s.session.herdMiniGamePlaceId !== undefined && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="event-action event-game"
+                    onClick={() => {
+                      settled.current = false;
+                      setToast(undefined);
+                      setGame({ kind: 'herd', session: s.session, event });
+                    }}
+                  >
+                    <Icon name="goat" size={28} />
+                    <span className="event-action-copy">{t('minigame.herd.play')}</span>
+                  </Button>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}

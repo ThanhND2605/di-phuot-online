@@ -392,13 +392,13 @@ Người dùng thấy giao diện đổi rõ từ GĐ 2, và mọi màn cũ đư
 - [x] 4.1 (test trước) Luật lúc nào hiện gì: xăng, sức, đói, khát chỉ hiện khi vừa tụt mức hoặc thấp; cảnh báo nguy hiểm luôn hiện.
 - [x] 4.2 Vẽ thử màn lái trên **máy tính** (bản vẽ hiện chỉ có điện thoại ngang), người dùng xem, rồi làm cụm mới: tốc độ, biển điểm sắp tới, dải độ cao, thẻ "Xăng còn 38%". *(Người dùng duyệt bản vẽ 2026-12-29: bản đồ nhỏ chỉ hiện khi dừng xe hoặc bấm N; giờ, ví, bốn mức và hàng phím cũng chỉ hiện khi dừng. Ảnh `may-*.png` cùng thư mục.)*
 - [x] 4.3 Cài đặt có mục "Luôn hiện đủ đồng hồ". Các nút đã ghim ở T28 vẫn giữ.
-- [ ] 4.4 Menu, cài đặt, thông báo và cụm đi đôi theo giao diện mới; đủ ba cỡ màn hình.
-- *Ghi chú 3.3–4.3 (2026-12-29, nhánh `feat/t39-4-ride-screen`, chờ người dùng chơi thử theo [docs/playtest-t39-4.md](docs/playtest-t39-4.md)):* cầm ngang chưa có bản vẽ lúc dừng xe nên làm theo bản cầm dọc. Nút Ga và bệ lái sậm hơn bản vẽ một chút để chữ dễ đọc. Dòng FPS chỉ còn trên máy tính lúc dừng. Số tiền viết theo ngôn ngữ đang chọn ở mọi màn. Để lại cho 4.4: thẻ đi đôi và lời nhắc điểm dừng còn kiểu cũ; trang chưa bật `viewport-fit=cover` nên máy có tai thỏ chưa chừa lề đúng; lên dốc gắt máy quay có thể để xe ra gần mép hình.
+- [x] 4.4 Menu, cài đặt, thông báo và cụm đi đôi theo giao diện mới; đủ ba cỡ màn hình. *(PR #70, 2026-12-31.)*
+- *Ghi chú 3.3–4.3 (2026-12-29, nhánh `feat/t39-4-ride-screen`, chờ người dùng chơi thử theo [docs/playtest-t39-4.md](docs/playtest-t39-4.md)):* cầm ngang chưa có bản vẽ lúc dừng xe nên làm theo bản cầm dọc. Nút Ga và bệ lái sậm hơn bản vẽ một chút để chữ dễ đọc. Dòng FPS chỉ còn trên máy tính lúc dừng. Số tiền viết theo ngôn ngữ đang chọn ở mọi màn. Máy quay khi lên dốc đã sửa ở PR #69. Để lại: trang chưa bật `viewport-fit=cover` nên máy có tai thỏ chưa chừa lề đúng; người dùng chốt 2026-12-31 làm bản máy tính trước, phần này lùi lại sau.
 - *Xong khi:* chạy đều thì không ô nào che người lái ở cả ba cỡ; xăng thấp thì thấy cảnh báo ngay.
 
 **GĐ 5: Thay giao diện mọi màn còn lại**
 
-- [ ] 5.1 Ở điểm dừng: menu điểm dừng, phần nhận nhiệm vụ, thẻ sự kiện, thuê xe, chọn xe khách.
+- [x] 5.1 Ở điểm dừng: menu điểm dừng, phần nhận nhiệm vụ, thẻ sự kiện, thuê xe, chọn xe khách. [Checklist chơi thử](docs/playtest-t39-5-1.md)
 - [ ] 5.2 Đồ và nhiệm vụ: balo, sổ nhiệm vụ, thông báo nhiệm vụ, tủ kỷ vật.
 - [x] 5.3 Hộ chiếu và tài khoản; vẽ 11 con dấu khác nhau, mỗi địa danh một hình.
 - [ ] 5.4 Bản đồ lớn, bản đồ nhỏ, dấu trên đường; chụp ảnh và chụp nhóm.

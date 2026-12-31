@@ -1,19 +1,44 @@
 .stop-quests:empty {
   display: none;
 }
-.stop-quests,
-.quest-offer,
 .quest-notice {
   display: grid;
   gap: 12px;
 }
-.stop-quests .poi-button,
 .quest-notice .poi-button {
   min-height: 44px;
 }
-.quest-talk {
-  border: 2px solid #87623b;
-  font-weight: 700;
+.stop-quest-list {
+  display: grid;
+  gap: 14px;
+}
+.stop-quest-list > div {
+  min-width: 0;
+}
+.stop-quest-list .stop-quest-offer {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+  padding: 20px;
+  line-height: 1.5;
+}
+.stop-quest-offer ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+}
+.stop-quest-offer ul:empty {
+  display: none;
+}
+.stop-quest-offer .ui-button {
+  width: 100%;
+}
+.stop-quest-offer > p:first-child {
+  font-size: 16px;
+}
+.stop-quest-toggle[aria-expanded='true'] {
+  border-color: var(--ui-saffron);
 }
 /* Its place comes from the layout of the ride screen, or from photo mode below. */
 .quest-notice-floating {

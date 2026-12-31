@@ -18,12 +18,14 @@
 @import '../styles/hud/group-photo.css';
 @import '../styles/hud/crash-rescue.css';
 @import '../styles/hud/bus-choice.css';
+@import '../styles/hud/rental.css';
 @import '../styles/hud/music.css';
 @import '../styles/hud/youtube-player.css';
 @import '../styles/hud/music-youtube.css';
 @import '../styles/hud/hud-pins-menu.css';
 @import '../styles/hud/big-map.css';
 @import '../styles/hud/quests.css';
+@import '../styles/hud/stop-menu.css';
 @import '../styles/hud/phone-overrides.css';
 @import '../styles/hud/touch-controls.css';
 @import '../styles/hud/ride-computer.css';
