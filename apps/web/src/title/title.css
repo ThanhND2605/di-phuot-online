@@ -113,6 +113,19 @@
   justify-content: start;
   justify-items: start;
 }
+/* Lối đọc lại nằm cùng hàng với chuẩn bị ở màn rộng; màn hẹp dành đủ một hàng cho tên dài. */
+.title-journal {
+  grid-column: 1 / -1;
+}
+@media (min-width: 700px) {
+  .title-plan:has(.title-trip):has(.title-journal) {
+    grid-template-columns: repeat(3, auto);
+    max-width: 100%;
+  }
+  .title-journal {
+    grid-column: auto;
+  }
+}
 .title-trip {
   grid-column: 1 / -1;
   padding-top: 10px;

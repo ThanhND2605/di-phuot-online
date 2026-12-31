@@ -80,6 +80,27 @@ export function overlaps(a: LabelBox, b: LabelBox): boolean {
   );
 }
 
+/** Does a road cross a label's paper rectangle? Liang–Barsky in display pixels. */
+export function crossesLabel(a: Point, b: Point, box: LabelBox): boolean {
+  let from = 0;
+  let to = 1;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  for (const [p, q] of [
+    [-dx, a.x - box.x],
+    [dx, box.x + box.width - a.x],
+    [-dy, a.y - box.y],
+    [dy, box.y + box.height - a.y],
+  ] as const) {
+    if (p === 0) {
+      if (q < 0) return false;
+    } else if (p < 0) from = Math.max(from, q / p);
+    else to = Math.min(to, q / p);
+    if (from > to) return false;
+  }
+  return true;
+}
+
 /** A view of a saved trip only; no session, storage, DOM, or translated global state. */
 export function journalView(
   trip: FinishedTrip,
@@ -137,6 +158,10 @@ export function journalView(
   const ridden = parts
     .map((part) => ({ ...part, d: pathBetween(part.segmentId, part.fromM, part.toM) }))
     .filter((p) => p.d);
+  const roadLines = network.segments.flatMap((segment) => {
+    const points = simplify(segment.points.map(project));
+    return points.slice(1).map((point, i) => [points[i]!, point] as const);
+  });
   const roads = network.segments.map((s) => ({
     id: s.id,
     d: svgPath(simplify(s.points.map(project))),
@@ -181,9 +206,18 @@ export function journalView(
           p.segmentId === segment.id && stop.distM >= p.fromM - 100 && stop.distM <= p.toM + 100,
       );
       const text = labelText[stop.id] ?? stop.name;
+      // These two labels sit at forks: split the note rather than push the place far away.
+      const comma = text.indexOf(',');
+      const lines =
+        !visited && (stop.id === 'yen-minh' || stop.id === 'cong-troi-quan-ba') && comma >= 0
+          ? [text.slice(0, comma + 1), text.slice(comma + 1).trim()]
+          : [text];
       // Conservative text bounds include the paper halo and work with fallback fonts too.
-      const width = Math.min(MAP_WIDTH - 8, Array.from(text).length * 8.2 + 6);
-      const height = 21;
+      const width = Math.min(
+        MAP_WIDTH - 8,
+        Math.max(...lines.map((line) => Array.from(line).length)) * 8.2 + 6,
+      );
+      const height = 21 * lines.length;
       const preferred =
         stop.id === 'meo-vac' || (stop.id === 'tp-ha-giang' && trip.stats.finishKind === 'loop')
           ? [[point.x - width / 2, point.y + 12]]
@@ -195,10 +229,18 @@ export function journalView(
             : [];
       const candidates = [
         ...preferred,
+        ...(lines.length > 1
+          ? [
+              [point.x + 10, point.y - height - 10],
+              [point.x - width - 10, point.y - height - 10],
+              [point.x + 10, point.y + 12],
+              [point.x - width - 10, point.y + 12],
+            ]
+          : []),
         [point.x + 10, point.y - 4],
         [point.x - width - 10, point.y - 4],
         [point.x - width / 2, point.y + 12],
-        [point.x - width / 2, point.y - 31],
+        [point.x - width / 2, point.y - height - 10],
         ...Array.from({ length: 34 }, (_, i) => [
           point.x - width / 2,
           point.y + (i % 2 ? -1 : 1) * (32 + Math.floor(i / 2) * 24),
@@ -210,9 +252,21 @@ export function journalView(
         width,
         height,
       }));
-      const box = boxes.find((b) => occupied.every((o) => !overlaps(b, o))) ?? boxes[0]!;
+      const available = boxes.filter((b) => occupied.every((o) => !overlaps(b, o)));
+      const box =
+        (visited || (stop.id !== 'yen-minh' && stop.id !== 'cong-troi-quan-ba')
+          ? undefined
+          : available.find(
+              (b) =>
+                Math.hypot(
+                  Math.max(b.x - point.x, point.x - b.x - b.width, 0),
+                  Math.max(b.y - point.y, point.y - b.y - b.height, 0),
+                ) <= 50 && roadLines.every(([a, end]) => !crossesLabel(a, end, b)),
+            )) ??
+        available[0] ??
+        boxes[0]!;
       occupied.push(box);
-      return { id: stop.id, name: stop.name, point, visited, text, box };
+      return { id: stop.id, name: stop.name, point, visited, text, lines, box };
     });
   const profile = rideProfile(
     journal,
@@ -227,11 +281,12 @@ export function journalView(
     (best, p) => (!best || p.elevM > best.elevM ? p : best),
     undefined,
   );
-  const low = Math.min(0, ...samples.map((p) => p.elevM));
+  const low = samples.length ? Math.min(...samples.map((p) => p.elevM)) : 0;
   const totalM = samples.at(-1)?.rideM ?? 1;
+  // A display range of at least 600 m keeps flat rides low; the elevation label stays exact.
   const profilePoint = (p: (typeof samples)[number]) => ({
     x: (p.rideM / Math.max(1, totalM)) * 508,
-    y: 48 - ((p.elevM - low) / Math.max(1, (high?.elevM ?? 1) - low)) * 32,
+    y: 48 - ((p.elevM - low) / Math.max(600, (high?.elevM ?? 1) - low)) * 32,
   });
   return {
     roads,

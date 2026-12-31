@@ -1,62 +1,69 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import type { FinishedTrip } from '@phuot/shared';
 import { t } from '../i18n';
-import { initAlbum, usePhotoStore } from '../photo/photo-service';
-import type { AlbumPhoto } from '../lib/album-db';
 import { BrocadeStrip } from '../ui/BrocadeStrip';
-import { Icon } from '../ui/icons';
 import { LeftPage } from './LeftPage';
+import { RightPage } from './RightPage';
 import './journal.css';
-
-function Memory({ photo }: { photo: AlbumPhoto }) {
-  const image = useRef<HTMLImageElement>(null);
-  const [large, setLarge] = useState(false);
-  useEffect(() => {
-    const url = URL.createObjectURL(photo.blob);
-    if (image.current) image.current.src = url;
-    return () => URL.revokeObjectURL(url);
-  }, [photo.blob]);
-  const name = t('summary.memory').replace(
-    '{km}',
-    (photo.meta.distM / 1000).toLocaleString('vi-VN', { maximumFractionDigits: 1 }),
-  );
-  return (
-    <article className={`summary-memory${large ? ' summary-memory-large' : ''}`}>
-      <button
-        type="button"
-        onClick={() => setLarge(!large)}
-        aria-expanded={large}
-        aria-label={name}
-      >
-        <img ref={image} alt={name} />
-        <span>{t(large ? 'summary.collapse' : 'summary.enlarge')}</span>
-      </button>
-    </article>
-  );
-}
 
 export function TripBook({
   trip,
   albumId,
   onRestart,
-  dialogRef,
-  restartRef,
+  onClose,
+  previousTrip,
+  nextTrip,
+  tripPosition,
+  showPassport = true,
+  dialogRef: suppliedDialog,
+  restartRef: suppliedRestart,
 }: {
   trip: FinishedTrip;
   albumId: string;
-  onRestart: () => void;
+  onRestart?: () => void;
+  onClose?: () => void;
+  previousTrip?: () => void;
+  nextTrip?: () => void;
+  tripPosition?: string;
+  showPassport?: boolean;
   dialogRef?: RefObject<HTMLDivElement | null>;
   restartRef?: RefObject<HTMLButtonElement | null>;
 }) {
-  const album = usePhotoStore((s) => s.album);
+  const localDialog = useRef<HTMLDivElement>(null);
+  const localRestart = useRef<HTMLButtonElement>(null);
+  const dialogRef = suppliedDialog ?? localDialog;
+  const restartRef = suppliedRestart ?? localRestart;
   useEffect(() => {
-    void initAlbum();
-  }, []);
-  const photos = album
-    .filter((p) => p.meta.tripId === albumId)
-    .sort((a, b) => b.meta.createdAt - a.meta.createdAt);
+    restartRef.current?.focus({ preventScroll: true });
+    const key = (event: KeyboardEvent) => {
+      // Let an expanded photo consume Escape before closing a reopened book.
+      if (event.key === 'Escape' && dialogRef.current?.querySelector('[aria-expanded="true"]'))
+        return;
+      event.stopImmediatePropagation();
+      const expanded =
+        dialogRef.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]');
+      if (expanded && event.key === 'Tab') {
+        event.preventDefault();
+        expanded.focus();
+        return;
+      }
+      if (event.key === 'Escape' && onClose) {
+        event.preventDefault();
+        onClose();
+      }
+      if (event.key !== 'Tab') return;
+      event.preventDefault();
+      const items = Array.from(
+        dialogRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? [],
+      );
+      const index = items.indexOf(document.activeElement as HTMLButtonElement);
+      items[(index + (event.shiftKey ? -1 : 1) + items.length) % items.length]?.focus();
+    };
+    window.addEventListener('keydown', key, true);
+    return () => window.removeEventListener('keydown', key, true);
+  }, [dialogRef, restartRef, onClose]);
   return (
-    <div className="summary-backdrop">
+    <div className={`summary-backdrop${onClose ? ' journal-reopened' : ''}`}>
       <div
         ref={dialogRef}
         className="trip-summary journal-dialog"
@@ -78,37 +85,53 @@ export function TripBook({
           <BrocadeStrip />
           <div className="journal-pages">
             <LeftPage trip={trip} />
-            <section
-              className="journal-page journal-right summary-album"
-              aria-labelledby="summary-album-title"
-            >
-              <h3 id="summary-album-title">
-                {t('summary.album')} <span>{photos.length}</span>
-              </h3>
-              <p className="summary-hint">{t('summary.order')}</p>
-              {photos.length ? (
-                <div className="summary-grid">
-                  {photos.map((photo) => (
-                    <Memory key={photo.meta.id} photo={photo} />
-                  ))}
-                </div>
-              ) : (
-                <p className="summary-empty">
-                  <Icon name="camera" size={32} />
-                  {t('summary.empty')}
-                </p>
-              )}
-            </section>
+            <RightPage
+              key={trip.tripId}
+              trip={trip}
+              albumId={albumId}
+              reopened={Boolean(onClose)}
+              showPassport={showPassport}
+            />
           </div>
           <BrocadeStrip />
         </div>
         <footer className="journal-footer">
-          <p>{t('journal.nextTrip')}</p>
-          <button type="button" ref={restartRef} className="journal-restart" onClick={onRestart}>
-            {t('summary.restart')}
-          </button>
+          {onClose ? (
+            <>
+              <nav className="journal-trip-pager" aria-label={t('journal.trips')}>
+                {(previousTrip || nextTrip) && (
+                  <>
+                    <button type="button" disabled={!previousTrip} onClick={previousTrip}>
+                      {t('journal.previousTrip')}
+                    </button>
+                    <span aria-live="polite">{tripPosition}</span>
+                    <button type="button" disabled={!nextTrip} onClick={nextTrip}>
+                      {t('journal.nextSavedTrip')}
+                    </button>
+                  </>
+                )}
+              </nav>
+              <button type="button" ref={restartRef} className="journal-restart" onClick={onClose}>
+                {t('journal.close')}
+              </button>
+            </>
+          ) : (
+            <>
+              <p>{t('journal.nextTrip')}</p>
+              <button
+                type="button"
+                ref={restartRef}
+                className="journal-restart"
+                onClick={onRestart}
+              >
+                {t('summary.restart')}
+              </button>
+            </>
+          )}
         </footer>
       </div>
+      {/* Right after a trip the ride screen shows this credit; from the title there is no ride. */}
+      {onClose && <p className="journal-credit">{t('world.attribution')}</p>}
     </div>
   );
 }

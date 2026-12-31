@@ -46,8 +46,20 @@ export function TripMap({ view, replay }: { view: JournalView; replay: number })
               className={s.visited ? 'journal-stop' : 'journal-stop journal-stop-future'}
             >
               <circle cx={s.point.x} cy={s.point.y} r="4.5" />
+              <rect
+                x={s.box.x}
+                y={s.box.y}
+                width={s.box.width}
+                height={s.box.height}
+                rx="4"
+                className="journal-label-paper"
+              />
               <text x={s.box.x + 3} y={s.box.y + 16}>
-                {s.text}
+                {s.lines.map((line, i) => (
+                  <tspan key={i} x={s.box.x + 3} dy={i ? 21 : 0}>
+                    {line}
+                  </tspan>
+                ))}
               </text>
             </g>
           ))}
