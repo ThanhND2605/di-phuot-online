@@ -10,6 +10,7 @@ import { Stamp } from '../passport/stamps/Stamp';
 import { initAlbum, usePhotoStore } from '../photo/photo-service';
 import { Icon } from '../ui/icons';
 import { metPeople } from './met-people';
+import { stampInBook } from './stamp-in-book';
 import { PersonFace } from './PersonFace';
 
 function Memory({ photo }: { photo: AlbumPhoto }) {
@@ -59,9 +60,6 @@ function Memory({ photo }: { photo: AlbumPhoto }) {
   );
 }
 
-/** The last stamp and the end of the trip are written moments apart. */
-const LAST_STEP_MS = 5000;
-
 function PassportMarks({ trip, reopened }: { trip: FinishedTrip; reopened: boolean }) {
   const { passport, catalog } = usePassport();
   const state = useStore(passport);
@@ -76,7 +74,7 @@ function PassportMarks({ trip, reopened }: { trip: FinishedTrip; reopened: boole
     .flatMap((entry) => {
       const stamp = byKey.get(stampKeyId(entry));
       // Right after a trip every stamp belongs here, even one earned in its very last step.
-      return stamp && (!reopened || Date.parse(stamp.visitedAt) <= trip.finishedAt + LAST_STEP_MS)
+      return stamp && stampInBook(Date.parse(stamp.visitedAt), trip.finishedAt, reopened)
         ? [{ ...entry, visitedAt: stamp.visitedAt }]
         : [];
     })

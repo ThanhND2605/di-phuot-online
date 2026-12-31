@@ -295,7 +295,7 @@ export function pictureLayout(
       const valueSize = Math.max(36, 82 - step * 2);
       let captionSize = Math.max(26, 38 - step * 2);
       // One slightly smaller line reads better than a single word left on a second line.
-      while (captionSize > 30 && measure(metric.caption, captionSize, false) > 536)
+      while (captionSize > 28 && measure(metric.caption, captionSize, false) > 536)
         captionSize -= 1;
       const value = fit(metric.value, 72, y, 536, 96, valueSize, 36, true, gold);
       const captionInk = measureInk(metric.caption, captionSize, false);
@@ -377,8 +377,9 @@ function fallbackScene(ctx: CanvasRenderingContext2D) {
       ctx.lineTo(x + 15, y + 55);
       ctx.lineTo(x + 35, y + 80);
       ctx.lineTo(x + 5, y + 105);
-      ctx.lineTo(x + width, y + 125);
-      ctx.lineTo(x + width, y + 105);
+      // Both lower corners sit behind the clouds, so the shadow never ends in a blunt edge.
+      ctx.lineTo(x + 5, y + 170);
+      ctx.lineTo(x + width, y + 170);
       ctx.bezierCurveTo(x + width * 0.6, y + 105, x + 70, y + 35, x, y);
     });
   }
