@@ -1,7 +1,4 @@
-/** The last stamp and the end of the trip are written moments apart. */
-export const LAST_STEP_MS = 5000;
-
-/** Right after a trip every stamp belongs in its book; a reopened book leaves out later trips. */
-export function stampInBook(visitedAt: number, finishedAt: number, reopened: boolean): boolean {
-  return !reopened || visitedAt <= finishedAt + LAST_STEP_MS;
+/** The ride writes a stamp before it saves the trip, so any later stamp is from another trip. */
+export function stampInBook(visitedAt: number, finishedAt: number): boolean {
+  return visitedAt <= finishedAt;
 }

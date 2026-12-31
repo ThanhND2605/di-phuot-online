@@ -73,8 +73,7 @@ function PassportMarks({ trip, reopened }: { trip: FinishedTrip; reopened: boole
   const earned = catalog
     .flatMap((entry) => {
       const stamp = byKey.get(stampKeyId(entry));
-      // Right after a trip every stamp belongs here, even one earned in its very last step.
-      return stamp && stampInBook(Date.parse(stamp.visitedAt), trip.finishedAt, reopened)
+      return stamp && stampInBook(Date.parse(stamp.visitedAt), trip.finishedAt)
         ? [{ ...entry, visitedAt: stamp.visitedAt }]
         : [];
     })
