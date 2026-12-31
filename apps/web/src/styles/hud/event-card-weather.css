@@ -1,18 +1,156 @@
+/* Scoped to roadside decisions; the common POI rules still serve the other screens. */
+.event-backdrop {
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  background: rgb(18 26 61 / 58%);
+}
 .event-card {
-  text-align: center;
-}
-.event-emoji {
-  font-size: 3rem;
-}
-.event-card .poi-button {
-  text-align: left;
-}
-.event-card small {
   display: block;
-  margin-top: 0.35rem;
+  width: 560px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 0;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--ui-muted-on-indigo) var(--ui-indigo);
+  overflow-wrap: anywhere;
+  text-align: center;
+  font: 700 16px/1.45 var(--ui-font-body);
+}
+.event-card > .ui-brocade {
+  height: 9px;
+  background-size: 22px 9px;
+}
+.event-content {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 24px;
+}
+.event-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 24px;
+  background: var(--ui-indigo-light);
+  color: var(--ui-saffron);
+}
+.event-card[data-fault='true'] .event-art {
+  --ui-accent: var(--ui-pink-soft);
+  color: var(--ui-pink-soft);
+  border: 2px dashed currentcolor;
+}
+.event-warning {
+  position: absolute;
+  right: -8px;
+  bottom: -6px;
+  padding: 4px;
+  box-sizing: content-box;
+  border-radius: 50%;
+  background: var(--ui-indigo);
 }
 .event-card h2 {
   margin: 0;
-  font-size: 20px;
-  font-weight: 800;
+  font: 800 30px/1.15 var(--ui-font-display);
+}
+.event-card p {
+  font-size: 16px;
+  line-height: 1.5;
+}
+.event-actions {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  padding-block: 4px 8px;
+}
+.event-card .event-action {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  min-height: 60px;
+  padding: 12px 16px;
+  font: 800 19px/1.25 var(--ui-font-display);
+  text-align: left;
+}
+.event-action-copy {
+  flex: 1;
+  min-width: 0;
+}
+.event-action-price {
+  flex: 0 1 auto;
+  max-width: 36%;
+  font: 800 15px/1.35 var(--ui-font-body);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.event-action small {
+  display: block;
+  margin-top: 4px;
+  font: 700 14px/1.4 var(--ui-font-body);
+}
+.event-card .event-action:disabled {
+  opacity: 1;
+}
+.event-game {
+  border-style: dashed;
+}
+@media (max-width: 600px) {
+  .event-content {
+    gap: 14px;
+    padding: 20px 16px;
+  }
+  .event-card h2 {
+    font-size: 26px;
+  }
+  .event-card .event-action {
+    gap: 10px;
+    padding: 12px;
+    font-size: 18px;
+  }
+}
+@media (max-height: 480px) and (min-width: 601px) {
+  .event-content {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: 10px 16px;
+    padding: 16px 20px;
+    text-align: left;
+  }
+  .event-art {
+    grid-row: span 2;
+    width: 64px;
+    height: 64px;
+    border-radius: 18px;
+  }
+  .event-art > .ui-icon:first-child {
+    width: 40px;
+    height: 40px;
+  }
+  .event-card h2,
+  .event-card p {
+    justify-self: start;
+  }
+  .event-actions,
+  .bus-choice-actions,
+  #bus-choice-keys {
+    grid-column: 1 / -1;
+  }
+  .event-card h2 {
+    font-size: 26px;
+  }
+  .event-card .event-action {
+    min-height: 48px;
+    padding-block: 8px;
+    font-size: 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .event-card .ui-button {
+    transition: none;
+    transform: none;
+  }
 }

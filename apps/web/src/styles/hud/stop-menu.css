@@ -213,3 +213,70 @@
     transform: none;
   }
 }
+
+/* The separator stays in the spoken name; Esc only describes a mouse/keyboard setup. */
+.stop-close kbd {
+  display: none;
+}
+@media (pointer: fine) {
+  .stop-close kbd {
+    display: inline;
+  }
+}
+.stop-quest-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.stop-quest-details .stop-quest-detail {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex: 1 1 130px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--ui-cream-deep);
+  color: var(--ui-indigo);
+  font-size: 14px;
+}
+.stop-quest-details .stop-quest-cargo {
+  display: contents;
+  padding: 0;
+  list-style: none;
+}
+.stop-quest-detail > span {
+  min-width: 0;
+}
+.stop-quest-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr 0.8fr;
+  align-items: stretch;
+  gap: 8px;
+}
+.stop-quest-actions:not(:has(.stop-quest-button > .ui-icon)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.stop-quest-actions .ui-button {
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px;
+  font-size: 16px;
+}
+.stop-quest-offer .stop-quest-hint {
+  color: var(--ui-muted-on-cream);
+  font-size: 14px;
+}
+@media (max-width: 600px) {
+  .stop-quest-details {
+    flex-direction: column;
+  }
+  .stop-quest-details .stop-quest-detail {
+    flex: auto;
+  }
+  .stop-quest-actions,
+  .stop-quest-actions:not(:has(.stop-quest-button > .ui-icon)) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

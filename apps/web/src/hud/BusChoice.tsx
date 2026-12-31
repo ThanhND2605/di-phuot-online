@@ -2,6 +2,9 @@ import { useEffect, useRef } from 'react';
 import { t } from '../i18n';
 import { touchInput } from '../lib/touch-input';
 import { useGameStore } from '../state/game-store';
+import { Button } from '../ui/Button';
+import { BrocadeStrip } from '../ui/BrocadeStrip';
+import { Icon } from '../ui/icons';
 
 export function BusChoice() {
   const session = useGameStore((s) => s?.session);
@@ -39,30 +42,52 @@ export function BusChoice() {
   );
   const km = String(Math.round((loop?.lengthM ?? 0) / 1000));
   return (
-    <div className="poi-backdrop bus-choice-backdrop">
+    <div className="poi-backdrop event-backdrop bus-choice-backdrop">
       <div
         ref={dialog}
-        className="hud-panel poi-menu event-card bus-choice"
+        className="ui-card ui-on-indigo poi-menu event-card bus-choice"
         role="dialog"
         aria-modal="true"
         aria-labelledby="bus-choice-title"
         aria-describedby={touchInput() ? 'bus-choice-body' : 'bus-choice-body bus-choice-keys'}
         data-testid="bus-choice"
       >
-        <span className="event-emoji" aria-hidden="true">
-          🚌
-        </span>
-        <h2 id="bus-choice-title">{t('busChoice.title')}</h2>
-        <p id="bus-choice-body">{t('busChoice.body').replace('{km}', km)}</p>
-        <button className="poi-button" onClick={() => session.chooseBus()}>
-          {t('busChoice.bus')}
-        </button>
-        <button className="poi-button" onClick={() => session.chooseContinue()}>
-          {t('busChoice.continue').replace('{km}', km)}
-        </button>
-        <p id="bus-choice-keys" className="hud-keys">
-          {t('busChoice.keys')}
-        </p>
+        <BrocadeStrip />
+        <div className="event-content">
+          <div className="event-art">
+            <Icon name="bus" size={52} />
+          </div>
+          <h2 id="bus-choice-title">{t('busChoice.title')}</h2>
+          <p id="bus-choice-body">{t('busChoice.body').replace('{km}', km)}</p>
+          <div className="bus-choice-actions">
+            <Button
+              variant="primary"
+              shape="compact"
+              className="bus-choice-action"
+              onClick={() => session.chooseBus()}
+            >
+              <Icon name="bus" size={36} />
+              {t('busChoice.bus')}
+              <kbd className="hud-keys" aria-hidden="true">
+                1
+              </kbd>
+            </Button>
+            <Button
+              variant="outline"
+              className="bus-choice-action"
+              onClick={() => session.chooseContinue()}
+            >
+              <Icon name="motorbike" size={36} />
+              {t('busChoice.continue').replace('{km}', km)}
+              <kbd className="hud-keys" aria-hidden="true">
+                2
+              </kbd>
+            </Button>
+          </div>
+          <p id="bus-choice-keys" className="hud-keys">
+            {t('busChoice.keys')}
+          </p>
+        </div>
       </div>
     </div>
   );

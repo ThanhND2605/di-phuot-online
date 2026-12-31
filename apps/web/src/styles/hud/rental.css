@@ -1,0 +1,168 @@
+/* Position limits in ride-*.css reserve space for the tandem card and driving HUD. */
+.rental-panel {
+  position: absolute;
+  left: 20px;
+  top: 160px;
+  display: flex;
+  flex-direction: column;
+  width: 330px;
+  max-width: calc(100vw - 40px);
+  max-height: calc(100dvh - 300px);
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  pointer-events: auto;
+  overflow-wrap: anywhere;
+  font: 700 14px/1.4 var(--ui-font-body);
+}
+.rental-panel > .ui-brocade,
+.rental-confirm > .ui-brocade {
+  height: 9px;
+  background-size: 22px 9px;
+}
+.rental-panel h2 {
+  flex: none;
+  margin: 0;
+  padding: 12px 16px;
+  font: 800 23px/1.15 var(--ui-font-display);
+}
+.rental-bikes {
+  display: grid;
+  gap: 12px;
+  min-height: 0;
+  padding: 8px 16px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 12px;
+  scrollbar-color: var(--ui-muted-on-indigo) var(--ui-indigo);
+}
+.rental-bike {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+}
+.rental-bike-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.rental-bike h3 {
+  margin: 0;
+  font: 800 22px/1.2 var(--ui-font-display);
+}
+.rental-bike p {
+  margin: 0;
+  color: var(--ui-muted-on-cream);
+}
+.rental-bike .rental-rent {
+  min-height: 44px;
+  width: 100%;
+  margin-block: 2px 5px;
+}
+.rental-footer {
+  display: grid;
+  gap: 8px;
+  flex: none;
+  padding: 12px 16px 16px;
+  border-top: 2px solid var(--ui-indigo-light);
+}
+.rental-footer [role='alert'] {
+  margin: 0;
+  color: var(--ui-pink-soft);
+}
+.rental-bus {
+  width: 100%;
+  min-height: 44px;
+}
+.rental-backdrop {
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  background: rgb(18 26 61 / 58%);
+}
+.rental-confirm {
+  display: block;
+  width: 520px;
+  max-width: 100%;
+  padding: 0;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.rental-confirm-content {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+}
+.rental-confirm-art {
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 22px;
+  background: var(--ui-indigo-light);
+  color: var(--ui-saffron);
+}
+.rental-confirm h2 {
+  margin: 0;
+  font: 800 28px/1.2 var(--ui-font-display);
+}
+.rental-confirm p {
+  font: 700 16px/1.5 var(--ui-font-body);
+}
+.rental-confirm-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 12px;
+  width: 100%;
+  padding-bottom: 6px;
+}
+.rental-confirm-actions .ui-button {
+  min-height: 48px;
+  padding: 10px;
+  font: 800 19px/1.25 var(--ui-font-display);
+}
+@media (max-width: 600px) {
+  .rental-confirm-content {
+    padding: 20px 16px;
+  }
+  .rental-confirm-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-height: 480px) {
+  .rental-panel h2 {
+    padding-block: 8px;
+    font-size: 21px;
+  }
+  .rental-footer {
+    padding-block: 8px;
+  }
+  .rental-confirm-content {
+    grid-template-columns: 64px minmax(0, 1fr);
+    padding: 16px 20px;
+    gap: 12px;
+    text-align: left;
+  }
+  .rental-confirm-art {
+    grid-row: span 2;
+    width: 64px;
+    height: 64px;
+  }
+  .rental-confirm h2 {
+    justify-self: start;
+    font-size: 26px;
+  }
+  .rental-confirm-actions {
+    grid-column: 1 / -1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rental-panel .ui-button,
+  .rental-confirm .ui-button {
+    transition: none;
+    transform: none;
+  }
+}

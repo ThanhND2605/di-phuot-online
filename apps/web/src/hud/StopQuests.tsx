@@ -70,76 +70,94 @@ export function StopQuests({
           >
             <Icon name="quest-new" size={28} />
             <span className="stop-action-copy">
-              {t(`quest.${quest.id}.title` as MessageKey)} ·{' '}
+              {t(`quest.${quest.id}.title` as MessageKey)}
+              <span className="sr-only"> · </span>
               <small>{t(`quest.${quest.id}.giver` as MessageKey)}</small>
             </span>
-            <Icon name={expanded === quest.id ? 'chevron-left' : 'chevron-right'} size={20} />
+            <Icon name={expanded === quest.id ? 'arrow-down' : 'chevron-right'} size={20} />
           </Button>
           {expanded === quest.id && (
             <Card tone="cream" className="quest-offer stop-quest-offer">
               <p>{t(`quest.${quest.id}.offer` as MessageKey)}</p>
-              <p>
-                {t('questUi.reward')}: {money(quest.rewardVnd)}
-              </p>
-              {quest.keepsakeIds.map((id) => (
-                <p key={id}>
-                  {t('questUi.keepsake').replace('{name}', t(`keepsake.${id}` as MessageKey))}
+              <div className="stop-quest-details">
+                <p className="stop-quest-detail">
+                  <Icon name="star" />
+                  <span>
+                    {t('questUi.reward')}: {money(quest.rewardVnd)}
+                  </span>
                 </p>
-              ))}
-              <ul>
-                {quest.steps
-                  .flatMap((step) => (step.type === 'deliver' ? step.cargo : []))
-                  .map((cargo) => (
-                    <li key={cargo.id}>
-                      {t(`cargo.${cargo.id}` as MessageKey)} ·{' '}
-                      {cargo.size === 'small'
-                        ? `${cargo.volumeL} ${t('questUi.liters')}`
-                        : `${cargo.slots} ${t('questUi.slots')}`}{' '}
-                      · {cargo.weightKg} {t('questUi.kg')}
-                    </li>
-                  ))}
-              </ul>
-              <Button
-                variant={talks.length ? 'solid' : 'primary'}
-                shape="compact"
-                className="stop-quest-accept"
-                onClick={() => {
-                  const result = session.acceptQuest(quest.id);
-                  setMessage(
-                    result === 'success' ? 'questUi.accepted' : questAcceptReasons[result],
-                  );
-                  if (result === 'success') {
+                {quest.keepsakeIds.map((id) => (
+                  <p key={id} className="stop-quest-detail">
+                    <Icon name="stamp" />
+                    <span>
+                      {t('questUi.keepsake').replace('{name}', t(`keepsake.${id}` as MessageKey))}
+                    </span>
+                  </p>
+                ))}
+                <ul className="stop-quest-cargo">
+                  {quest.steps
+                    .flatMap((step) => (step.type === 'deliver' ? step.cargo : []))
+                    .map((cargo) => (
+                      <li key={cargo.id} className="stop-quest-detail">
+                        <Icon name={cargo.size === 'small' ? 'backpack' : 'box'} />
+                        <span>
+                          {t(`cargo.${cargo.id}` as MessageKey)} ·{' '}
+                          {cargo.size === 'small'
+                            ? `${cargo.volumeL} ${t('questUi.liters')}`
+                            : `${cargo.slots} ${t('questUi.slots')}`}{' '}
+                          · {cargo.weightKg} {t('questUi.kg')}
+                        </span>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+              <div className="stop-quest-actions">
+                <Button
+                  variant={talks.length ? 'solid' : 'primary'}
+                  shape="compact"
+                  className="stop-quest-accept"
+                  onClick={() => {
+                    const result = session.acceptQuest(quest.id);
+                    setMessage(
+                      result === 'success' ? 'questUi.accepted' : questAcceptReasons[result],
+                    );
+                    if (result === 'success') {
+                      setExpanded(undefined);
+                      focusMenu();
+                    }
+                  }}
+                >
+                  {t('questUi.accept')}
+                </Button>
+                {session.canPlayPackingMiniGame(quest.id) && (
+                  <>
+                    <Button
+                      variant="outline"
+                      className="stop-quest-button"
+                      onClick={() => onPack(quest.id)}
+                    >
+                      <Icon name="luggage" />
+                      {t('questUi.packing')}
+                    </Button>
+                  </>
+                )}
+                <Button
+                  variant="outline"
+                  className="stop-quest-button"
+                  onClick={() => {
                     setExpanded(undefined);
+                    setMessage(undefined);
                     focusMenu();
-                  }
-                }}
-              >
-                {t('questUi.accept')}
-              </Button>
+                  }}
+                >
+                  {t('questUi.later')}
+                </Button>
+              </div>
               {session.canPlayPackingMiniGame(quest.id) && (
-                <>
-                  <Button
-                    variant="outline"
-                    className="stop-quest-button"
-                    onClick={() => onPack(quest.id)}
-                  >
-                    <Icon name="luggage" />
-                    {t('questUi.packing')}
-                  </Button>
-                  <p>{t('questUi.packingHint').replace('{amount}', money(PACKING_BONUS_VND))}</p>
-                </>
+                <p className="stop-quest-hint">
+                  {t('questUi.packingHint').replace('{amount}', money(PACKING_BONUS_VND))}
+                </p>
               )}
-              <Button
-                variant="outline"
-                className="stop-quest-button"
-                onClick={() => {
-                  setExpanded(undefined);
-                  setMessage(undefined);
-                  focusMenu();
-                }}
-              >
-                {t('questUi.later')}
-              </Button>
             </Card>
           )}
         </div>

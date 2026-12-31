@@ -464,7 +464,8 @@ export function StopMenu() {
                     >
                       <Icon name="tea" size={28} />
                       <span className="stop-action-copy">
-                        {t('poi.rest')} ·{' '}
+                        {t('poi.rest')}
+                        <span className="sr-only"> · </span>
                         <small>
                           {economy.scenicRestMinutes} {t('poi.minutes')}
                         </small>
