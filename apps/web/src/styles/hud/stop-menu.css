@@ -72,6 +72,11 @@
   padding: 20px 24px 26px;
   scroll-padding-block: 16px;
 }
+/* The thank-you note keeps its cream card, so it cannot take the cream words of the menu. */
+.stop-menu .quest-notice {
+  padding: 14px 16px;
+  color: var(--ui-indigo);
+}
 .stop-actions,
 .stop-games {
   display: grid;
