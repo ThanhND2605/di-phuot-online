@@ -392,6 +392,53 @@ test('finished ride opens the same preview and Escape never restarts or drives',
   await expect(page.locator('.journal-dialog')).toBeVisible();
 });
 
+test('the picture is drawn once while the finished ride keeps reporting', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.toBlob;
+    Reflect.set(window, 'pictureDraws', 0);
+    HTMLCanvasElement.prototype.toBlob = function (...args) {
+      if (this.width === 1080 && this.height === 1920)
+        Reflect.set(window, 'pictureDraws', Number(Reflect.get(window, 'pictureDraws')) + 1);
+      return original.apply(this, args);
+    };
+  });
+  await page.goto('/?km=0&hour=7&weather=clear');
+  await expect(page.locator('[data-world-ready]')).toHaveAttribute('data-world-ready', 'true', {
+    timeout: 60000,
+  });
+  const path = '/src/state/game-store.ts';
+  await page.evaluate(
+    async ({ path, trip }) => {
+      const module: typeof import('../src/state/game-store') = await import(path);
+      const state = module.useGameStore.getState()!;
+      state.session.stats = trip.stats;
+      state.session.state.odometerM = trip.sim.odometerM;
+      state.session.state.clockMin = trip.sim.clockMin;
+      state.session.finished = true;
+      module.useGameStore.setState({ ...state });
+    },
+    { path, trip: tripFor('no-photo') },
+  );
+  await page.getByRole('button', { name: vi['journal.savePortrait'] }).click();
+  await ready(page);
+  const draws = () => page.evaluate(() => Number(Reflect.get(window, 'pictureDraws')));
+  const first = await draws();
+  const lost = await page.evaluate(async () => {
+    let gone = 0;
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector('[data-journal-share] img')) gone += 1;
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    // The world reports to the screen about once a second, also after the end.
+    await new Promise((resolve) => setTimeout(resolve, 6000));
+    observer.disconnect();
+    return gone;
+  });
+  expect(lost).toBe(0);
+  expect(await draws()).toBe(first);
+  await expect(page.getByRole('button', { name: vi['journal.saveDevice'] })).toBeFocused();
+});
+
 for (const failure of ['context', 'encode'] as const) {
   test(`canvas ${failure} failure offers a working retry`, async ({ page }) => {
     await page.addInitScript((failure) => {

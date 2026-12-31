@@ -59,6 +59,9 @@ function Memory({ photo }: { photo: AlbumPhoto }) {
   );
 }
 
+/** The last stamp and the end of the trip are written moments apart. */
+const LAST_STEP_MS = 5000;
+
 function PassportMarks({ trip, reopened }: { trip: FinishedTrip; reopened: boolean }) {
   const { passport, catalog } = usePassport();
   const state = useStore(passport);
@@ -72,7 +75,8 @@ function PassportMarks({ trip, reopened }: { trip: FinishedTrip; reopened: boole
   const earned = catalog
     .flatMap((entry) => {
       const stamp = byKey.get(stampKeyId(entry));
-      return stamp && Date.parse(stamp.visitedAt) <= trip.finishedAt
+      // Right after a trip every stamp belongs here, even one earned in its very last step.
+      return stamp && (!reopened || Date.parse(stamp.visitedAt) <= trip.finishedAt + LAST_STEP_MS)
         ? [{ ...entry, visitedAt: stamp.visitedAt }]
         : [];
     })
