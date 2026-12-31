@@ -330,6 +330,19 @@ export {
   tripSummary,
 } from './save/stats.ts';
 export type { TripStats, TripSummary } from './save/stats.ts';
+export {
+  riddenParts,
+  journalCoverage,
+  tripFalls,
+  rideProfile,
+  tripDays,
+  type RiddenPart,
+  type JournalCoverage,
+  type TripFalls,
+  type RideProfilePoint,
+  type ElevationAt,
+  type TripClocks,
+} from './save/trip-story.ts';
 export { recordRide, recordFall } from './save/journal.ts';
 export type { FallKind, JournalPlace, TripJournal } from './save/journal.ts';
 export {

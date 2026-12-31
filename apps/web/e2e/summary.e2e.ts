@@ -58,8 +58,12 @@ test('arrival journal shows shared statistics, trip photos, focus and a fresh de
   await expect
     .poll(() => dialog.getByRole('img').evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBeGreaterThan(0);
+  // The way back round goes through the whole book: the replay button first, the photo after it.
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Xem lại đường đi' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(dialog.getByRole('button', { name: /Kỷ niệm/ })).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Shift+Tab');
   await expect(restart).toBeFocused();
   expect(await dialog.evaluate((element) => element.scrollTop)).toBe(0);
@@ -82,6 +86,8 @@ test('arrival without photos is a gentle empty journal', async ({ page }) => {
   await arrive(page, false);
   await expect(page.locator('.summary-empty')).toBeVisible();
   await expect(page.getByRole('dialog').getByRole('img')).toHaveCount(0);
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Xem lại đường đi' })).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Đi chuyến mới' })).toBeFocused();
   await page.screenshot({ path: 'screenshots/summary-empty.png' });

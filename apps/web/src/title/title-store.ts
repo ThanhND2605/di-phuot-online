@@ -11,11 +11,13 @@ import {
 } from '@phuot/shared';
 import { loadGroupSave } from '../lib/group-save-storage';
 import { SAVE_KEY } from '../lib/save-storage';
+import { loadTrips } from '../journal/store';
+import type { FinishedTrip } from '@phuot/shared';
 import { tripUrl } from '../ride/trip-url';
 
 /** Việc cần thế giới 3D hoặc màn chuẩn bị; phần tải sau nhận và làm khi đã sẵn sàng. */
 export type TitleAction = 'go' | 'resume' | 'prepare' | 'lobby';
-export type TitleFocus = 'main' | 'invite' | 'passport' | 'newTrip';
+export type TitleFocus = 'main' | 'invite' | 'passport' | 'newTrip' | 'journal';
 
 export interface TitleState {
   open: boolean;
@@ -31,6 +33,8 @@ export interface TitleState {
   groupCode: string | null;
   action: TitleAction | null;
   passportOpen: boolean;
+  journalOpen: boolean;
+  archivedTrips: FinishedTrip[];
   /** Phần của màn chuẩn bị mà màn mở đầu vừa mở. */
   entry: 'steps' | 'lobby';
   focus: TitleFocus;
@@ -54,7 +58,10 @@ function rawSave(): string | null {
 /** Nguyên văn bản lưu mà phiên chơi đã từ chối; đọc lại vẫn phải biết là chưa mở được. */
 let refused: string | null = null;
 
-function savedTrips(): Pick<TitleState, 'save' | 'tripKey' | 'resumeUnavailable' | 'groupCode'> {
+function savedTrips(): Pick<
+  TitleState,
+  'save' | 'tripKey' | 'resumeUnavailable' | 'groupCode' | 'archivedTrips'
+> {
   const url = tripUrl(query());
   const raw = url.persistent ? rawSave() : null;
   const solo = parseSave(raw);
@@ -62,6 +69,7 @@ function savedTrips(): Pick<TitleState, 'save' | 'tripKey' | 'resumeUnavailable'
   const save = solo.ok && !none ? solo.save : null;
   const group = url.groupPersistent ? loadGroupSave() : null;
   return {
+    archivedTrips: loadTrips(),
     save,
     tripKey: none ? null : (save?.tripId ?? raw),
     resumeUnavailable: !none && (!save || raw === refused),
@@ -80,6 +88,7 @@ export const useTitleStore = create<TitleState>(() => ({
   ...savedTrips(),
   action: null,
   passportOpen: false,
+  journalOpen: false,
   entry: 'steps',
   focus: 'main',
   attached: false,
@@ -95,6 +104,7 @@ export function showTitle(focus: TitleFocus) {
     open: true,
     action: null,
     passportOpen: false,
+    journalOpen: false,
     entry: 'steps',
     focus,
     ...savedTrips(),
@@ -109,6 +119,8 @@ export function refreshTrips() {
     (action === 'go' && trips.tripKey !== null) ||
     (action === 'resume' && (!trips.save || trips.resumeUnavailable));
   useTitleStore.setState(stale ? { ...trips, action: null, focus: 'main' } : trips);
+  if (useTitleStore.getState().journalOpen && !trips.archivedTrips.length)
+    useTitleStore.setState({ journalOpen: false, focus: 'journal' });
 }
 
 /** Phiên chơi không nhận bản lưu đang có trên máy. */

@@ -47,8 +47,18 @@ const single = (run: () => void) => (event: MouseEvent) => {
 export function TitleScreen() {
   const locale = useLocale();
   const state = useTitleStore();
-  const { save, tripKey, groupCode, action, plan, friends, passportOpen, resumeUnavailable } =
-    state;
+  const {
+    save,
+    tripKey,
+    groupCode,
+    action,
+    plan,
+    friends,
+    passportOpen,
+    journalOpen,
+    archivedTrips,
+    resumeUnavailable,
+  } = state;
   const { failed, attached } = state;
   const { seasonId, clockMin } = titleScene(state);
   // Nhớ đúng chuyến mà câu hỏi xoá nói tới: tab khác đổi chuyến thì câu hỏi tự hết hiệu lực.
@@ -58,6 +68,7 @@ export function TitleScreen() {
   const mainButton = useRef<HTMLButtonElement>(null);
   const inviteButton = useRef<HTMLButtonElement>(null);
   const passportButton = useRef<HTMLButtonElement>(null);
+  const journalButton = useRef<HTMLButtonElement>(null);
   const newTripButton = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
   const hasTrip = tripKey !== null;
@@ -65,19 +76,21 @@ export function TitleScreen() {
   // Phần tải sau đã hỏng và bị gỡ: những nút cần nó sẽ không bao giờ có ai làm.
   const dead = failed && !attached;
   useEffect(() => {
-    if (passportOpen) return;
+    if (passportOpen || journalOpen) return;
     const { focus } = useTitleStore.getState();
     const target = confirming
       ? cancelButton
       : focus === 'invite'
         ? inviteButton
-        : focus === 'passport'
-          ? passportButton
-          : focus === 'newTrip'
-            ? newTripButton
-            : mainButton;
+        : focus === 'journal'
+          ? journalButton
+          : focus === 'passport'
+            ? passportButton
+            : focus === 'newTrip'
+              ? newTripButton
+              : mainButton;
     focusFirst(target, mainButton, newTripButton);
-  }, [passportOpen, confirming, hasTrip, resumeUnavailable]);
+  }, [passportOpen, journalOpen, confirming, hasTrip, resumeUnavailable]);
   useEffect(() => {
     // Nút vừa bấm bị tắt thì trình duyệt thả tiêu điểm; người dùng bàn phím không được mất chỗ đứng.
     const held = document.activeElement;
@@ -90,7 +103,12 @@ export function TitleScreen() {
   }, []);
 
   const ask = (next: TitleAction) =>
-    useTitleStore.setState({ action: next, focus: 'main', passportOpen: false });
+    useTitleStore.setState({
+      action: next,
+      focus: 'main',
+      passportOpen: false,
+      journalOpen: false,
+    });
   const eraseTrip = () => {
     refreshTrips();
     setAsked(null);
@@ -103,7 +121,7 @@ export function TitleScreen() {
   const hour = clockMin / 60;
   const mood = t(`title.mood.${sceneMood(hour)}`);
   // Đã bấm mà phần 3D chưa tới: giữ lời hứa và nói rõ là đang chờ.
-  const waiting = !failed && (action !== null || (passportOpen && !attached));
+  const waiting = !failed && (action !== null || ((passportOpen || journalOpen) && !attached));
 
   return (
     <section
@@ -112,7 +130,7 @@ export function TitleScreen() {
       data-day={scenePalette(hour, seasonId).day || undefined}
       data-quiet={quiet || undefined}
       aria-labelledby="title-name"
-      inert={passportOpen && attached}
+      inert={(passportOpen || journalOpen) && attached}
       onKeyDown={(event) => {
         setQuiet(false);
         // Giữ Enter sinh ra một loạt lần bấm, trôi qua cả câu hỏi vừa hiện.
@@ -169,7 +187,9 @@ export function TitleScreen() {
               ref={passportButton}
               disabled={dead}
               // Mở hộ chiếu là đổi ý: việc bấm trước đó không được đóng hộ chiếu giữa chừng.
-              onClick={() => useTitleStore.setState({ passportOpen: true, action: null })}
+              onClick={() =>
+                useTitleStore.setState({ passportOpen: true, journalOpen: false, action: null })
+              }
             >
               {t('title.passport')}
             </Button>
@@ -214,6 +234,19 @@ export function TitleScreen() {
               <button type="button" className="title-link" onClick={() => ask('prepare')}>
                 {t('title.prepare')}
               </button>
+              {archivedTrips.length > 0 && (
+                <button
+                  ref={journalButton}
+                  type="button"
+                  className="title-link title-journal"
+                  disabled={dead}
+                  onClick={() =>
+                    useTitleStore.setState({ journalOpen: true, passportOpen: false, action: null })
+                  }
+                >
+                  {t('journal.reopen')}
+                </button>
+              )}
               {!hasTrip && plan && (
                 <p>{`${t(`prep.${plan.difficultyId}`)} · ${t(`prep.${plan.bikeId}`)}`}</p>
               )}
