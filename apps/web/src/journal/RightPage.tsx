@@ -10,6 +10,7 @@ import { Stamp } from '../passport/stamps/Stamp';
 import { initAlbum, usePhotoStore } from '../photo/photo-service';
 import { Icon } from '../ui/icons';
 import { metPeople } from './met-people';
+import { stampInBook } from './stamp-in-book';
 import { PersonFace } from './PersonFace';
 
 function Memory({ photo }: { photo: AlbumPhoto }) {
@@ -72,7 +73,7 @@ function PassportMarks({ trip, reopened }: { trip: FinishedTrip; reopened: boole
   const earned = catalog
     .flatMap((entry) => {
       const stamp = byKey.get(stampKeyId(entry));
-      return stamp && Date.parse(stamp.visitedAt) <= trip.finishedAt
+      return stamp && stampInBook(Date.parse(stamp.visitedAt), trip.finishedAt)
         ? [{ ...entry, visitedAt: stamp.visitedAt }]
         : [];
     })

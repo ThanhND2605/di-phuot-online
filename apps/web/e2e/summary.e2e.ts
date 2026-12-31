@@ -89,6 +89,8 @@ test('arrival without photos is a gentle empty journal', async ({ page }) => {
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Xem lại đường đi' })).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Lưu thành ảnh dọc' })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Đi chuyến mới' })).toBeFocused();
   await page.screenshot({ path: 'screenshots/summary-empty.png' });
 });

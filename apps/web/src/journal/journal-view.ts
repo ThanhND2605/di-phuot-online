@@ -9,6 +9,23 @@ import {
   type FinishedTrip,
   type RoadNetwork,
 } from '@phuot/shared';
+import { t, type Locale } from '../i18n';
+import { formatNumber } from '../i18n/number';
+
+/** Shared by the left page and the exported picture, including English singulars. */
+export function journalNumbers(distanceKm: number, people: number, falls: number, locale: Locale) {
+  return {
+    distance: `${formatNumber(distanceKm, 1, locale)} ${t('world.km', locale)}`,
+    people: t(people === 1 ? 'journal.peopleOne' : 'journal.people', locale).replace(
+      '{n}',
+      formatNumber(people, 0, locale),
+    ),
+    falls: t(falls === 1 ? 'journal.fallsOne' : 'journal.falls', locale).replace(
+      '{n}',
+      formatNumber(falls, 0, locale),
+    ),
+  };
+}
 
 export const MAP_WIDTH = 332;
 export const MAP_HEIGHT = 416;

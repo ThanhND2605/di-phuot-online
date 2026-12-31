@@ -337,7 +337,7 @@ Cỡ: S nhỏ, M vừa, L lớn. "Cần" là việc phải xong trước.
 | **3** | Lái được trên điện thoại | M | GĐ 1 | [ ] |
 | **4** | Màn hình lái thoáng, chỉ hiện thứ cần | M | GĐ 3 | [ ] |
 | **5** | Mọi màn còn lại mang giao diện mới | L | GĐ 1 (5.6 cần GĐ 2) | [ ] |
-| **6** | Về đích có nhật ký và ảnh dọc để khoe | L | GĐ 1, dấu ở 5.3 | [ ] |
+| **6** | Về đích có nhật ký và ảnh dọc để khoe | L | GĐ 1, dấu ở 5.3 | [x] |
 | **7** | Gửi link là bạn bè ngồi sau xe | M | GĐ 2, 5.6 | [ ] |
 | **8** | Dừng xe là gặp người thật | M | GĐ 5.1 | [ ] |
 | **9** | Ngắm đèo: chờ nắng, máy quay như phim, tiếng vọng | M | GĐ 4 | [ ] |
@@ -418,7 +418,7 @@ Người dùng thấy giao diện đổi rõ từ GĐ 2, và mọi màn cũ đư
 - [x] 6.3 Trang trái: tên chuyến, ba con số, bản đồ và dải độ cao vẽ theo đường thật đã đi, nút xem lại đường đi.
 - [x] 6.4 Trang phải: ảnh kiểu polaroid, người đã gặp và câu họ nói, con dấu cuối tự tay đóng.
 - *Ghi chú 6.3–6.4 (2026-12-31, nhánh `feat/t39-6-journal`):* [checklist chơi thử](docs/playtest-t39-6.md). Màn mở đầu có thêm lối "Đọc lại nhật ký chuyến gần nhất". Đường ghi được ngắn hơn đồng hồ quá 50 m mỗi đoạn cộng 2% thì trang nói rõ là chỉ có một phần đường. Đóng dấu bằng tay chỉ là nghi thức: dấu đã vào hộ chiếu từ lúc ghé, không bấm cũng không mất.
-- [ ] 6.5 Ảnh dọc để lưu về máy hoặc gửi cho bạn; máy không hỗ trợ gửi thì tải ảnh. Có ghi "© OpenStreetMap contributors".
+- [x] 6.5 Ảnh dọc để lưu về máy hoặc gửi cho bạn; máy không hỗ trợ gửi thì tải ảnh. Có ghi "© OpenStreetMap contributors".
 - *Xong khi:* chuyến không chụp ảnh, không giúp ai, hay về bằng xe khách vẫn ra nhật ký đẹp; tải lại trang không mất nhật ký.
 
 **GĐ 7: Link mời "sau xe còn trống một chỗ"**

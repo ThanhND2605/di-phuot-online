@@ -4,7 +4,7 @@ import type { FinishedTrip } from '@phuot/shared';
 import { t, type MessageKey } from '../i18n';
 import { useLocale } from '../i18n/locale-store';
 import { Icon } from '../ui/icons';
-import { journalView, type JournalPlace } from './journal-view';
+import { journalNumbers, journalView, type JournalPlace } from './journal-view';
 import { TripMap } from './TripMap';
 
 const stopKeys: Record<string, MessageKey> = {
@@ -45,6 +45,12 @@ export function LeftPage({ trip }: { trip: FinishedTrip }) {
     return journalView(trip, haGiangNetwork, labels);
   }, [trip, locale]);
   const { summary, falls } = view;
+  const numbers = journalNumbers(
+    summary.distanceKm,
+    trip.helpedQuestIds.length,
+    falls?.count ?? 0,
+    locale,
+  );
   const duration = (h: number, m: number) =>
     t('summary.hoursMinutes').replace('{h}', String(h)).replace('{m}', String(m));
   const gameTime =
@@ -111,13 +117,7 @@ export function LeftPage({ trip }: { trip: FinishedTrip }) {
       <div className="journal-main">
         <div className="journal-numbers">
           <div>
-            <strong data-testid="summary-distance">
-              {summary.distanceKm.toLocaleString('vi-VN', {
-                minimumFractionDigits: 1,
-                maximumFractionDigits: 1,
-              })}{' '}
-              {t('world.km')}
-            </strong>
+            <strong data-testid="summary-distance">{numbers.distance}</strong>
             <p>
               {t(
                 view.coverage === 'partial'
@@ -133,16 +133,14 @@ export function LeftPage({ trip }: { trip: FinishedTrip }) {
             </p>
           </div>
           <div>
-            <strong>
-              {t('journal.people').replace('{n}', String(trip.helpedQuestIds.length))}
-            </strong>
+            <strong>{numbers.people}</strong>
             <p>{t(trip.helpedQuestIds.length ? 'journal.helped' : 'journal.helpedZero')}</p>
           </div>
           <div data-testid="journal-falls">
             <strong className={falls ? undefined : 'journal-breakdown-number'}>
               {falls?.atLeast && <span className="journal-at-least">{t('journal.atLeast')}</span>}
               {falls
-                ? t('journal.falls').replace('{n}', String(falls.count))
+                ? numbers.falls
                 : t('journal.breakdowns').replace('{n}', String(summary.breakdowns))}
             </strong>
             <p>
