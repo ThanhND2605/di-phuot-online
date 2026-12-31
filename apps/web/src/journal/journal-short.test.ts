@@ -56,6 +56,17 @@ describe('short, nearly flat trips', () => {
       for (const other of view.stops)
         if (other !== label) expect(overlaps(label.box, other.box)).toBe(false);
   });
+  it('still draws a full journal that rode the whole road back and forth', () => {
+    const trip = short(100);
+    trip.stats.journal!.legs = Array.from({ length: 300 }, (_, index) => ({
+      segmentId: 'ha-giang',
+      fromM: index % 2 ? 165_550 : 50,
+      toM: index % 2 ? 50 : 165_550,
+    }));
+    const view = journalView(trip, haGiangNetwork);
+    expect(view.profile).toHaveLength(1);
+    expect(view.high!.elevM).toBeGreaterThan(1400);
+  });
   it('recognizes crossing and parallel roads when choosing label positions', () => {
     const box = { x: 10, y: 10, width: 20, height: 10 };
     expect(crossesLabel({ x: 0, y: 15 }, { x: 40, y: 15 }, box)).toBe(true);

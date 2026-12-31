@@ -2,6 +2,8 @@ import { JOURNAL_JUMP_M, JOURNAL_MAX_LEGS, JOURNAL_STEP_M, type TripJournal } fr
 
 // The odometer includes weaving, while the journal follows the road centreline.
 const ODOMETER_TOLERANCE_RATIO = 0.02;
+// Three full loops at the usual step; a damaged journal must not freeze the page that draws it.
+const PROFILE_MAX_STEPS = 4000;
 
 export interface RiddenPart {
   segmentId: string;
@@ -94,6 +96,11 @@ export function rideProfile(
   let piece: RideProfilePoint[] = [];
   let rideM = 0;
   let previousLeg: TripJournal['legs'][number] | undefined;
+  const recordedM = (journal?.legs ?? []).reduce(
+    (sum, leg) => sum + Math.abs(leg.toM - leg.fromM),
+    0,
+  );
+  const strideM = Math.max(stepM, recordedM / PROFILE_MAX_STEPS);
 
   function finishPiece(): void {
     if (piece.length >= 2) pieces.push(piece);
@@ -122,7 +129,7 @@ export function rideProfile(
       finishPiece();
     }
     const direction = Math.sign(leg.toM - leg.fromM);
-    for (let offsetM = 0; offsetM < lengthM; offsetM += stepM) {
+    for (let offsetM = 0; offsetM < lengthM; offsetM += strideM) {
       sample(leg.segmentId, leg.fromM + direction * offsetM, rideM + offsetM);
     }
     rideM += lengthM;
