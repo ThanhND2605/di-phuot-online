@@ -279,7 +279,8 @@ it('8. does not apply Ma Pi Leng fog to a branch with the same local distM', () 
 it('9. schedules a random event by odometer while local distance decreases', () => {
   eventRatePerKm.phuot = 1;
   const prev = position({ dir: -1, distM: 1000, odometerM: 6000, speedMps: 10 });
-  const { session } = setup(prev);
+  // Without a season the calendar decides which events can be drawn.
+  const { session } = setup(prev, 'seed=1&weather=clear&season=hoa-cai');
   session.eventState.lastEventM = 1000;
   session.commit(prev, { ...prev, distM: 800, odometerM: 6200 }, 20, 0, 0);
   expect(session.event?.trigger.kind).toBe('random');
