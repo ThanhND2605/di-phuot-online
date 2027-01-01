@@ -204,7 +204,11 @@ export function stepSteerRide(
       ? slope < -GENTLE_SLOPE_RAD
         ? Math.tan(slope)
         : 0
-      : ctx.gradeAt(road, state.distM) * state.dir,
+      : // Whoever stops on a hill keeps the brake on; only the throttle lets go of it. Elsewhere
+        // the bike would roll off while its rider looks at the view.
+        state.speedMps === 0 && input.throttle === 0
+        ? 0
+        : ctx.gradeAt(road, state.distM) * state.dir,
     curvaturePerM: ctx.curvatureAt(road, state.distM) * state.dir,
     routeLengthM: Number.MAX_SAFE_INTEGER,
     roadHalfWidthM: ctx.roadHalfWidthM,
