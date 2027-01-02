@@ -63,7 +63,8 @@ it('fastTravel schedules a random event across the travelled distance at a high 
     const session = new SimSession(
       defaultMotorbike,
       { ...difficulties, phuot: { ...difficulties.phuot, failuresEnabled: false } },
-      new URLSearchParams('seed=1'),
+      // Without a season the calendar decides which events can be drawn.
+      new URLSearchParams('seed=1&season=hoa-cai'),
       ride,
       {
         economy,

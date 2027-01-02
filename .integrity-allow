@@ -41,3 +41,5 @@ apps/web/e2e/tandem-hud.e2e.ts 75b66ac8e084 # T39 4.4: emoji ← và 💛 thay b
 apps/web/e2e/tandem-flow.e2e.ts ee42018274a6 # T39 4.4: emoji ← và 💛 thay bằng Icon theo bảng mục 7 của ui-v2-design.md; test so đúng nét vẽ của icon (turn-left, heart), không nới assertion nào
 apps/web/e2e/summary.e2e.ts 1dec5ee8e97f # T39 6.3, 6.5: bản vẽ nhật ký đã duyệt có nút "Xem lại đường đi" đứng trước ảnh và nút "Lưu thành ảnh dọc" ở cuối, nên vòng Tab dài thêm hai nút; test kiểm cả hai nút, mọi assertion khác giữ nguyên
 apps/web/e2e/journal.e2e.ts 0db20474d21a # T39 6.5: bản vẽ nhật ký đã duyệt có nút "Lưu thành ảnh dọc" ở cuối vòng Tab; test kiểm thêm nút đó, mọi assertion khác giữ nguyên
+apps/web/src/ride/sim-session.events.test.ts f78e86c78294 # test lấy mùa theo tháng trên máy nên hỏng từ 1/1 (bốc trúng sự kiện mùa hoa đào không hiện thẻ); cố định mùa hoa-cai, mọi assertion giữ nguyên
+apps/web/src/ride/sim-session.network.test.ts ae930a05587c # test lấy mùa theo tháng trên máy nên hỏng từ 1/1 (bốc trúng sự kiện mùa hoa đào không hiện thẻ); cố định mùa hoa-cai, mọi assertion giữ nguyên

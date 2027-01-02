@@ -69,7 +69,7 @@ Km tính từ TP Hà Giang theo dữ liệu trong `packages/content/networks/ha-
 | Thể lực | Giảm theo thời gian lái, đường xấu, mưa, rét, đói. Thấp thì rung tay lái, mờ tầm nhìn. Hồi khi nghỉ, ăn, ngủ |
 | Đói / khát | Giảm theo thời gian. Đặc sản hồi nhiều hơn |
 | Tình trạng xe | Lốp, phanh, xích, nhớt. Sửa bằng đồ mang theo hoặc ở tiệm |
-| Lái và ngã | Lái tự do trên mạng đường, ra ngoài đường ≤ 50 m. Ngã 3 mức theo tốc độ, có chấn thương. Vực có cảnh báo và cứu hộ |
+| Lái và ngã | Lái tự do trên mạng đường, ra ngoài đường ≤ 50 m. Xe đã dừng trên đường hoặc lề thì tự giữ phanh, có ga mới đi. Ngã 3 mức theo tốc độ, có chấn thương. Vực có cảnh báo và cứu hộ |
 | Thời tiết, mùa | Mưa làm trơn, sương giảm tầm nhìn; 6 mùa đổi cảnh, giá, sự kiện |
 | Tiền | Ngân sách đầu chuyến. Hiện **chỉ có chi, chưa có cách kiếm** (T34 bổ sung) |
 | Balo | 40 lít, 15 kg. Đồ mang theo quyết định cách xử lý sự kiện |
